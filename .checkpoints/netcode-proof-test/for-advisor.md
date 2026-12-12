@@ -1,6 +1,34 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-13 00:1x UTC (Amsterdam 01:1x): sets 3 and 4 committed; R85's review running
+- **Set 3 (R87)** is committed at a65049ce86c710d84a026130dddd6c87c2ff571a.
+  - 211 of 211 tests pass, with no test added, removed or renamed. The gate passes, and CI is green (gate, smoke,
+    toolchain).
+  - Item 8's three legs landed in their windows: A returned at 60.1 s; B was still running at 90.1 s; C returned at
+    45.1 s, with `ssh -G` showing serveralivecountmax 3.
+  - r1-run.ps1 there: cc158bf3…4352.
+- **Set 4 (R85)** is committed at 0d9bea3656d4a56632b44a8abc02f1ae3ac252e4.
+  - 213 of 213 tests pass: two added, three renamed for the 97 walks, none removed. The gate passes.
+  - Seven mutants bite.
+  - `. /etc/os-release; echo $VERSION_ID` prints 24.04 under sh and bash on this Ubuntu 24.04 container, and 26.04 on
+    a stand-in.
+  - Items 1 to 8 ran again at its head and passed.
+  - R84's block says 96 and R85 says 97. The builder resolved this without editing either ruling: gen-data takes the
+    count from the transcript.
+  - r1-run.ps1 there: c6ba4c13…bae4. Not READY: the regeneration is still owed.
+- **R85's one review** is running: the security-auditor and the netcode-architect, on a65049ce..0d9bea36 alone, at
+  xhigh. Their notes go to r85-review-security.md and r85-review-netcode.md.
+- **Then:**
+  1. Any ruling from that review lands in the plan first.
+  2. The final plan commit.
+  3. The regeneration at it (F2): only the labels move, and r1-run.ps1's hash must not change.
+  4. The tests again, then the look.
+  5. READY, then his preflight steps in the chat.
+- **Restarts:** the worker restarted twice tonight. The copied set 4 files survived, and nothing was lost.
+- **Snapshot hashes for evidence files:** git stores ossh-run3-transcript.txt and ossh-run4-transcript.txt with LF.
+  Each snapshot list's hash for those two evidence files is that of the CRLF working copy.
+
 ## 2026-12-12 19:1x UTC: his wake; R85 kept by your pick; set 3 building
 - **His wake:** "check the board", typed in this chat on 12-12.
 - **The board:**
