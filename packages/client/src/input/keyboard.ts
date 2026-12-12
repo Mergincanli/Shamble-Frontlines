@@ -4,9 +4,9 @@
  * button that wraps at 256. A count never goes back, so a tap shorter than a frame is still in the next post, and a
  * post that is skipped loses nothing. It listens to nothing itself: the app hands it the events.
  *
- * Since the sights (change-set 4d) the game's mouse buttons come through here too, by the same counting: the name is
- * the keyboard's, which gives it every button but one. Which key or mouse button is which button is the actions'
- * table's to say (actions.ts).
+ * Since the sights (change-set 4d) the game's mouse buttons come through here too, by the same counting (the aim,
+ * and since the trigger the fire): the name is the keyboard's, which gives it most of the buttons. Which key or
+ * mouse button is which button is the actions' table's to say (actions.ts).
  */
 import { ACTIONS, BINDINGS, mouseHeld } from "./actions.ts";
 

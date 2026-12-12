@@ -29,7 +29,7 @@ a map's list too long or a word it does not know|500|f5cedcb2aba9ec2b
 a map's box off its grid, too thin or outside the bounds|500|0d84e0f522315543
 a map past the aim's reach, with no spawn or an id twice|500|10f72889d3e2e0d4
 a valid bundle|500|838f5f5ca70f3362
-a path that is no content path|500|26524dbfb0f3a2e2
+a path that is no content path|500|337f3ebc07fee3f2
 paths out of order|500|05ff36b4b8d7229a
 more files than a bundle holds|500|b33d6cd1f34b4e83
 a bundle with a key too many or too few|500|5f128d437c4700c6

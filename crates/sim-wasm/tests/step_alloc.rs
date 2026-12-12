@@ -19,6 +19,7 @@ use sim::aim::AimCm;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
 use sim::soldiers::spawn_points;
+use sim::weapon::Gun;
 use sim::{BUTTONS, MatchSetup, PLAYER_SLOT, SEED_BYTES};
 use sim_wasm::local_match::{LocalMatch, loopback};
 
@@ -89,6 +90,11 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     let map = set.map("test-scene").expect("the test map");
     let statics = StaticWorld::build(map).expect("it builds");
     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+    // And its weapon document's gun, as a local match is made: his weapon's step runs in every tick too.
+    let rules = Rules {
+        gun: Some(Gun::take(&set.weapons()[0]).expect("its weapon plays")),
+        ..rules
+    };
     let mut local = LocalMatch::new(&setup, 0, 0, loopback(), rules, statics, &spawn_points(map))
         .expect("no padding is allowed");
     let mut presses = [0u8; BUTTONS];
@@ -145,10 +151,12 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     // Ten minutes of ticks at 30 a second: not one more. The shared hash is read after every tick, as a replay
     // reads it: it takes no memory either, from its first call on (it has no buffer).
     let before = TAKEN.get();
-    let mut hashes = 0u64;
+    let (mut hashes, mut shots, mut gap) = (0u64, 0u32, 0u16);
     for number in 3..18_003 {
         step(&mut local, number);
         hashes ^= local.shared_hash();
+        let weapon = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)].weapon;
+        (shots, gap) = (shots + u32::from(weapon.cooldown > gap), weapon.cooldown);
     }
     assert_eq!(
         TAKEN.get() - before,
@@ -158,8 +166,9 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     assert_ne!(std::hint::black_box(hashes), 0);
     assert_eq!(local.room().counters().commands_run, 18_002);
     assert_eq!(local.room().counters().refused(), 0);
-    // The run did the work it counts: a fifth of the rays met nothing and a fifth were no ray, his row holds an aim,
-    // and he has walked off his spawn.
+    // The run did the work it counts: his gun fired, a fifth of the rays met nothing and a fifth were no ray, his
+    // row holds an aim, and he has walked off his spawn.
+    assert!(shots > 1_000, "{shots} shots");
     let readout = local.endpoint().readout();
     assert!(readout.rays_missed > 3_500 && readout.rays_refused > 3_500);
     let row = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)];

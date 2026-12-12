@@ -56,7 +56,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `.github/workflows/gate.yml` | Jobs gate (checks 1-4, 5b-5d) and smoke (5a: the legacy pages in headless Chromium), on each pull request and push to main |
 | `.github/workflows/preview-close.yml` | Marks a pull request's close, so that preview.yml's reconcile runs on main; no secret, no checkout |
 | `.github/workflows/preview.yml` | The preview links: tests, check, deploy, the link comment, reconcile; when it fails, docs/runbooks/previews.md |
-| `.github/workflows/toolchain.yml` | Job toolchain: Rust and npm builds and tests, network cut, Wasm and browser tests; a docs-only pull request skips them |
+| `.github/workflows/toolchain.yml` | Job toolchain: Rust and npm builds and tests, network cut, Wasm and browser tests; a pull request of docs and cards only skips them |
 | `.gitignore` | What git leaves out: node_modules, .gate/, build output (dist, target, pkg), logs, .env files, local settings |
 | `CLAUDE.md` | The rules for Claude Code: the stack, whose word counts, the change-set loop, reviewers, merges, models, never-list |
 | `Cargo.lock` | The Rust lockfile; every CI cargo command runs with --locked |
@@ -68,9 +68,10 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `content/maps/` | The maps; test-scene.json is the scene the page and the tests load |
 | `content/movement/` | The soldier's movement table (soldier.json), written from the Testlines export by testlines.mjs, never by hand |
 | `content/source/` | What content is made from: the Testlines export, its manifest and table; a change here needs Mustafa's go |
+| `content/weapons/` | The weapons' tables (smg.json), written from the Testlines export by testlines.mjs, never by hand |
 | `crates/` | The v2 Rust crates, one folder each below; the workspace is the root Cargo.toml |
 | `crates/client-endpoint/` | The client's side of the exchange: commands, presses, the aim cast, the block for the page and its layout |
-| `crates/content/` | The content reader and writer: canonical JSON, the kinds (map, movement, camera), bundles, the time unit |
+| `crates/content/` | The content reader and writer: canonical JSON, the kinds (map, movement, camera, weapon), bundles, the time unit |
 | `crates/devtools/` | Test-only tools: rule runners (also a Wasm module built into .gate/), recordings and replay, content and world proofs, sights' cases |
 | `crates/devtools/recordings/` | The committed recorded matches, their hashes and frozen content; the make_recordings binary rewrites them |
 | `crates/devtools/vectors/` | Committed test vectors and reports, with their generators; read by the rule and proof tests |
@@ -78,7 +79,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `crates/protocol/` | The messages, their wire codec (decoders that never panic), the transport interface, the loopback, the decoder test |
 | `crates/room/` | The room's match logic, no I/O and no clock: the join, command checks and queue, the world's step, snapshots |
 | `crates/sim-wasm/` | The bindings the Worker loads: local play's step (endpoint and room over the loopback) and the panic hook |
-| `crates/sim/` | The simulation: world state, step and hash, soldiers, movement, collision, aim and shots, random streams, and its rule tests |
+| `crates/sim/` | The simulation: world state, step and hash, soldiers, movement, the weapon, collision, aim and shots, random streams, and its rule tests |
 | `crates/sim/src/loop_rules/` | Core loop rules (economy, income, match, respawn, view, tuning), not in the match: called by tests and the economy bridge |
 | `docs/` | Status, decisions, vision, design, research, the decision drafts, reports and the archive (rows below) |
 | `docs/ANIMATION_PLAN.md` | The legacy animation system and its metrics |

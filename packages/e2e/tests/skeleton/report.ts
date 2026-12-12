@@ -38,6 +38,8 @@ export interface Report {
   content: "holding" | "none" | "refused" | { path: string; format: string; version: number }[];
   scene: { map: string; boxes: number; ramps: number; regions: number } | null;
   soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; aiming: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
+  /** His gun as every block so far showed it: its state now, the waits after a sprint that ended, the last one's ticks. */
+  gun: { state: "none" | "ready" | "sprinting" | "waiting"; waits: number; lastWaitTicks: number };
   soldiers: number;
   blend: number;
   fps: number;
@@ -68,6 +70,9 @@ export interface TickSample {
   z: number;
   speed: number;
   grounded: boolean;
+  /** Whether his row says he sprints, and his gun as that tick's block has it (the report's `gun.state`). */
+  sprinting: boolean;
+  gun: Report["gun"]["state"];
 }
 /** The cursor's ray of the page's newest input post: its origin, then its direction, in metres. */
 export type Ray = [number, number, number, number, number, number];
@@ -98,7 +103,7 @@ export async function watch(page: Page): Promise<void> {
       if (data === undefined || own === null || kept.__ticks.at(-1)?.tick === data.tick) return;
       // Ten minutes of ticks at the most: a longer test reads them in parts.
       if (kept.__ticks.length >= 18_000) kept.__ticks.shift();
-      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded });
+      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded, sprinting: own.sprinting, gun: data.gun.state });
     };
     const add = EventTarget.prototype.addEventListener;
     let added = false;

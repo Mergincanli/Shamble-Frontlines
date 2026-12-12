@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 import { numberLimits } from "./index.ts";
 
 const folder = new URL("./generated/content/schema/", import.meta.url);
-const texts = Object.fromEntries(["camera", "map", "movement"].map((kind) => [kind, readFileSync(new URL(`${kind}.schema.json`, folder), "utf8")]));
+const texts = Object.fromEntries(["camera", "map", "movement", "weapon"].map((kind) => [kind, readFileSync(new URL(`${kind}.schema.json`, folder), "utf8")]));
 const schemas = Object.fromEntries(Object.entries(texts).map(([kind, text]) => [kind, JSON.parse(text)]));
 
 /** The value with every object's keys in order, as the canonical writer writes them. */
@@ -58,7 +58,9 @@ test("each schema file is the canonical writer's text: JSON.stringify of the sor
 // The ends a field built from the schema flags; that the loader refuses the same values at the same numbers is the
 // Rust test's (crates/content/src/schema.rs, at_each_end_the_loader_does_what_the_schema_says).
 test("at every end of every number range of the schemas, a field built from the schema flags the value past the end", () => {
-  const ranges = [...numbers(schemas.movement, "movement"), ...numbers(schemas.map, "map"), ...numbers(schemas.camera, "camera")];
+  const ranges = [...numbers(schemas.movement, "movement"), ...numbers(schemas.map, "map"), ...numbers(schemas.camera, "camera"), ...numbers(schemas.weapon, "weapon")];
+  // The weapon's six numbers: the interval and the range open at 0, the two spreads and the two waits closed there.
+  expect(ranges.filter(([path]) => path.startsWith("weapon.")).length).toBe(6);
   // The camera's twenty-seven numbers (the two turn numbers joined with the turn by the mouse, the sights' five with
   // the sights camera) and its angle override's number form (the panel's sliders take these limits), and a preset's five.
   expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(33);
@@ -103,6 +105,7 @@ test("the id rule, defined once, takes what the loader takes and flags what it r
     return found;
   };
   expect(ids(schemas.movement)).toEqual(["#/$defs/id"]);
+  expect(ids(schemas.weapon)).toEqual(["#/$defs/id"]);
   // The camera table's own and a preset's.
   expect(ids(schemas.camera)).toEqual(["#/$defs/id", "#/$defs/id"]);
   // The map's own, a spawn's, a shape's in each of its two forms, and a region's.
@@ -117,7 +120,7 @@ test("every object is closed, and a shape is a box or a ramp with all its own ke
     } else if (Array.isArray(node)) node.forEach((item, at) => objects(item, `${path}[${at}]`, found));
     return found;
   };
-  for (const [path, node] of [...objects(schemas.movement, "movement"), ...objects(schemas.map, "map"), ...objects(schemas.camera, "camera")]) {
+  for (const [path, node] of [...objects(schemas.movement, "movement"), ...objects(schemas.map, "map"), ...objects(schemas.camera, "camera"), ...objects(schemas.weapon, "weapon")]) {
     expect(node.additionalProperties, path).toEqual({ not: {} });
     expect([...node.required].sort(), path).toEqual(Object.keys(node.properties).sort());
   }
@@ -152,6 +155,7 @@ test("the generated types and the schemas name the same keys, the same corner le
     ["Camera", schemas.camera],
     ["Preset", schemas.camera.properties.presets.items],
     ["Movement", schemas.movement],
+    ["Weapon", schemas.weapon],
     ["MapDocument", schemas.map],
     ["Bounds", map.bounds],
     ["Spawn", map.spawns.items],
@@ -234,6 +238,7 @@ test("each member of the generated types is of the kind its schema says", () => 
     ["Camera", schemas.camera, schemas.camera],
     ["Preset", schemas.camera.properties.presets.items, schemas.camera],
     ["Movement", schemas.movement, schemas.movement],
+    ["Weapon", schemas.weapon, schemas.weapon],
     ["MapDocument", schemas.map, schemas.map],
     ["Bounds", map.bounds, schemas.map],
     ["Spawn", map.spawns.items, schemas.map],

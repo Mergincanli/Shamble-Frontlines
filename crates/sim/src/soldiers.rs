@@ -10,6 +10,7 @@ use crate::collision::narrow;
 use crate::fmath::facing_of;
 use crate::ids::SoldierId;
 use crate::vec::V3;
+use crate::weapon::Weapon;
 
 /// The soldiers one match holds: the block's 48 rows (the build plan's 6.2).
 pub const MAX_SOLDIERS: usize = 48;
@@ -55,6 +56,8 @@ pub struct Soldier {
     pub aim_cm: AimCm,
     /// What is left of the pull onto a step, across the map: (0, 0) when none runs.
     pub pull: [f32; 2],
+    /// His weapon: the gun he holds, its timers and its kept click.
+    pub weapon: Weapon,
 }
 
 impl Soldier {
@@ -70,6 +73,7 @@ impl Soldier {
         held_move: [0; 2],
         aim_cm: AimCm { x: 0, y: 0, z: 0 },
         pull: [0.0; 2],
+        weapon: Weapon::NONE,
     };
 }
 

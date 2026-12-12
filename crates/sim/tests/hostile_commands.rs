@@ -9,17 +9,24 @@
 //! an aiming soldier never sprints, and an aimed tick never leaves him faster than he was, past the aimed walk.
 //! And the run is no standstill: he walks, sprints, aims and jumps on what the commands hold.
 //!
+//! The match has his gun (the trigger's step 6: before it the rules held none, and the fire bit and its counter did
+//! nothing here). On every tick his weapon's bytes are ones the gun's step can leave, he never sprints while the
+//! record holds the fire button, no shot leaves on two ticks in a row, and no other row's weapon moves; shots, waits
+//! after a sprint and kept clicks all come up.
+//!
 //! Mustafa's DEPART-4C b (2026-11-28): 2,000,000 commands per CI run, in the release line (the mark's 10 million are
-//! a nightly job's, and the mark stays open in STATUS until that job runs); a debug build feeds 20,000.
+//! a nightly job's, and the mark stays open in lane 1's status file, PM-0004-60, until that job runs); a debug build
+//! feeds 20,000.
 
 use sim::aim::AimCm;
 use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
 use sim::soldiers::{AIMING, ALL_FLAGS, GROUNDED, SPRINTING, spawn_points};
+use sim::weapon::{self, Gun, Weapon};
 use sim::{
-    BUTTON_AIM, BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand, SEED_BYTES,
-    SpawnPoint, StateSink, World,
+    BUTTON_AIM, BUTTON_FIRE, BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand,
+    SEED_BYTES, SpawnPoint, StateSink, World,
 };
 
 /// How many commands the run feeds.
@@ -47,8 +54,8 @@ impl Random {
     }
 }
 
-/// The repository's own test scene and his movement table, read by the game's loader: the rules, the static world and
-/// the spawn table (ranked by id), as a room builds them for a match.
+/// The repository's own test scene, his movement table and his gun, read by the game's loader: the rules, the static
+/// world and the spawn table (ranked by id), as a room builds them for a match.
 fn constants() -> (Rules, StaticWorld, Vec<SpawnPoint>) {
     let scene = include_bytes!("../../../content/maps/test-scene.json");
     let Ok(content::Document::Map(map)) = content::load_file("maps/test-scene.json", scene) else {
@@ -60,7 +67,15 @@ fn constants() -> (Rules, StaticWorld, Vec<SpawnPoint>) {
     else {
         panic!("the loader takes his movement table");
     };
-    let rules = Rules::take(&movement).expect("his table plays");
+    let table = include_bytes!("../../../content/weapons/smg.json");
+    let Ok(content::Document::Weapon(weapon)) = content::load_file("weapons/smg.json", table)
+    else {
+        panic!("the loader takes his weapon table");
+    };
+    let rules = Rules {
+        gun: Some(Gun::take(&weapon).expect("his gun plays")),
+        ..Rules::take(&movement).expect("his table plays")
+    };
     let statics = StaticWorld::build(&map).expect("the scene builds");
     (rules, statics, spawn_points(&map))
 }
@@ -100,6 +115,10 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
     let (mut walked, mut airborne, mut highest, mut fastest) = (0.0_f64, 0_u64, 0.0_f32, 0.0_f32);
     // The ticks he aimed down the sights, the ticks he sprinted, and the switches from an aimed tick to a sprint.
     let (mut aimed, mut sprinted, mut aim_to_sprint) = (0_u64, 0_u64, 0_u64);
+    // His gun: the ticks a shot left on (his weapon's gap rose), those in the wait after a sprint, and those with a
+    // click kept.
+    let gun = rules.gun.expect("the match has his gun");
+    let (mut shots, mut waits, mut kept) = (0_u64, 0_u64, 0_u64);
     let mut counts = QueryCounts::default();
     // Which of the 65,536 move pairs were fed.
     let mut pairs = vec![false; 1 << 16];
@@ -113,6 +132,7 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
         table.rotate_left(matches as usize % spawns.len());
         let mut world = World::new(&setup, &rules, &table);
         let (mut presses, mut jump_presses) = ([0_u8; BUTTONS], 0_u8);
+        let mut shot_before = false;
         for tick in 0..TICKS {
             if fed >= COMMANDS {
                 break;
@@ -199,6 +219,35 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
                     across(row.velocity)
                 );
             }
+            // His gun under any command: the one gun there is, no flag bit but the kept click's, both timers inside
+            // the gun's own numbers, the magazine and the reload at 0; no sprinting tick while the record holds the
+            // fire button; never a shot on two ticks in a row (his SMG's gap is 2.16 ticks); and nobody else's
+            // weapon moves.
+            let his = row.weapon;
+            assert!(
+                (his.gun, his.flags & !weapon::ALL_FLAGS) == (0, 0)
+                    && his.cooldown <= gun.interval
+                    && his.raise <= gun.raise
+                    && (his.ammo, his.reload) == (0, 0),
+                "{at}: {his:?}"
+            );
+            let fires = world.player().buttons & (1 << BUTTON_FIRE) != 0;
+            assert!(
+                !(fires && row.flags & SPRINTING != 0),
+                "{at}: he fires and sprints"
+            );
+            let shot = his.cooldown > earlier.weapon.cooldown;
+            assert!(!(shot && shot_before), "{at}: two shots in a row");
+            shot_before = shot;
+            shots += u64::from(shot);
+            waits += u64::from(his.raise != 0);
+            kept += u64::from(his.flags & weapon::CLICK_KEPT != 0);
+            let rows = world.soldiers().rows().iter().enumerate();
+            let mut others = rows.filter(|(slot, _)| *slot != usize::from(PLAYER_SLOT));
+            assert!(
+                others.all(|(_, other)| other.weapon == Weapon::NONE),
+                "{at}: another row's weapon moved"
+            );
             aimed += u64::from(aiming);
             sprinted += u64::from(row.flags & SPRINTING != 0);
             aim_to_sprint += u64::from(earlier.flags & AIMING != 0 && row.flags & SPRINTING != 0);
@@ -235,6 +284,7 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
          among them; he walked {walked:.0} m, \
          was in the air for {airborne} ticks, stood as high as {highest} m and went as fast as {fastest} m/s; \
          he aimed on {aimed} ticks, sprinted on {sprinted} and went from aiming to a sprint {aim_to_sprint} times; \
+         {shots} shots left, his gun waited after a sprint on {waits} ticks and kept a click on {kept}; \
          {counts:?}; {:.1} s",
         fed_pairs,
         started.elapsed().as_secs_f64()
@@ -271,4 +321,10 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
         "{sprinted} sprinted ticks, {aim_to_sprint} from aiming, in {ticks} ticks"
     );
     assert!(fastest > rules.walk * 1.2, "{fastest} m/s");
+    // The buttons' range reaches the fire button too: shots left on a good part of the ticks, his gun waited after
+    // sprints, and clicks were kept.
+    assert!(
+        shots > ticks / 8 && waits > ticks / 10 && kept > ticks / 10,
+        "{shots} shots, {waits} waiting ticks, {kept} with a click kept, in {ticks} ticks"
+    );
 }

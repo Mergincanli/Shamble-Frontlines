@@ -34,7 +34,9 @@ html.level-tool-page body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 16px;
+  /* 12 px between groups (16 until E5): with Range its 14 buttons need 1,284 px in DejaVu Sans, CI's system font, and
+     keep one row at 1280 with 20 px to spare; the groups' own 4 px still sets them apart. */
+  gap: 6px 12px;
   padding: 6px 10px;
   background: #2a2c30;
   border-bottom: 1px solid #3d4046;
@@ -298,6 +300,41 @@ html.level-tool-page body {
 
 .level-tool .sides .name {
   width: 100%;
+}
+
+/* The helpers under the inspector's numbers (page/helpers.ts): the sketch underlay's button and, with a sketch in, its rows. */
+.level-tool .helpers {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #3d4046;
+}
+
+.level-tool .helpers-title {
+  margin: 2px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.level-tool .sketch-rows {
+  margin-top: 6px;
+}
+
+.level-tool .helpers .row.see {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* The slider is no text box: none of the inspector's padding, fill or border (.inspector input, above). */
+.level-tool .helpers input[type="range"] {
+  padding: 0;
+  background: none;
+  border: 0;
+  accent-color: #d8dee9;
+}
+
+.level-tool .sketch-buttons {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
 }
 
 .level-tool .status {

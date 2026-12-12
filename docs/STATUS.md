@@ -39,8 +39,8 @@ _"old N": line N of the old STATUS, which is line N + 3 of that file._
 - 3A-RUST-REPORT (decision): His go before anything is reported to the Rust project (mul_add in WebAssembly). old 39
 - ACCT-3 (decision): His third account: its roles and its CLAUDE.md line, his to give. old 39
 - (decision) Legacy (frozen): his five old checks and acts, listed at the end of STATUS_ARCHIVE.md's Phase. old 43
-- lane-1.md: the aim line's Brave list, its ADR wording and its defaults; UPRIGHT-MARK; the sights floor; ROADS-ROOM; a tab
-  back while D is held; the 0.3 m aim distance.
+- lane-1.md: the aim line's Brave list and its defaults; the trigger's Brave list and its defaults; UPRIGHT-MARK;
+  the sights floor; ROADS-ROOM; a tab back while D is held; the 0.3 m aim distance.
 - lane-2.md: the 2b page's picks; his checklist step 4; TR-END; PHC-PROBE-MAIL; the deploy token (from 2027-02-18); Part 15's
   four requests.
 - lane-3.md: L1-GO's reading (#92); E3's zip, optional; AD-E2B-4; AD-E2B-7; B1-MODES; B1-LEAP; the fairness panel.

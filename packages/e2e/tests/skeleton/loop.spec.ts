@@ -16,7 +16,7 @@ test("a one-minute local match: keys go to the local server through the real mes
   const started = Date.now();
   const start = await report(page);
   const box = (button: number) => page.locator("#key-diagram span").nth(button);
-  await expect(page.locator("#key-diagram span")).toHaveText(["W", "A", "S", "D", "Space", "Shift", "RMB"]);
+  await expect(page.locator("#key-diagram span")).toHaveText(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB"]);
 
   // W held: its box lights from the server's echo and stays lit; let go, it goes dark.
   await page.keyboard.down("KeyW");

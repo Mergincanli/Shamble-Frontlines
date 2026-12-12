@@ -63,8 +63,9 @@ export const NO_CAMERA = "the content holds no camera for the page (camera/follo
 
 /**
  * Each content kind's `format` and newest `version`, as the loader writes and reads them (crates/content/src/camera.rs,
- * map.rs, movement.rs; tied by `content-ties.test.mjs`), and the bundle's folder for each (bundle.rs, `FOLDERS`). The loader's
+ * map.rs, movement.rs, weapon.rs; tied by `content-ties.test.mjs`), and the bundle's folder for each (bundle.rs, `FOLDERS`). The loader's
  * typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so does the page.
+ * The page reads no number of a weapon table yet: it names the file in its readout, by its kind and version.
  */
 export const CAMERA_FORMAT = "shamble-camera";
 export const CAMERA_VERSION = 3;
@@ -72,10 +73,13 @@ export const MAP_FORMAT = "shamble-map";
 export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
 export const MOVEMENT_VERSION = 4;
+export const WEAPON_FORMAT = "shamble-weapon";
+export const WEAPON_VERSION = 1;
 export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; readonly newest: number }> = new Map([
   ["camera", { format: CAMERA_FORMAT, newest: CAMERA_VERSION }],
   ["maps", { format: MAP_FORMAT, newest: MAP_VERSION }],
   ["movement", { format: MOVEMENT_FORMAT, newest: MOVEMENT_VERSION }],
+  ["weapons", { format: WEAPON_FORMAT, newest: WEAPON_VERSION }],
 ]);
 /**
  * The map's fixed words, as the loader reads them (crates/content/src/map.rs, `FORMS`, `TOWARDS`, `GROUNDS`; tied by

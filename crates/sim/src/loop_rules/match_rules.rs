@@ -3,8 +3,9 @@
 //! 2026-12-01, relayed in the third person; his walk of 2026-12-02): who is in the match and on which team, which teams
 //! are knocked out, and who wins. Here, the knock-out and a match's end by it (8b-1b), the time-out and its showdown
 //! (8b-1c), squads and their leaders (8b-1d), and the split of a knocked-out team, as the game places it (8b-1e) and
-//! by its leaders' picks of a side (8b-1f). Plain data in fixed tables, as in the economy: nothing reads a clock, a
-//! hashed map or a random source, and it runs on the authority only.
+//! by its leaders' picks of a side (8b-1f), shared in players (his answers of 2026-12-07). Plain data in fixed
+//! tables, as in the economy: nothing reads a clock or a hashed map, and no random source but the split's coin, one
+//! bit drawn from the match seed when the match is set up (`SplitCoin`); it runs on the authority only.
 //!
 //! - "A team is knocked out when its last building falls. The last team standing wins" (1a). Which buildings count is
 //!   a flag per building of the setup, which the wiring sets from the building's kind (2a: "a flag per building kind
@@ -51,13 +52,21 @@
 //!   automatically, and leaders can hand it over themselves" (it answered who picks a side when the leader is away or a
 //!   bot); AFK-LEADER of 2026-12-01, "yes, 60 s with no movement, aim or key press" and "The role goes to the next
 //!   human; the old leader can ask for it back. Playing a bot you took over counts as active" (its "yes" answered the
-//!   rules builder's proposal, which named "in join order"). Built: the leader is a present human member, or none
-//!   while the squad has no present human: the game leads (a reading of "the game picks"). The first human to join
-//!   leads (a default); a leader who leaves hands on at once to the next human, or to the game; a leader hands it over
-//!   (`HandOver`); a leader idle for `afk_after` (no `Activity`, which the wiring sends for a move, aim or key press of
-//!   his, whatever body he plays) loses it to the next active human, and may ask it back (`AskBack`). The next human:
-//!   the squad's present humans but the one losing the role, in join order (the tick of the first join, then the lower
-//!   id), the first active one, else, at a leave, the first (the AFK case's join order aside, defaults and readings).
+//!   rules builder's proposal, which named "in join order"); and his answers of 2026-12-07: CLAIM-LIFE (b), "A
+//!   returning idle leader can ask for the role back for about 60 seconds after he's back."; HEIR-CLAIM (b), "Only a
+//!   leader who was active earns that right."; LEAVE-CLAIM (b), "A leader who disconnects can reclaim the role within
+//!   the 5-minute reconnect window." Built: the leader is a present human member, or none while the squad has no
+//!   present human: the game leads (a reading of "the game picks"). The first human to join leads (a default); a
+//!   leader who leaves hands on at once to the next human, or to the game; a leader hands it over (`HandOver`); a
+//!   leader idle for `afk_after` (no `Activity`, which the wiring sends for a move, aim or key press of his, whatever
+//!   body he plays) loses it to the next active human. A leader who loses the role, to AFK or by leaving, holds the
+//!   squad's claim to it if he was active while he led (in the step he took it, or by an activity since: CLAIM-GATE,
+//!   a default), unless he leaves in the step an earlier leave handed him the role (the same-step case, a default),
+//!   and may ask it back (`AskBack`): one idle since an AFK loss at any time, then for `claim_life` (60 s) from his
+//!   first activity after it; one who left for `claim_life` from his rejoin (reading B, a default), if he is back
+//!   within `reconnect_window` (5 minutes: his WINDOW of 2026-12-01, relayed). The next human: the squad's present
+//!   humans but the one losing the role, in join order (the tick of the first join, then the lower id), the first
+//!   active one, else, at a leave, the first (the AFK case's join order aside, defaults and readings).
 //! - The split (his match rules 1b to 1e; his Advisor's default 2c, "not my decisions"): 1b, "With three teams, the
 //!   knocked-out team's players are not sent home. They split across the two remaining teams, squad by squad, half to
 //!   each side. Example: 16 players in 4 squads of 4, so 2 squads join each side"; 1c, "Each squad leader picks a side
@@ -68,18 +77,32 @@
 //!   players at that moment (tie: fewer buildings). Leaders pick first come, first served until a side is full. Time to
 //!   pick: 15 seconds". His answers, relayed: AWAY-SPLIT of 2026-11-30, evening, "an away player goes with his squad";
 //!   TEAM-SIZE (a) of 2026-12-01, "teams grow. 48 stays 48: the 16 knocked-out players split 8 and 8, making two teams
-//!   of 24". 2c is built as rules, as 2b and 2l are, its 15 s the tuning's `pick_window`.
+//!   of 24"; and of 2026-12-07 (as his walk chat relayed them, pasted by him, as the squads' above): SPLIT-ORDER (b),
+//!   "Share so both sides end closest in players: yes."; SPLIT-TIE (b), "A seeded coin flip decides the odd squad:
+//!   yes."; SPLIT-PICK-GAP, his two sentences the rule, "Picks may leave sides uneven: no. The equal split comes
+//!   first."; LEADER-PICKS (a), "The leader picks the side: yes, but only from the open slots, so a full side can't be
+//!   picked." (a full side by his Advisor's reading, his once pasted: a leader may pick a side only while "the sharing
+//!   that leaves both sides closest in players can still be reached with that pick"); PICK-WAIT (b), "No leader left,
+//!   place the rest at once: yes."; PICK-IDLE (a), "An idle leader keeps the pick for now: yes, as long as the game
+//!   places the squad when the timer runs out."; INCOME-TAIL (b), "A moved player's scoreboard income restarts from 0
+//!   for now: yes". 2c is built as rules, as 2b and 2l are, its 15 s the tuning's `pick_window`, save where these
+//!   answers replace it: the sides share players, not squads, and the coin settles a tie 2c's order leaves. Not built
+//!   yet (part 2b of his 7 December step): LEADER-PICKS (a)'s addition, "only from the open slots", and PICK-WAIT (b).
 //! - Built here: a team of three knocked out with two standing, no result at the end of its step and a player record
-//!   on it opens a window at that step's end (`KnockedOut` tells it). Its places are counted then, in squads: its
-//!   squads and its players with no squad (2b's squads of one), present or away, half to each side, an odd one to the
-//!   side with fewer players (its records, present or away), then fewer buildings that count standing, then the lower
-//!   id. While it is open, each of its squads' leaders may pick a side (`SidePick`, 8b-1f), seeing the places on the
-//!   pop-up (`split_view`): first come, first served until a side is full, a pick for a full side placing his squad on
-//!   the other; a pick taken reserves its place as it applies, and the squad moves at that tick's placement point. The
-//!   window ends in the first step that starts at or after the knock-out's step's start plus `pick_window`
-//!   (`units_at`, in u64; 15 s: tick K + 450), at the placement point, where that tick's picks move first and then the
-//!   game places what is left (1c's "No pick in time"), all in that tick: most members first (present or away), then
-//!   squads before players with no squad, then the lower id; each to the side with more free places, then fewer
+//!   on it opens a window at that step's end (`KnockedOut` tells it). Its sharing is fixed then, in players: its
+//!   squads, each as many players as its members, and its players with no squad, one each, present or away, moving
+//!   whole, share closest to half each; a bigger share goes to the side with fewer players (its records, present or
+//!   away), then fewer buildings that count standing, then the coin's (`SplitCoin`: the rules' state, so once wired in
+//!   the state hash and in any snapshot). While it is open, each of its squads' leaders may pick a side (`SidePick`,
+//!   8b-1f), seeing each side's players, taken and open, on the pop-up (`split_view`); a pick taken reserves his
+//!   squad's players as it applies, and the squad moves at that tick's placement point. The interim until part 2b: a
+//!   pick for a side that cannot take the squad with the sharing still reachable places it on the other (8b-1f's
+//!   redirect kept, its "full" read through the reach check, until part 2b), beside his LEADER-PICKS (a) with his
+//!   addition (2026-12-07): decided, not built yet (part 2b). The window ends in the first step that starts at or after
+//!   the knock-out's step's start plus `pick_window` (`units_at`, in u64; 15 s: tick K + 450), at the placement point,
+//!   where that tick's picks move first and then the game places what is left (1c's "No pick in time"), all in that
+//!   tick: most members first (present or away), then squads before players with no squad, then the lower id; each to
+//!   a side where the sharing stays reachable ("The equal split comes first."), then more players open, then fewer
 //!   players at that moment, then the lower team id. It closes when nothing of the team is left to place. A move
 //!   takes every member, present or away, and the squad's record, which keeps its id, leader and claim and takes the
 //!   side's next free number (a team's numbers are never reused); the economy is handed `PlayerMoved` for each member,
@@ -152,27 +175,50 @@
 //!   keeps the role until another present human is active; the next human: join order (in the AFK case the order the
 //!   rules builder's proposal named, which his AFK-LEADER answer of 2026-12-01, relayed, replied to; for a leader who
 //!   leaves, a default), then the lower id, active first (defaults in both cases); a leader who leaves loses the role
-//!   at once and has no claim when he comes back, within one tick too; when
-//!   he leaves with no one active at the step's start, the first idle human leads, and if that tick's `Activity` makes
-//!   another active, the same step's AFK check passes the role on and the idle one holds a claim to a role he held for
-//!   no tick (a question for him, HEIR-CLAIM); his own hand-over and ask-back, when taken, count as his activity, as a
-//!   refused or ignored input changes nothing; the ask-back at once, only by the one who lost the role to AFK, his
-//!   claim ending when he leads again or leaves, a second AFK loss's claim replacing the first, a hand-over to a third
-//!   member keeping it; a knocked-out team's squads keep their leaders and the AFK rule while it waits; a new leader
-//!   and the squad's view are its members' to see (Squad). Readings of his words: SQUAD-LEADER, which answered who
-//!   picks a side, as who leads the squad, and its "the game picks" as "the game leads"; join order beyond the AFK
-//!   case.
-//! - The split's defaults, not his decisions (BOARD-LOOP point 3): squads of one counted as squads for the places (a
-//!   reading of 2b's "counts as a squad of one"); "players" in 2c a team's records, present or away, and "buildings"
-//!   its buildings that count, standing (readings); the places and the odd one read when the window opens, at the end
-//!   of the knock-out's step, after its joins, the odd one's last tie the lower team id, so a newcomer to a side inside
-//!   the window moves no place; the window's end, its tick and its place in the step; everything the game places
-//!   moving in that one tick; the game's order, most members first, then squads before players with no squad, then
-//!   the lower id, each to the side with more free places, then fewer players at that moment, then the lower team id
-//!   (squads of 4, 2, 2 and 4 by id go 6 and 6, where id order would send 8 and 4; it does not always give the closest
-//!   split: squads of 4, 4 and 2 and two players with no squad, on places 3 and 2, go 7 and 5, where 6 and 6 was
-//!   open); in a level tie the odd place and the order's last tie go to the lower team id, so to the same team every
-//!   match; a move after the tick's inputs, so a rejoin in its tick names his old team and is taken, and he moves,
+//!   at once, within one tick too; when he leaves with no one active at the step's start, the first idle human leads,
+//!   and if that tick's `Activity` makes another active, the same step's AFK check passes the role on, and the idle
+//!   one, idle while he led, earns no claim (his HEIR-CLAIM (b), CLAIM-GATE); his hand-over and ask-back, when taken,
+//!   count as his activity, as a refused or ignored input changes nothing; the ask-back at once, while the claim
+//!   stands; the claims' clocks, in ticks through `units_at` in u64: an AFK loss's claim has none while its holder
+//!   stays idle, and his first activity after it, an `Activity` or a join, starts its `claim_life` (an ask-back taken
+//!   being his activity, his first one is always inside it); a `claim_life` lapses in the first step that starts at or
+//!   after its start plus `claim_life`, and a leaver's claim in the first that starts at or after his leave's plus
+//!   `reconnect_window` unless his rejoin came first, which starts its `claim_life` (reading B of LEAVE-CLAIM: the
+//!   window bounds his return and the 60 s his ask; A, he may ask until the window's end however early he is back; C,
+//!   the earlier of the window's end and his return plus 60 s); a lapsed claim cleared in the AFK check, an ask-back
+//!   and the squad's view reading the lapse themselves (the view at the next step's start); CLAIM-GATE: "was active"
+//!   read as active in the step he took the role or by an activity of his since, and gating every claim, a leaver's
+//!   too (his HEIR-CLAIM sentence read as about every claim; the alternative: the gate on AFK losses only, every
+//!   leaver earning a claim); the same-step case: an heir handed the role by a leave of the step led for no step, so
+//!   his own leave in it earns no claim, and no claim hangs on the leavers' ids (a reading of "A leader who
+//!   disconnects" in his LEAVE-CLAIM (b); the alternatives: his claim earned, as first built, which then depends on
+//!   their ids, or every leaver of a step away before the role passes); CLAIM-LEAVE: a holder who leaves keeps his
+//!   claim under the leaver's rule, an idle clock turning into a leaver's and a running `claim_life` running on, so a
+//!   leave and a rejoin never restart it (the alternative: he loses it); CLAIM-ONE: one claim per squad, a newer
+//!   earned one replacing the older and a loss that earns none leaving the older standing, so another leader's AFK
+//!   loss or leave that earns a claim can end a leaver's right inside his window (the alternative: a claim per
+//!   player, whose cost is that a second holder's ask can take the role from the first); a claim ending when its
+//!   holder leads again, and a hand-over to a third member keeping it; a knocked-out team's squads keep their
+//!   leaders, the AFK rule and the claims while it waits; a new leader and the squad's view are its members' to see
+//!   (Squad). Readings of his words:
+//!   SQUAD-LEADER, which answered who picks a side, as who leads the squad, and its "the game picks" as "the game
+//!   leads"; join order beyond the AFK case.
+//! - The split's defaults, not his decisions (BOARD-LOOP point 3): "players" in 2c and in his SPLIT-ORDER (b) a team's
+//!   records, present or away, and "buildings" its buildings that count, standing (readings); "closest in players" the
+//!   shares closest to half each (the alternative: the sides' totals closest); the shares in players, so the sides'
+//!   squad counts may differ by more than 2c's one, a player with no squad counted as a squad (a reading of 2b's
+//!   "counts as a squad of one"; the alternative: 2c's bound kept, the closest sharing within it): a squad of 3 and
+//!   three players with no squad go 3 and 3, 4 and 2 under the alternative; his coin's "odd squad" the bigger share
+//!   (a reading), false giving it to the lower team id, true to the higher (the alternative: the other way round); one
+//!   sharing, fixed when the window opens, at the end of the knock-out's step, after its joins, so a newcomer to a side
+//!   inside the window moves nothing, and in a tie a squad may fit one side only (the alternative: every closest
+//!   sharing open, the first pick deciding); the window's end, its tick and its place in the step; everything the game
+//!   places moving in that one tick; the game's order, most members first, then squads before players with no squad,
+//!   then the lower id, each to a side where the sharing stays reachable (his), then more players open, then fewer
+//!   players at that moment, then the lower team id (for each lower id in the split's ties, here and in the picks'
+//!   order below, the alternative is the coin's), so squads of 4, 4 and 2 and two players with no squad go 6 and 6,
+//!   where 8b-1e's places in squads gave 7 and 5; a move after the tick's inputs, so a rejoin in its tick names his
+//!   old team and is taken, and he moves,
 //!   while a new player's join naming a moved squad in its move's own tick is ignored (SquadOtherTeam, the squad then
 //!   still on the out team) and taken in the next; a second knock-out or the time-out inside the window moving nobody
 //!   more, the unplaced's last team the out team; a window that ends in the time-out's tick placing first; a
@@ -180,18 +226,18 @@
 //!   id, leader and claim and taking its new team's next free number; `SquadPlaced` public, naming `from` in place of
 //!   an own-units flag, and no `by` (whether its leader picked or the game placed it), so with `players()` it shows
 //!   which of the out team's players went to a side in one squad and who had none, and, as only a pick moves a squad
-//!   before the window's last tick, that its leader picked; a moved player's income window emptied at his move
-//!   (INCOME-TAIL (b), `income.rs`). Their effects: each moved player's 600 counts in his new
+//!   before the window's last tick, that its leader picked. Their effects: a moved player's income window emptied at
+//!   his move (his INCOME-TAIL (b), `income.rs`); each moved player's 600 counts in his new
 //!   side's earned credits (his RESTART-600 (a) and MOVED-600), so an uneven split gives the bigger side more,
-//!   deciding only after a tie on buildings and tier; 2c moves whole squads, so squads of 4 and of 1 can leave the
-//!   sides three or more players apart (MATCH-SPLIT).
-//! - The picks' defaults, not his decisions (BOARD-LOOP point 3): a pick for a full side places his squad on the other
-//!   (a reading of 2c's "until a side is full"); a pick taken reserves its place as it applies, counts as his activity
-//!   (as his hand-over and ask-back do), and moves his squad at its tick's placement point, before the game's in the
-//!   window's last tick and before the end in the time-out's tick, while a pick in a second knock-out's tick moves
-//!   nobody; a tick's picks apply by the lower leader id first, so of two for a side's last place the lower leader id
-//!   takes it, and the squads picked in a tick move in squad id order, each taking its side's next free number; of two
-//!   picks by one leader in a tick, the one first in team order stands and the other is refused (Placed). Who may
+//!   deciding only after a tie on buildings and tier; 2c moves whole squads, so the closest sharing can still leave
+//!   the sides apart: squads of 4 and of 1 go 4 and 1 (MATCH-SPLIT).
+//! - The picks' defaults, not his decisions (BOARD-LOOP point 3): a pick taken reserves his squad's players as it
+//!   applies, counts as his activity (as his hand-over and ask-back do), and moves his squad at its tick's placement
+//!   point, before the game's in the window's last tick and before the end in the time-out's tick, while a pick in a
+//!   second knock-out's tick moves nobody; a tick's picks apply by the lower leader id first, so of two for a side that
+//!   can take only one of the squads the lower leader id's goes there (the other, in the interim, to the other side),
+//!   and the squads picked in a tick move in squad id order, each taking its side's next free number; of two picks by
+//!   one leader in a tick, the one first in team order stands and the other is refused (Placed). Who may
 //!   pick, as a partition: the leader of a squad still on the team that fell whose side is not reserved, naming a side
 //!   in play, is taken; the leader of a squad still on it with its side reserved in the tick, or moved off it while
 //!   his own first team is the team that fell, is refused Placed; every other sender is refused NotLeader: a member, a
@@ -202,27 +248,21 @@
 //!   his own team. A tick's leaves, hand-overs and ask-backs apply before its picks (the step's order), so a pick reads
 //!   the leaders as they stand after them. The window closes once nothing of the team is left to place; while only
 //!   squads the game leads and players with no squad are left, nothing is left to pick, and they wait out the 15 s all
-//!   the same (PICK-WAIT). The pop-up is the present leaders' of the squads still on the team that fell
-//!   (SquadLeaders); it gives each side's places, those taken and those open, `open` being the places less those taken
-//!   (a reading of 1c's "like 1/2"), and its seconds count from the next step's start, rounded up. A player's squad is
-//!   his own to read (Owner). The picks go squad by squad, so they may leave the sides further apart in players than
-//!   the game's order would (SPLIT-PICK-GAP; the game designer's probe of the runs' squads, 4, 4, a squad of two bots
-//!   and two players with no squad: 7 and 5 moved by the game alone, 9 and 3 when both leaders pick the side with
-//!   three places (4 and 8 when both pick the other), where 6 and 6 was open).
-//!   On his veto list, nothing waiting on them: PICK-IDLE, inside the window the AFK rule and the
-//!   ask-back hold as outside it, so a leader idle less than 45 s when the pop-up opens keeps the pick through the
-//!   15 s (the AFK time is 60 s) and the game places his squad although an active member could have picked; idle
-//!   longer, the role passes inside the window and the next human may pick (at 45 s only in its last tick, too late
-//!   to pick); a member holding a claim may ask the role back and pick: (a) as built; (b) inside the window an active
-//!   member may pick for a squad whose leader has been idle a few seconds; (c) a shorter AFK time inside the window;
-//!   (a) until a playtest shows it matters. SPLIT-PICK-GAP: (a) as built; (b) a pick that would put its side more
-//!   than 4 players ahead goes to the other side; (c) places counted in players; (a) until the slot rules say whether
-//!   squads are always full, then (b) if they can be short. PICK-WAIT: (a) as built; (b) the game places the rest as
-//!   soon as nothing is left to pick; (b) at the wiring.
-//! - Not a default: the leader picks alone, by his 1c ("Each squad leader picks a side") and his SQUAD-LEADER answer,
-//!   relayed ("the next human picks; the game picks for an all-bot squad"), and the squad's members see no pop-up
-//!   (SquadLeaders, a default). A vote of the squad (LEADER-PICKS (b)) would change his 1c: a question for him, not a
-//!   veto.
+//!   the same, until part 2b builds his PICK-WAIT (b). The pop-up is the present leaders' of the squads still on the
+//!   team that fell (SquadLeaders); it gives each side's share in players, those taken and those open, `open` being
+//!   the share less those taken (a reading of 1c's "like 1/2"), and its seconds count from the next step's start,
+//!   rounded up; it does not tell a leader whether his squad fits on a side (part 2b's per-squad view). A player's
+//!   squad is his own to read (Owner). The game designer's SPLIT-PICK-GAP probe of the runs' squads, 4, 4, a squad of
+//!   two bots and two players with no squad, ends 6 and 6 whichever side both leaders pick, where 8b-1f's places in
+//!   squads gave 9 and 3 when both picked the side with three places (4 and 8 when both picked the other).
+//! - His PICK-IDLE (a), as built: inside the window the AFK rule and the ask-back hold as outside it, so a leader idle
+//!   less than 45 s when the pop-up opens keeps the pick through the 15 s (the AFK time is 60 s) and the game places
+//!   his squad when the timer runs out, although an active member could have picked; idle longer, the role passes
+//!   inside the window and the next human may pick (at 45 s only in its last tick, too late to pick); a member holding
+//!   a claim may ask the role back and pick.
+//! - Not a default: the leader picks alone, by his 1c ("Each squad leader picks a side"), his SQUAD-LEADER answer,
+//!   relayed ("the next human picks; the game picks for an all-bot squad"), and his LEADER-PICKS (a) of 2026-12-07
+//!   ("The leader picks the side: yes"), and the squad's members see no pop-up (SquadLeaders, a default).
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out, a squad's move
 //!   (a default) and each player's teams: everyone; a team's earned credits: that team until the match ends, then
 //!   everyone (his TAGS of 2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier:
@@ -232,7 +272,7 @@
 //!   stand when it is read, a default (2l's "squad leaders" tag); a player's squad: that player, a default; a refused
 //!   input: its sender; an input that changed nothing: no player.
 
-use core::cmp::Reverse;
+use core::cmp::{Ordering, Reverse};
 
 use super::economy::{
     EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS, MAX_TEAMS, Reason, Stamped, Way,
@@ -241,6 +281,8 @@ use super::economy::{
 use super::ids::{BuildingId, PlayerId, SquadId, TeamId};
 use super::tuning::{CheckedMatchTuning, MAX_SQUAD};
 use super::view::{Seen, Visibility};
+use crate::SEED_BYTES;
+use crate::rng::{ChaCha8, SPLIT_COIN_STREAM};
 use crate::time::UNITS_PER_SECOND;
 
 /// What a match starts from: the economy's setup, which names the teams and each building's team, and for each of its
@@ -252,6 +294,32 @@ pub struct MatchSetup<'s> {
     /// A flag for each building of `economy`, in its order: whether its fall counts toward a knock-out (2a; the
     /// wiring sets it from the building's kind).
     pub counts: &'s [bool],
+    /// The split's coin, drawn from the match seed when the match is set up (`SplitCoin::from_seed`).
+    pub split_coin: SplitCoin,
+}
+
+/// The split's coin (his SPLIT-TIE (b) of 2026-12-07: "A seeded coin flip decides the odd squad: yes."), his "odd
+/// squad" read for a sharing in players as the bigger share: one bit, drawn once from the match seed when the match
+/// is set up, that gives the bigger share of a knocked-out team's players to one of the two sides when they are level
+/// on players and on buildings standing. False gives it to the side with the lower team id, true to the higher (a
+/// default; the alternative, the other way round). Its one public maker draws it from the seed, so the wiring cannot
+/// fix a side, and a level tie does not go to the same team every match.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SplitCoin(bool);
+
+impl SplitCoin {
+    /// The coin of the match seed: one draw from the seed's own stream for it (`SPLIT_COIN_STREAM`, through
+    /// `ChaCha8::coin`). The seed is only read, never kept.
+    #[must_use]
+    pub fn from_seed(seed: &[u8; SEED_BYTES]) -> Self {
+        Self(ChaCha8::new(seed, SPLIT_COIN_STREAM).coin())
+    }
+
+    /// A coin set by hand, for the tests: `higher` gives the bigger share to the side with the higher team id.
+    #[cfg(test)]
+    pub(super) const fn fixed(higher: bool) -> Self {
+        Self(higher)
+    }
 }
 
 /// A setup the match rules cannot start from, by name.
@@ -278,7 +346,8 @@ pub enum MatchInput {
     /// before the joins, so a member who comes back in this tick is still away for it. Of two by one leader in a tick
     /// the lower `to` takes it, and the other finds `from` no longer leading.
     HandOver { from: PlayerId, to: PlayerId },
-    /// The member who lost the role to AFK asks for it back: it is his again at once.
+    /// The member who holds his squad's claim (he lost the role to AFK, or left while he led) asks for it back: it is
+    /// his again at once, while the claim stands at this step's start.
     AskBack { player: PlayerId },
     /// The main line: a building fell. Before the joins, so a new player's join to a team that falls in this tick is
     /// refused, as the economy refuses it.
@@ -287,13 +356,14 @@ pub enum MatchInput {
     /// higher stands (it applies last).
     TechTier { team: TeamId, tier: u8 },
     /// A squad leader of the team that fell picks a side while the split's window is open (his 1c: "Each squad leader
-    /// picks a side on a quick pop-up"): taken, it reserves one of `team`'s places for his squad, or one of the other
-    /// side's when `team` has none free (2c: "first come, first served until a side is full"), it counts as his
-    /// activity, and his squad moves at this tick's placement point. After the falls, so a side that falls in its tick
-    /// is out for it, and before the joins, so a rejoin in its tick names his old team and he moves with his squad. By
-    /// the fields' order, of two picks for a side's last place in a tick the lower leader id's takes it and the other
-    /// squad goes to the other side; of two by one leader the one first in team order stands, the other refused
-    /// `Placed`.
+    /// picks a side on a quick pop-up"): taken, it reserves his squad's players on `team`, or on the other side when
+    /// `team` cannot take them with the sharing still reachable (the interim until part 2b's SideFull: 8b-1f's
+    /// redirect kept, its "full" read through the reach check), it counts as his activity, and his squad moves at this
+    /// tick's placement point. After the falls, so a side that falls in its tick is out for it, and before the joins,
+    /// so a rejoin in its tick names his old team and he moves with his squad. By the fields' order, the lower leader
+    /// id's pick applies first, so of two for a side that can take only one of the squads the lower leader id's goes
+    /// there and the other to the other side; of two by one leader the one first in team order stands, the other
+    /// refused `Placed`.
     SidePick { player: PlayerId, team: TeamId },
     /// A player joins his team: at the match's start, later, or again (after leaving, or repeated while present, which
     /// restarts his clock as a return does). After the falls, so it meets the tick's knock-outs, as in the economy,
@@ -345,7 +415,7 @@ pub enum MatchRefusal {
     NotAMember,
     /// A hand-over to a member idle for `afk_after` or more.
     Idle,
-    /// An ask-back by a player who holds no claim to the role.
+    /// An ask-back by a player who holds no claim to the role, or one that lapsed by this step's start.
     NoClaim,
     /// A side's pick while no split window is open.
     NoWindow,
@@ -362,13 +432,15 @@ pub enum MatchRefusal {
 pub enum LeaderWhy {
     /// A human took a place in, or came back to, a squad the game led: he leads.
     Joined,
-    /// The leader left: the next human leads, or none (the game).
+    /// The leader left: the next human leads, or none (the game), and he holds a claim if he was active while he led
+    /// and took the role before this step (CLAIM-GATE and the same-step case).
     Left,
     /// The leader handed it over.
     HandedOver,
-    /// The leader was idle for `afk_after`: the next active human leads, and the old leader may ask it back.
+    /// The leader was idle for `afk_after`: the next active human leads, and the old leader holds a claim if he was
+    /// active while he led (CLAIM-GATE).
     Afk,
-    /// The member who lost it to AFK asked it back.
+    /// The member who held the squad's claim asked it back.
     AskedBack,
 }
 
@@ -783,12 +855,52 @@ pub(super) struct SquadRecord {
     pub(super) name: u8,
     /// A present human member; None: the game leads, as no present human is in it.
     pub(super) leader: Option<PlayerId>,
-    /// The member who lost the role to AFK and may ask it back: a present human who does not lead.
-    pub(super) claim: Option<PlayerId>,
+    /// The tick its leader took the role, set at each change (the game's too): CLAIM-GATE and the same-step case
+    /// read it.
+    pub(super) led_since: u32,
+    /// The squad's one claim (CLAIM-ONE): a member who lost the role, to AFK or by leaving, and may ask it back while
+    /// it stands; never its leader, and present unless he left after he lost it or as he lost it.
+    pub(super) claim: Option<Claim>,
     /// The side its leader's pick reserved in this tick (8b-1f), until this tick's placement point moves it there;
     /// after an end in that tick it stays as it stood, maybe a side that fell in that tick, and no rule reads it
     /// again, but it is state: a hash or a snapshot carries it as stored.
     pub(super) side: Option<TeamId>,
+}
+
+/// A claim to a squad's role (his CLAIM-LIFE (b), HEIR-CLAIM (b) and LEAVE-CLAIM (b) of 2026-12-07, with the defaults
+/// CLAIM-GATE, the same-step case and reading B): its holder, who lost the role while he was active as its leader,
+/// and its clock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Claim {
+    pub(super) holder: PlayerId,
+    pub(super) clock: ClaimClock,
+}
+
+/// How long a claim stands, in ticks (as the split's `opened_at`), compared through `units_at` in u64.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ClaimClock {
+    /// Lost to AFK, its holder idle since: no clock runs ("for about 60 seconds after he's back").
+    Idle,
+    /// Its holder left in tick `left_at`, as he lost the role or after: it stands until the first step that starts at
+    /// or after that tick's start plus `reconnect_window`, unless his rejoin comes before.
+    Away { left_at: u32 },
+    /// Its holder came back in tick `at`, his first activity after an AFK loss or his rejoin inside the window: it
+    /// stands until the first step that starts at or after that tick's start plus `claim_life`.
+    Back { at: u32 },
+}
+
+impl Claim {
+    /// Whether it stands at the start of the step `tick`.
+    fn stands(self, tick: u32, tuning: &CheckedMatchTuning) -> bool {
+        let now = units_at(tick);
+        match self.clock {
+            ClaimClock::Idle => true,
+            ClaimClock::Away { left_at } => {
+                now < units_at(left_at) + u64::from(tuning.reconnect_window)
+            }
+            ClaimClock::Back { at } => now < units_at(at) + u64::from(tuning.claim_life),
+        }
+    }
 }
 
 /// Places a squad view holds: `MAX_SQUAD`, the most the tuning allows.
@@ -823,7 +935,8 @@ impl SquadView {
         self.leader
     }
 
-    /// The member who lost the role to AFK and may ask it back.
+    /// The member who holds the squad's claim (he lost the role to AFK, or left while he led), if it stands at the
+    /// next step's start: he may ask the role back then, once he is present.
     #[must_use]
     pub const fn claim(&self) -> Option<PlayerId> {
         self.claim
@@ -835,12 +948,12 @@ impl SquadView {
     }
 }
 
-/// The split's pop-up (8b-1f), read through its accessors: the team that fell, each side's places and those taken, and
-/// the time left.
+/// The split's pop-up (8b-1f), read through its accessors: the team that fell, each side's places and those taken, in
+/// players, and the time left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SplitView {
     out: TeamId,
-    /// The two sides by team id, each with its places, counted when the window opened, and the places taken.
+    /// The two sides by team id, each with its places, the sharing fixed when the window opened, and those taken.
     sides: [(TeamId, u8, u8); 2],
     /// The time left in `units_at`'s units, from the next step's start (the read's tick) to the window's end, never
     /// below 0: 0 when the next step is the window's last, where a pick still goes before the game's.
@@ -860,20 +973,24 @@ impl SplitView {
         [self.sides[0].0, self.sides[1].0]
     }
 
-    /// A side's places, in squads (2b's squads of one counted), counted when the window opened. None: not a side.
+    /// A side's places, in players: its share of the team that fell, fixed when the window opened. None: not a side.
     #[must_use]
     pub fn places(&self, side: TeamId) -> Option<u8> {
         self.side(side).map(|(_, places, _)| places)
     }
 
-    /// A side's places taken: by the leaders' picks as they apply, and by the game as it places. None: not a side.
+    /// A side's places taken, in players: the squads the leaders' picks reserve as they apply, and what the game
+    /// places. None: not a side.
     #[must_use]
     pub fn taken(&self, side: TeamId) -> Option<u8> {
         self.side(side).map(|(_, _, taken)| taken)
     }
 
-    /// A side's places still open: its places less those taken, a reading of 1c's "like 1/2" as open places over
-    /// places (the view gives places, taken and open, so the display is the UI's). None: not a side.
+    /// A side's places still open, in players: its places less those taken, a reading of 1c's "like 1/2" as open
+    /// places over places (the view gives places, taken and open, so the display is the UI's). It does not tell a
+    /// leader whether his squad fits there: of squads of 2, 2, 3 and 3, shared 5 and 5, the second squad of 2 meets 3
+    /// open on the side the first took, which leaves 1 the squads of 3 cannot fill. The per-squad view is 2b's. None:
+    /// not a side.
     #[must_use]
     pub fn open(&self, side: TeamId) -> Option<u8> {
         self.side(side)
@@ -920,11 +1037,26 @@ pub(super) struct SplitRecord {
     /// The knock-out's tick, never units: the window ends in the first step that starts at or after its start plus
     /// `pick_window`.
     pub(super) opened_at: u32,
-    /// The places each side takes, in squads (2b's squads of one counted), by team id, counted when the window opened;
-    /// the out team's is 0.
+    /// The sharing: the players each side takes, by team id, fixed when the window opened; the out team's is 0.
     pub(super) places: [u8; MAX_TEAMS],
-    /// The places each side has taken, by team id: a pick's as it applies, the game's as it places.
+    /// The players each side has taken, by team id: a pick's squad as it applies, the game's as it places.
     pub(super) placed: [u8; MAX_TEAMS],
+}
+
+// A match's records, so any sum of a team's squads and players, fit below a u128's top bit and in a u8.
+const _: () = assert!(MAX_PLAYER_RECORDS < 128);
+
+/// The players some of `units` hold together, each unit whole (a squad's members, or a player with no squad): bit x
+/// is set when some of them sum to x, so bit 0 always is (none of them).
+pub(super) fn reach(units: impl IntoIterator<Item = u8>) -> u128 {
+    units
+        .into_iter()
+        .fold(1, |reach, size| reach | reach << size)
+}
+
+/// Whether a reach holds `players`.
+const fn makes(reach: u128, players: u8) -> bool {
+    reach >> players & 1 == 1
 }
 
 const NO_PLAYER: MatchPlayer = MatchPlayer {
@@ -944,6 +1076,7 @@ const NO_SQUAD: SquadRecord = SquadRecord {
     team: TeamId(0),
     name: 0,
     leader: None,
+    led_since: 0,
     claim: None,
     side: None,
 };
@@ -964,6 +1097,8 @@ pub struct MatchRules {
     pub(super) building_count: usize,
     /// The split's window while one is open; a result inside it leaves it as it stood, and nobody moves after.
     pub(super) split: Option<SplitRecord>,
+    /// The split's coin, from the setup: the rules' state, so once wired in the state hash and in any snapshot.
+    pub(super) split_coin: SplitCoin,
     pub(super) result: Option<MatchResult>,
     /// Steps taken since the match started: equal to the economy's when both step each tick.
     pub(super) tick: u32,
@@ -998,6 +1133,7 @@ impl MatchRules {
             }; MAX_BUILDINGS],
             building_count: buildings.len(),
             split: None,
+            split_coin: setup.split_coin,
             result: None,
             tick: 0,
         };
@@ -1135,10 +1271,11 @@ impl MatchRules {
         }
     }
 
-    /// A squad: its team, its number, its leader, who may ask the role back, and its members in join order, present
-    /// or away. Its members' to see, as they stand when it is read (a default: 2l's "squad" tag). None: no such squad.
+    /// A squad: its team, its number, its leader, who may ask the role back (a claim that stands at the next step's
+    /// start, read with `tuning`'s `claim_life` and `reconnect_window`), and its members in join order, present or
+    /// away. Its members' to see, as they stand when it is read (a default: 2l's "squad" tag). None: no such squad.
     #[must_use]
-    pub fn squad(&self, id: SquadId) -> Option<Seen<SquadView>> {
+    pub fn squad(&self, tuning: &CheckedMatchTuning, id: SquadId) -> Option<Seen<SquadView>> {
         let record = self.squads[self.squad_index(id).ok()?];
         let mut order = [(0, PlayerId(0)); SQUAD_PLACES];
         let mut count = 0;
@@ -1162,7 +1299,10 @@ impl MatchRules {
                 team: record.team,
                 name: record.name,
                 leader: record.leader,
-                claim: record.claim,
+                claim: record
+                    .claim
+                    .filter(|claim| claim.stands(self.tick, tuning))
+                    .map(|claim| claim.holder),
                 members,
             },
         })
@@ -1237,12 +1377,13 @@ impl MatchRules {
             }
             MatchInput::AskBack { player } => {
                 if let Some(at) = self.sender(player, input, events) {
-                    self.ask_back(at, input, events);
+                    self.ask_back(tuning, at, input, events);
                 }
             }
             MatchInput::Activity { player } => {
                 if let Some(at) = self.sender(player, input, events) {
                     self.players[at].active_at = self.tick;
+                    self.back(tuning, at);
                 }
             }
             MatchInput::BuildingDestroyed { building } => {
@@ -1290,18 +1431,34 @@ impl MatchRules {
     }
 
     /// A player left (his record at `at`): if he led his squad, the role passes at once to the next human, active
-    /// first, or to the game; a claim of his ends.
+    /// first, or to the game, and he holds the squad's claim, away, if he was active while he led (LEAVE-CLAIM,
+    /// HEIR-CLAIM, CLAIM-GATE), unless an earlier leave of this step handed him the role (the same-step case: he led
+    /// for no step); if he held the claim, he keeps it, an idle clock turning into a leaver's and a running one
+    /// running on (CLAIM-LEAVE).
     fn leave_squad(&mut self, tuning: &CheckedMatchTuning, at: usize, events: &mut impl MatchSink) {
         let MatchPlayer { player, squad, .. } = self.players[at];
         let Some(place) = squad.and_then(|squad| self.squad_index(squad).ok()) else {
             return;
         };
-        if self.squads[place].claim == Some(player) {
-            self.squads[place].claim = None;
+        let away = ClaimClock::Away { left_at: self.tick };
+        if let Some(claim) = self.squads[place]
+            .claim
+            .as_mut()
+            .filter(|claim| claim.holder == player && claim.clock == ClaimClock::Idle)
+        {
+            claim.clock = away;
         }
         if self.squads[place].leader == Some(player) {
+            let earned =
+                self.squads[place].led_since != self.tick && self.earns_claim(place, at, tuning);
             let next = self.next_human(tuning, place, player, false);
             self.set_leader(place, next, LeaderWhy::Left, events);
+            if earned {
+                self.squads[place].claim = Some(Claim {
+                    holder: player,
+                    clock: away,
+                });
+            }
         }
     }
 
@@ -1344,8 +1501,15 @@ impl MatchRules {
         self.emit(events, refused(from, team, input, why));
     }
 
-    /// The member who lost the role to AFK asks it back: it is his at once, and the ask counts as his activity.
-    fn ask_back(&mut self, at: usize, input: MatchInput, events: &mut impl MatchSink) {
+    /// The member who holds his squad's claim asks the role back: if the claim stands at this step's start, it is his
+    /// at once, and the ask counts as his activity.
+    fn ask_back(
+        &mut self,
+        tuning: &CheckedMatchTuning,
+        at: usize,
+        input: MatchInput,
+        events: &mut impl MatchSink,
+    ) {
         let MatchPlayer {
             player,
             team,
@@ -1354,7 +1518,11 @@ impl MatchRules {
         } = self.players[at];
         let Some(place) = squad
             .and_then(|squad| self.squad_index(squad).ok())
-            .filter(|place| self.squads[*place].claim == Some(player))
+            .filter(|place| {
+                self.squads[*place]
+                    .claim
+                    .is_some_and(|claim| claim.holder == player && claim.stands(self.tick, tuning))
+            })
         else {
             self.emit(events, refused(player, team, input, MatchRefusal::NoClaim));
             return;
@@ -1368,8 +1536,9 @@ impl MatchRules {
     /// the partition: NotLeader, Placed, else taken (TeamIsOut if it names a team that is out). Taken from the leader
     /// of a squad still on the team that fell whose side is not reserved; Placed for the leader of a squad still on it
     /// with its side reserved in this tick, or moved off it while his first team is the team that fell; NotLeader for
-    /// every other sender. Taken, it reserves one of the side's places, or one of the other side's when the side has
-    /// none free, and counts as his activity; the placement point moves the squad.
+    /// every other sender. Taken, it reserves the squad's players on the side, or on the other side when the side
+    /// cannot take them with the sharing still reachable (the interim until part 2b's SideFull), and counts as his
+    /// activity; the placement point moves the squad.
     fn side_pick(
         &mut self,
         at: usize,
@@ -1412,19 +1581,26 @@ impl MatchRules {
             MatchRefusal::TeamIsOut
         } else {
             let out = usize::from(split.out.0);
-            let free = |side: usize| split.places[side].saturating_sub(split.placed[side]);
+            let squad = Placed::Squad(self.squads[place].id);
+            let size = self.players_in(squad);
             // Three teams at most, so the other side is the one team left. If it fell earlier in this tick, the pick
             // reserves there and the end check ends the match before the placement point, so nobody moves (pinned);
             // a fourth team would need `side_for`'s filter of the teams that fell here.
             let other = (0..self.team_count).find(|side| *side != named && *side != out);
+            // The interim until 2b's SideFull: a side that cannot take the squad with the sharing still reachable is
+            // full for it, and the pick goes to the other side (8b-1f's redirect kept, its "full" read through the
+            // reach check).
             let side = match other {
-                Some(other) if free(named) == 0 => other,
+                Some(other) if !self.keeps(&split, squad, size, named) => other,
                 _ => named,
             };
-            // The team that fell never grows, so its squads and players still to place, this one among them, hold
-            // as many places as are free.
-            debug_assert!(free(side) > 0, "a squad still to place finds a free place");
-            split.placed[side] = split.placed[side].saturating_add(1);
+            // The team that fell never grows and the sharing was reachable before this pick, so one side can take
+            // the squad with it still reachable.
+            debug_assert!(
+                self.keeps(&split, squad, size, side),
+                "a squad still to place keeps the sharing on one side"
+            );
+            split.placed[side] = split.placed[side].saturating_add(size);
             self.split = Some(split);
             self.squads[place].side = Some(team_id(side));
             self.players[at].active_at = self.tick;
@@ -1471,7 +1647,8 @@ impl MatchRules {
     /// team (present again; his join's squad and human flag are not read) or naming another; a new player to a team
     /// that is out; a full table; then the squad's two checks, which the economy does not know: a squad of another
     /// team, a full squad; else a new record, and the squad's record if it is new. A join taken starts the player's
-    /// clock, and a human who joins or comes back to a squad the game leads leads it.
+    /// clock, a known player's being his return for a claim he holds (`back`), and a human who joins or comes back to
+    /// a squad the game leads leads it.
     #[expect(
         clippy::too_many_arguments,
         reason = "a join's four fields, and the step's own three"
@@ -1506,6 +1683,7 @@ impl MatchRules {
                 record.present = true;
                 record.joined_now = true;
                 record.active_at = self.tick;
+                self.back(tuning, at);
                 at
             }
             Err(_) if self.teams[index].fell_at.is_some() => {
@@ -1560,6 +1738,7 @@ impl MatchRules {
                         team,
                         name,
                         leader: None,
+                        led_since: self.tick,
                         claim: None,
                         side: None,
                     };
@@ -1578,15 +1757,23 @@ impl MatchRules {
         }
     }
 
-    /// The AFK check (his AFK-LEADER of 2026-12-01, relayed; its timing, the keeper and the claim's rules are
-    /// defaults), each step after the end check and before the time-out, while no result stands: a leader idle for
-    /// `afk_after` loses the role to his squad's next active human, and may ask it back (his claim, which replaces any
-    /// other); with no other active human he keeps it, and the check runs again next step.
+    /// The AFK check (his AFK-LEADER of 2026-12-01, relayed; its timing and the keeper are defaults), each step after
+    /// the end check and before the time-out, while no result stands: a claim that lapsed by this step's start is
+    /// cleared; a leader idle for `afk_after` loses the role to his squad's next active human, and holds the squad's
+    /// claim, with no clock while he stays idle, if he was active while he led (HEIR-CLAIM, CLAIM-GATE; a newer
+    /// earned claim replacing an older one, CLAIM-ONE); with no other active human he keeps it, and the check runs
+    /// again next step.
     fn afk(&mut self, tuning: &CheckedMatchTuning, events: &mut impl MatchSink) {
         if self.result.is_some() {
             return;
         }
         for place in 0..self.squad_count {
+            if self.squads[place]
+                .claim
+                .is_some_and(|claim| !claim.stands(self.tick, tuning))
+            {
+                self.squads[place].claim = None;
+            }
             let Some(leader) = self.squads[place].leader else {
                 continue;
             };
@@ -1597,8 +1784,14 @@ impl MatchRules {
                 continue;
             }
             if let Some(next) = self.next_human(tuning, place, leader, true) {
+                let earned = self.earns_claim(place, at, tuning);
                 self.set_leader(place, Some(next), LeaderWhy::Afk, events);
-                self.squads[place].claim = Some(leader);
+                if earned {
+                    self.squads[place].claim = Some(Claim {
+                        holder: leader,
+                        clock: ClaimClock::Idle,
+                    });
+                }
             }
         }
     }
@@ -1666,10 +1859,11 @@ impl MatchRules {
     }
 
     /// A window opens (8b-1e), after the time-out, while no result stands: a team fell in this tick and the match goes
-    /// on, so one team of three fell and two stand; a team with no player record opens none. Its places are counted
-    /// now, in squads (2c): its squads and its players with no squad (2b's squads of one), present or away, half to
-    /// each side; an odd one to the side with fewer players (its records, present or away), then fewer buildings that
-    /// count standing, then the lower id. No timer: the placement point reads the window's end.
+    /// on, so one team of three fell and two stand; a team with no player record opens none. Its sharing is fixed now,
+    /// in players (his SPLIT-ORDER (b)): its squads, each as many players as its members (present or away), and its
+    /// players with no squad, one each, make the shares; of those, the one closest to half each (a default). When that
+    /// leaves one side more, it is the side with fewer players (its records, present or away), then fewer buildings
+    /// that count standing, then the coin's (his SPLIT-TIE (b)). No timer: the placement point reads the window's end.
     fn open_split(&mut self) {
         if self.result.is_some() || self.split.is_some() {
             return;
@@ -1685,34 +1879,27 @@ impl MatchRules {
         let (Some(first), Some(second), None) = (sides.next(), sides.next(), sides.next()) else {
             return;
         };
-        let squads = self.squads[..self.squad_count]
-            .iter()
-            .filter(|record| record.team == out)
-            .count();
-        let alone = self.players[..self.player_count]
-            .iter()
-            .filter(|record| record.team == out && record.squad.is_none())
-            .count();
-        // Every squad has a member, so a team with a player record has a place to fill, and none has more places than
-        // players.
-        let total = squads + alone;
+        let (reach, total) = self.rest(out, None);
         if total == 0 {
             return;
         }
-        let half = u8::try_from(total / 2).unwrap_or(u8::MAX);
+        // The smaller share: the most players at or below half that whole squads and players with no squad make
+        // (none of them make 0); the other side takes the rest, so the two shares are the closest the team allows.
+        let low = (0..=total / 2)
+            .rev()
+            .find(|share| makes(reach, *share))
+            .unwrap_or(0);
+        let key = |at: usize| (self.headcount(team_id(at)), self.teams[at].standing);
+        let bigger = match key(first).cmp(&key(second)) {
+            Ordering::Less => first,
+            Ordering::Greater => second,
+            Ordering::Equal if self.split_coin.0 => second,
+            Ordering::Equal => first,
+        };
         let mut places = [0; MAX_TEAMS];
-        places[first] = half;
-        places[second] = half;
-        if total % 2 == 1 {
-            let odd = if (self.headcount(team_id(second)), self.teams[second].standing)
-                < (self.headcount(team_id(first)), self.teams[first].standing)
-            {
-                second
-            } else {
-                first
-            };
-            places[odd] = places[odd].saturating_add(1);
-        }
+        places[first] = low;
+        places[second] = low;
+        places[bigger] = total - low;
         self.split = Some(SplitRecord {
             out,
             opened_at: tick,
@@ -1750,18 +1937,67 @@ impl MatchRules {
             // Each placing moves a record or more off the team that fell, so the table's records bound it (8b-1e's
             // rust review, RR-5).
             for _ in 0..MAX_PLAYER_RECORDS {
-                let (Some(placed), Some(to)) =
-                    (self.next_to_place(split.out), self.side_for(&split))
-                else {
+                let Some(placed) = self.next_to_place(split.out) else {
+                    break;
+                };
+                let size = self.players_in(placed);
+                let Some(to) = self.side_for(&split, placed, size) else {
                     break;
                 };
                 self.move_to(placed, split.out, to, events, economy);
                 let taken = &mut split.placed[usize::from(to.0)];
-                *taken = taken.saturating_add(1);
+                *taken = taken.saturating_add(size);
             }
             debug_assert_eq!(self.next_to_place(split.out), None, "the game places all");
         }
         self.split = self.next_to_place(split.out).map(|_| split);
+    }
+
+    /// The players `placed` moves: a squad's members, present or away, or the one player with no squad.
+    fn players_in(&self, placed: Placed) -> u8 {
+        match placed {
+            Placed::Squad(id) => u8::try_from(self.members(id)).unwrap_or(u8::MAX),
+            Placed::Alone(_) => 1,
+        }
+    }
+
+    /// What is still to place of `out`, `but` aside: its squads with no side reserved, each as many players as its
+    /// members (present or away), and its players with no squad, one each. Their reach (`reach`) and their players.
+    fn rest(&self, out: TeamId, but: Option<Placed>) -> (u128, u8) {
+        let mut members = [0_u8; MAX_PLAYER_RECORDS];
+        let mut alone = 0_u8;
+        for record in self.players[..self.player_count]
+            .iter()
+            .filter(|record| record.team == out)
+        {
+            match record.squad {
+                Some(squad) => {
+                    if let Ok(at) = self.squad_index(squad) {
+                        members[at] = members[at].saturating_add(1);
+                    }
+                }
+                None if but == Some(Placed::Alone(record.player)) => {}
+                None => alone = alone.saturating_add(1),
+            }
+        }
+        let squads = self.squads[..self.squad_count]
+            .iter()
+            .zip(members)
+            .filter(|(record, _)| {
+                record.team == out && record.side.is_none() && but != Some(Placed::Squad(record.id))
+            })
+            .map(|(_, size)| size);
+        let units = squads.chain(core::iter::repeat_n(1, usize::from(alone)));
+        (reach(units.clone()), units.fold(0, u8::saturating_add))
+    }
+
+    /// Whether `placed`, of `size` players, can go to `side` with the sharing still reachable: the side's open players
+    /// less `size` are a share the rest still to place can make. The other side then takes what is left: the rest
+    /// holds as many players as both sides have open.
+    fn keeps(&self, split: &SplitRecord, placed: Placed, size: u8, side: usize) -> bool {
+        let open = split.places[side].saturating_sub(split.placed[side]);
+        open.checked_sub(size)
+            .is_some_and(|left| makes(self.rest(split.out, Some(placed)).0, left))
     }
 
     /// The next the game places from `out`: of its squads and its players with no squad, the most members first
@@ -1782,22 +2018,34 @@ impl MatchRules {
             .map(|(_, placed)| placed)
     }
 
-    /// The side the next placed squad or player goes to: of the teams in play, the one with more free places, then
-    /// fewer players at this moment (its records, present or away), then the lower id (defaults).
-    fn side_for(&self, split: &SplitRecord) -> Option<TeamId> {
-        (0..self.team_count)
+    /// The side the game places `placed`, of `size` players, on: of the teams in play, one where the sharing stays
+    /// reachable with it there (SPLIT-PICK-GAP's "The equal split comes first"); of two, the one with more players
+    /// open, then fewer players at this moment (its records, present or away), then the lower id (defaults). The
+    /// sharing was reachable, so a side keeps it; should neither, which a debug_assert rules out, the same order over
+    /// both, so the window still closes.
+    fn side_for(&self, split: &SplitRecord, placed: Placed, size: u8) -> Option<TeamId> {
+        let side = (0..self.team_count)
             .filter(|at| self.teams[*at].fell_at.is_none())
             .min_by_key(|at| {
-                let free = split.places[*at].saturating_sub(split.placed[*at]);
-                (Reverse(free), self.headcount(team_id(*at)), *at)
-            })
-            .map(team_id)
+                let open = split.places[*at].saturating_sub(split.placed[*at]);
+                (
+                    !self.keeps(split, placed, size, *at),
+                    Reverse(open),
+                    self.headcount(team_id(*at)),
+                    *at,
+                )
+            });
+        debug_assert!(
+            side.is_none_or(|at| self.keeps(split, placed, size, at)),
+            "the game's placing keeps the sharing reachable"
+        );
+        side.map(team_id)
     }
 
     /// Moves a squad, every member with it (present or away: his AWAY-SPLIT), or a player with no squad, from `from` to
     /// `to`: each record takes `to`, handed to the economy as `PlayerMoved` in id order; a squad's record takes `to`
     /// and the next free number there, counted before the change (as 8b-1d's RR-1 counts it), and keeps its id, leader
-    /// and claim.
+    /// and claim, with its clock.
     fn move_to(
         &mut self,
         placed: Placed,
@@ -1896,6 +2144,39 @@ impl MatchRules {
         units_at(self.tick) < units_at(record.active_at) + u64::from(tuning.afk_after)
     }
 
+    /// HEIR-CLAIM (b) ("Only a leader who was active earns that right"), and CLAIM-GATE: whether the leader at `at`,
+    /// losing the role of the squad at `place`, was active while he led: in the step he took it, or by an activity of
+    /// his since. In u64, the times held as ticks.
+    fn earns_claim(&self, place: usize, at: usize, tuning: &CheckedMatchTuning) -> bool {
+        units_at(self.squads[place].led_since)
+            < units_at(self.players[at].active_at) + u64::from(tuning.afk_after)
+    }
+
+    /// The player at `at` is back, by an `Activity` or a join again. If he holds his squad's claim: with no clock yet
+    /// (idle since an AFK loss) it starts its `claim_life` now; a leaver's starts it too if his window has not ended,
+    /// and lapses if it has; a running `claim_life` runs on (CLAIM-LEAVE: a leave and a rejoin never restart it).
+    fn back(&mut self, tuning: &CheckedMatchTuning, at: usize) {
+        let MatchPlayer { player, squad, .. } = self.players[at];
+        let Some(place) = squad.and_then(|squad| self.squad_index(squad).ok()) else {
+            return;
+        };
+        let Some(claim) = self.squads[place]
+            .claim
+            .filter(|claim| claim.holder == player)
+        else {
+            return;
+        };
+        let back = Claim {
+            holder: player,
+            clock: ClaimClock::Back { at: self.tick },
+        };
+        self.squads[place].claim = match claim.clock {
+            ClaimClock::Idle => Some(back),
+            ClaimClock::Away { .. } => claim.stands(self.tick, tuning).then_some(back),
+            ClaimClock::Back { .. } => Some(claim),
+        };
+    }
+
     /// The next human for the role in the squad at `place`: among its present humans but `losing`, in join order (the
     /// tick of the first join, then the lower id), the first active; if `active_only` is false and none is active,
     /// the first.
@@ -1925,7 +2206,8 @@ impl MatchRules {
         first_active.or(first).map(|(_, player)| player)
     }
 
-    /// The squad at `place` has a new leader, its members told why; a claim ends when its holder leads again.
+    /// The squad at `place` has a new leader since this tick, its members told why; a claim ends when its holder leads
+    /// again.
     fn set_leader(
         &mut self,
         place: usize,
@@ -1933,10 +2215,12 @@ impl MatchRules {
         why: LeaderWhy,
         events: &mut impl MatchSink,
     ) {
+        let tick = self.tick;
         let record = &mut self.squads[place];
         debug_assert_ne!(record.leader, leader, "a change names a new leader");
         record.leader = leader;
-        if leader.is_some() && record.claim == leader {
+        record.led_since = tick;
+        if leader.is_some() && record.claim.map(|claim| claim.holder) == leader {
             record.claim = None;
         }
         let squad = record.id;

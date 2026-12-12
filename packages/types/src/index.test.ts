@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
-import type { LayoutCheck, OwnSoldier, OwnState, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
-import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward } from "./index.ts";
+import type { LayoutCheck, OwnSoldier, OwnState, OwnWeapon, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
+import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward, Weapon } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
   expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash", "numberLimits"]);
@@ -27,9 +27,9 @@ test("the package exports the layout, its hash and the check", () => {
 
 // Only the type check (tsc) proves what this test is for: that each message type is exported and has the shape its
 // Rust type gives. Vitest strips types, so here it can only fail on the three values checked at the end.
-test("values of the twelve message types build (their shapes are proven by tsc, not by this run)", () => {
+test("values of the thirteen message types build (their shapes are proven by tsc, not by this run)", () => {
   const hash = Array.from({ length: 32 }, () => 0) as Join["content_hash"];
-  const join: Join = { token: [1, 2, 3], protocol_version: 1, content_hash: hash };
+  const join: Join = { token: [1, 2, 3], protocol_version: 2, content_hash: hash };
   const accepted: JoinAccepted = {
     slot: 0,
     team: 1,
@@ -48,6 +48,10 @@ test("values of the twelve message types build (their shapes are proven by tsc, 
   const ack: SnapshotAck = { group: 0, tick: 90 };
   const input: Input = { acks: [ack], commands: [command] };
   const own: OwnState = { buttons: command.buttons, presses };
+  // His weapon: six whole numbers, the two timers in the simulation's time units (3,000 a second).
+  const weapon: OwnWeapon = { gun: 0, flags: 1, cooldown: 170, raise: 0, ammo: 0, reload: 0 };
+  // @ts-expect-error a weapon holds every one of its six numbers
+  const short: OwnWeapon = { gun: 0, flags: 0, cooldown: 0, raise: 0, ammo: 0 };
   // The own soldier: his row field for field, each float as its bits (0x3f800000 is 1), the stamina a 64-bit count.
   const soldier: OwnSoldier = {
     generation: 1,
@@ -60,6 +64,7 @@ test("values of the twelve message types build (their shapes are proven by tsc, 
     held_move: [command.move_x, command.move_y],
     aim,
     pull: [0, 0],
+    weapon,
   };
   const snapshot: Snapshot = {
     server_tick: 92,
@@ -78,6 +83,7 @@ test("values of the twelve message types build (their shapes are proven by tsc, 
   expect(input.commands[0]?.aim).toBe(aim);
   expect(snapshot.baseline_tick).toBeNull();
   expect(snapshot.soldier?.stamina).toBe(288_000_000n);
+  expect([snapshot.soldier?.weapon.cooldown, Object.keys(short)]).toEqual([170, ["gun", "flags", "cooldown", "raise", "ammo"]]);
 });
 
 // As above: tsc proves the shapes. A content file is JSON, so these are a file's own keys: a shape's `type` and a
@@ -190,4 +196,15 @@ test("a camera table builds as its file writes it, its angle override is the wor
   expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 32]);
   expect([camera.ads_camera, panned.ads_camera, still.ads_camera, tipped.id, tilted.id]).toEqual(["pitch", "pan", "off", "test-camera", "near"]);
   expect(Object.keys(camera)).toHaveLength(31);
+});
+
+// The weapon table (Shoot's first half, "the trigger"): the six numbers that have a reader so far, by the file's
+// own key names. A number of his Export that no code reads yet is no member.
+test("a weapon table builds as its file writes it, with six numbers and no more", () => {
+  const weapon: Weapon = { id: "test-smg", fire_interval_s: 0.09, spread_rest_rad: 0.05, spread_rest_ads_rad: 0.02, range_m: 40, sprint_to_fire_delay_s: 0.2, click_kept_within_s: 0.1 };
+  // @ts-expect-error the damage has no reader yet, so it is no field of the table
+  const more: Weapon = { ...weapon, damage: 8 };
+  // @ts-expect-error every number is a number
+  const worded: Weapon = { ...weapon, range_m: "far" };
+  expect([Object.keys(weapon).length, Object.keys(more).length, worded.id]).toEqual([7, 8, "test-smg"]);
 });

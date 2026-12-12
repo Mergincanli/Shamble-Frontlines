@@ -79,7 +79,7 @@ describe("the play copy of a bundle the loader takes", () => {
 
   test("puts the map in its place in a bundle without it, and writes files given out of order in order", () => {
     const files = [...filesOf(RECORDED)];
-    expect(files.map(([path]) => path)).toEqual(["camera/follow.json", PLAY_PATH, "movement/soldier.json"]);
+    expect(files.map(([path]) => path)).toEqual(["camera/follow.json", PLAY_PATH, "movement/soldier.json", "weapons/smg.json"]);
     const level = recordedLevel();
     expect(copied(bundleOf(files.filter(([path]) => path !== PLAY_PATH)), level)).toBe(RECORDED);
     expect(copied(bundleOf([...files].reverse()), level)).toBe(RECORDED);

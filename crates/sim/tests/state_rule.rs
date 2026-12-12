@@ -178,13 +178,13 @@ fn breaches(world_rs: &str, soldiers_rs: &str) -> Vec<String> {
 fn every_field_of_the_state_is_hashed_once_in_its_own_part() {
     let (world, soldiers) = (read("world.rs"), read("soldiers.rs"));
     assert_eq!(breaches(&world, &soldiers), Vec::<String>::new());
-    // What the reading itself sees: the world's four fields, the row's ten.
+    // What the reading itself sees: the world's four fields, the row's eleven.
     let world_tokens = tokens(&world);
     assert_eq!(
         fields(&world_tokens, "World"),
         ["tick", "player", "soldiers", "seed"]
     );
-    assert_eq!(fields(&tokens(&soldiers), "Soldier").len(), 10);
+    assert_eq!(fields(&tokens(&soldiers), "Soldier").len(), 11);
 }
 
 /// Each planted copy breaks the rule, and is named.
@@ -255,16 +255,34 @@ fn each_planted_breach_of_the_state_rule_is_red() {
         "            seed: _,\n            ..\n        } = self;",
     )]);
     assert!(!rest.is_empty(), "{rest:?}");
-    // A row's field written `_`, and one left to `..`.
-    for (old, new) in [
-        ("        held_move,\n", "        held_move: _,\n"),
-        ("        pull,\n    } = row;", "        ..\n    } = row;"),
+    // A row's field written `_`, and the row's last fields left to `..`. Then the weapon, whose own pattern sits
+    // inside the row's: one of its fields written `_`, and its last two left to `..`.
+    let weapon_close =
+        "                ammo,\n                reload,\n            },\n    } = row;";
+    for (old, new, field) in [
+        (
+            "        held_move,\n",
+            "        held_move: _,\n",
+            "held_move",
+        ),
+        (
+            "        pull,\n        weapon:\n            Weapon {\n",
+            "        ..\n    } = row;\n    let _ = Weapon {\n",
+            "pull",
+        ),
+        (
+            weapon_close,
+            "                ammo,\n                reload: _,\n            },\n    } = row;",
+            "weapon",
+        ),
+        (
+            weapon_close,
+            "                ..\n            },\n    } = row;",
+            "weapon",
+        ),
     ] {
         let row = planted(&[(old, new)]);
-        assert!(
-            row.iter()
-                .any(|line| line.contains("visit_row does not bind Soldier.")),
-            "{row:?}"
-        );
+        let named = format!("visit_row does not bind Soldier.{field}");
+        assert!(row.contains(&named), "{row:?}");
     }
 }

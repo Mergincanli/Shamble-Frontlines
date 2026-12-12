@@ -228,6 +228,59 @@
       "unit": "m/s",
       "value": 0.1,
       "what": "the keep-going limit applies only when he moves faster than this"
+    },
+    {
+      "export": "smg.fire_interval_s",
+      "field": "fire_interval_s",
+      "old_game": "WEAPONS.shabzon.fireInterval",
+      "unit": "s",
+      "what": "the time between two shots while the trigger is held"
+    },
+    {
+      "export": "smg.range_m",
+      "field": "range_m",
+      "old_game": "WEAPONS.shabzon.range",
+      "unit": "m",
+      "what": "how far a shot flies"
+    },
+    {
+      "export": "smg.sprint_to_fire_delay_s",
+      "field": "sprint_to_fire_delay_s",
+      "old_game": "none in his Export's old-game list",
+      "unit": "s",
+      "what": "the wait after a sprint ends before the gun fires"
+    },
+    {
+      "export": "smg.spread_rest_rad",
+      "field": "spread_rest_rad",
+      "old_game": "WEAPONS.shabzon.spreadHip",
+      "unit": "rad",
+      "what": "how far a shot fired from the hip may scatter to either side"
+    },
+    {
+      "export": "smg.spread_rest_ads_rad",
+      "field": "spread_rest_ads_rad",
+      "old_game": "WEAPONS.shabzon.spreadADS",
+      "unit": "rad",
+      "what": "how far a shot may scatter to either side while he aims down the sights (the gun's file holds his word's value in its place: SPREAD-SIGHTS)"
+    },
+    {
+      "export": "smg.spread_per_shot_rad",
+      "must_be": 0,
+      "old_game": "WEAPONS.shabzon.spreadPerShot",
+      "what": "the spread each shot adds: the game is built without it"
+    },
+    {
+      "export": "smg.spread_max_rad",
+      "must_be": 0,
+      "old_game": "WEAPONS.shabzon.spreadMax",
+      "what": "the most spread the shots add up to: the game is built without it"
+    },
+    {
+      "export": "smg.spread_recovery_rad_per_s",
+      "must_be": 0,
+      "old_game": "WEAPONS.shabzon.spreadDecay",
+      "what": "how fast the added spread goes away: the game is built without it"
     }
   ],
   "version": 1

@@ -13,7 +13,7 @@ import { readPlainFile } from "../../../sim-worker/boundary/plain-file.ts";
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const recordings = path.join(root, "crates/devtools/recordings");
 const ORIGIN = "http://rules.invalid";
-const NAMES = ["first-loop", "lane-walk", "walk"];
+const NAMES = ["first-loop", "lane-walk", "walk", "shoot"];
 
 test("each recording's replay asks the static world what the native replay asked, in the browser's WebAssembly", async ({ page }) => {
   await page.route(`${ORIGIN}/**`, (route) => {
@@ -56,7 +56,7 @@ test("each recording's replay asks the static world what the native replay asked
   // The manifest's line for each recording, found by its start, once: the native replay's counts.
   const manifest = new TextDecoder("utf-8", { fatal: true }).decode(readPlainFile(recordings, "manifest.txt")).split("\n");
   const lines = NAMES.map((name) => manifest.filter((line) => line.startsWith(`${name} counts: `)));
-  expect(lines.map((found) => found.length)).toEqual([1, 1, 1]);
+  expect(lines.map((found) => found.length)).toEqual([1, 1, 1, 1]);
   expect(got.counts.map((counts, at) => `${NAMES[at]} counts: ${counts}`)).toEqual(lines.flat());
   for (const counts of got.counts) expect(counts).toMatch(/^queries [1-9]\d* {2}candidates \d+ {2}sweeps \d+$/);
   // The compare can fail: one count of the manifest changed by one is no longer what this browser counted.

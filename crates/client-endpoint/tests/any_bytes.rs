@@ -9,10 +9,12 @@ use client_endpoint::endpoint::{Endpoint, EndpointState};
 use client_endpoint::layout::LAYOUT_HASH;
 use client_endpoint::post::{Post, PostRay, clamp_move};
 use content::map::{Bounds, Form, MapDocument, Shape};
-use protocol::codec::{Control, KIND_SNAPSHOT, decode_input, encode_control, encode_snapshot};
+use protocol::codec::{
+    Control, KIND_SNAPSHOT, OWN_WEAPON_BYTES, decode_input, encode_control, encode_snapshot,
+};
 use protocol::messages::{
-    AimPoint, Command, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, REDUNDANCY_CAP,
-    RejectReason, SOLDIER_FLAGS, SOLDIER_OCCUPIED, Snapshot,
+    AimPoint, Command, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, OwnWeapon,
+    REDUNDANCY_CAP, RejectReason, SOLDIER_FLAGS, SOLDIER_OCCUPIED, Snapshot, WEAPON_FLAGS,
 };
 use protocol::wrap::press_edges;
 use sim::aim::AimCm;
@@ -117,13 +119,27 @@ impl Random {
         }
     }
 
-    /// A soldier's record: mostly one a decoder takes, now and then with a flag bit that means nothing, with the
-    /// occupied bit clear, or with a float that is no finite number.
+    /// A soldier's record: mostly one a decoder takes, now and then with a flag bit that means nothing (his or his
+    /// weapon's), with the occupied bit clear, or with a float that is no finite number. His weapon's other
+    /// fields are any whole numbers.
     fn soldier(&mut self) -> OwnSoldier {
         let flags = if self.chance(95) {
             self.next() as u8 & SOLDIER_FLAGS | SOLDIER_OCCUPIED
         } else {
             self.next() as u8
+        };
+        let weapon_flags = if self.chance(95) {
+            self.next() as u8 & WEAPON_FLAGS
+        } else {
+            self.next() as u8
+        };
+        let weapon = OwnWeapon {
+            gun: self.next() as u8,
+            flags: weapon_flags,
+            cooldown: self.next() as u16,
+            raise: self.next() as u16,
+            ammo: self.next() as u16,
+            reload: self.next() as u16,
         };
         OwnSoldier {
             generation: self.next() as u16,
@@ -140,6 +156,7 @@ impl Random {
                 z: self.next() as i16,
             },
             pull: [(); 2].map(|()| self.float_bits()),
+            weapon,
         }
     }
 
@@ -198,8 +215,9 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     let world = world();
     // Commands that carried a real aim, and commands that carried none.
     let (mut aimed, mut unaimed) = (0u32, 0u32);
-    // Snapshots handed in while the endpoint held a soldier.
-    let mut soldiers = 0u32;
+    // Snapshots handed in while the endpoint held a soldier, and snapshots whose one fault was a weapon flag bit
+    // that means nothing.
+    let (mut soldiers, mut weapon_lies) = (0u32, 0u32);
     let answers = [
         control_bytes(&Control::JoinAccepted(JoinAccepted {
             slot: 0,
@@ -306,19 +324,40 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                         4 => snapshot.group = random.next() as u8,
                         _ => {}
                     }
+                    // A weapon flag bit that means nothing has no wire form, so the encoder would refuse the record
+                    // and the endpoint would never meet it: the record is written without the bit, and the byte is
+                    // put back in its place (the record closes the snapshot, the weapon's ten bytes close the
+                    // record, and its flags are the second of them).
+                    let lie = snapshot.soldier.as_mut().and_then(|soldier| {
+                        let flags = soldier.weapon.flags;
+                        soldier.weapon.flags &= WEAPON_FLAGS;
+                        (flags & !WEAPON_FLAGS != 0).then_some(flags)
+                    });
+                    let mut lied = false;
                     if encode_snapshot(&snapshot, &mut bytes).is_err() {
                         random.fill(&mut bytes, KIND_SNAPSHOT);
+                    } else if let Some(flags) = lie {
+                        let at = bytes.len() - OWN_WEAPON_BYTES + 1;
+                        (bytes[at], lied) = (flags, true);
                     }
                     // Seldom: one changed bit in the tick can put it far ahead, and every snapshot after that
                     // one is late for the rest of the match.
                     if random.chance(3) {
                         random.change(&mut bytes);
+                        lied = false;
                     }
                     let (held, taken) = (endpoint.soldier().cloned(), endpoint.readout().received);
+                    let refused = endpoint.readout().refused;
                     endpoint.on_datagram(&bytes);
                     handed += 1;
+                    // A snapshot whose one fault is that bit is refused whole, whatever else it brought.
+                    if lied {
+                        assert_eq!(endpoint.readout().refused, refused + 1, "{at}");
+                        weapon_lies += 1;
+                    }
                     // The soldier the endpoint holds is one a decoder takes (his flags among the six and occupied,
-                    // every float finite), and he changes only with a snapshot that was taken.
+                    // his weapon's among its one, every float finite), and he changes only with a snapshot that
+                    // was taken.
                     if let Some(soldier) = endpoint.soldier() {
                         let floats = (soldier.position.iter().chain(&soldier.velocity))
                             .chain(&soldier.facing)
@@ -329,6 +368,7 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                         );
                         assert_eq!(soldier.flags & !SOLDIER_FLAGS, 0, "{at}");
                         assert_ne!(soldier.flags & SOLDIER_OCCUPIED, 0, "{at}");
+                        assert_eq!(soldier.weapon.flags & !WEAPON_FLAGS, 0, "{at}");
                         soldiers += 1;
                     }
                     if endpoint.readout().received == taken {
@@ -375,13 +415,15 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     // taken, came late, were refused, and echoed too few presses and too many.
     println!(
         "the endpoint: {built} inputs built, {rejected} joins rejected, snapshots and presses {counts:?}; \
-         {aimed} commands with an aim and {unaimed} with none, rays refused and missed {rays:?}"
+         {aimed} commands with an aim and {unaimed} with none, rays refused and missed {rays:?}; \
+         {weapon_lies} snapshots refused for a weapon flag bit alone"
     );
     // Every kind of ray came by, many times: aims onto the map, rays that are none and rays that met nothing.
     assert!(aimed > 2_000 && unaimed > 2_000, "{aimed} {unaimed}");
     assert!(rays.iter().all(|count| *count > 2_000), "{rays:?}");
     assert_eq!(u64::from(aimed + unaimed), u64::from(built));
     assert!(soldiers > 10_000, "{soldiers}");
+    assert!(weapon_lies > 1_000, "{weapon_lies}");
     assert!(
         built > 30_000 && rejected > 10,
         "{built} inputs, {rejected} rejections"

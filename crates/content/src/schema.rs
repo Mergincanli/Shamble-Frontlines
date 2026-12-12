@@ -20,6 +20,7 @@ use crate::map::{
 };
 use crate::movement::{self, FIELDS};
 use crate::read::Range;
+use crate::weapon;
 use crate::write::canonical;
 
 /// The dialect every schema names.
@@ -31,7 +32,8 @@ const RESERVED_PATTERN: &str = "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$";
 /// What each property means, by its object and its key: printable ASCII, the field's meaning and unit only (the
 /// keywords beside it carry its range). The movement fields' words are those of his hand-over table's "what" column
 /// (`content/source/testlines-table.json`); the map's are map.rs's own; the camera's say what each number does in
-/// the follow camera, and name the one that is not from his Export.
+/// the follow camera, and name the one that is not from his Export; the weapon's say what each number does in the
+/// gun, and name the one his Export has no number for.
 #[rustfmt::skip]
 const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("movement", "format", "The file's kind: shamble-movement."),
@@ -128,6 +130,15 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("region", "kind", "The ground drawn there."),
     ("region", "min", "The lowest corner, x and z, in metres: on whole millimetres, inside the bounds."),
     ("region", "max", "The highest corner, x and z, in metres: on whole millimetres, above the lowest, inside the bounds."),
+    ("weapon", "format", "The file's kind: shamble-weapon."),
+    ("weapon", "version", "The version of the weapon format the file is written in."),
+    ("weapon", "id", "The weapon's id, which is its file's name."),
+    ("weapon", "fire_interval_s", "The time between two shots while the trigger is held, in seconds."),
+    ("weapon", "spread_rest_rad", "How far a shot fired from the hip may scatter to either side, in radians."),
+    ("weapon", "spread_rest_ads_rad", "How far a shot fired while he aims down the sights may scatter to either side, in radians."),
+    ("weapon", "range_m", "How far a shot flies, in metres."),
+    ("weapon", "sprint_to_fire_delay_s", "The wait after a sprint ends before the gun fires, in seconds."),
+    ("weapon", "click_kept_within_s", "A click made in the gap between two shots is kept, and fires when the gap is over, if at most this much of the gap is left, in seconds. Not from his Export, which has no number for it: a rule of his sandbox."),
 ];
 
 fn node(value: Value) -> Node {
@@ -420,12 +431,27 @@ pub fn map_schema() -> Node {
     )
 }
 
+/// The weapon table's schema: every field of `weapon::FIELDS` with its range.
+pub fn weapon_schema() -> Node {
+    let mut properties = Vec::from(header("weapon", weapon::FORMAT, weapon::VERSION));
+    properties.push(id("weapon"));
+    for field in weapon::FIELDS {
+        properties.push(property("weapon", field.name, ranged(field.range)));
+    }
+    document(
+        "shamble-weapon",
+        "One weapon table (content/weapons/<id>.json): how one gun fires.",
+        properties,
+    )
+}
+
 /// The schema files, by name, as the export test writes and compares them.
-pub fn schema_files() -> [(&'static str, String); 3] {
+pub fn schema_files() -> [(&'static str, String); 4] {
     [
         ("camera.schema.json", canonical(&camera_schema())),
         ("map.schema.json", canonical(&map_schema())),
         ("movement.schema.json", canonical(&movement_schema())),
+        ("weapon.schema.json", canonical(&weapon_schema())),
     ]
 }
 
@@ -516,7 +542,12 @@ mod tests {
     /// engine's own `JSON.parse`, against `JSON.stringify` of the sorted value, the writer's own definition.)
     #[test]
     fn each_schema_is_the_writer_s_text_and_names_its_dialect() {
-        let trees = [camera_schema(), map_schema(), movement_schema()];
+        let trees = [
+            camera_schema(),
+            map_schema(),
+            movement_schema(),
+            weapon_schema(),
+        ];
         for (tree, (name, text)) in trees.iter().zip(schema_files()) {
             assert_eq!(canonical(tree), text, "{name}");
             let Value::Text(dialect) = &get(tree, "$schema").value else {
@@ -533,13 +564,14 @@ mod tests {
         assert!(parse(schema_files()[1].1.as_bytes()).is_err());
     }
 
-    /// Every property of the three schemas has exactly one description, and the table holds no other: printable ASCII.
+    /// Every property of the four schemas has exactly one description, and the table holds no other: printable ASCII.
     #[test]
     fn every_property_has_one_description_and_the_table_no_other() {
         let mut found = Vec::new();
         described(&camera_schema(), &mut found);
         described(&map_schema(), &mut found);
         described(&movement_schema(), &mut found);
+        described(&weapon_schema(), &mut found);
         found.sort_unstable();
         found.dedup();
         let mut listed: Vec<(String, String)> = DESCRIPTIONS
@@ -576,6 +608,57 @@ mod tests {
         // Both forms of a low end are here: closed and open.
         assert!(FIELDS.iter().any(|field| field.range.min_inclusive));
         assert!(FIELDS.iter().any(|field| !field.range.min_inclusive));
+    }
+
+    /// The weapon schema's ranges are the reader's (`weapon::FIELDS`), and at each end the loader does what the
+    /// schema says: a closed end is taken and the next double outside refused; an open end is refused and the next
+    /// double inside taken.
+    #[test]
+    fn the_weapon_s_ranges_are_the_reader_s_and_the_loader_s_at_each_end() {
+        let verdict = |name: &str, value: f64| {
+            let line = weapon::TEST_TEXT
+                .lines()
+                .find(|line| line.starts_with(&format!("  \"{name}\": ")))
+                .unwrap_or_else(|| panic!("{name} stands in the test table"));
+            let comma = if line.ends_with(',') { "," } else { "" };
+            let text = weapon::TEST_TEXT.replace(
+                line,
+                &format!("  \"{name}\": {}{comma}", crate::number::number_text(value)),
+            );
+            load_file("weapons/test-smg.json", text.as_bytes()).is_ok()
+        };
+        let schema = weapon_schema();
+        let properties = get(&schema, "properties");
+        for field in weapon::FIELDS {
+            let name = field.name;
+            let range = range_of(get(properties, name));
+            assert_eq!(range, field.range, "{name}");
+            let (low_in, low_out) = if range.min_inclusive {
+                (range.min, range.min.next_down())
+            } else {
+                (range.min.next_up(), range.min)
+            };
+            let (high_in, high_out) = if range.max_inclusive {
+                (range.max, range.max.next_up())
+            } else {
+                (range.max.next_down(), range.max)
+            };
+            assert!(
+                verdict(name, low_in) && !verdict(name, low_out),
+                "{name} low"
+            );
+            assert!(
+                verdict(name, high_in) && !verdict(name, high_out),
+                "{name} high"
+            );
+        }
+        // Both forms of a low end are here: open (an interval of 0 s is no gun) and closed (a spread of 0 is exact).
+        assert!(weapon::FIELDS.iter().any(|field| field.range.min_inclusive));
+        assert!(
+            weapon::FIELDS
+                .iter()
+                .any(|field| !field.range.min_inclusive)
+        );
     }
 
     /// The camera schema's ranges are the reader's, and at each end the loader does what the schema says: the end is

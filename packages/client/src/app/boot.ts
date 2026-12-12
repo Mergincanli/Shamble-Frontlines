@@ -132,7 +132,7 @@ export async function startGame(source: ContentSource): Promise<void> {
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   // A press on the picture. The camera's turn (his TURN-NOW (a) of 2026-11-30): the middle button held, as in his
   // sandbox; its press is cancelled, so the browser starts no scrolling of its own with it (Brave on Windows
-  // would). And the game's own mouse buttons, the aim: counted by the keyboard as a key's press is. Either way the
+  // would). And the game's own mouse buttons, the aim and the fire: counted by the keyboard as a key's press is. Either way the
   // pointer is captured, so a drag past the window's edge still turns and a release out there still arrives. A press
   // while another button is held arrives as a move that names it (a plain move names none). The canvas hears a
   // press before the window hears its move, so the turn starts at the press's own place.
@@ -250,6 +250,7 @@ export async function startGame(source: ContentSource): Promise<void> {
       scene: delivered?.scene ?? null,
       // From the newest block held, which is readable between frames too (the picked pair is a frame's own).
       soldier: readOwn(link.newestView),
+      gun: link.gun?.rows() ?? { state: "none", waits: 0, lastWaitTicks: 0 },
       soldiers: soldierCount(link.newestView),
       blend: link.blend,
       cameraYaw: picture.cameraYaw(),

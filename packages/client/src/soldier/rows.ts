@@ -33,6 +33,15 @@ export const OWN_SPRINT_LOCKED = 1;
 export const OWN_AIM_HELD = 2;
 /** The owner's `soldier` before the server has given him one. */
 export const NO_SOLDIER = 0xffff_ffff;
+/**
+ * His gun, as `ownGun` reads it from his row: no row of his; up (the row's `ready` byte, which the endpoint writes
+ * from the simulation's own answer, and which stays 1 in the gap between two shots); down while he sprints; and down
+ * in the wait after a sprint.
+ */
+export const GUN_NONE = 0;
+export const GUN_READY = 1;
+export const GUN_SPRINTING = 2;
+export const GUN_WAITING = 3;
 
 /**
  * A block rows can be read from: a view of at least a whole block. A view whose buffer has gone back to the Worker
@@ -154,6 +163,18 @@ export function ownFacing(block: DataView | null, out: Float32Array): boolean {
   out[0] = x;
   out[1] = z;
   return true;
+}
+
+/**
+ * The gun of the page's own soldier, from one block, as one of the four numbers above: his row's `ready` byte and,
+ * while that is 0, his row's sprint flag, which tells the sprint from the wait after it. Nothing is made.
+ */
+export function ownGun(block: DataView | null): number {
+  const slot = ownSlot(block);
+  if (slot < 0 || !whole(block)) return GUN_NONE;
+  const start = at(slot);
+  if (block.getUint8(start + FIELD.ready.offset) !== 0) return GUN_READY;
+  return (block.getUint8(start + FIELD.flags.offset) & SOLDIER_SPRINTING) !== 0 ? GUN_SPRINTING : GUN_WAITING;
 }
 
 /**

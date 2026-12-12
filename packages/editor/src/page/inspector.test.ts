@@ -73,6 +73,12 @@ describe("a typed field of a shape gives one change, and a field of the bounds o
     }
   });
 
+  test("a long paste that is no number is refused at once (SA-E4B-2): its digits read once, never tried in every split", () => {
+    const started = performance.now();
+    expect(fieldCommand(BOX, "width", `${"1".repeat(50_000)}x`)).toEqual({ ok: false, problem: NOT_A_NUMBER });
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   test("sums on the millimetre grid stay on it, where the doubles' own sum would leave it", () => {
     expect(0.1 + 0.2).not.toBe(0.3);
     const tiny: Shape = { id: "tiny", min: [0.1, 0, 0], max: [0.2, 0.01, 0.01], type: "box" };

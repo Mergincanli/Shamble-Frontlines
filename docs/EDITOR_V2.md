@@ -299,12 +299,15 @@ The page runs under a strict policy: the build refuses `createObjectURL` and `bl
 'self'` among it (`packages/client/serve.mjs:49-51`). So save copies the level's text to the clipboard, else into a box
 to select from, as the camera panel's "Copy values" does (`packages/client/src/camera/panel.ts:201-213`); until a
 download route is proven, keeping a level means pasting its text into a file of his own. A download by a `data:` link
-(the check refuses `data:` only for scripts and the Wasm, `build-checks.mjs:119-121`) and an underlay image read from a
-chosen file with `createImageBitmap` and drawn with no URL are candidates, untested in Brave; a route that needs a looser
-policy is a lane-1 security change inside L1, read by security-auditor. Open reads a level's text back. No browser
-storage in version 1.
-A saved level does not enter the game's content in version 1: a test holds `content/` to exactly its three files
-(`crates/devtools/tests/content_files.rs:359-383`), and the game plays only the map "test-scene"
+(the check refuses `data:` only for scripts and the Wasm, `build-checks.mjs:119-121`) is a candidate, untested in Brave.
+An underlay image read from a chosen file with `createImageBitmap` and drawn with no URL is proven in Chromium under that
+policy (2026-12-10, E4b: the cases "the sketch underlay (E4b)" and "the sketch's file and its rows (E4b)" in
+`packages/e2e/tests/editor/tool.spec.ts`) and untested in Brave until he runs it. A route that needs a looser policy is
+a lane-1 security change inside L1, read by security-auditor. Open reads a level's text back. No browser storage in
+version 1.
+A saved level does not enter the game's content in version 1: a test holds `content/` to exactly its four files, the
+camera, the test scene, the movement table and the gun (`crates/devtools/tests/content_files.rs:359-386`; three when
+this line was first written), and the game plays only the map "test-scene"
 (`crates/sim-wasm/src/lib.rs:25-27`: "A mode that names its map comes with a later change-set"). A level, the firing
 range of LEVEL-B9 first, enters `content/maps/` with that lane-1 change, sized by lane 1.
 
@@ -340,6 +343,17 @@ imitates it before. The test pawn needs only the movement table's sizes, which t
 **The metrics gym.** A level the tool makes from the movement table's live numbers (steps and ledges at and just past
 each limit; ramps at the slope limit once 4d brings it), an ordinary map file. The test scene's yard is today's
 hand-made one (`content/maps/test-scene.json`: the 0.55 m and 0.56 m steps, the 2.90 m to 3.10 m ledges).
+
+**The shooting range.** (2026-12-11, E5, by his Advisor's line of that day: a shooting range level in the tool for his
+aim and shooting tests at high ground and ledges, then lane 3 parks.) A level the tool makes, as it makes the gym,
+opened by Range beside Gym (`packages/editor/src/document/range.ts`): three lanes along -x, the axis nearest the top
+of his screen under the default camera's 64-degree turn, with targets at 10, 20, 30 and 45 m; high ground 4 m up by
+stairs whose rises are under the movement table's snap-down, so he walks down them on the ground (stairs rather than a
+ramp: their walk rests only on the step-up and snap-down the table holds today, where a ramp's would rest on the slope
+rule of lane 1's slopes change); shelves at 1, 2, 3 and 4.5 m; cover walls of 1 m and 2.2 m; a window from 1 m to 2 m
+up; its targets as spawns after his start. Its layout and numbers are lane 3's, defaults for his veto. It plays
+through the play copy like any level and never enters `content/`; it is a built-in like the gym, not LEVEL-B9's
+tutorial firing range.
 
 **Tests.** In Node (`packages/editor`, run by CI's workspace tests at `toolchain.yml:171`): each command's do and undo;
 1,000 random commands undone and redone give a byte-identical document (§4); save and open give the same bytes back;
@@ -377,6 +391,9 @@ that on his own added asks, `docs/STATUS.md:18` at f3ffcc73. The date below uses
 | E3 | 3 | play from here and spawn from here, back to where he was | 600 → 900-1,200 |
 | E3b | 3 | spawns by mouse: placed, moved, turned and removed (2026-12-07, his SPAWN-EDIT (a), word for word: "Placing, moving, turning and removing spawns by mouse becomes its own step after E3, as you proposed (about 550 planned, stop line about 935). Plan it after E3's READY and add its row to EDITOR_V2 section 8 in that step." The 550 and the stop line are his; the expected 810 to 880 is lane 3's estimate, its plan's 537 at the snap step's and E3's measured ratios) | about 550 → about 810-880 |
 | E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices (2026-12-09: cut in two by his Advisor's E4-SPLIT (a), no scope added: E4 is the test pawn and the metrics gym, the movement table read through the tool's door; the underlay and radial copies are E4b, after E4, with security-auditor in its review for the file he chooses. E4's stop line, 1,290 counted lines, is his Advisor's; the 760 planned and the 1,155 to 1,225 expected are lane 3's estimate, at E3b's and the snap step's measured ratios) | 1,500 → 2,250-3,000 |
+| E4b | 3 | the sketch underlay: a PNG or a JPEG he chooses, under the plan view, fitted into the bounds, see-through, placed by typed numbers, never saved (2026-12-11: E4's second half cut in two by his Advisor's E4B-CUT (b), no scope added: E4b is the underlay alone, with security-auditor in its review; the radial copies are E4c. E4b's stop line, 1,150 counted lines, is his Advisor's; the 480 planned is lane 3's; 923 were counted at 548dd99 and 1,103 at its last code commit, 530fdfd) | about 480 → 1,103 counted |
+| E4c | 3 | radial copies at 2 and 4 slices (2026-12-11, E4B-CUT (b); not started, by his Advisor's line of the same day: after E4b a shooting range level, then lane 3 parks; when taken up, from main, plan first, its stop line set when its plan is sized; the 620 planned is lane 3's, the 730 to 1,430 expected at E4's and E3b's ratios and at E4b's final 2.30) | about 620 → 730-1,430 |
+| E5 | 3 | the shooting range: a level the tool makes, opened by Range beside Gym, for his aim and shooting tests at high ground and ledges (flat lanes, high ground by stairs, shelves, cover walls and a window, its targets as spawns; 2026-12-11, by his Advisor's line of that day: after E4b, then lane 3 parks; E4c waits; the 350 planned is lane 3's; 518 were counted at its close, #127; the stop line his Advisor's, 700) | about 350 → 518 counted |
 
 Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);
 blocking volumes, base slots, water, turned shapes and a map the game plays by name (lane 1's); roads' room (lane 1's),

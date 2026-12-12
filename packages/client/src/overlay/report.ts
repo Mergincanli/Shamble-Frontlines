@@ -45,6 +45,17 @@ export interface SoldierRows {
 }
 
 /**
+ * The page's own soldier's gun, as every block so far showed it (the link's latch; the shape is stated here): up
+ * (`ready`), down while he sprints, down in the wait after a sprint (`waiting`), or no soldier of his yet; how many
+ * waits the page saw end with the gun up; and the last one's length in ticks (0 before the first).
+ */
+export interface GunRows {
+  readonly state: "none" | "ready" | "sprinting" | "waiting";
+  readonly waits: number;
+  readonly lastWaitTicks: number;
+}
+
+/**
  * The paced replay of a recording (the readout's "Replay lane-walk" button): not asked for, running, or its verdict:
  * how many steps ran, the first step (from 1) whose shared hash was not its hashes file's (`null`: every one was), and
  * how many of the page's input posts the Worker ignored meanwhile. Never a hash.
@@ -104,6 +115,7 @@ export interface ReportData {
   readonly scene: SceneRows | null;
   /** `null` until a block holds the page's own soldier. */
   readonly soldier: SoldierRows | null;
+  readonly gun: GunRows;
   /** How many soldiers the newest block says the match holds. */
   readonly soldiers: number;
   /** How far between the two blocks the last frame was drawn: 0 is the older, 1 the newer. */
@@ -135,6 +147,12 @@ function soldierWords(soldier: SoldierRows | null): string {
   const place = `${fixed(soldier.x, 2)}, ${fixed(soldier.y, 2)}, ${fixed(soldier.z, 2)}`;
   const pace = `${soldier.sprinting ? " · sprinting" : ""}${soldier.aiming ? " · aiming" : ""}`;
   return `at ${place} · ${fixed(soldier.speed, 2)} m/s · ${soldier.grounded ? "on the ground" : "in the air"}${pace} · ${stamina}`;
+}
+
+/** The gun in words, for the readout: its state now, and the waits after a sprint that the page saw end. */
+function gunWords(gun: GunRows): string {
+  const last = gun.waits === 0 ? "none yet" : `${gun.lastWaitTicks} ticks`;
+  return `${gun.state === "none" ? "none yet" : gun.state} · waits: ${gun.waits} · last wait: ${last}`;
 }
 
 /** A point in metres, to the centimetre. */
@@ -193,6 +211,7 @@ export function readoutLines(data: ReportData): string[] {
       : `scene: ${data.scene.map} · ${data.scene.boxes} boxes · ${data.scene.ramps} ramps · ${data.scene.regions} regions`,
     `soldier: ${soldierWords(data.soldier)}`,
     `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}`,
+    `gun: ${gunWords(data.gun)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
     pause === null
@@ -279,6 +298,9 @@ export function formatReport(data: ReportData): string {
           ["soldier.sprintLocked", data.soldier.sprintLocked] as [string, boolean],
           ["soldier.aim", pointWords(data.soldier.aim)] as [string, string],
         ]),
+    ["gun.state", data.gun.state],
+    ["gun.waits", data.gun.waits],
+    ["gun.lastWaitTicks", data.gun.waits === 0 ? "(none)" : data.gun.lastWaitTicks],
     ["soldiers", data.soldiers],
     ["blend", fixed(data.blend, 3)],
     ["cameraYaw", fixed(data.cameraYaw, 3)],

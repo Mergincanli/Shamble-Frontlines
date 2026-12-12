@@ -9,6 +9,7 @@ use content::time::{DurationError, units_from_seconds};
 use crate::TICK_HZ;
 use crate::fmath::share_per_tick;
 use crate::time::UNITS_PER_TICK;
+use crate::weapon::Gun;
 
 /// The tick's length in seconds, as a double.
 const DT_S: f64 = 1.0 / TICK_HZ as f64;
@@ -84,6 +85,9 @@ pub struct Rules {
     pub aim_dead_zone: f32,
     /// Where the headroom test stands his feet.
     pub headroom_feet: HeadroomFeet,
+    /// The match's gun, when it has one: `take` gives none, and whoever makes a match on a weapon document sets it
+    /// (`Gun::take`). With none no weapon ever moves and the fire button does nothing.
+    pub gun: Option<Gun>,
 }
 
 /// A movement table that no match can be played on, though every value is inside its range.
@@ -294,6 +298,7 @@ impl Rules {
             gun_height: m.gun_height_m as f32,
             aim_dead_zone: m.aim_dead_zone_m as f32,
             headroom_feet: HEADROOM_FEET,
+            gun: None,
         };
         // A rule that is no number would make his place no number in the first tick that reads it, and such a state
         // has no wire form: refused here, where the match starts, by the rule's name.
@@ -324,7 +329,7 @@ impl Rules {
             g_dt, half_g_dt2, take_off, inv_two_g, stamina_full: _, drain: _, refill: _, returns_at: _, push_share,
             push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
             push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
-            gun_height, aim_dead_zone, headroom_feet: _,
+            gun_height, aim_dead_zone, headroom_feet: _, gun: _,
         } = *self;
         #[rustfmt::skip]
         let floats = [
@@ -406,6 +411,7 @@ mod tests {
             gun_height,
             aim_dead_zone,
             headroom_feet,
+            gun,
         } = rules;
         let float = |value: &f32| f64::from(*value);
         let whole = |value: &u64| *value as f64;
@@ -452,6 +458,8 @@ mod tests {
                     1.0
                 },
             ),
+            // No movement table gives a gun: a match's weapon document does (`Gun::take`).
+            ("gun", f64::from(u8::from(gun.is_some()))),
         ]
     }
 

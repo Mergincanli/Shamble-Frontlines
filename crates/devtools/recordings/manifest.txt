@@ -1,15 +1,20 @@
-first-loop.content.json: bytes 11912  sha256 77c0fa0f2a2f922a9ebaef18d36f94f13bfcdec4dd717a4b868901f88ea0ba5d
-first-loop.rec: bytes 122497  sha256 b1d6cc75763698d01b2b049b67733c2303df3ecbf6cdce111b5ccf5338a10dff
-first-loop.hashes: bytes 69180  sha256 c9c1f96524d6320ddd567fb340f17e71a3569cd1ceed5d54fc55276a19b79a78
-first-loop.vector.txt: bytes 39411  sha256 708769c47febc82cb0fbd5cc608a94754894ccda58816e6dfe73f04dde086188
+first-loop.content.json: bytes 12235  sha256 f82b17d5cd4e45d1a07432863778eb61d2e4eebfd3e51d9f7216cb24e73acc94
+first-loop.rec: bytes 122497  sha256 fc0c82d3dd7a504073a3527fbabd58c3bff08fda1e5d3ced4728ee3133b052b9
+first-loop.hashes: bytes 69180  sha256 36b29c2f06ed0d1087ac1c007e8f39f73fd801000adbaa825618ddc0a569b921
+first-loop.vector.txt: bytes 49767  sha256 472798cfa7e5a78bed0fe75e6c01fcdcd8658a838e1cf01dc99926a118abe0dd
 first-loop counts: queries 1800  candidates 0  sweeps 0
-lane-walk.content.json: bytes 11912  sha256 77c0fa0f2a2f922a9ebaef18d36f94f13bfcdec4dd717a4b868901f88ea0ba5d
-lane-walk.rec: bytes 81697  sha256 447e37b0acc7362d5309eb0a8d18646bd7dbd523d78aa22e1b23baf2498c119e
-lane-walk.hashes: bytes 45780  sha256 70f683d378ed5bdef186795781c2d676d867a2848ea83feebc7bcd258af9a68a
-lane-walk.vector.txt: bytes 39478  sha256 1145c604e21c80f6dbdf0f99c8ccec535317f7d4d30d75e7cdc72c0ae6b67089
+lane-walk.content.json: bytes 12235  sha256 f82b17d5cd4e45d1a07432863778eb61d2e4eebfd3e51d9f7216cb24e73acc94
+lane-walk.rec: bytes 81697  sha256 7672c0138bb72292b7c1a96b0ae8ffaca0adcab8b2079c3abe22408b3592018d
+lane-walk.hashes: bytes 45780  sha256 671dd63ea1dc9e2d02bf36bd3d7c39a1738e57d81d3a05afa8c6e9c563aca09f
+lane-walk.vector.txt: bytes 49834  sha256 e54b52f2530c6240b9f209d431071661b1ff0ed1fbee39af7653ae94d40ae7f0
 lane-walk counts: queries 1200  candidates 0  sweeps 1190
-walk.content.json: bytes 11912  sha256 77c0fa0f2a2f922a9ebaef18d36f94f13bfcdec4dd717a4b868901f88ea0ba5d
-walk.rec: bytes 186961  sha256 a72a036ef7f4440e936e0169521383ac3c05e86edee831aa30a919065f7c9416
-walk.hashes: bytes 106152  sha256 8e468b0f56ca6c2a75dac71a34d6809e279bce79f367714f24be611a04af7d85
-walk.vector.txt: bytes 39453  sha256 19a7328aa91ff4901f0af27562f6cc56a545fbf1db297fd22268ee4a5e5a344e
+walk.content.json: bytes 12235  sha256 f82b17d5cd4e45d1a07432863778eb61d2e4eebfd3e51d9f7216cb24e73acc94
+walk.rec: bytes 186961  sha256 69aadf7b5f1587cba2ef2414f22a0d83314f603ec60c4fb07c8eaed4e9356b24
+walk.hashes: bytes 106152  sha256 735c3f26b80ed8e2efd676868e2bda52a37e07bdc720ed8d0826e92f35250756
+walk.vector.txt: bytes 49809  sha256 85a264803ff5b8ff668f5f91cd5cf1d515814881c8fc9cd06703e2a530a9232e
 walk counts: queries 2748  candidates 861  sweeps 2458
+shoot.content.json: bytes 12235  sha256 f82b17d5cd4e45d1a07432863778eb61d2e4eebfd3e51d9f7216cb24e73acc94
+shoot.rec: bytes 66941  sha256 47f409556caa7e50a3ea11ce25ff05198193b13c66a73f48061c6f073c626523
+shoot.hashes: bytes 37332  sha256 9522ffe8d0e34e304fc792d4008e41d16873b11c01c149c5015e77bf0e2200fa
+shoot.vector.txt: bytes 49762  sha256 cea763eb635d0b1c8f911130f91c39657d95e73adf38549fdfa95f03138153d8
+shoot counts: queries 983  candidates 0  sweeps 182

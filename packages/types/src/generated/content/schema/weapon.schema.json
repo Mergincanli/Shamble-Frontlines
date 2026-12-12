@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "id": {
+      "maxLength": 64,
+      "not": {
+        "pattern": "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$"
+      },
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "not": {}
+  },
+  "description": "One weapon table (content/weapons/<id>.json): how one gun fires.",
+  "properties": {
+    "click_kept_within_s": {
+      "description": "A click made in the gap between two shots is kept, and fires when the gap is over, if at most this much of the gap is left, in seconds. Not from his Export, which has no number for it: a rule of his sandbox.",
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "fire_interval_s": {
+      "description": "The time between two shots while the trigger is held, in seconds.",
+      "exclusiveMinimum": 0,
+      "maximum": 10,
+      "type": "number"
+    },
+    "format": {
+      "const": "shamble-weapon",
+      "description": "The file's kind: shamble-weapon."
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "The weapon's id, which is its file's name."
+    },
+    "range_m": {
+      "description": "How far a shot flies, in metres.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
+    "spread_rest_ads_rad": {
+      "description": "How far a shot fired while he aims down the sights may scatter to either side, in radians.",
+      "maximum": 1.5,
+      "minimum": 0,
+      "type": "number"
+    },
+    "spread_rest_rad": {
+      "description": "How far a shot fired from the hip may scatter to either side, in radians.",
+      "maximum": 1.5,
+      "minimum": 0,
+      "type": "number"
+    },
+    "sprint_to_fire_delay_s": {
+      "description": "The wait after a sprint ends before the gun fires, in seconds.",
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "version": {
+      "const": 1,
+      "description": "The version of the weapon format the file is written in."
+    }
+  },
+  "required": [
+    "click_kept_within_s",
+    "fire_interval_s",
+    "format",
+    "id",
+    "range_m",
+    "spread_rest_ads_rad",
+    "spread_rest_rad",
+    "sprint_to_fire_delay_s",
+    "version"
+  ],
+  "title": "shamble-weapon",
+  "type": "object"
+}

@@ -492,7 +492,7 @@ test("a frame with no key change never reads the time of the last change", () =>
 // A change that came while another was being timed is taken up by the first frame after that timing ended, with its
 // own time and that frame's post: so it is timed to a tick later than the one that first ran it (here post 3 held it
 // and the tick at 1030 ran it, 18 ms after it; the readout's sample says 51). The reading of PM-0002-13 is printed
-// and not judged here; STATUS names it.
+// and not judged here; lane 1's status file names it.
 test("a change that came while another was being timed is timed from the next frame's post, later than its own tick", () => {
   const { link, ready } = setUp();
   ready();
@@ -525,6 +525,61 @@ test("a second change with the same time stamp as the first is timed too", () =>
   link.frame(keys(0, 1000, 2), NO_WISH); // post 4 takes the second change up
   tick(4, 1050);
   expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([2, 50]);
+});
+
+// The readout's gun row (the trigger): the wait after a sprint is shorter than the time between two refreshes of the
+// readout, so the link hands every block's gun to its latch (`GunLatch`), in a development build.
+describe("his gun for the readout", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const { soldiers: SOLDIERS, own: OWN } = BLOCK_LAYOUT;
+  /** A block of this tick with the page's own soldier in slot 3: his row's flags beside "a soldier, alive", and its `ready` byte. */
+  const armed = (tick: number, flags: number, gunUp: number): ArrayBuffer => {
+    const buffer = block(tick);
+    const view = new DataView(buffer);
+    const row = SOLDIERS.offset + 3 * SOLDIERS.stride;
+    view.setUint32(OWN.offset + OWN.fields.soldier.offset, (3 << 16) | 2, true);
+    view.setUint32(row + SOLDIERS.fields.id.offset, (3 << 16) | 2, true);
+    view.setUint8(row + SOLDIERS.fields.flags.offset, 3 | flags);
+    view.setUint8(row + SOLDIERS.fields.ready.offset, gunUp);
+    return buffer;
+  };
+  const SPRINTING = 8;
+
+  test("a development build's link hands every block's gun to its latch once: a live match's blocks and a replay's", () => {
+    vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
+    const { link, ready } = setUp();
+    ready();
+    const take = (buffer: ArrayBuffer) => link.onMessage({ type: "block", buffer, dueAt: 0, startAt: 0, doneAt: 0 });
+    expect(link.gun?.rows()).toEqual({ state: "none", waits: 0, lastWaitTicks: 0 });
+    // He sprints (ticks 1 and 2), waits five ticks (3 to 7) and his gun is up at tick 8. Six blocks come between the
+    // two reads here, as blocks come between two refreshes of the readout: the wait is counted all the same.
+    take(armed(1, SPRINTING, 0));
+    take(armed(2, SPRINTING, 0));
+    expect(link.gun?.rows().state).toBe("sprinting");
+    for (let tick = 3; tick <= 7; tick += 1) take(armed(tick, 0, 0));
+    take(armed(8, 0, 1));
+    expect(link.gun?.rows()).toEqual({ state: "ready", waits: 1, lastWaitTicks: 5 });
+    // A replay's blocks are read too (the readout shows the soldier of the match its blocks are of), by their own
+    // ticks, which start again.
+    link.replay(new ArrayBuffer(100), new ArrayBuffer(50), new ArrayBuffer(25), 0);
+    ready();
+    take(armed(1, SPRINTING, 0));
+    take(armed(2, 0, 0));
+    take(armed(3, 0, 0));
+    take(armed(4, 0, 1));
+    expect(link.gun?.rows()).toEqual({ state: "ready", waits: 2, lastWaitTicks: 2 });
+    // A block with no row of his: no gun.
+    take(block(5));
+    expect(link.gun?.rows().state).toBe("none");
+  });
+
+  test("a production build holds no latch", () => {
+    // The tests' own run holds the production value: `false`.
+    const { link, ready, deliver } = setUp();
+    ready();
+    deliver(1);
+    expect(link.gun).toBeNull();
+  });
 });
 
 // The paced replay (change-set 4c-2, step 6b). The build writes `__SHAMBLE_DEVTOOLS__` into the code; the tests' own

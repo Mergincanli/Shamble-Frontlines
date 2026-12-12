@@ -1,6 +1,6 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownId, ownPose, ownSlot, POSE, postUsed, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, soldierCount, turnOwn, UP } from "./rows.ts";
+import { blendRows, DOWN, GUN_NONE, GUN_READY, GUN_SPRINTING, GUN_WAITING, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownGun, ownId, ownPose, ownSlot, POSE, postUsed, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, SOLDIER_SPRINTING, soldierCount, turnOwn, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
@@ -233,6 +233,25 @@ test("what the readout shows of him: his place, the way he faces, his speed over
   expect(readOwn(null)).toBeNull();
   // The header's count is the match's own number, whatever the rows hold.
   expect([soldierCount(block([], 0xffff_ffff, 12)), soldierCount(null), soldierCount(new DataView(new ArrayBuffer(8)))]).toEqual([12, 0, 0]);
+});
+
+// The trigger: the endpoint writes his row's `ready` byte from the simulation's own answer (block.rs); the page reads
+// it, and tells the two ways a gun is down apart by his row's sprint flag.
+test("his gun is read from his row: up by the `ready` byte, else down in a sprint or in the wait after one; none without a row of his", () => {
+  const gun = (ready: number, row = 0): number => {
+    const view = ownBlock([0, 0, 0], { row: OCCUPIED | ALIVE | row });
+    view.setUint8(SOLDIERS.offset + 5 * SOLDIERS.stride + FIELD.ready.offset, ready);
+    return ownGun(view);
+  };
+  expect([GUN_NONE, GUN_READY, GUN_SPRINTING, GUN_WAITING]).toEqual([0, 1, 2, 3]);
+  expect([FIELD.ready.offset, SOLDIER_SPRINTING]).toEqual([38, 8]);
+  expect([gun(1), gun(0, SOLDIER_SPRINTING), gun(0), gun(0, SOLDIER_AIMING | SOLDIER_GROUNDED)]).toEqual([GUN_READY, GUN_SPRINTING, GUN_WAITING, GUN_WAITING]);
+  // The byte alone says "up": the endpoint never sets it with the sprint flag, and the page does not second-guess it.
+  expect(gun(1, SOLDIER_SPRINTING)).toBe(GUN_READY);
+  // Another soldier's row with the byte set is not his: no row of his, no block, a view too short.
+  const other = block([{ slot: 5, generation: 3, at: [0, 0, 0] }], idOf(5, 2));
+  other.setUint8(SOLDIERS.offset + 5 * SOLDIERS.stride + FIELD.ready.offset, 1);
+  expect([ownGun(other), ownGun(null), ownGun(new DataView(new ArrayBuffer(BLOCK_BYTES - 1)))]).toEqual([GUN_NONE, GUN_NONE, GUN_NONE]);
 });
 
 test("the aim he holds comes back in whole centimetres: every centimetre a command can carry, through the block's own numbers", () => {

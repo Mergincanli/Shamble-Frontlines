@@ -7,8 +7,9 @@
 //! definition of the mode hash and the join token's format. A counter (a sequence, a press counter) wraps at its
 //! wire width: two values are compared only with `wrap`'s compares, never with `<`.
 
-/// The protocol's version, which a `Join` carries and the room checks.
-pub const PROTOCOL_VERSION: u16 = 1;
+/// The protocol's version, which a `Join` carries and the room checks. 2: the own soldier's record holds his weapon
+/// (70 bytes where version 1 had 60).
+pub const PROTOCOL_VERSION: u16 = 2;
 
 /// The buttons a command has room for: one held bit and one press counter each.
 pub const BUTTONS: usize = 16;
@@ -189,11 +190,36 @@ pub const SOLDIER_AIMING: u8 = 32;
 /// Every flag bit a soldier's row has.
 pub const SOLDIER_FLAGS: u8 = 63;
 
+/// The flag bits of a weapon's state, as the wire carries them: the simulation's own (the room ties the two lists).
+/// A click made while the gun could not fire waits for it.
+pub const WEAPON_CLICK_KEPT: u8 = 1;
+/// Every flag bit a weapon's state has.
+pub const WEAPON_FLAGS: u8 = 1;
+
+/// The receiving player's own weapon, as his row holds it: the row's last ten bytes, field for field. Whole numbers
+/// only. The two timers are in the simulation's time units; what they mean is the simulation's to say
+/// (`sim::weapon::Weapon`). A record has a wire form only when no flag bit beyond `WEAPON_FLAGS` is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct OwnWeapon {
+    /// The gun he holds: its rank among the match's guns.
+    pub gun: u8,
+    /// The weapon's flag bits (`WEAPON_CLICK_KEPT`).
+    pub flags: u8,
+    /// Units until his next shot is due; 0 when none is owed.
+    pub cooldown: u16,
+    /// Units until the gun is up after a sprint; 0 when it is up.
+    pub raise: u16,
+    /// The magazine's rounds and what is left of a reload: both 0 until the magazine and the reload come.
+    pub ammo: u16,
+    pub reload: u16,
+}
+
 /// The receiving player's own soldier, as the room's simulation holds his row (ADR 0001 part 4: "sent unquantised"):
 /// every field of the row, in the row's own order, so that a client starts from exactly the server's state. A number
 /// the simulation holds as an `f32` travels as that number's bits, which keeps this crate to whole numbers. A record
-/// has a wire form only when each of those is finite, no flag bit beyond `SOLDIER_FLAGS` is set and the occupied
-/// bit is (a soldier that is sent holds a slot); the decoder takes no other.
+/// has a wire form only when each of those is finite, no flag bit beyond `SOLDIER_FLAGS` is set, the occupied bit is
+/// (a soldier that is sent holds a slot) and his weapon has one; the decoder takes no other.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct OwnSoldier {
@@ -216,6 +242,8 @@ pub struct OwnSoldier {
     pub aim: AimPoint,
     /// What is left of the pull onto a step, x then z: the bits of two `f32`.
     pub pull: [u32; 2],
+    /// His weapon's state.
+    pub weapon: OwnWeapon,
 }
 
 /// Room to client, every tick: the snapshot's header (ADR 0001 part 6), the receiving player's own part and his own

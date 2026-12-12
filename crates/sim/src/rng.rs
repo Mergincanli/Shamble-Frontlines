@@ -5,9 +5,16 @@
 //!
 //! The layout is Bernstein's: sixteen 32-bit words, four constants, the 256-bit key, a 64-bit block counter, then
 //! the 64-bit stream id. One key gives 2^64 streams that never overlap; the simulation gives each purpose its own.
-//! Nothing here picks a stream or draws for a purpose yet: each purpose joins with its first draw.
+//! Each purpose that draws has its stream id here, never reused: the split's coin is the first (`SPLIT_COIN_STREAM`),
+//! and each later purpose joins with its first draw.
 
 use crate::SEED_BYTES;
+
+/// The split's coin's own stream (`loop_rules::SplitCoin`, his SPLIT-TIE (b) of 2026-12-07): one draw when a match is
+/// set up. Authority-only (ADR 0004 part 8: one stream per purpose, and no client's sim draws from it), and apart from
+/// any later match-setup stream. Id 0 stays no purpose's, so a stream made with a default 0 never draws a purpose's
+/// words.
+pub const SPLIT_COIN_STREAM: u64 = 1;
 
 /// "expand 32-byte k", as four little-endian words.
 const CONSTANTS: [u32; 4] = [0x6170_7865, 0x3320_646e, 0x7962_2d32, 0x6b20_6574];
@@ -92,6 +99,14 @@ impl ChaCha8 {
     pub fn next_u64(&mut self) -> u64 {
         let low = u64::from(self.next_u32());
         low | (u64::from(self.next_u32()) << 32)
+    }
+
+    /// A fair coin: the top bit of the next 32 bits, one word drawn; true when it is set.
+    ///
+    /// # Panics
+    /// As [`Self::next_u32`], at the stream's last word.
+    pub fn coin(&mut self) -> bool {
+        self.next_u32() >> 31 == 1
     }
 
     /// Block `number` of this stream.
@@ -281,6 +296,29 @@ mod tests {
             }
             assert_eq!(pairs.position(), start + 24);
         }
+    }
+
+    #[test]
+    fn a_coin_is_the_top_bit_of_one_word() {
+        for (case, (key, iv, keystream)) in PUBLISHED.iter().enumerate() {
+            let tops: Vec<bool> = bytes(keystream)
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|word| u32::from_le_bytes(*word) >> 31 == 1)
+                .collect();
+            let mut stream = stream_of(key, iv);
+            let coins: Vec<bool> = (0..32).map(|_| stream.coin()).collect();
+            assert_eq!(coins, tops, "TC{} differs", case + 1);
+            assert_eq!(stream.position(), 32);
+        }
+        // TC1's first word is 0x2fef003e (clear) and TC2's 0xa0e95ecf (set), both on stream 0. TC3, key 0 with the IV
+        // 01 00 00 00 00 00 00 00, is stream id 1, the split coin's; its first word 0xb34b8f2b is set.
+        let (one, two, three) = (PUBLISHED[0], PUBLISHED[1], PUBLISHED[2]);
+        assert!(!stream_of(one.0, one.1).coin());
+        assert!(stream_of(two.0, two.1).coin());
+        assert_eq!(stream_of(three.0, three.1).stream(), SPLIT_COIN_STREAM);
+        assert!(ChaCha8::new(&[0; SEED_BYTES], SPLIT_COIN_STREAM).coin());
     }
 
     #[test]

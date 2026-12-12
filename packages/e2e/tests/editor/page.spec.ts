@@ -62,11 +62,11 @@ test("the tool's page runs under the zip's server: its mark, its bar, its views,
   const errors = await toolPage(page);
   await expect(page.locator("html")).toHaveAttribute("data-tool", "shamble-level-tool");
   await expect(page.locator("#notice")).toBeHidden();
-  for (const name of ["Select", "Box", "Ramp", "Spawn", "New", "Gym", "Open", "Copy", "Check in game", "Pawn", "Play"]) await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
-  // The bar's buttons in their order: Gym after New, Pawn after Check in game (E4).
-  expect(await page.locator("header.bar button").allTextContents()).toEqual(["Select", "Box", "Ramp", "Spawn", "Undo", "Redo", "New", "Gym", "Open", "Copy", "Check in game", "Pawn", "Play"]);
+  for (const name of ["Select", "Box", "Ramp", "Spawn", "New", "Gym", "Range", "Open", "Copy", "Check in game", "Pawn", "Play"]) await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
+  // The bar's buttons in their order: Gym after New, Pawn after Check in game (E4), Range after Gym (E5).
+  expect(await page.locator("header.bar button").allTextContents()).toEqual(["Select", "Box", "Ramp", "Spawn", "Undo", "Redo", "New", "Gym", "Range", "Open", "Copy", "Check in game", "Pawn", "Play"]);
   await expect(page.getByRole("button", { name: "Pawn", exact: true })).toHaveAttribute("aria-pressed", "false");
-  // With Spawn (E3b), Gym and Pawn (E4) the bar keeps one row at the config's 1280 by 720: 40.6 px high, where a wrapped bar reads 74.2 (TE-E3B-4).
+  // With Spawn (E3b), Gym and Pawn (E4) and Range (E5) the bar keeps one row at the config's 1280 by 720: 40.6 px high, where a wrapped bar reads 74.2 (TE-E3B-4).
   expect((await page.locator("header.bar").boundingBox())?.height).toBeLessThan(60);
   for (const name of ["Undo", "Redo"]) await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -285,6 +285,8 @@ test("content that comes after New and an edit keeps that level: its edit and un
     await expect(waiting).toBeDisabled();
     await expect(waiting).toHaveAttribute("title", "The pawn and the gym wait for the build's movement table.");
   }
+  // Range needs no table (E5): on while the content is still coming.
+  await expect(page.getByRole("button", { name: "Range", exact: true })).toBeEnabled();
   // A snap step being typed as the content comes stays as typed, in the focus, and Enter then takes it (plan-snap §11).
   const step = page.getByLabel("Snap step", { exact: true });
   await step.fill("0.3");
@@ -330,6 +332,8 @@ test("content that never comes after New and an edit keeps that level: its edit 
     expect(await off.getAttribute("title")).toMatch(/^The build's movement table did not read, so the pawn and the gym stay off: ./);
     expect(after(await off.getAttribute("title"))).toBe(after(await page.locator("#play-status").textContent()));
   }
+  // Range needs no table (E5): still on with the content failed.
+  await expect(page.getByRole("button", { name: "Range", exact: true })).toBeEnabled();
   const plan = await page.getByLabel("Plan view", { exact: true }).boundingBox();
   if (plan === null) throw new Error("the plan view is not laid out");
   await page.mouse.click(plan.x + plan.width / 2, plan.y + plan.height / 2, { button: "right" });

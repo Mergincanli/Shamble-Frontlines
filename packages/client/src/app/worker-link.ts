@@ -1,6 +1,8 @@
 import { cutText, isWorkerToPage, Ring, type PageToWorker, type WorkerStats } from "@shamble/sim-worker";
 import { BLOCK_BYTES, BLOCK_LAYOUT, checkLayoutHash } from "@shamble/types";
+import { ownGun } from "../soldier/rows.ts";
 import { Blend } from "./blend.ts";
+import { GunLatch } from "./gun-latch.ts";
 import { EchoTally } from "./press-tally.ts";
 
 // Where the page reads in a block, from the generated layout: a section's start plus the field's place in its row.
@@ -114,6 +116,8 @@ export class WorkerLink {
   #ownSoldier = 0xffff_ffff;
   #ownStamina = 0;
   #ownFlags = 0;
+  // A development build's memory of his gun for the readout; a production build has no readout and holds none.
+  readonly #gun: GunLatch | null = __SHAMBLE_DEVTOOLS__ ? new GunLatch() : null;
   // The buffers the page is done with, for the next input post: the first `#doneCount` places of a list that never
   // shrinks. So taking a block makes no list and, once the list has its size, grows none: what a block costs does
   // not depend on how many blocks fall between two frames.
@@ -214,6 +218,11 @@ export class WorkerLink {
   /** The owner's flags as the newest block gives them: bit 0 his sprint is locked, bit 1 he holds an aim. */
   get ownFlags(): number {
     return this.#ownFlags;
+  }
+
+  /** His gun as every block so far showed it, for the readout (`GunLatch`); `null` in a production build. */
+  get gun(): GunLatch | null {
+    return this.#gun;
   }
 
   /** From the Worker's finished step to the page holding the block, in milliseconds. */
@@ -463,6 +472,9 @@ export class WorkerLink {
     this.#ownSoldier = view.getUint32(OWN_SOLDIER, true);
     this.#ownStamina = view.getUint8(OWN_STAMINA);
     this.#ownFlags = view.getUint8(OWN_FLAGS);
+    // His gun, from every block and not only the ones a readout's refresh falls on: a replay's blocks too, since the
+    // readout shows the soldier of whatever match the blocks are of.
+    if (__SHAMBLE_DEVTOOLS__ && this.#gun !== null) this.#gun.take(this.#tick, ownGun(view));
     const postUsed = view.getUint32(POST_USED, true);
     if (!live) {
       this.#postUsed = postUsed;

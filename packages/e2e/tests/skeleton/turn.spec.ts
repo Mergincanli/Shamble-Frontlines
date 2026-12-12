@@ -65,7 +65,8 @@ test("a middle press on the picture comes back cancelled, and a left press does 
     };
   });
   // The middle button's press, as a mouse event and as a pointer event, and the click that follows it: no scrolling
-  // of the browser's own, no paste, no new tab. The left button is nobody's yet: the browser keeps it.
+  // of the browser's own, no paste, no new tab. The left button is fire since the trigger, and its press is not
+  // cancelled: a click on the picture still takes the focus back from a text box (the camera panel's spec).
   expect(cancelled).toEqual({ middleMousedown: true, middlePointerdown: true, auxclick: true, leftMousedown: false, leftPointerdown: false });
   expect((await report(page)).errors).toBe(0);
 });

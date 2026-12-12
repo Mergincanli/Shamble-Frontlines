@@ -77,3 +77,7 @@ tables.ANIM.values.cycleMin	s	look	0.26	780	7.80	15.60	exact
 tables.ANIM.values.death.buckleT	s	look	0.22	660	6.60	13.20	exact
 tables.ANIM.values.idleStepT	s	look	0.2	600	6.00	12.00	exact
 tables.ANIM.values.throw.t	s	look	0.45	1350	13.50	27.00	exact
+# The game's own gun, weapons/smg.json: its three durations, converted the same two ways (a wait may be 0)
+weapons/smg.json:fire_interval_s	s	rules	0.072	216	2.16	4.32	exact
+weapons/smg.json:sprint_to_fire_delay_s	s	wait	0.15	450	4.50	9.00	exact
+weapons/smg.json:click_kept_within_s	s	wait	0.15	450	4.50	9.00	exact

@@ -48,7 +48,7 @@ type Three = [number, number, number];
 /** A typed number of metres: a sign, digits and one decimal mark, a point or a comma; anything else is none. */
 export function metres(text: string): number | null {
   const plain = text.trim().replace(",", ".");
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(plain)) return null;
   const value = Number(plain);
   return Number.isFinite(value) ? value + 0 : null;
 }

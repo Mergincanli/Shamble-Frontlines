@@ -5,8 +5,8 @@
 //! - [`bundle`]: the loader ([`load`]) and the bundle's own rules; [`load_file`] reads one file as the loader does.
 //! - [`json`]: bytes to a tree, in the one grammar a content file has. [`write`]: the one canonical writer.
 //! - [`number`]: how a number is read and written. [`read`]: the typed read, field by field, with ranges.
-//! - [`movement`]: the movement table. [`camera`]: the camera table, which only the page reads. [`error`]: what a
-//!   refusal says.
+//! - [`movement`]: the movement table. [`weapon`]: a gun's table. [`camera`]: the camera table, which only the page
+//!   reads. [`error`]: what a refusal says.
 //!
 //! Nothing here may panic on bytes: every path returns a `Result`, and the lints below hold that outside the tests.
 
@@ -37,6 +37,7 @@ mod schema;
 pub mod time;
 #[cfg(test)]
 mod ts_export;
+pub mod weapon;
 pub mod write;
 
 pub use bundle::{ContentSet, Document, load, load_file};
