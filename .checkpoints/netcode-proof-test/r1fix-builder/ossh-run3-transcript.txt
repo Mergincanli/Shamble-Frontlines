@@ -1,0 +1,311 @@
+$ /usr/bin/ssh-keygen -q -t ed25519 -N  -C host_ed25519 -f <scratch>/ossh3/host_ed25519
+  exit 0
+$ /usr/bin/ssh-keygen -q -t rsa -N  -C host_rsa -f <scratch>/ossh3/host_rsa
+  exit 0
+$ /usr/bin/ssh-keygen -q -t ed25519 -N  -C other_ed25519 -f <scratch>/ossh3/other_ed25519
+  exit 0
+$ /usr/sbin/sshd -f <scratch>/ossh3/sshd-ed25519.conf -E <scratch>/ossh3/sshd-ed25519.log
+  exit 0
+  sshd ed25519: pid 12257
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item1.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh3 -Item item1
+  exit 0
+  stdout: LINE=127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN9Pcdc58q9HbpO8B5J7OnGjrD/mhgN7usRenXUmSae1
+          NULL=False
+          HOSTLINE=True
+          FP=sTDSccxXLVWJCgP6BlYmSKHpSO0eeRGunRoN1YWdoSo
+  stderr: Warning: Permanently added '127.0.0.1' (ED25519) to the list of known hosts.
+          npt@127.0.0.1: Permission denied (publickey).
+$ /usr/bin/ssh-keygen -lf <scratch>/ossh3/host_ed25519.pub
+  exit 0
+  stdout: 256 SHA256:sTDSccxXLVWJCgP6BlYmSKHpSO0eeRGunRoN1YWdoSo host_ed25519 (ED25519)
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item6.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh3 -Item item6
+  exit 0
+  stdout: STATUS=255
+          STDOUTLINES=0
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item7.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh3 -Item item7
+  exit 0
+  stdout: STATUS=255
+          STDOUTLINES=0
+  sshd ed25519: pid 12257 stopped (SIGTERM by its pid); port 22 free
+--- sshd-ed25519.log
+Server listening on 127.0.0.1 port 22.
+Connection from 127.0.0.1 port 57476 on 127.0.0.1 port 22 rdomain ""
+Invalid user npt from 127.0.0.1 port 57476
+Connection closed by invalid user npt 127.0.0.1 port 57476 [preauth]
+Connection from 127.0.0.1 port 57478 on 127.0.0.1 port 22 rdomain ""
+Invalid user npt from 127.0.0.1 port 57478
+Connection closed by invalid user npt 127.0.0.1 port 57478 [preauth]
+Connection from 127.0.0.1 port 58304 on 127.0.0.1 port 22 rdomain ""
+Connection closed by 127.0.0.1 port 58304 [preauth]
+Received signal 15; terminating.
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item3.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh3 -Item item3
+  exit 0
+  stdout: LINE=
+          NULL=True
+          HOSTLINE=False
+          FP=
+  stderr: ssh: connect to host 127.0.0.1 port 22: Connection refused
+$ /usr/sbin/sshd -f <scratch>/ossh3/sshd-sntrup.conf -E <scratch>/ossh3/sshd-sntrup.log
+  exit 0
+  sshd sntrup: pid 12349
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item4.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh3 -Item item4
+  exit 0
+  stdout: LINE=
+          NULL=True
+          HOSTLINE=False
+          FP=
+  stderr: Unable to negotiate with 127.0.0.1 port 22: no matching key exchange method found. Their offer: sntrup761x25519-sha512@openssh.com,ext-info-s,kex-strict-s-v00@openssh.com
+  sshd sntrup: pid 12349 stopped (SIGTERM by its pid); port 22 free
+$ /usr/sbin/sshd -f <scratch>/ossh3/sshd-rsa.conf -E <scratch>/ossh3/sshd-rsa.log
+  exit 0
+  sshd rsa: pid 12374
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item5.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh3 -Item item5
+  exit 0
+  stdout: LINE=
+          NULL=True
+          HOSTLINE=False
+          FP=
+  stderr: Unable to negotiate with 127.0.0.1 port 22: no matching host key type found. Their offer: rsa-sha2-512,rsa-sha2-256
+  sshd rsa: pid 12374 stopped (SIGTERM by its pid); port 22 free
+--- sshd-sntrup.log
+Server listening on 127.0.0.1 port 22.
+Connection from 127.0.0.1 port 58314 on 127.0.0.1 port 22 rdomain ""
+Unable to negotiate with 127.0.0.1 port 58314: no matching key exchange method found. Their offer: curve25519-sha256,ext-info-c,kex-strict-c-v00@openssh.com [preauth]
+Received signal 15; terminating.
+--- sshd-rsa.log
+Server listening on 127.0.0.1 port 22.
+Connection from 127.0.0.1 port 58322 on 127.0.0.1 port 22 rdomain ""
+Unable to negotiate with 127.0.0.1 port 58322: no matching host key type found. Their offer: ssh-ed25519 [preauth]
+Received signal 15; terminating.
+--- item1/fetch-config
+Host npt-fetch
+  HostName 127.0.0.1
+  Port 22
+  User npt
+  KexAlgorithms curve25519-sha256
+  HostKeyAlgorithms ssh-ed25519
+  StrictHostKeyChecking accept-new
+  UserKnownHostsFile "<scratch>/ossh3/item1/fetch-known_hosts"
+  GlobalKnownHostsFile "<scratch>/ossh3/item1/fetch-known_hosts"
+  HashKnownHosts no
+  UpdateHostKeys no
+  CheckHostIP no
+  BatchMode yes
+  PubkeyAuthentication no
+  PasswordAuthentication no
+  KbdInteractiveAuthentication no
+  ConnectTimeout 10
+  ServerAliveInterval 15
+  ServerAliveCountMax 4
+  ConnectionAttempts 1
+  stall listener: pid 12397, listening on 127.0.0.1:22
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item8-legA.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh3 -Item item8-legA
+  exit 0
+  stdout: CALL
+          ELAPSED=60.121
+          NULL=True
+  stderr: Connection to 127.0.0.1 port 22 timed out
+  leg A: wall time from CALL to pwsh's exit 60.2 s
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item8-legB.ps1 -Ps1 <scratch>/mut-r87/mutant-no-serveraliveinterval.ps1 -Work <scratch>/ossh3 -Item item8-legB
+  exit 0
+  stdout: CALL
+          ELAPSED=90.088
+          NULL=True
+  seen: {"at":90.079,"pids":[12486],"alive":[{"pid":12486,"state":"S (sleeping)","cmdline":"/usr/bin/ssh -F <scratch>/ossh3/item8-legB/fetch-config npt-fetch exit"}],"goneAfter":[{"pid":12486,"gone":true}]}
+  leg B: wall time from CALL to pwsh's exit 90.6 s
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh3/item8-legC.ps1 -Ps1 <scratch>/mut-r87/mutant-no-serveralivecountmax.ps1 -Work <scratch>/ossh3 -Item item8-legC
+  exit 0
+  stdout: CALL
+          ELAPSED=45.099
+          NULL=True
+  stderr: Connection to 127.0.0.1 port 22 timed out
+  leg C: wall time from CALL to pwsh's exit 45.1 s
+$ /usr/bin/ssh -G -F <scratch>/ossh3/item8-legC/fetch-config npt-fetch
+  exit 0
+  stdout: host npt-fetch
+          user npt
+          hostname 127.0.0.1
+          port 22
+          addressfamily any
+          batchmode yes
+          canonicalizefallbacklocal yes
+          canonicalizehostname false
+          checkhostip no
+          compression no
+          controlmaster false
+          enablesshkeysign no
+          clearallforwardings no
+          exitonforwardfailure no
+          fingerprinthash SHA256
+          forwardx11 no
+          forwardx11trusted yes
+          gatewayports no
+          gssapiauthentication no
+          gssapikeyexchange no
+          gssapidelegatecredentials no
+          gssapitrustdns no
+          gssapirenewalforcesrekey no
+          gssapikexalgorithms gss-group14-sha256-,gss-group16-sha512-,gss-nistp256-sha256-,gss-curve25519-sha256-,gss-group14-sha1-,gss-gex-sha1-
+          hashknownhosts no
+          hostbasedauthentication no
+          identitiesonly no
+          kbdinteractiveauthentication no
+          nohostauthenticationforlocalhost no
+          passwordauthentication no
+          permitlocalcommand no
+          proxyusefdpass no
+          pubkeyauthentication false
+          requesttty auto
+          sessiontype default
+          stdinnull no
+          forkafterauthentication no
+          streamlocalbindunlink no
+          stricthostkeychecking accept-new
+          tcpkeepalive yes
+          tunnel false
+          verifyhostkeydns false
+          visualhostkey no
+          updatehostkeys false
+          enableescapecommandline no
+          canonicalizemaxdots 1
+          connectionattempts 1
+          forwardx11timeout 1200
+          numberofpasswordprompts 3
+          serveralivecountmax 3
+          serveraliveinterval 15
+          requiredrsasize 1024
+          obscurekeystroketiming yes
+          ciphers chacha20-poly1305@openssh.com,aes128-ctr,aes192-ctr,aes256-ctr,aes128-gcm@openssh.com,aes256-gcm@openssh.com
+          hostkeyalgorithms ssh-ed25519
+          hostbasedacceptedalgorithms ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256
+          kexalgorithms curve25519-sha256
+          casignaturealgorithms ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256
+          loglevel INFO
+          macs umac-64-etm@openssh.com,umac-128-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha1-etm@openssh.com,umac-64@openssh.com,umac-128@openssh.com,hmac-sha2-256,hmac-sha2-512,hmac-sha1
+          securitykeyprovider internal
+          pubkeyacceptedalgorithms ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256
+          xauthlocation /usr/bin/xauth
+          identityfile ~/.ssh/id_rsa
+          identityfile ~/.ssh/id_ecdsa
+          identityfile ~/.ssh/id_ecdsa_sk
+          identityfile ~/.ssh/id_ed25519
+          identityfile ~/.ssh/id_ed25519_sk
+          identityfile ~/.ssh/id_xmss
+          identityfile ~/.ssh/id_dsa
+          canonicaldomains none
+          globalknownhostsfile <scratch>/ossh3/item8-legC/fetch-known_hosts
+          userknownhostsfile <scratch>/ossh3/item8-legC/fetch-known_hosts
+          logverbose none
+          channeltimeout none
+          permitremoteopen any
+          addkeystoagent false
+          forwardagent no
+          connecttimeout 10
+          tunneldevice any:any
+          canonicalizePermittedcnames none
+          controlpersist no
+          escapechar ~
+          ipqos lowdelay throughput
+          rekeylimit 0 0
+          streamlocalbindmask 0177
+          syslogfacility USER
+  stderr: Pseudo-terminal will not be allocated because stdin is not a terminal.
+--- item8-legA/fetch-config
+Host npt-fetch
+  HostName 127.0.0.1
+  Port 22
+  User npt
+  KexAlgorithms curve25519-sha256
+  HostKeyAlgorithms ssh-ed25519
+  StrictHostKeyChecking accept-new
+  UserKnownHostsFile "<scratch>/ossh3/item8-legA/fetch-known_hosts"
+  GlobalKnownHostsFile "<scratch>/ossh3/item8-legA/fetch-known_hosts"
+  HashKnownHosts no
+  UpdateHostKeys no
+  CheckHostIP no
+  BatchMode yes
+  PubkeyAuthentication no
+  PasswordAuthentication no
+  KbdInteractiveAuthentication no
+  ConnectTimeout 10
+  ServerAliveInterval 15
+  ServerAliveCountMax 4
+  ConnectionAttempts 1
+--- item8-legB/fetch-config less the head's: ["  UserKnownHostsFile \"<scratch>/ossh3/item8-legA/fetch-known_hosts\"","  GlobalKnownHostsFile \"<scratch>/ossh3/item8-legA/fetch-known_hosts\"","  ServerAliveInterval 15"]
+--- item8-legC/fetch-config less the head's: ["  UserKnownHostsFile \"<scratch>/ossh3/item8-legA/fetch-known_hosts\"","  GlobalKnownHostsFile \"<scratch>/ossh3/item8-legA/fetch-known_hosts\"","  ServerAliveCountMax 4"]
+  stall listener: pid 12397 stopped (SIGTERM by its pid); port 22 free
+--- results
+{
+  "1": {
+    "line": "127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN9Pcdc58q9HbpO8B5J7OnGjrD/mhgN7usRenXUmSae1",
+    "want": "127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN9Pcdc58q9HbpO8B5J7OnGjrD/mhgN7usRenXUmSae1",
+    "hostline": "True",
+    "ok": true,
+    "sshd": {
+      "closedPreauth": true,
+      "noSession": true
+    }
+  },
+  "2": {
+    "fp": "sTDSccxXLVWJCgP6BlYmSKHpSO0eeRGunRoN1YWdoSo",
+    "want": "sTDSccxXLVWJCgP6BlYmSKHpSO0eeRGunRoN1YWdoSo",
+    "ok": true
+  },
+  "3": {
+    "null": "True",
+    "ok": true
+  },
+  "4": {
+    "null": "True",
+    "ok": true
+  },
+  "5": {
+    "null": "True",
+    "ok": true
+  },
+  "6": {
+    "status": "255",
+    "stderr": "",
+    "log": "npt@127.0.0.1: Permission denied (publickey).\r\n",
+    "ok": true
+  },
+  "7": {
+    "status": "255",
+    "stderr": "",
+    "log": "Host key verification failed.\r",
+    "ok": true
+  },
+  "8A": {
+    "elapsed": 60.121,
+    "null": "True",
+    "timedOut": true,
+    "ok": true
+  },
+  "8B": {
+    "killedAt": 90.079,
+    "alive": [
+      {
+        "pid": 12486,
+        "state": "S (sleeping)",
+        "cmdline": "/usr/bin/ssh -F <scratch>/ossh3/item8-legB/fetch-config npt-fetch exit"
+      }
+    ],
+    "gone": [
+      {
+        "pid": 12486,
+        "gone": true
+      }
+    ],
+    "elapsed": 90.088,
+    "null": "True",
+    "ok": true
+  },
+  "8C": {
+    "elapsed": 45.099,
+    "null": "True",
+    "timedOut": true,
+    "serveralivecountmax": "3",
+    "serveraliveinterval": "15",
+    "ok": true
+  }
+}

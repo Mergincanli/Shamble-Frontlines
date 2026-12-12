@@ -1,0 +1,4 @@
+BITES: ServerAliveInterval 15 dropped [test 1] failed: R81 (R1-FIX test 1): row 2's fetch config is run.f; reason: the fetch config, byte for byte; the expected line missing: '  ServerAliveInterval 15'
+BITES: ServerAliveInterval 15 dropped [gen-data --check --ps1 <copy>] exit 1; DIFFERS  ../../../../..<scratch>/mut-r87/mutant-no-serveraliveinterval.ps1, its generated block
+BITES: ServerAliveCountMax 4 dropped [test 1] failed: R81 (R1-FIX test 1): row 2's fetch config is run.f; reason: the fetch config, byte for byte; the expected line missing: '  ServerAliveCountMax 4'
+BITES: ServerAliveCountMax 4 dropped [gen-data --check --ps1 <copy>] exit 1; DIFFERS  ../../../../..<scratch>/mut-r87/mutant-no-serveralivecountmax.ps1, its generated block

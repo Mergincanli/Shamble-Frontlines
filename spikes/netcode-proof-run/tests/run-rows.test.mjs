@@ -1823,8 +1823,9 @@ test("the computed checks of R39-R49 in the data: the carry-over's precedence, t
   // From U8's fix pass on the precedence is its addendum's, "Ruling: U8's two reviews" first, then the README unit's
   // brief's, "Ruling: U5's readings" first, then the U5 brief's, "Ruling: U5's five points" first; the carry-over's list
   // follows it whole. From R1-FIX's set 1 on, its addendum's: "Ruling: R1's first attempt, row 2's key read and PF15"
-  // first, then the U8 fix pass's list.
-  assert.ok(DATA.precedence.startsWith("\"Ruling: R1's first attempt, row 2's key read and PF15\", \"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
+  // first, then the U8 fix pass's list; from set 3 on, its addendum's: "Ruling: R1-FIX's review pass" first, then set
+  // 1's list.
+  assert.ok(DATA.precedence.startsWith("\"Ruling: R1-FIX's review pass\", \"Ruling: R1's first attempt, row 2's key read and PF15\", \"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
   for (const s of ["## U4b2 hand-back 3: what carries over", "## Ruling: U4b2's readings", "## Ruling: R49's five minutes", "## Ruling: hand-back 3 set 1's two readings"]) assert.match(DATA.source.sections[s], /^[0-9a-f]{64}$/, `${s}: read and hashed`);
   // U8's fix pass, the regeneration: the plan at 66bd31a6 holds "Ruling: U8's two reviews", the builders' addenda and
   // "Ruling: row 0's README words". F1's set: the plan at ef1de403 holds those and "Ruling: F1, Windows names in R72"
@@ -2602,9 +2603,18 @@ test("R81 (R1-FIX test 1): row 2's fetch config is run.fetch.config filled, byte
   const got = Buffer.from(f.config, "base64");
   assert.equal(got.toString("utf8"), want, "the fetch config, byte for byte");
   assert.ok(!got.includes(13) && got[0] !== 0xef, "LF line ends, no byte-order mark");
-  assert.deepEqual(RUN.fetch, R81.fetch, "run.fetch is the ruling's");
+  // R87 ("Ruling: R1-FIX's review pass"): run.fetch is R87's record's; less R87's two lines, it is R81's record's config.
+  const R87 = DATA.ruling_u8_changes.find((c) => c.ruling === "R87");
+  assert.deepEqual(RUN.fetch, R87.fetch, "run.fetch is the ruling's (R87)");
+  const R87_LINES = ["  ServerAliveInterval 15", "  ServerAliveCountMax 4"];
+  assert.deepEqual(R87.lines.map((l) => `  ${l}`), R87_LINES, "R87's two lines");
+  assert.deepEqual(RUN.fetch.config.filter((l) => !R87_LINES.includes(l)), R81.fetch.config, "less R87's two lines, R81's config");
   // Each line the ruling names a mutant for, in its place.
-  for (const l of ["  User npt", "  KexAlgorithms curve25519-sha256", "  HostKeyAlgorithms ssh-ed25519", "  StrictHostKeyChecking accept-new", "  HashKnownHosts no", "  UpdateHostKeys no", "  CheckHostIP no", "  BatchMode yes", "  PubkeyAuthentication no", "  ConnectTimeout 10"]) assert.ok(want.split("\n").includes(l), `the fetch config holds ${l.trim()}`);
+  for (const l of ["  User npt", "  KexAlgorithms curve25519-sha256", "  HostKeyAlgorithms ssh-ed25519", "  StrictHostKeyChecking accept-new", "  HashKnownHosts no", "  UpdateHostKeys no", "  CheckHostIP no", "  BatchMode yes", "  PubkeyAuthentication no", "  ConnectTimeout 10", ...R87_LINES]) assert.ok(want.split("\n").includes(l), `the fetch config holds ${l.trim()}`);
+  // R87's two lines right after ConnectTimeout 10 and right before ConnectionAttempts 1.
+  const wl = want.split("\n");
+  const ct = wl.indexOf("  ConnectTimeout 10");
+  assert.deepEqual(wl.slice(ct, ct + 4), ["  ConnectTimeout 10", ...R87_LINES, "  ConnectionAttempts 1"], "R87: its two lines between ConnectTimeout 10 and ConnectionAttempts 1");
   const q = runPwsh(String.raw`Out-Result @{ win = (ConvertTo-SshConfigPath -Path 'D:\work\clone\.gate\npt-run-ssh\fetch-known_hosts'); fns = @($Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'ConvertTo-SshConfigPath' }, $true) | ForEach-Object { $p = $_.Parent; while ($p -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $p = $p.Parent }; $p.Name }) }`);
   assert.equal(q.win, "\"D:/work/clone/.gate/npt-run-ssh/fetch-known_hosts\"", "a Windows path: quoted, its backslashes slashes");
   assert.deepEqual([...q.fns].sort(), ["Read-HostKeyLine", "Write-SshConfig", "Write-SshConfig"], "one quoting for the fetch config and the run's config");

@@ -1231,6 +1231,8 @@
       "## Ruling ask: R1's first attempt, row 2's key read and a live SSH check (2026-12-11)": "af71af209a61188514d342a0ba13bc43b777cbe2a5d45a65eff585da4e57e572",
       "## Ruling: R1's first attempt, row 2's key read and PF15 (2026-12-11)": "8bccca878ab9dc3ec8059bcf0c08e709eb6d7c8efef56fdafe64aaf43a61d623",
       "## R1-FIX set 1: the builder's addendum (2026-12-11)": "5f23f71e86fd599687b05546d414febb2fe9c5e64a90eb59dddd59a699a54a6c",
+      "## Ruling: R1-FIX's review pass (2026-12-11)": "de5d153573cf9ed85cc6d09ec4336d682648ab6b71ba2bcfe234f7b22a6f1ef8",
+      "## R1-FIX set 3: the builder's addendum (2026-12-11)": "ec566339390e4d9ccca42a4ec8d6a92fd6ff72c1e324ffff35a281250d7674be",
       "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },

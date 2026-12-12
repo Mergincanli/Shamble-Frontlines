@@ -5906,3 +5906,14 @@ builder's set 3 addendum names it first in "Which text wins". Change type: logic
      chat. PF15 should pass as before.
   3. His Advisor's approvals paste at the new commit.
   4. The rest as the earlier ruling lists it.
+
+## R1-FIX set 3: the builder's addendum (2026-12-11)
+The builder of R1-FIX's set 3 (R87), in its worktree's copy of the plan, after "Ruling: R1-FIX's review pass". The ruled
+strings stay where the ruling wrote them: the generator reads "Ruling: R1-FIX's review pass" in place, and from this
+section only the two bullets below, in the set 1 addendum's form.
+- **Which text wins:** "Ruling: R1-FIX's review pass", "Ruling: R1's first attempt, row 2's key read and PF15",
+  "Ruling: U8's two reviews", "Ruling: U5's readings", "Ruling: U5's five points", "Ruling: hand-back 3 set 1's two
+  readings", "Ruling: R49's five minutes", "Ruling: U4b2's readings", "Ruling: the saved outputs and row 23", "Ruling:
+  U4b1's points", "Ruling: U4a's four points", "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A"
+  and "Ruling: U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
+- **The generator's precedence** comes from the bullet above from now on.

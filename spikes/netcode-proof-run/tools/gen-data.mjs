@@ -194,6 +194,10 @@ const S = {
   askR1: section("## Ruling ask: R1's first attempt, row 2's key read and a live SSH check (2026-12-11)"),
   rulingR1: section("## Ruling: R1's first attempt, row 2's key read and PF15 (2026-12-11)"),
   r1fix: section("## R1-FIX set 1: the builder's addendum (2026-12-11)"),
+  // R1-FIX set 3: the ruling on R1-FIX's review pass (R87), read in place, and the builder's set 3 addendum (its "Which
+  // text wins:" is the precedence from now on).
+  rulingReview: section("## Ruling: R1-FIX's review pass (2026-12-11)"),
+  r1fix3: section("## R1-FIX set 3: the builder's addendum (2026-12-11)"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -1147,6 +1151,41 @@ function r86Misses(md, rd) {
   return out;
 }
 
+// ---- R1-FIX set 3: "Ruling: R1-FIX's review pass" (R87) and the builder's set 3 addendum, read in place ---------------
+// R87's words, its anchor, the line after it and its two lines; the section's one json block (run.fetch, the ruling
+// R87), which becomes the embed's run.fetch. The chain keeps the config traced to the ask's proved block: R87's config is
+// R81's (asserted above, unchanged, equal to the ask's block) with the two lines inserted right after ConnectTimeout 10,
+// and the two lines are the two after ConnectTimeout 10 in R82's npt-rs block (R48's pair). R81's record keeps R81's
+// fetch, as history; R87's record and the set 3 addendum's precedence record join ruling_u8_changes.
+const R1F87 = (() => {
+  const prec = join1(bullet(S.r1fix3, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/);
+  assert.ok(prec && prec[1] === `"Ruling: R1-FIX's review pass", ${R1F.precedence}`, "R1-FIX set 3's precedence: its ruling first, then set 1's list as it stands");
+  assert.equal(join1(bullet(S.r1fix3, "The generator's precedence")), "- **The generator's precedence** comes from the bullet above from now on.", "R1-FIX set 3: the generator takes its precedence from the addendum's bullet");
+  const s = S.rulingReview;
+  const r87 = deepBullet(s, "- **R87 (row 2's key read gets a time limit):**").match(/^- \*\*R87 \(row 2's key read gets a time limit\):\*\* "(Row 2's fetch config, and PF15 \(a\)'s with it, gains two lines right after `([^`]+)` and before `([^`]+)`: `([^`]+)`, then `([^`]+)`, each indented two spaces as the config's other lines \(R48's pair, as npt-rs's block holds them\)\. Once the two sides have exchanged their greetings, ssh then gives up when the server has sent nothing for (\d+) s, and that attempt ends as any other failed attempt does: retried every 30 s inside row 2's 15 minutes, ending in row 2's own text\. This replaces R81's line '([^']+)'\. Nothing else in R81 changes\.)" - \*\*The config, byte for byte:\*\* /);
+  assert.ok(r87, "R87: its words, its anchor, the line after it, its two lines, its 60 s and the line it replaces");
+  const [anchor, following, line1, line2] = [r87[2], r87[3], r87[4], r87[5]];
+  assert.deepEqual([anchor, following, line1, line2], ["ConnectTimeout 10", "ConnectionAttempts 1", "ServerAliveInterval 15", "ServerAliveCountMax 4"], "R87: the anchor, the following line and its two lines, in order");
+  assert.equal(Number(line1.split(" ")[1]) * Number(line2.split(" ")[1]), Number(r87[6]), "R87: 15 s times 4 is its 60 s");
+  assert.ok(deepBullet(S.rulingR1, "- ConnectTimeout 10 also bounds the key exchange").startsWith(`- ${r87[7]};`), "R87: the R81 line it replaces is R81's own (that ruling stays as written)");
+  assert.equal(deepBullet(s, "- **The fetch data, byte for byte.**"), "- **The fetch data, byte for byte.** gen-data asserts it as the embed's whole run.fetch value. It is this section's one json block.", "R87: the fetch data bullet");
+  assert.equal(s.lines.filter((l) => l === "```json").length, 1, "R87: the section's one json block");
+  const block = jsonBlock(s).value;
+  assert.deepEqual(Object.keys(block), ["run"], "R87's block: its keys are exactly run");
+  assert.deepEqual(Object.keys(block.run), ["fetch"], "R87's block: run's exactly fetch");
+  assert.deepEqual(Object.keys(block.run.fetch), ["config", "ruling"], "R87's block: fetch's exactly config and ruling");
+  assert.equal(block.run.fetch.ruling, "R87", "R87's block: the ruling R87");
+  // The chain: R81's config with the two lines inserted right after the anchor, nothing else differing.
+  const r81 = R1F.block.run.fetch.config;
+  const at = r81.indexOf(`  ${anchor}`);
+  assert.ok(at >= 0 && r81[at + 1] === `  ${following}`, "R87: R81's config holds the anchor, then the following line");
+  assert.deepEqual(block.run.fetch.config, [...r81.slice(0, at + 1), `  ${line1}`, `  ${line2}`, ...r81.slice(at + 1)], "R87: its config is R81's with the two lines right after ConnectTimeout 10");
+  const b82 = R1F.r82.block;
+  const at82 = b82.indexOf(`  ${anchor}`);
+  assert.deepEqual(b82.slice(at82 + 1, at82 + 3), [`  ${line1}`, `  ${line2}`], "R87: the two lines are R48's pair after ConnectTimeout 10 in R82's npt-rs block");
+  return { precedence: prec[1], words: r87[1], anchor, following, lines: [line1, line2], seconds: Number(r87[6]), replaces: r87[7], fetch: block.run.fetch };
+})();
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1865,8 +1904,9 @@ const RUN_DATA = {
   frozen: FROZEN,
   signed: d1Items.trusted_programs.signature_checked,
   laptop: Object.fromEntries(["run 1 #1", "run 2 #1", "run 2 #2", "run 17 #1"].map((k) => [k, laptopArgs(k)])),
-  // R81: row 2's fetch config (its <host> and <known_hosts> filled by the script), from the ruling's JSON block.
-  fetch: R1F.block.run.fetch,
+  // R81: row 2's fetch config (its <host> and <known_hosts> filled by the script); R87 ("Ruling: R1-FIX's review
+  // pass"): its block's run.fetch, R81's config with R48's pair after ConnectTimeout 10.
+  fetch: R1F87.fetch,
 };
 // R81: the embed values the ruling's JSON block gives, byte for byte.
 assert.deepEqual(RUN_DATA.laptop["run 2 #1"], R1F.block.run.laptop["run 2 #1"], "R81: run.laptop's 'run 2 #1' is the JSON block's");
@@ -2056,9 +2096,9 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    // R1-FIX set 1: its addendum's "Which text wins:" ("Ruling: R1's first attempt, row 2's key read and PF15" first,
-    // then the U8 fix pass's list).
-    precedence: R1F.precedence,
+    // R1-FIX set 3: its addendum's "Which text wins:" ("Ruling: R1-FIX's review pass" first, then set 1's list: "Ruling:
+    // R1's first attempt, row 2's key read and PF15" first, then the U8 fix pass's).
+    precedence: R1F87.precedence,
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -2186,6 +2226,7 @@ function build(commit) {
       { table: "run.names (its devices) and the script's row 21 (Test-RsName's part rules, Test-RsNameSet's twin rule)", ruling: "R80", words: U8F1.words, devices: U8F1.devices, data: U8F1.data, read: U8F1.read, proof: U8F1.proof },
       // R1-FIX set 1: "Ruling: R1's first attempt, row 2's key read and PF15" (R81-R84).
       { table: "commands.json precedence", ruling: "R1-FIX set 1's addendum", words: R1F.precedence },
+      { table: "commands.json precedence", ruling: "R1-FIX set 3's addendum", words: R1F87.precedence },
       { table: "run.fetch, run.laptop's 'run 2 #1', run.signed and the script's row 2 (Get-RunPaths' two fields, Read-HostKeyLine, Get-HostKeyFingerprint)", ruling: "R81", words: R1F.r81.words, call: R1F.r81.call, files: R1F.r81.files, fields: R1F.r81.fields, fetch: R1F.block.run.fetch },
       ...RULED12.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: t, row, column, ruling, words, from, to })),
       { table: "d1 trusted_programs.signature_checked and run.signed", ruling: "R81", words: "R81's list of what leaves with row 2's old key read (d1's signature list)", removed: "ssh-keyscan.exe", signed: R1F.block.run.signed },
@@ -2196,6 +2237,8 @@ function build(commit) {
       { table: "the JSON block (gen-data's assert)", ruling: "R81-R83's data", words: R1F.data },
       // R1-FIX set 2: R86 (README words and his minutes only; no script part).
       { table: "rows.json's readme (his README's step 9, his minutes and step 9's map line) and the coverage test's figures; no script part", ruling: "R86", words: R1F86.words, minute: R1F86.minute, total: R1F86.total, was: R1F86.was, block: R1F86.readme.r86_step9_preflight.words, minutes: R1F86.minutes_words, figures: R1F86.readme.r86_minutes.parts },
+      // R1-FIX set 3: R87 ("Ruling: R1-FIX's review pass"), after the last R1-FIX record: run.fetch's two new lines.
+      { table: "run.fetch (the script's row 2 and PF15 (a): Read-HostKeyLine's fetch config)", ruling: "R87", words: R1F87.words, anchor: R1F87.anchor, following: R1F87.following, lines: R1F87.lines, replaces: R1F87.replaces, fetch: R1F87.fetch },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
