@@ -1,6 +1,26 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-12 19:1x UTC: his wake; R85 kept by your pick; set 3 building
+- **His wake:** "check the board", typed in this chat on 12-12.
+- **The board:**
+  - You picked R85 (a) keep.
+  - R86 has no answer from him, so the default (a) stands. He may still say "R86 b".
+- **The route** (the R87 ruling's "keep before the regeneration" branch):
+  1. set 3 (R87);
+  2. set 4 (R85);
+  3. R85's review, on its commit alone (security-auditor and netcode-architect, as the ruling names it);
+  4. the final plan commit;
+  5. the regeneration at it (F2);
+  6. the look;
+  7. one READY that includes R85.
+- **Before set 3:**
+  - The builder's worktree plan was synced with the main folder's: 594327 bytes, its new fixed prefix.
+  - Its code files equal 0ddc3587's.
+  - This container still has pwsh 7.7.0 and OpenSSH 9.6p1.
+  - Usage was 0.06 at 19:10 UTC.
+- **PR #40's two conflict notices overnight** (23:50 UTC on 12-11, 07:53 UTC on 12-12): main moved to 878ce17f, then to 3557a843. Both are held by his rule: main is taken in once, at #40's close.
+
 ## 2026-12-11 17:3x UTC: R87 ruled (the key read's time limit); set 3 waits for the reset
 - **The advisor agent's verdict: APPROVE with R87.** The ruling is run-script-plan.md's "Ruling: R1-FIX's review
   pass", appended byte for byte from advisor-r1fix-r87.md (from its line 40). No Critical or High.
