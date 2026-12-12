@@ -21,7 +21,8 @@
 // undo step; it is stood again on the level after every change and kept across a new level, held into its bounds, and
 // a later show finds it where it was. E4b: the sketch he chooses under the helpers (page/sketch.ts, view/underlay.ts) lies
 // under the plan view, fitted into the bounds when it comes; its bitmap is the holder's alone (`Sketch`), so none closed
-// is ever drawn; the page's like the pawn, never the level's. Text is set as text.
+// is ever drawn; the page's like the pawn, never the level's. E5: Range opens the shooting range (document/range.ts) as
+// Gym opens its gym; it needs no table, so it is never off. Text is set as text.
 import { type Movement, readBundle } from "@shamble/client/map";
 import { judgeBundle } from "@shamble/client/verdict";
 import type { ChangeRecord, Command } from "../document/commands.ts";
@@ -29,6 +30,7 @@ import { gymText, gymWords } from "../document/gym.ts";
 import type { History } from "../document/history.ts";
 import { type LevelView, saveLevel } from "../document/level.ts";
 import { firstSpawn, PLAY_PATH, playCopy, playFrom } from "../document/play-copy.ts";
+import { RANGE_WORDS, rangeText } from "../document/range.ts";
 import { held, type Selection, shapeOf, spawnOf } from "../document/selection.ts";
 import { tableOf } from "../document/table.ts";
 import { openPlay, PLAY_TITLE } from "../play/open.ts";
@@ -348,6 +350,17 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     replace(opened.history, gymWords(table));
   }
 
+  /**
+   * The shooting range (E5), opened as Gym opens its gym: made and read first, so he is asked about changes not copied
+   * only when it will open; a new history, so no undo step.
+   */
+  function range(): void {
+    const opened = openFromText(rangeText());
+    if (!opened.ok) return say(opened.problem);
+    if (!mayLeave()) return;
+    replace(opened.history, RANGE_WORDS);
+  }
+
   /** The text of the open box opened; a text that is no level stays in the box, the reason in the status line. */
   function openTaken(): void {
     const opened = openFromText(layout.openBox.text.value);
@@ -435,6 +448,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   layout.redo.addEventListener("click", () => act("redo"));
   layout.fresh.addEventListener("click", fresh);
   layout.gym.addEventListener("click", gym);
+  layout.range.addEventListener("click", range);
   layout.open.addEventListener("click", () => show(layout.openBox));
   layout.openBox.take.addEventListener("click", openTaken);
   layout.copy.addEventListener("click", () => void copy());

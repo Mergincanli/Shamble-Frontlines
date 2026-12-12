@@ -11,15 +11,21 @@
 // tool takes and the game refuses (collision.rs's chain, chain.ts) is said on the play tab in the game's own words.
 // The player's page, offered that same bundle by address, flag, storage and message, each offer seen to arrive, still
 // plays only its own ./content.json: asked once, the build's map drawn, its requests the same set as before L2.
+// E5's shooting range, played from his right-click at its stairs' foot: the key the camera's turn sends along -x
+// (move.ts) walks him up onto the high ground, 4 m up, and its opposite walks him back down to the floor, on the ground
+// at every tick read on the way.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { MAP_FORMAT, MAP_VERSION } from "@shamble/client/map";
 import { canonicalOf } from "../../../client/src/camera/canonical-text.mjs";
+import { actionBit, BINDINGS } from "../../../client/src/input/actions.ts";
+import { moveWord } from "../../../client/src/input/move.ts";
+import { RANGE_BOUNDS, RANGE_WORDS } from "../../../editor/src/document/range.ts";
 import { COPIED, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { frame, toScreen } from "../../../editor/src/view/plan-math.ts";
 import { ADDRESS } from "../../playwright.config.ts";
-import { needsBuild, report, running, scene } from "../skeleton/report.ts";
+import { builtText, needsBuild, report, running, scene, soldier } from "../skeleton/report.ts";
 import { chainMap, chainOfCollision, type Kept } from "./chain.ts";
 
 /** The build's bundle and the file of its test scene, as its content.json holds them. */
@@ -406,6 +412,93 @@ test("his menu's \"Play from here\": the soldier stands where he right-clicked, 
   await undo.click();
   await expect(field(page, "height")).toHaveValue("1.5");
   await expect(undo).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+/** His position and footing at one tick, as the play tab's own report gives them. */
+type TickRead = { tick: number; x: number; y: number; z: number; grounded: boolean };
+
+/**
+ * Before a page's scripts (an init script, so it reaches the play tab the tool opens): his every tick, read through the
+ * page's own report by a listener after the page's own on its Worker, at every block, as report.ts's `watch` reads a
+ * page it opens; so no tick is missed however slowly the page draws.
+ */
+function sampleTicks(): void {
+  const kept = window as unknown as { __rangeTicks: TickRead[] };
+  kept.__rangeTicks = [];
+  const add = EventTarget.prototype.addEventListener;
+  let added = false;
+  Worker.prototype.addEventListener = function (this: Worker, ...given: Parameters<typeof add>): void {
+    add.apply(this, given);
+    if (given[0] !== "message" || added) return;
+    added = true;
+    add.call(this, "message", () => {
+      const data = (window as unknown as { __shambleReport?: () => { tick: number; soldier: Omit<TickRead, "tick"> | null } }).__shambleReport?.();
+      const own = data?.soldier ?? null;
+      if (data === undefined || own === null || kept.__rangeTicks.at(-1)?.tick === data.tick) return;
+      kept.__rangeTicks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, grounded: own.grounded });
+    });
+  };
+}
+
+test("the shooting range (E5): from his right-click at the stairs' foot, the key the camera's turn sends along -x walks him up onto the high ground, 4 m up, and its opposite back down to the floor, on the ground at every tick read", async ({ context, page }) => {
+  needsBuild();
+  const errors: string[] = [];
+  context.on("weberror", (error) => errors.push(error.error().message));
+  await page.goto("/editor.html");
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  await page.getByRole("button", { name: "Range", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(RANGE_WORDS);
+  const at = await framed(page, RANGE_BOUNDS);
+  // On the floor 1 m past the stairs' foot (x 8.5) and 2.5 m in from their +z side (z -18): the climbing key drifts him
+  // toward -z, about 0.37 m for each metre along on the treads (the wall along their -z side is there for a climb begun
+  // further in), and the key back drifts him toward +z, about 0.50 m a metre, so he comes down inside their 10 m, on the
+  // treads all the way (from the platform's +z half S alone walks off their open side: AD-E5-3, lane 3's status).
+  await page.mouse.click(...at(9.5, -20.5), { button: "right" });
+  await expect(item(page)).toBeFocused();
+  await expect(page.locator(".menu-line")).toHaveText(/^From x 9\.\d{3} m, z -20\.\d{3} m, standing at 0\.000 m\.$/);
+  // His every tick, read in the tab from its first block on (sampleTicks, below): CI's tab draws few frames, so a reader
+  // at each frame read 26 there.
+  await context.addInitScript(sampleTicks);
+  const [tab] = await Promise.all([context.waitForEvent("page"), item(page).click()]);
+  await running(tab);
+  await tab.bringToFront();
+  // The camera's turn as the content gives it, which the drawn camera reaches before he moves (the keys follow it).
+  const turn = (JSON.parse(builtText("camera/follow.json")) as { turn_deg: number }).turn_deg * (Math.PI / 180);
+  await expect.poll(async () => Math.abs((await report(tab)).cameraYaw - turn) < 1e-6, { timeout: 20_000 }).toBe(true);
+  // The four keys' moves at that turn (move.ts: x in the word's low byte, z in the next, each signed): the one going most
+  // along -x climbs, the one going most along +x comes down. At the content's 64 degrees they are W and S.
+  const moves = BINDINGS.flatMap((row) => {
+    if (!("key" in row) || !(row.action === "forward" || row.action === "left" || row.action === "back" || row.action === "right")) return [];
+    const word = moveWord(actionBit(row.action), turn);
+    return [{ key: row.key, x: (word << 24) >> 24, z: (word << 16) >> 24 }];
+  });
+  const up = [...moves].sort((a, b) => a.x - b.x)[0];
+  const down = [...moves].sort((a, b) => b.x - a.x)[0];
+  if (up === undefined || down === undefined) throw new Error("no move keys");
+  expect([up.key, down.key]).toEqual(["KeyW", "KeyS"]);
+  const start = await soldier(tab, (own) => own.grounded, "he stands at the stairs' foot");
+  expect(start.y).toBe(0);
+  await tab.keyboard.down(up.key);
+  // On the platform (x -7 to -4, z -30 to -18): his circle (0.4 m) wholly over it, 4 m up, on the ground.
+  const top = await soldier(tab, (own) => own.grounded && own.y >= 3.999 && own.x <= -4.4, "he stands on the high ground");
+  await tab.keyboard.up(up.key);
+  expect([top.x >= -7 && top.x <= -4.4, top.z >= -30 && top.z <= -18, Math.abs(top.y - 4) < 0.001], JSON.stringify(top)).toEqual([true, true, true]);
+  await tab.keyboard.down(down.key);
+  const floor = await soldier(tab, (own) => own.grounded && own.y <= 0.001 && own.x >= 9, "he is back on the floor past the stairs' foot");
+  await tab.keyboard.up(down.key);
+  expect(floor.y).toBe(0);
+  const read = await tab.evaluate(() => (window as unknown as { __rangeTicks: TickRead[] }).__rangeTicks);
+  // From his first tick read to the last, no more than two ticks between reads (a fall past the snap-down lasts about
+  // four, the test-engineer's E5 review); up and down, on the ground at every one, never higher than the platform's top.
+  const gaps = read.slice(1).map((sample, index) => sample.tick - (read[index]?.tick ?? sample.tick));
+  expect(read.length).toBeGreaterThan(60);
+  expect(Math.max(...gaps), `${read.length} ticks read, from ${read[0]?.tick} to ${read.at(-1)?.tick}`).toBeLessThanOrEqual(2);
+  expect(read.filter((sample) => !sample.grounded || sample.y > 4.001)).toEqual([]);
+  expect(Math.max(...read.map((sample) => sample.y))).toBeCloseTo(4, 3);
+  const closed = tab.waitForEvent("close");
+  await tab.close();
+  await closed;
   expect(errors).toEqual([]);
 });
 

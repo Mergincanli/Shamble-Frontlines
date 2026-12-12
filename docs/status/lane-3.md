@@ -5,12 +5,13 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 
 ## State
 - Held by the level tool's builder chat (its seat moved on 2026-12-09), by his LANE3 of 2026-12-05 (`docs/DECISIONS.md`). Its plan: `docs/EDITOR_V2.md` §8.
-- Merged: E1 (#98), E2 (#100), E2b (#106), E3 (#110), the snap step (#112), E3b (#113) and E4, the test pawn and the metrics gym (#122, 2026-12-10).
-- E4b, closing: the sketch underlay alone, draft #126 (E4B-CUT (b), stop line 1,150).
-- Next, by his Advisor's line of 2026-12-11: a shooting range level from main, plan first; then lane 3 parks. E4c, the radial copies, is not started.
+- Merged: E1 (#98), E2 (#100), E2b (#106), E3 (#110), the snap step (#112), E3b (#113), E4 (#122) and E4b, the sketch underlay (#126, 2026-12-11).
+- E5, in build: the shooting range, a level the tool makes, opened by Range beside Gym (his Advisor's line of 2026-12-11).
+- Next: lane 3 parks after E5. E4c, the radial copies, is not started; its plan half is in the card of commit 9485433.
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (decision) His veto on #92's merge-authority reading (L1-GO): open. old 19
+- AD-E5-3 (Medium): S alone from the high ground's +z half walks him off the stairs' open +z side near their foot; S with D, or the -z end, keeps him on.
 - AD-E2B-1 (Medium): 3D view's first sight: the metre grid covers about half the ground. old 25
 - GE-E2B-2 (Medium): Neither the readout nor the views hook names the backend in use. old 25
 - PA-E2B-3 (Low): E2's plan view redraw makes most of the page's allocation. old 25
