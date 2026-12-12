@@ -34,7 +34,9 @@ html.level-tool-page body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 16px;
+  /* 12 px between groups (16 until E5): with Range its 14 buttons need 1,284 px in DejaVu Sans, CI's system font, and
+     keep one row at 1280 with 20 px to spare; the groups' own 4 px still sets them apart. */
+  gap: 6px 12px;
   padding: 6px 10px;
   background: #2a2c30;
   border-bottom: 1px solid #3d4046;

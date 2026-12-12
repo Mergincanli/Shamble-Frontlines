@@ -415,6 +415,32 @@ test("his menu's \"Play from here\": the soldier stands where he right-clicked, 
   expect(errors).toEqual([]);
 });
 
+/** His position and footing at one tick, as the play tab's own report gives them. */
+type TickRead = { tick: number; x: number; y: number; z: number; grounded: boolean };
+
+/**
+ * Before a page's scripts (an init script, so it reaches the play tab the tool opens): his every tick, read through the
+ * page's own report by a listener after the page's own on its Worker, at every block, as report.ts's `watch` reads a
+ * page it opens; so no tick is missed however slowly the page draws.
+ */
+function sampleTicks(): void {
+  const kept = window as unknown as { __rangeTicks: TickRead[] };
+  kept.__rangeTicks = [];
+  const add = EventTarget.prototype.addEventListener;
+  let added = false;
+  Worker.prototype.addEventListener = function (this: Worker, ...given: Parameters<typeof add>): void {
+    add.apply(this, given);
+    if (given[0] !== "message" || added) return;
+    added = true;
+    add.call(this, "message", () => {
+      const data = (window as unknown as { __shambleReport?: () => { tick: number; soldier: Omit<TickRead, "tick"> | null } }).__shambleReport?.();
+      const own = data?.soldier ?? null;
+      if (data === undefined || own === null || kept.__rangeTicks.at(-1)?.tick === data.tick) return;
+      kept.__rangeTicks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, grounded: own.grounded });
+    });
+  };
+}
+
 test("the shooting range (E5): from his right-click at the stairs' foot, the key the camera's turn sends along -x walks him up onto the high ground, 4 m up, and its opposite back down to the floor, on the ground at every tick read", async ({ context, page }) => {
   needsBuild();
   const errors: string[] = [];
@@ -431,25 +457,15 @@ test("the shooting range (E5): from his right-click at the stairs' foot, the key
   await page.mouse.click(...at(9.5, -20.5), { button: "right" });
   await expect(item(page)).toBeFocused();
   await expect(page.locator(".menu-line")).toHaveText(/^From x 9\.\d{3} m, z -20\.\d{3} m, standing at 0\.000 m\.$/);
+  // His every tick, read in the tab from its first block on (sampleTicks, below): CI's tab draws few frames, so a reader
+  // at each frame read 26 there.
+  await context.addInitScript(sampleTicks);
   const [tab] = await Promise.all([context.waitForEvent("page"), item(page).click()]);
   await running(tab);
   await tab.bringToFront();
   // The camera's turn as the content gives it, which the drawn camera reaches before he moves (the keys follow it).
   const turn = (JSON.parse(builtText("camera/follow.json")) as { turn_deg: number }).turn_deg * (Math.PI / 180);
   await expect.poll(async () => Math.abs((await report(tab)).cameraYaw - turn) < 1e-6, { timeout: 20_000 }).toBe(true);
-  // Each tick he is read at from here on, by the tab's own report at every frame it draws: his height and his footing.
-  await tab.evaluate(() => {
-    const kept = window as unknown as { __rangeTicks: { tick: number; x: number; y: number; z: number; grounded: boolean }[] };
-    const read = (window as unknown as { __shambleReport?: () => { tick: number; soldier: { x: number; y: number; z: number; grounded: boolean } | null } }).__shambleReport;
-    kept.__rangeTicks = [];
-    const sample = (): void => {
-      const data = read?.();
-      const own = data?.soldier ?? null;
-      if (data !== undefined && own !== null && kept.__rangeTicks.at(-1)?.tick !== data.tick) kept.__rangeTicks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, grounded: own.grounded });
-      requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  });
   // The four keys' moves at that turn (move.ts: x in the word's low byte, z in the next, each signed): the one going most
   // along -x climbs, the one going most along +x comes down. At the content's 64 degrees they are W and S.
   const moves = BINDINGS.flatMap((row) => {
@@ -472,9 +488,12 @@ test("the shooting range (E5): from his right-click at the stairs' foot, the key
   const floor = await soldier(tab, (own) => own.grounded && own.y <= 0.001 && own.x >= 9, "he is back on the floor past the stairs' foot");
   await tab.keyboard.up(down.key);
   expect(floor.y).toBe(0);
-  const read = await tab.evaluate(() => (window as unknown as { __rangeTicks: { tick: number; x: number; y: number; z: number; grounded: boolean }[] }).__rangeTicks);
-  // Up and down, every tick read: on the ground, never higher than the platform's top.
+  const read = await tab.evaluate(() => (window as unknown as { __rangeTicks: TickRead[] }).__rangeTicks);
+  // From his first tick read to the last, no more than two ticks between reads (a fall past the snap-down lasts about
+  // four, the test-engineer's E5 review); up and down, on the ground at every one, never higher than the platform's top.
+  const gaps = read.slice(1).map((sample, index) => sample.tick - (read[index]?.tick ?? sample.tick));
   expect(read.length).toBeGreaterThan(60);
+  expect(Math.max(...gaps), `${read.length} ticks read, from ${read[0]?.tick} to ${read.at(-1)?.tick}`).toBeLessThanOrEqual(2);
   expect(read.filter((sample) => !sample.grounded || sample.y > 4.001)).toEqual([]);
   expect(Math.max(...read.map((sample) => sample.y))).toBeCloseTo(4, 3);
   const closed = tab.waitForEvent("close");
