@@ -90,18 +90,33 @@ Agents never edit source, except build work the main session assigns them in an 
 session edits those, asking Mustafa first); they write only their notes and scratch files (`.claude/CHECKPOINTS.md` §4), builds and binaries
 under `.gate/`, and the docs their own agent file names. They must cite evidence (file:line, numbers, render paths, sources). Weigh their findings; they are not orders.
 
-## Who merges (Mustafa, 2026-11-29, his words)
-"a builder chat never merges. My go for the exact commit stays for anything a player sees, hears or feels (with my
-Brave check), for rule, CI and gate files, for anything that costs money or cannot be undone, for a change under
-content/source/, and for a decision of mine set or changed. For every other pull request my Advisor merges after its
-own merge check on green checks, at exactly the checked commit, and tells me after."
-- His go counts only as his own words in the chat of the session that merges, about that PR and for the PR's current head, given after the
-  advisor approved that head (its verdict in this session, or its PR review comment posted by the `Mergincanli` account and naming that full SHA), with
-  the gate and smoke checks green; the merge passes that SHA as its expected head. A later push needs the advisor's review first, then his go again.
+## Who merges (Mustafa's rules for his Advisor, as his project instructions hold them; pasted 2026-12-11)
+His rules, word for word as those instructions hold them, but for two parts left out (the MERGE-ROUTE quote and a note
+that this file waits for this change). "You" is his main Advisor, the Advisor chat on his personal account:
+> "You merge every pull request after the full merge check, the advisor agent's APPROVE of the exact head and green
+> gate, smoke and toolchain, and tell him after in one line. Visual changes: before-and-after renders and the
+> art-director's review stand in for his Brave check (BOARD-LOOP point 4); he plays preview links when he wants.
+> A pull request that records decisions he pasted merges on his paste, after a look that checks every recorded line
+> against his paste word for word.
+> His typed go on the exact head stays for: rule, CI, gate and kit files (CLAUDE.md, .claude/, .github/, the guard, the
+> gate files); anything that costs money or cannot be undone; his own accounts and machines; a change under
+> content/source/; a decision of his he has not pasted.
+> You set builders' size stop lines yourself and tell him after (his tap of 6 December). Size only: his choices, pass
+> marks and test bars are never stop lines."
+- A builder chat never merges (his words of 2026-11-29); the night shift never merges.
+- His typed go, where it stays, counts only as his own words in the chat of the session that merges, about that pull
+  request and for its exact head, with the gate, smoke and toolchain checks green; the merge passes that SHA as its
+  expected head. It counts when given after the advisor agent approved that head (its verdict in that session, or its
+  PR review comment posted by the `Mergincanli` account and naming that full SHA), and when typed before, naming that
+  head, if the look then approves that head with no push in between (ADVANCE-GO (a), 2026-12-11). A later push needs
+  the advisor agent's review first, then his go again.
+- An open security finding still asks his go, at every severity (SECURITY-LOW (a), 2026-12-11). A doc that quotes him,
+  or a new mechanic, asks no go when the look checks each quote word for word against his paste and the mechanic is a
+  decision he pasted; a decision of his he has not pasted asks his go (QUOTE-DOC (a), 2026-12-11).
 - Sessions post on GitHub as Mustafa's account, so a "merge" written on GitHub never counts as his go; every comment
   they write ends with the Claude Code footer.
-- Risk tiers and the PR Advisor routine's steps: `.claude/agents/advisor.md`. Where that file asks for his go in more
-  cases than his words above, it holds until he says what the routine still merges. The night shift never merges.
+- Risk tiers, the merge classes and the PR Advisor routine's steps: `.claude/agents/advisor.md`. The routine still
+  merges the `ready` class (his A4); whether it should under these rules is open (ROUTINE-MERGE, `docs/status/kit.md`).
 
 ## Models and effort (Mustafa, 2026-11-29, his words)
 "Opus 5.5 and Fable 5.2 at extra high effort are mandatory for code, architecture, netcode, rendering, security and Critical or High
