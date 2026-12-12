@@ -21,9 +21,10 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
   veto: those marked #124.
 - Part 2b, the leaders' picks (`claude/rules-picks`): his LEADER-PICKS (a) with his addition and his PICK-WAIT (b) of
   2026-12-07, as his walk chat relayed them, pasted by him, in `match_rules.rs`, called by tests only, not wired: a pick
-  for a side that cannot take the squad with the sharing still reachable is refused (SideFull), the pop-up read for a
-  squad tells which sides fit it, and with no leader left on the team the game places the rest at once. Its readings,
-  the rules builder's, for his veto: those marked part 2b.
+  for a side that cannot take the squad with the sharing still reachable is refused (SideFull), even with places open
+  there (a full side by his Advisor's reading, his once pasted), the pop-up read for a squad tells which sides fit it,
+  and with no leader left on the team the game places the rest at once. Its readings, the rules builder's, for his
+  veto: those marked part 2b.
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - PICK-WAIT: his (b) of 2026-12-07, as built: no leader left, the rest placed at once; its record rides in part 3. old 3
@@ -67,8 +68,9 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - (decision) Split ties: Default: each lower id left (the game's unit order, its last side tie, a tick's picks); or: the coin's. #124
 - (decision) Squad counts: Default: in players, so a squad of 3 and three with no squad (2b's squads of one) go 3 and 3; or: 2c's bound kept, 4 and 2. #124
 - Wiring: the split's coin is authority-only (ADR 0004 part 8): in the authority's hash and snapshots, never in one a client gets or compares. #124
-- (decision) No leader at the fall: Default: placed at the next step's placement point (the window opens at its end); or: in the knock-out's step. part 2b
-- (decision) A claim and PICK-WAIT: Default: a standing claim keeps the window open no more than no claim; or: until it lapses or the timer. part 2b
+- (decision) No leader at the fall: Default: placed in the next step, unless a member back in that step leads his squad; or: in the knock-out's step. part 2b
+- (decision) A claim and PICK-WAIT: Default: a claim keeps nothing open, so a last leader's drop places all at once; or: until it lapses or the timer. part 2b
 - (decision) No squad and PICK-WAIT: Default: players with no squad never keep the window open (the game places them); or: until the timer. part 2b
-- (decision) After SideFull: Default: the leader's next pick in the tick, in team order, is judged; or: one judged pick per leader per tick. part 2b
+- (decision) After SideFull: Default: his next pick in the tick (team order) is judged; or: only his first; moot if RR-2 caps picks at one. part 2b
 - (decision) The per-squad pop-up: Default: read by the squad's id, both fits false for a squad not still to place; or: None for it. part 2b
+- Wiring: the pop-up is per squad: each leader reads `split_view` for his own squad, never one read for the SquadLeaders class (EA-1). part 2b

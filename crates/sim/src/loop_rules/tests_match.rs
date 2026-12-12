@@ -769,6 +769,8 @@ fn a_team_of_three_knocked_out_waits_on_its_team_until_the_split_window_ends() {
     let tick = game.step(&[fell(0), fell(3)], &[]);
     assert_eq!(said(&tick.said), [out(T0)]);
     assert_eq!(handed(&tick.handed), [Input::TeamOut { team: T0 }]);
+    // A's pop-up, read for his squad: its sides are teams 1 and 2, and each can take it.
+    assert_eq!(fits(&game, S), Some([true, true]));
     // Its players stay on it, present or away, and wait while the match goes on, until the split's window ends 15 s
     // after the knock-out's step (step 452), as A leads a squad and never picks (his PICK-WAIT (b)): nothing is told
     // or handed on before it.
@@ -4426,6 +4428,8 @@ fn with_no_leader_on_the_team_that_fell_the_game_places_it_in_the_next_step() {
     assert_eq!(game.leader(S), None);
     assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
     assert_eq!(game.rules.split.expect("a window").places, [1, 1, 0]);
+    // The pop-up read for squad 7, which the game leads: each side can take it.
+    assert_eq!(fits(&game, S), Some([true, true]));
     let tick = game.step(&[], &[]);
     assert_eq!(
         said(&tick.said),
@@ -4452,6 +4456,37 @@ fn with_no_leader_on_the_team_that_fell_the_game_places_it_in_the_next_step() {
     assert_eq!((game.leader(S), game.claim(S)), (None, Some(X)));
     assert_eq!(
         game.go(&[]),
+        [
+            sent(Placed::Squad(S), T2, T0),
+            sent(Placed::Alone(NEW), T2, T1)
+        ]
+    );
+    assert_eq!(game.rules.split, None);
+}
+
+/// Reading (a)'s exception: a member back in the step after a knock-out with no leader leads his squad again before
+/// that step's placement point (its joins apply first), so the window waits on his pick, or the timer, as on any
+/// leader's.
+#[test]
+fn a_member_back_in_the_step_after_a_knock_out_with_no_leader_leads_and_the_window_waits() {
+    let mut game = Game::new();
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        bot(BOT, T2, S),
+        joined(NEW, T2),
+    ]);
+    assert_eq!(game.go(&[left(X)]), [led(S, None, LeaderWhy::Left)]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert_eq!(
+        game.go(&[joined(X, T2)]),
+        [led(S, Some(X), LeaderWhy::Joined)]
+    );
+    assert!(game.go(&[]).is_empty());
+    assert!(game.rules.split.is_some());
+    assert_eq!(
+        game.go(&[pick(X, T0)]),
         [
             sent(Placed::Squad(S), T2, T0),
             sent(Placed::Alone(NEW), T2, T1)

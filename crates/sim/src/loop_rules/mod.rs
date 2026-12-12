@@ -93,9 +93,9 @@
 //! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; leaders'
 //!   hand-overs, then ask-backs; buildings fallen; tech tiers; sides picked; who joined, after the falls and the
 //!   picks, as in the economy; activity last. Then the end check; the AFK check while no result stands; the placement
-//!   point while no result stands and a window is open (the squads picked in the tick move, and at the window's end
-//!   the game places the rest); the time-out, the last of the timers; a window's opening; then the joins taken handed
-//!   on, naming each player's team after the moves.
+//!   point while no result stands and a window is open (the squads picked in the tick move, and at the window's end,
+//!   or once no leader is left on the team, the game places the rest); the time-out, the last of the timers; a
+//!   window's opening; then the joins taken handed on, naming each player's team after the moves.
 //! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD, the squads' defaults and the readings `match_rules.rs`'s header
 //!   lists.
 //!
