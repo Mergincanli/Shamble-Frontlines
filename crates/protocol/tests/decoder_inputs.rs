@@ -192,7 +192,7 @@ impl Kind {
             Self::Snapshot => {
                 let tick = rng.edgy(u32::MAX as usize) as u32;
                 // No baseline at tick 0: there is no earlier tick to name.
-                let flags = rng.below(32) as u8 & if tick == 0 { 30 } else { 31 };
+                let flags = rng.below(64) as u8 & if tick == 0 { 62 } else { 63 };
                 out.extend_from_slice(&tick.to_le_bytes());
                 out.push(flags);
                 rng.bytes(1, out);
@@ -212,22 +212,40 @@ impl Kind {
                     out[record + 2] = out[record + 2] & 63 | 1;
                     out[record + 61] &= 1;
                     for float in [4, 8, 12, 16, 20, 24, 36, 40, 52, 56] {
-                        let at = record + float;
-                        let ends = [0, 0x8000_0000, 0x7F7F_FFFF, 0xFF7F_FFFF, 1];
-                        let mut bits =
-                            u32::from_le_bytes([out[at], out[at + 1], out[at + 2], out[at + 3]]);
-                        if rng.below(8) == 0 {
-                            bits = ends[rng.below(ends.len())];
-                        } else if bits & 0x7F80_0000 == 0x7F80_0000 {
-                            bits &= !0x0080_0000;
+                        finite(rng, out, record + float);
+                    }
+                }
+                if flags & 32 != 0 {
+                    // The tick's shots (the shot's pull request): 1 to 48, often at the ends, 30 bytes each,
+                    // random, with each stop kind among the four and each of the six floats a finite number.
+                    let count = 1 + rng.edgy(47);
+                    out.push(count as u8);
+                    for _ in 0..count {
+                        let shot = out.len();
+                        rng.bytes(30, out);
+                        out[shot + 5] &= 3;
+                        for float in [6, 10, 14, 18, 22, 26] {
+                            finite(rng, out, shot + float);
                         }
-                        out[at..at + 4].copy_from_slice(&bits.to_le_bytes());
                     }
                 }
             }
         }
         assert!(out.len() <= self.wire().1, "{self:?}: too long");
     }
+}
+
+/// Makes the four bytes at `at` a finite float's: any bits, a zero of either sign and the ends of the finite range
+/// among them, but never an exponent of all ones.
+fn finite(rng: &mut Rng, out: &mut [u8], at: usize) {
+    let ends = [0, 0x8000_0000, 0x7F7F_FFFF, 0xFF7F_FFFF, 1];
+    let mut bits = u32::from_le_bytes([out[at], out[at + 1], out[at + 2], out[at + 3]]);
+    if rng.below(8) == 0 {
+        bits = ends[rng.below(ends.len())];
+    } else if bits & 0x7F80_0000 == 0x7F80_0000 {
+        bits &= !0x0080_0000;
+    }
+    out[at..at + 4].copy_from_slice(&bits.to_le_bytes());
 }
 
 /// One to three changes to a valid message: a bit flipped, a byte replaced (often by 0, 255 or a small count), the

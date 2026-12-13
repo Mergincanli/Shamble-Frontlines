@@ -419,7 +419,9 @@ mod tests {
     use crate::post::Ray;
     use content::map::{Bounds, Form, MapDocument, Shape};
     use protocol::codec::{decode_input, encode_snapshot};
-    use protocol::messages::{JoinAccepted, JoinRejected, OwnState, OwnWeapon, Snapshot};
+    use protocol::messages::{
+        JoinAccepted, JoinRejected, MAX_SHOTS, OwnState, OwnWeapon, ShotEvent, Snapshot,
+    };
     use sim::vec::V3;
 
     const HASH: [u8; 32] = [0xC4; 32];
@@ -501,6 +503,8 @@ mod tests {
             group: 0,
             own: Some(own),
             soldier: None,
+            shots: [ShotEvent::NONE; MAX_SHOTS],
+            shot_count: 0,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -541,6 +545,8 @@ mod tests {
             group: 0,
             own: None,
             soldier,
+            shots: [ShotEvent::NONE; MAX_SHOTS],
+            shot_count: 0,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");

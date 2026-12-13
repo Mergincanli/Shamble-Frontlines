@@ -16,6 +16,7 @@ use room::{CATCH_UP_CAP, Room};
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
 use sim::soldiers::spawn_points;
+use sim::weapon::Gun;
 use sim::{BUTTON_AIM, BUTTONS, MatchSetup, SEED_BYTES, SpawnPoint, move_in_reach};
 
 const HASH: [u8; 32] = [0xC4; 32];
@@ -141,11 +142,18 @@ fn control_bytes(control: &Control) -> Vec<u8> {
 }
 
 /// The test bundle's rules, static world and spawn table, built once for every match of the run.
+/// The test bundle's match, armed with its made gun (the shot's pull request), so the random presses of the fire
+/// button fire, and every snapshot the room writes carries the tick's shots through the encoder and the decoder.
 fn constants() -> (Rules, StaticWorld, Vec<SpawnPoint>) {
     let set =
         content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
     let map = set.map("test-scene").expect("its map");
     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+    let gun = Gun::take(&set.weapons()[0]).expect("its weapon plays");
+    let rules = Rules {
+        gun: Some(gun),
+        ..rules
+    };
     let statics = StaticWorld::build(map).expect("it builds");
     (rules, statics, spawn_points(map))
 }
@@ -182,8 +190,8 @@ fn the_room_keeps_its_rules_whatever_arrives() {
     let (acks, commands) = (Vec::new(), Vec::new());
     let mut input = Input { acks, commands };
     let (mut totals, mut pressed) = ([0u64; 15], 0u64);
-    // The snapshots whose soldier aimed down the sights.
-    let mut aimed = 0u64;
+    // The snapshots whose soldier aimed down the sights, and the shots the snapshots carried.
+    let (mut aimed, mut shots) = (0u64, 0u64);
     for life in 0..MATCHES {
         // The first match crosses a multiple of 65,536 ticks, and the sequences start somewhere else each time.
         let (seed, start_tick) = ([3; SEED_BYTES], 65_000 + 100_000 * life);
@@ -325,6 +333,15 @@ fn the_room_keeps_its_rules_whatever_arrives() {
                     assert_eq!(aiming, own.buttons & (1 << BUTTON_AIM) != 0, "{at}");
                     assert!(!(aiming && flags & SOLDIER_SPRINTING != 0), "{at}");
                     aimed += u64::from(aiming);
+                    // At most his one shot a tick, by his slot; it came through the decoder above, so its stop kind
+                    // and its six numbers have a wire form.
+                    assert!(now.shot_count <= 1, "{at}: {} shots", now.shot_count);
+                    let listed = &now.shots[..usize::from(now.shot_count)];
+                    assert!(
+                        listed.iter().all(|shot| shot.slot == sim::PLAYER_SLOT),
+                        "{at}"
+                    );
+                    shots += u64::from(now.shot_count);
                     let before = last.as_ref();
                     let processed = before.and_then(|before| before.last_processed_command);
                     if let (Some(old), Some(new)) = (processed, now.last_processed_command) {
@@ -391,11 +408,11 @@ fn the_room_keeps_its_rules_whatever_arrives() {
     // each kind of refusal.
     let [ran, late, joins, others @ ..] = totals;
     println!(
-        "the room: {ran} commands run ({late} late), {pressed} presses granted, missing, queue full and turned away {others:?}; he aimed in {aimed} snapshots"
+        "the room: {ran} commands run ({late} late), {pressed} presses granted, missing, queue full and turned away {others:?}; he aimed in {aimed} snapshots, which carried {shots} shots"
     );
     assert!(
-        ran > 30_000 && late > 100 && pressed > 30_000 && aimed > 10_000,
-        "{totals:?} {pressed} {aimed}"
+        ran > 30_000 && late > 100 && pressed > 30_000 && aimed > 10_000 && shots > 10_000,
+        "{totals:?} {pressed} {aimed} {shots}"
     );
     assert_eq!(joins, u64::from(MATCHES));
     assert!(others.iter().all(|count| *count > 100), "{totals:?}");

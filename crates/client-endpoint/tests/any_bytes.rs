@@ -13,8 +13,9 @@ use protocol::codec::{
     Control, KIND_SNAPSHOT, OWN_WEAPON_BYTES, decode_input, encode_control, encode_snapshot,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, OwnWeapon,
-    REDUNDANCY_CAP, RejectReason, SOLDIER_FLAGS, SOLDIER_OCCUPIED, Snapshot, WEAPON_FLAGS,
+    AimPoint, Command, Input, JoinAccepted, JoinRejected, MAX_SHOTS, OwnSoldier, OwnState,
+    OwnWeapon, REDUNDANCY_CAP, RejectReason, SOLDIER_FLAGS, SOLDIER_OCCUPIED, ShotEvent, Snapshot,
+    WEAPON_FLAGS,
 };
 use protocol::wrap::press_edges;
 use sim::aim::AimCm;
@@ -310,6 +311,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                             presses: last.as_ref().map_or([0; BUTTONS], |last| last.presses),
                         }),
                         soldier: random.chance(90).then(|| random.soldier()),
+                        shots: [ShotEvent::NONE; MAX_SHOTS],
+                        shot_count: 0,
                     };
                     match random.below(25) {
                         0 => snapshot.server_tick = random.near(server_tick, 3),
