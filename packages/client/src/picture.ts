@@ -46,7 +46,8 @@ export interface PictureInfo {
 }
 
 /**
- * What the app hands over each frame. Events join when the first change-set has some. The Worker stamps each block
+ * What the app hands over each frame. The shots come not here but as plain lines the app makes (`plainLines`,
+ * shot/effects.ts). The Worker stamps each block
  * with the time its tick was due; the app picks the two blocks the frame lies between and how far between them
  * (`app/blend.ts`); the picture only blends. The two blocks come as the views the app made when they arrived, so
  * the picture reads their rows with no view of its own. They are valid during this `draw` call only: afterwards

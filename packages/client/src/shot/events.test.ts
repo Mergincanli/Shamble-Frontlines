@@ -81,9 +81,19 @@ test("a full pool drops its oldest shot, and counts it; a block of another match
   expect(events.due(2)).toBe(SHOTS.rows);
   events.points(0, points);
   expect([events.shooter(0), points[0]]).toEqual([0, 0]);
-  // A block whose tick is not after the newest is another match's (a Worker that started again, a replay).
+  // A block whose tick is before the newest is another match's (a Worker that started again, a replay).
   events.take(blockOf(1, [[7, 7]]));
   expect([events.waiting, events.due(1), events.shooter(0)]).toEqual([1, 1, 7]);
   events.played(5);
   expect(events.waiting).toBe(0);
+});
+
+// The shot's review (NA-2, EA-1): a block that repeats the newest tick is the same match, whose tick brought no
+// snapshot (the endpoint writes a block every step); it brings no shot, and the shots waiting stay.
+test("a block that repeats the newest tick keeps the shots that wait", () => {
+  const events = new ShotEvents();
+  events.take(blockOf(100, [[1, 1], [2, 2]]));
+  events.take(blockOf(100, []));
+  expect([events.taken, events.waiting, events.dropped, events.stale]).toEqual([2, 2, 0, 0]);
+  expect(events.due(100)).toBe(2);
 });

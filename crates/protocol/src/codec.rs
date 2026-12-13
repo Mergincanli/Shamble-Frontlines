@@ -65,6 +65,15 @@ pub const MAX_JOIN_BYTES: usize = 1 + 2 + MAX_TOKEN_BYTES + 2 + 32;
 pub const MAX_INPUT_BYTES: usize = 1 + 1 + MAX_ACKS * 5 + 1 + 6 + 32 + (REDUNDANCY_CAP - 1) * 33;
 pub const MAX_SNAPSHOT_BYTES: usize =
     1 + 4 + 1 + 1 + 2 + 2 + 2 + 2 + BUTTONS + OWN_SOLDIER_BYTES + 1 + MAX_SHOTS * SHOT_BYTES;
+/// The longest message of any kind (since the shot, a snapshot with every shot): what a link's slot or a buffer that
+/// carries every kind must take, as local play's loopback does.
+pub const MAX_MESSAGE_BYTES: usize =
+    longer(longer(MAX_JOIN_BYTES, MAX_INPUT_BYTES), MAX_SNAPSHOT_BYTES);
+
+/// The longer of two lengths, in a constant.
+const fn longer(a: usize, b: usize) -> usize {
+    if a > b { a } else { b }
+}
 
 // Each count and length has a fixed width on the wire.
 const _: () = assert!(MAX_ACKS <= 255 && REDUNDANCY_CAP >= 1 && REDUNDANCY_CAP <= 255);
@@ -892,8 +901,10 @@ mod tests {
     fn the_longest_messages_have_the_lengths_the_constants_give() {
         let longest = (MAX_JOIN_BYTES, MAX_INPUT_BYTES, MAX_SNAPSHOT_BYTES);
         // The longest snapshot holds 48 shots: 1,542 bytes, past the 1,150 of a datagram the network draft plans
-        // (ADR 0001 part 6). Local play's loopback has no such limit; online play codes the section before then.
+        // (ADR 0001 part 6), and the longest message of all. Local play's loopback takes it whole (its slots take
+        // `MAX_MESSAGE_BYTES`); online play codes the section before then.
         assert_eq!(longest, (1061, 292, 101 + 1 + 48 * 30));
+        assert_eq!(MAX_MESSAGE_BYTES, MAX_SNAPSHOT_BYTES);
         let join_len = control_bytes(&join(&[1; MAX_TOKEN_BYTES])).len();
         let input_len = input_bytes(&full_input()).len();
         assert_eq!(

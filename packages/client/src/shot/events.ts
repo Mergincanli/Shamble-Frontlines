@@ -39,7 +39,7 @@ export class ShotEvents {
   /** The oldest shot's place in the ring, and how many shots it holds. */
   #first = 0;
   #count = 0;
-  /** The newest block's tick: a block of a tick not after it is another match's. -1 before the first. */
+  /** The newest block's tick: a block of an earlier tick is another match's. -1 before the first. */
   #newestTick = -1;
   #taken = 0;
   #dropped = 0;
@@ -67,13 +67,14 @@ export class ShotEvents {
 
   /**
    * One block, as it arrives: its shots (the header's count, at most the section's rows) join the pool after those
-   * already there. A block whose tick is not after the newest taken is another match's (a Worker that started
-   * again, a replay): no shot of the one before carries over into it.
+   * already there. A block whose tick is before the newest taken is another match's (a Worker that started again, a
+   * replay): no shot of the one before carries over into it. A block that repeats the newest tick (no snapshot came
+   * for its tick) brings no shot and keeps the pool.
    */
   take(block: DataView): void {
     const tick = tickOf(block);
     if (tick < 0) return;
-    if (tick <= this.#newestTick) {
+    if (tick < this.#newestTick) {
       this.#first = 0;
       this.#count = 0;
     }

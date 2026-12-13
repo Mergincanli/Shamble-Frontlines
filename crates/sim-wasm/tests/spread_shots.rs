@@ -44,8 +44,10 @@ fn read_plain(name: &str) -> Vec<u8> {
 }
 
 /// Step `step`'s input, as the page posts it: the held buttons and the cursor's ray. From the second step on the ray
-/// comes down onto the floor 8 m east of his spawn (the test map's one spawn stands at (0, 0, -5) facing east), so
-/// each shot aims at a spot on the floor and leaves level, turned across by the spread.
+/// comes down onto the test map's one shape, the step from (0, 0, 0) to (1, 0.55, 1), at (0.5, 0.5): 5.5 m along +z
+/// and 0.5 m along +x from his spawn at (0, 0, -5). His shots leave at a slant across the map, so the spread's turn
+/// multiplies and adds numbers no f32 holds exactly, where a fused multiply-add would round otherwise (the shot's
+/// review, M1: along +x from that spawn every product was exact); each stops on the step.
 fn input(step: u32) -> (u32, [f32; 6]) {
     let held = match step {
         0..2 => 0,
@@ -55,7 +57,7 @@ fn input(step: u32) -> (u32, [f32; 6]) {
     let ray = if step == 0 {
         [0.0; 6]
     } else {
-        [8.0, 20.0, -5.0, 0.0, -1.0, 0.0]
+        [0.5, 20.0, 0.5, 0.0, -1.0, 0.0]
     };
     (held, ray)
 }

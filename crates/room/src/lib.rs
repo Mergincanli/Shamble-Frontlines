@@ -490,7 +490,7 @@ impl Room {
         // docs/archive/DECISIONS-to-2026-12-02.md:221). That departs from ADR 0001 part 6 (Proposed; its line 303:
         // cosmetic events "never to the client whose own shots they are"), which Lag takes up again here, once his
         // page predicts his own shots. And the list is unquantised: 48 shots are 1,440 bytes, past part 6's 1,150-byte
-        // datagram, which Slice 3's coding of the event section answers; local play's loopback has no such limit.
+        // datagram, which Slice 3's coding of the event section answers; local play's loopback takes it whole.
         let mut shots = [ShotEvent::NONE; MAX_SHOTS];
         let mut shot_count = 0_u8;
         for (place, row) in shots.iter_mut().zip(self.world.shots()) {
