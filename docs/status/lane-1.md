@@ -139,6 +139,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
   keep + 1 and keep + 2 ticks. The pull request that brings such a gun picks, with netcode-architect, a refusal or a rule.
 - LAG-OWN: Until Lag every snapshot carries his own shots too (his item 9), against ADR 0001 part 6; room marks the place.
 - SHOT-DEPTH: Tracers and flashes draw over walls; before another soldier's shots are drawn they need a depth-tested object.
+- SHOT-VIS (security): The room sends every shot to every client; ADR 0001's visibility filter comes before a second shooter.
 - AD-M1 (Medium): Stand-in aim line has no lightness contrast on light tops. old 91
 - BR-GAP: Brave's first run drew nothing for about 150 s while the simulation ran: not explained (with BR-LATE). old 92
 - EA-F13 (Low): Its one-writer item (the anchor), left for 3b, not shown done. old 92
