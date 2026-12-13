@@ -13,9 +13,9 @@ use devtools::recording::{Recording, TickHashes, hashes_text, parse_hashes};
 use devtools::replay::{Replay, counts_text};
 use devtools::scripts::{RECORDINGS, VECTOR_TICK};
 use devtools::sha256::{hex, sha256};
-use sim::StateSink;
-use sim::state_hash::fnv1a_64;
+use sim::state_hash::Fnv1a64;
 use sim::weapon::Weapon;
+use sim::{Secret, StateSink};
 
 fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("recordings")
@@ -128,11 +128,12 @@ const BEFORE_THE_WEAPON: [(&str, &str); 3] = [
     ),
 ];
 
-/// A reader of the state that keeps its canonical bytes less the weapon's fields, counting those it leaves out:
-/// `shared` is the hash of the bytes where the authority's part begins, and the hash of them all is the whole
-/// state's.
+/// A reader of the state that hashes its canonical bytes less the weapon's fields, counting those it leaves out and
+/// the bytes it keeps: `shared` is the hash where the authority's part begins, and `hash` at the end the whole
+/// state's. The seed comes as a `Secret`, which it folds in without seeing it (E2-3).
 struct LessWeapon {
-    bytes: Vec<u8>,
+    hash: Fnv1a64,
+    bytes: usize,
     shared: u64,
     left_out: usize,
 }
@@ -142,7 +143,8 @@ impl LessWeapon {
         if name.starts_with("soldier.weapon.") {
             self.left_out += 1;
         } else {
-            self.bytes.extend_from_slice(bytes);
+            self.hash.write(bytes);
+            self.bytes += bytes.len();
         }
     }
 }
@@ -165,12 +167,12 @@ impl StateSink for LessWeapon {
     }
 
     fn authority(&mut self) {
-        self.shared = fnv1a_64(&self.bytes);
+        self.shared = self.hash.finish();
     }
 
-    // The seed's bytes are hashed and dropped with the reader: the recordings' seed is the public test seed.
-    fn secret<const N: usize>(&mut self, _: &'static str, value: &[u8; N]) {
-        self.bytes.extend_from_slice(value);
+    fn secret(&mut self, _: &'static str, value: Secret<'_>) {
+        value.hash_into(&mut self.hash);
+        self.bytes += value.len();
     }
 }
 
@@ -190,7 +192,8 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
         while let Some(with) = replay.next() {
             let world = replay.sim().local().room().world();
             let mut less = LessWeapon {
-                bytes: Vec::new(),
+                hash: Fnv1a64::start(),
+                bytes: 0,
                 shared: 0,
                 left_out: 0,
             };
@@ -198,13 +201,13 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
             assert_eq!(less.left_out, 6 * sim::soldiers::MAX_SOLDIERS);
             // What is kept is the state of before, byte for byte in length: ten bytes less a row.
             assert_eq!(
-                less.bytes.len(),
+                less.bytes,
                 sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 10 * sim::soldiers::MAX_SOLDIERS
             );
             lines.push(TickHashes {
                 tick: with.tick,
                 shared: less.shared,
-                whole: fnv1a_64(&less.bytes),
+                whole: less.hash.finish(),
             });
             let his = world.soldiers().rows()[usize::from(sim::PLAYER_SLOT)];
             waiting += usize::from(his.weapon != Weapon::NONE);

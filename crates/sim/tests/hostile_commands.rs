@@ -26,7 +26,7 @@ use sim::soldiers::{AIMING, ALL_FLAGS, GROUNDED, SPRINTING, spawn_points};
 use sim::weapon::{self, Gun, Weapon};
 use sim::{
     BUTTON_AIM, BUTTON_FIRE, BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand,
-    SEED_BYTES, SpawnPoint, StateSink, World,
+    SEED_BYTES, Secret, SpawnPoint, StateSink, World,
 };
 
 /// How many commands the run feeds.
@@ -98,7 +98,7 @@ impl StateSink for Finite {
 
     fn authority(&mut self) {}
 
-    fn secret<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+    fn secret(&mut self, _: &'static str, _: Secret<'_>) {}
 }
 
 #[test]

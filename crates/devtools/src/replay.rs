@@ -7,7 +7,7 @@
 use std::fmt;
 
 use sim::body::QueryCounts;
-use sim::{StateSink, World};
+use sim::{Secret, StateSink, World};
 use sim_wasm::{LOCAL_MAP, MODE_LOCAL, Sim};
 
 use crate::recording::{Recording, Step, TEST_SEED_MARK, TickHashes};
@@ -264,7 +264,7 @@ impl StateSink for Finite {
         self.row = None;
     }
 
-    fn secret<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+    fn secret(&mut self, _: &'static str, _: Secret<'_>) {}
 }
 
 /// The name of the first number of the state that is not finite, in the state's own order, or `None`.
@@ -324,8 +324,8 @@ impl StateSink for Lines {
         self.text.push_str("-- the authority's part --\n");
     }
 
-    fn secret<const N: usize>(&mut self, name: &'static str, _: &[u8; N]) {
-        self.line(name, format_args!("({N} bytes, never shown)"));
+    fn secret(&mut self, name: &'static str, value: Secret<'_>) {
+        self.line(name, format_args!("({} bytes, never shown)", value.len()));
     }
 }
 

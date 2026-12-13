@@ -165,8 +165,35 @@ pub trait StateSink {
     fn bytes<const N: usize>(&mut self, name: &'static str, value: &[u8; N]);
     /// Everything before this call is the shared state; what follows is the authority's alone.
     fn authority(&mut self);
-    /// Bytes that are never printed or logged: the match seed (ADR 0004 part 8). A reader may hash or count them.
-    fn secret<const N: usize>(&mut self, name: &'static str, value: &[u8; N]);
+    /// Bytes that are never printed or logged: the match seed (ADR 0004 part 8). They come as a [`Secret`], which a
+    /// reader outside this crate can only count or fold into the state hash's function (E2-3).
+    fn secret(&mut self, name: &'static str, value: Secret<'_>);
+}
+
+/// Bytes of the state that are never printed or logged (ADR 0004 part 8): the match seed, and only through
+/// [`StateSink::secret`]. Outside this crate they can be counted or folded into an [`Fnv1a64`] and nothing else, so
+/// the seed rule is one the types keep (E2-3): `write_state` is test-only, and this is the one way seed bytes reach a
+/// reader of the state.
+#[derive(Clone, Copy)]
+pub struct Secret<'a>(&'a [u8]);
+
+impl Secret<'_> {
+    /// How many bytes it holds.
+    #[must_use]
+    pub const fn len(self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether it holds none.
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Writes its bytes into `hash`, in their order, as the state hash does.
+    pub fn hash_into(self, hash: &mut Fnv1a64) {
+        hash.write(self.0);
+    }
 }
 
 /// Where the canonical bytes go: into a buffer, or straight into the hash, with no buffer between.
@@ -210,8 +237,8 @@ impl<B: Bytes> StateSink for Canonical<'_, B> {
 
     fn authority(&mut self) {}
 
-    fn secret<const N: usize>(&mut self, _: &'static str, value: &[u8; N]) {
-        self.0.put(value);
+    fn secret(&mut self, _: &'static str, value: Secret<'_>) {
+        self.0.put(value.0);
     }
 }
 
@@ -460,7 +487,7 @@ impl World {
         } = self;
         self.visit_shared(sink);
         sink.authority();
-        sink.secret("seed", seed);
+        sink.secret("seed", Secret(seed));
     }
 
     /// Hands the shared state to `sink` and nothing of the authority's part: it never touches the seed. After the
@@ -909,8 +936,8 @@ mod tests {
             self.0.push(("authority", 0));
         }
 
-        fn secret<const N: usize>(&mut self, name: &'static str, _: &[u8; N]) {
-            self.0.push((name, N));
+        fn secret(&mut self, name: &'static str, value: Secret<'_>) {
+            self.0.push((name, value.len()));
         }
     }
 
@@ -965,7 +992,7 @@ mod tests {
             panic!("the shared state's reader was handed the authority's part");
         }
 
-        fn secret<const N: usize>(&mut self, name: &'static str, _: &[u8; N]) {
+        fn secret(&mut self, name: &'static str, _: Secret<'_>) {
             panic!("the shared state's reader was handed the secret {name}");
         }
     }

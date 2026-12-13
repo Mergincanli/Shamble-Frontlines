@@ -10,7 +10,7 @@
 
 use std::process::ExitCode;
 
-use devtools::compare::{Column, field_diff, first_difference};
+use devtools::compare::{field_diff, first_difference_in_either};
 use devtools::recording::{Recording, hashes_text, parse_hashes};
 use devtools::replay::{replay, state_at};
 
@@ -34,8 +34,7 @@ fn run(arguments: &[&str]) -> Result<String, String> {
             let expected = parse_hashes(&bytes, &String::from_utf8_lossy(&read(hashes)?))?;
             let got =
                 replay(&recording(&bytes)?, &content(rec)?).map_err(|error| error.to_string())?;
-            let shared = first_difference(&expected, &got, Column::Shared);
-            match shared.or_else(|| first_difference(&expected, &got, Column::Whole)) {
+            match first_difference_in_either(&expected, &got) {
                 None => Ok(format!("{} steps, every hash as in the file\n", got.len())),
                 Some(difference) => Err(format!("the file against this build, {difference}")),
             }

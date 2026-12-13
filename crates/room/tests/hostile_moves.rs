@@ -35,7 +35,8 @@ use sim::rules::Rules;
 use sim::soldiers::spawn_points;
 use sim::weapon::Gun;
 use sim::{
-    BUTTON_AIM, BUTTON_FIRE, BUTTONS, MatchSetup, PLAYER_SLOT, SEED_BYTES, SpawnPoint, StateSink,
+    BUTTON_AIM, BUTTON_FIRE, BUTTONS, MatchSetup, PLAYER_SLOT, SEED_BYTES, Secret, SpawnPoint,
+    StateSink,
 };
 
 const HASH: [u8; 32] = [0xC4; 32];
@@ -161,7 +162,7 @@ impl StateSink for Finite {
 
     fn authority(&mut self) {}
 
-    fn secret<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+    fn secret(&mut self, _: &'static str, _: Secret<'_>) {}
 }
 
 /// What the room turns away at the door, in its order: a false ack, then per command too far ahead, a move past the
