@@ -1,13 +1,15 @@
-//! The world: the whole state of one match, and the step that advances it (ADR 0004 parts 1, 3, 4, 8 and 9). It holds
-//! the tick counter, the one player's record, the soldier table and the match seed. The step reads no clock and
-//! takes no time: one call is one tick.
+//! The world: the whole state of one match, and the step that advances it (ADR 0004 parts 1, 3, 4, 8, 9 and 19). It
+//! holds the tick counter, the one player's record, the soldier table, the match seed, the spread stream's place and
+//! the tick's shots. The step reads no clock and takes no time: one call is one tick.
 
 use crate::aim::AimCm;
 use crate::body::QueryCounts;
 use crate::collision::{MAX_SHAPES, StaticWorld};
 use crate::movement::{Intent, push_pass, step_soldier};
+use crate::rng::{ChaCha8, SPREAD_STREAM};
 use crate::rules::Rules;
-use crate::soldiers::{GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint};
+use crate::shot::{self, Shot};
+use crate::soldiers::{AIMING, GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint};
 use crate::state_hash::Fnv1a64;
 use crate::vec::V3;
 use crate::weapon::{self, Fire, Weapon};
@@ -90,9 +92,13 @@ pub const ROW_BYTES: usize = 70;
 /// of the soldier table. It is the part a client holds too; what follows it is the authority's alone.
 pub const SHARED_STATE_BYTES: usize = 4 + 2 + BUTTONS + MAX_SOLDIERS * ROW_BYTES;
 
-/// The length of the whole state's canonical bytes: the shared state, then the seed.
+/// The length of one shot of the tick's list in the canonical bytes (`visit_shot`).
+pub const SHOT_BYTES: usize = 2 + 2 + 1 + 1 + 12 + 12;
+
+/// The length of the whole state's canonical bytes in a tick with no shot: the shared state, then the authority's
+/// part: the seed, the spread stream's place (8) and the count of the tick's shots (1). Each shot adds `SHOT_BYTES`.
 #[cfg(test)]
-const STATE_BYTES: usize = SHARED_STATE_BYTES + SEED_BYTES;
+const STATE_BYTES: usize = SHARED_STATE_BYTES + SEED_BYTES + 8 + 1;
 
 /// What the authority starts a match from. There is no `Debug`: the seed is never printed or logged (ADR 0004 part
 /// 8).
@@ -313,6 +319,31 @@ fn visit_row(row: &Soldier, sink: &mut impl StateSink) {
     sink.u16("soldier.weapon.reload", *reload);
 }
 
+/// One shot of the tick's list to `sink`, every field, 30 bytes (`SHOT_BYTES`): the pattern names each field, so one
+/// added to `Shot` later does not compile until it is handed over here (`tests/state_rule.rs` holds that too).
+fn visit_shot(row: &Shot, sink: &mut impl StateSink) {
+    let Shot {
+        slot,
+        generation,
+        gun,
+        stop,
+        start,
+        end,
+    } = row;
+    sink.u16("shot.slot", *slot);
+    sink.u16("shot.generation", *generation);
+    sink.bytes("shot.gun", &[*gun]);
+    sink.bytes("shot.stop", &[*stop]);
+    for (names, point) in [
+        (["shot.start.x", "shot.start.y", "shot.start.z"], start),
+        (["shot.end.x", "shot.end.y", "shot.end.z"], end),
+    ] {
+        for (name, value) in names.into_iter().zip(point.to_array()) {
+            sink.f32(name, value);
+        }
+    }
+}
+
 /// The whole state of one match. There is no `Debug`: the seed is never printed or logged (ADR 0004 part 8). The
 /// match's constants (its rules, its static world, its spawn table) are not state: the room owns them and lends them
 /// to the step (engine-architect's block 7, F1).
@@ -322,6 +353,13 @@ pub struct World {
     player: PlayerRecord,
     soldiers: Soldiers<MAX_SOLDIERS>,
     seed: [u8; SEED_BYTES],
+    /// The spread stream's place: the index of its next word (`rng::SPREAD_STREAM`). The stream is made from the seed
+    /// where the shots draw and dropped again, so the state holds this number and never a key or a word (C2).
+    spread: u64,
+    /// The tick's shots, the first `shot_count` of them, in slot order (ADR 0004 part 19's event list, the shots'
+    /// part): emptied when a tick starts. At most one a soldier, so 48 rows hold any tick's.
+    shots: [Shot; MAX_SOLDIERS],
+    shot_count: u8,
 }
 
 impl World {
@@ -346,6 +384,9 @@ impl World {
             player: PlayerRecord::NONE,
             soldiers,
             seed: setup.seed,
+            spread: 0,
+            shots: [Shot::NONE; MAX_SOLDIERS],
+            shot_count: 0,
         }
     }
 
@@ -366,6 +407,14 @@ impl World {
     #[must_use]
     pub const fn soldiers(&self) -> &Soldiers<MAX_SOLDIERS> {
         &self.soldiers
+    }
+
+    /// The shots of the last tick run, in slot order: none before the first tick and in a tick with none.
+    #[must_use]
+    pub fn shots(&self) -> &[Shot] {
+        self.shots
+            .get(..usize::from(self.shot_count))
+            .unwrap_or(&[])
     }
 
     /// The fold of a tick's commands, the oldest first: the newest command's buttons and presses become the record;
@@ -429,7 +478,9 @@ impl World {
     /// sprint; the aiming held, with no press count read: a tap that begins and ends between two commands never
     /// aims; a jump held, or pressed since the record before this tick's fold), then, in a match with a gun, his
     /// weapon's (`weapon::step`: the owner's part, handed this tick's sprint flag and, for the player, the fold's
-    /// fire value); (3) the push between soldiers; (4) the tick counter. `counts` tallies the queries, only rising.
+    /// fire value), whose answer is kept by slot; (3) the push between soldiers; (4) the shots (`shoot`: the
+    /// authority's part, each from where the push left its shooter); (5) the tick counter. `counts` tallies the
+    /// queries, only rising.
     ///
     /// # Panics
     /// When the counter is at `u32::MAX`, which is 4.5 years at 30 Hz: it stops loudly and never wraps (ADR 0004 part
@@ -441,11 +492,14 @@ impl World {
         counts: &mut QueryCounts,
         commands: &[PlayerCommand],
     ) {
+        self.shot_count = 0;
         let (jump_pressed, fire) = self.fold(commands);
         let record = self.player;
         let held = |button: usize| record.buttons & (1 << button) != 0;
         let mut found = [0; MAX_SHAPES];
-        for slot in (0..=u16::MAX).take(MAX_SOLDIERS) {
+        // Each slot's shot of this tick, with the aim it takes: the weapon's answer, kept for the shots' phase.
+        let mut fired = [None; MAX_SOLDIERS];
+        for (slot, fires_now) in (0..=u16::MAX).zip(&mut fired) {
             let Some(row) = self.soldiers.occupied_mut(slot) else {
                 continue;
             };
@@ -460,22 +514,76 @@ impl World {
             };
             step_soldier(rules, statics, counts, &mut found, row, intent);
             if let Some(gun) = &rules.gun {
-                // The step's answer, a shot that leaves this tick and its aim, has no reader until the shot itself.
-                let _ = weapon::step(gun, &mut row.weapon, row.flags & SPRINTING != 0, fire);
+                *fires_now = weapon::step(gun, &mut row.weapon, row.flags & SPRINTING != 0, fire);
             }
         }
         push_pass(rules, statics, counts, &mut found, &mut self.soldiers);
+        self.shoot(rules, statics, &fired);
         self.tick = self
             .tick
             .checked_add(1)
             .expect("the tick counter is at u32::MAX and cannot advance");
     }
 
+    /// The shots' phase, after the push (the authority's part; ADR 0004 part 8): in slot order, each soldier whose
+    /// weapon answered a shot this tick fires it from where the tick leaves him, his feet and his facing after the
+    /// push, with the aim the answer carries and the spread of the sights while his row aims down them
+    /// (`shot::fire`). Every shot draws exactly one word of the spread's stream, before its row is written, a shot the
+    /// cast refuses too, so the stream's place counts the shots. The stream is made on the stack from the seed and its
+    /// place, and only the place is kept (C2). Each shot is a row of the tick's list.
+    fn shoot(
+        &mut self,
+        rules: &Rules,
+        statics: &StaticWorld,
+        fired: &[Option<AimCm>; MAX_SOLDIERS],
+    ) {
+        let Some(gun) = &rules.gun else {
+            return;
+        };
+        let mut stream: Option<ChaCha8> = None;
+        for ((slot, aim), row) in (0..=u16::MAX).zip(fired).zip(self.soldiers.rows()) {
+            let Some(aim) = *aim else {
+                continue;
+            };
+            let random = stream.get_or_insert_with(|| {
+                let mut made = ChaCha8::new(&self.seed, SPREAD_STREAM);
+                made.set_position(self.spread);
+                made
+            });
+            let word = random.next_u32();
+            let (start, end, stop) = shot::fire(
+                statics,
+                rules,
+                gun,
+                row.position,
+                row.facing,
+                aim,
+                row.flags & AIMING != 0,
+                word,
+            );
+            if let Some(place) = self.shots.get_mut(usize::from(self.shot_count)) {
+                *place = Shot {
+                    slot,
+                    generation: row.generation,
+                    gun: row.weapon.gun,
+                    stop,
+                    start,
+                    end,
+                };
+                self.shot_count = self.shot_count.saturating_add(1);
+            }
+        }
+        if let Some(stream) = stream {
+            self.spread = stream.position();
+        }
+    }
+
     /// Hands the whole state to `sink`, field by field in its one fixed order (ADR 0004 part 9). The shared state
     /// comes first (the tick, then the player's buttons and the 16 press counters, then the soldier table's 48 rows),
-    /// then `authority()`, then the authority's own part (the seed, as a secret; the random streams' positions join it
-    /// when a system first draws). Each field that joins the state joins here or in `visit_shared`, in the same change
-    /// (`tests/state_rule.rs` holds that from the source).
+    /// then `authority()`, then the authority's own part: the seed, as a secret; the spread stream's place, 8 bytes
+    /// little-endian; the count of the tick's shots, one byte, then that many shots (`visit_shot`), a run that varies
+    /// handed over as a count and rows of a fixed width. Each field that joins the state joins here or in
+    /// `visit_shared`, in the same change (`tests/state_rule.rs` holds that from the source).
     pub fn visit(&self, sink: &mut impl StateSink) {
         // Every field is named here too: one added to the struct later does not compile until it is handed over
         // here, or left to `visit_shared` in plain sight.
@@ -484,10 +592,18 @@ impl World {
             player: _,
             soldiers: _,
             seed,
+            spread,
+            shots,
+            shot_count,
         } = self;
         self.visit_shared(sink);
         sink.authority();
         sink.secret("seed", Secret(seed));
+        sink.bytes("spread.position", &u64::to_le_bytes(*spread));
+        sink.bytes("shots.count", &[*shot_count]);
+        for row in shots.iter().take(usize::from(*shot_count)) {
+            visit_shot(row, sink);
+        }
     }
 
     /// Hands the shared state to `sink` and nothing of the authority's part: it never touches the seed. After the
@@ -501,6 +617,9 @@ impl World {
             player: PlayerRecord { buttons, presses },
             soldiers,
             seed: _,
+            spread: _,
+            shots: _,
+            shot_count: _,
         } = self;
         sink.u32("tick", *tick);
         sink.u16("player.buttons", *buttons);
@@ -517,7 +636,7 @@ impl World {
     #[cfg(test)]
     pub fn write_state(&self, out: &mut Vec<u8>) {
         out.clear();
-        out.reserve(STATE_BYTES);
+        out.reserve(STATE_BYTES + MAX_SOLDIERS * SHOT_BYTES);
         self.visit(&mut Canonical(out));
     }
 
@@ -879,7 +998,7 @@ mod tests {
         let mut bytes = vec![0xEE; 100];
         world.write_state(&mut bytes);
         assert_eq!(bytes.len(), STATE_BYTES);
-        assert_eq!((SHARED_STATE_BYTES, bytes.len()), (3_382, 3_414));
+        assert_eq!((SHARED_STATE_BYTES, bytes.len()), (3_382, 3_423));
         // The tick 0x0000_0102, little-endian; the buttons 0x8001; the counters.
         assert_eq!(bytes[..4], [0x02, 0x01, 0x00, 0x00]);
         assert_eq!(bytes[4..6], [0x01, 0x80]);
@@ -902,9 +1021,11 @@ mod tests {
         assert_eq!(row[46..52], [100, 0, 50, 0, 0x38, 0xFF]);
         assert_eq!(row[52..60], [0; 8]);
         assert_eq!(row[60..70], [0; 10]);
-        // The other 47 rows are zeros; then the seed as it was given.
+        // The other 47 rows are zeros; then the seed as it was given, the spread stream's place (no shot has drawn:
+        // this match has no gun) and the tick's count of shots, none.
         assert!(bytes[92..SHARED_STATE_BYTES].iter().all(|byte| *byte == 0));
-        assert_eq!(bytes[SHARED_STATE_BYTES..], counting_seed(0));
+        let (seed, rest) = bytes[SHARED_STATE_BYTES..].split_at(SEED_BYTES);
+        assert_eq!((seed, rest), (&counting_seed(0)[..], &[0; 9][..]));
     }
 
     /// A reader that notes each field's name and width, each row's mark, and where the authority's part begins.
@@ -953,27 +1074,53 @@ mod tests {
         ("soldier.weapon.raise", 2), ("soldier.weapon.ammo", 2), ("soldier.weapon.reload", 2),
     ];
 
+    /// One shot's fields, with their widths: 30 bytes.
+    #[rustfmt::skip]
+    const SHOT: [(&str, usize); 10] = [
+        ("shot.slot", 2), ("shot.generation", 2), ("shot.gun", 1), ("shot.stop", 1),
+        ("shot.start.x", 4), ("shot.start.y", 4), ("shot.start.z", 4), ("shot.end.x", 4), ("shot.end.y", 4),
+        ("shot.end.z", 4),
+    ];
+
     /// Row 25 (rust-reviewer's 11.7): every reader gets the same fields in the same order, each row's in 11.2's and
-    /// then his weapon's, and the widths are the canonical lengths: 3,382 shared bytes, then the seed.
+    /// then his weapon's, and the widths are the canonical lengths: 3,382 shared bytes, then the seed, the spread
+    /// stream's place and the count of the tick's shots, then each shot's 30 (condition 11 of the shot's plan).
     #[test]
     fn every_reader_of_the_state_gets_the_same_fields_in_the_same_order() {
-        let world = world(0, 0);
-        let mut names = Names::default();
-        world.visit(&mut names);
-        let mut fields = vec![("tick", 4), ("player.buttons", 2), ("player.presses", 16)];
-        for _ in 0..MAX_SOLDIERS {
-            fields.extend(ROW);
+        let mut world = world(0, 0);
+        for shots in [0, 1] {
+            let mut names = Names::default();
+            world.visit(&mut names);
+            let mut fields = vec![("tick", 4), ("player.buttons", 2), ("player.presses", 16)];
+            for _ in 0..MAX_SOLDIERS {
+                fields.extend(ROW);
+            }
+            let shared = fields.len();
+            fields.extend([
+                ("authority", 0),
+                ("seed", 32),
+                ("spread.position", 8),
+                ("shots.count", 1),
+            ]);
+            for _ in 0..shots {
+                fields.extend(SHOT);
+            }
+            assert_eq!(names.0, fields);
+            let width =
+                |fields: &[(&str, usize)]| fields.iter().map(|field| field.1).sum::<usize>();
+            assert_eq!(width(&ROW), ROW_BYTES);
+            assert_eq!(width(&SHOT), SHOT_BYTES);
+            assert_eq!(width(&fields[..shared]), SHARED_STATE_BYTES);
+            assert_eq!(width(&fields), STATE_BYTES + shots * SHOT_BYTES);
+            let mut only_shared = Names::default();
+            world.visit_shared(&mut only_shared);
+            assert_eq!(only_shared.0, fields[..shared]);
+            if shots == 0 {
+                // Then one shot: a click in a match with a gun.
+                armed_step(&mut world, &[buttons(0, counted(BUTTON_FIRE, 1))]);
+                assert_eq!(world.shots().len(), 1);
+            }
         }
-        let shared = fields.len();
-        fields.extend([("authority", 0), ("seed", 32)]);
-        assert_eq!(names.0, fields);
-        let width = |fields: &[(&str, usize)]| fields.iter().map(|field| field.1).sum::<usize>();
-        assert_eq!(width(&ROW), ROW_BYTES);
-        assert_eq!(width(&fields[..shared]), SHARED_STATE_BYTES);
-        assert_eq!(width(&fields), STATE_BYTES);
-        let mut only_shared = Names::default();
-        world.visit_shared(&mut only_shared);
-        assert_eq!(only_shared.0, fields[..shared]);
     }
 
     /// A reader of the shared state that stops the test when it is handed anything of the authority's part.
@@ -1010,7 +1157,10 @@ mod tests {
             world.write_shared_state(&mut shared);
             assert_eq!(shared.len(), SHARED_STATE_BYTES);
             assert_eq!(shared, whole[..SHARED_STATE_BYTES]);
-            assert_eq!(whole[SHARED_STATE_BYTES..], counting_seed(0xA0));
+            assert_eq!(
+                whole[SHARED_STATE_BYTES..SHARED_STATE_BYTES + SEED_BYTES],
+                counting_seed(0xA0)
+            );
             // The hashes are fed field by field with no buffer: they are the function over exactly these bytes.
             let over = crate::state_hash::fnv1a_64;
             assert_eq!(
@@ -1041,38 +1191,39 @@ mod tests {
     /// zeros in.
     #[test]
     fn state_hash_matches_known_answers() {
-        // The whole state's hash: the second implementation's answer, then today's.
+        // The whole state's hash: the second implementation's answer, then today's (since the shot, with the spread
+        // stream's place and the tick's count of shots after the seed).
         let whole = |world: &World| (before_the_weapon(world).1, world.state_hash());
         let mut stepped = world(0, 0);
         assert_eq!(
             whole(&stepped),
-            (0xfe5c_1b37_2be6_b04f, 0x79fb_c242_3b87_00cf)
+            (0xfe5c_1b37_2be6_b04f, 0xc6a2_f1ff_4e51_f95d)
         );
         for _ in 0..3 {
             stepped.step(&[]);
         }
         assert_eq!(
             whole(&stepped),
-            (0xed75_6338_8a8f_e700, 0x3dd3_ae50_d9f8_e700)
+            (0xed75_6338_8a8f_e700, 0x14fd_91bc_5173_2500)
         );
         assert_eq!(
             whole(&world(1, 0)),
-            (0x5e87_f5ee_6b99_ae0f, 0xda27_9cf9_7b39_fe8f)
+            (0x5e87_f5ee_6b99_ae0f, 0x74e6_ffee_adf1_4e9d)
         );
         assert_eq!(
             whole(&world(0, 131_069)),
-            (0x356d_7029_9b57_4922, 0xf87d_5403_232f_e822)
+            (0x356d_7029_9b57_4922, 0x8ed1_bb6a_f212_e686)
         );
         assert_eq!(
             whole(&world(0, u32::MAX)),
-            (0x7514_161d_05d9_e31b, 0x3ce1_3a8d_9db3_ad9b)
+            (0x7514_161d_05d9_e31b, 0xe170_b4d0_6866_d481)
         );
         let mut played = world(0, 0);
         played.step(&[]);
         played.step(&[pressed()]);
         assert_eq!(
             whole(&played),
-            (0x4ccc_3aae_48f2_dc64, 0xcc5d_2d90_e0ea_ea64)
+            (0x4ccc_3aae_48f2_dc64, 0x0e75_1109_3ed3_7d6c)
         );
         assert_eq!(
             (before_the_weapon(&played).0, played.shared_hash()),
@@ -1082,17 +1233,19 @@ mod tests {
         moving.step(&[moved()]);
         assert_eq!(
             whole(&moving),
-            (0x1faa_3230_2bd7_b681, 0x28c8_65a2_4acd_ee01)
+            (0x1faa_3230_2bd7_b681, 0x3ba9_57c4_3097_a013)
         );
         assert_eq!(
             whole(&empty_world(0, 0)),
-            (0x4492_32b7_23f1_4ddd, 0x4277_c87b_c7e1_375d)
+            (0x4492_32b7_23f1_4ddd, 0xeb44_4288_52dc_79e7)
         );
     }
 
     /// The shared state's hash and the whole state's as they were before his weapon joined the row: over the
-    /// canonical bytes with each row's ten weapon bytes taken out. It holds those ten to zeros, as in every match
-    /// without a gun: then today's bytes are the bytes of before with ten zeros closing each row, and nothing else.
+    /// canonical bytes with each row's ten weapon bytes taken out, and of the authority's part the seed alone. It
+    /// holds those ten to zeros, and the spread stream's place and the tick's count of shots after the seed to zeros,
+    /// as in every match without a gun: then today's bytes are the bytes of before with ten zeros closing each row and
+    /// nine after the seed, and nothing else.
     fn before_the_weapon(world: &World) -> (u64, u64) {
         let mut bytes = Vec::new();
         world.write_state(&mut bytes);
@@ -1105,7 +1258,9 @@ mod tests {
             old.extend_from_slice(before);
         }
         let shared = crate::state_hash::fnv1a_64(&old);
-        old.extend_from_slice(&bytes[SHARED_STATE_BYTES..]);
+        let (seed, shots) = bytes[SHARED_STATE_BYTES..].split_at(SEED_BYTES);
+        assert_eq!(shots, [0; 9]);
+        old.extend_from_slice(seed);
         (shared, crate::state_hash::fnv1a_64(&old))
     }
 
@@ -1247,6 +1402,10 @@ mod tests {
             },
             soldiers: Soldiers::from_rows(rows),
             seed: setup.seed,
+            // The authority's part is not in the shared bytes: the stream at its start and no shot.
+            spread: 0,
+            shots: [Shot::NONE; MAX_SOLDIERS],
+            shot_count: 0,
         }
     }
 
@@ -1821,6 +1980,173 @@ mod tests {
         }
         assert_eq!(gaps, [0, 0, 166, 66, 0, 0, 0]);
         assert!(row(&b, 0).flags & SPRINTING != 0);
+    }
+
+    /// The test bundle's rules with its own made gun (0.05 rad of spread from the hip, 0.02 at the sights, 40 m).
+    fn made() -> &'static Rules {
+        static MADE: std::sync::OnceLock<Rules> = std::sync::OnceLock::new();
+        MADE.get_or_init(|| {
+            let set = content::load(content::bundle::test_bundle().as_bytes())
+                .expect("the test bundle loads");
+            let gun = weapon::Gun::take(&set.weapons()[0]).expect("the made gun plays");
+            Rules {
+                gun: Some(gun),
+                ..lent().0.clone()
+            }
+        })
+    }
+
+    /// The shots of `ticks` ticks of fire held on `rules`, with the aiming button held or not, from the start of a
+    /// match on `seed`: each tick's shots, in order, with the tick's row and the stream's place after it.
+    fn burst(rules: &Rules, seed: u8, ticks: usize, aim: bool) -> Vec<(Shot, Soldier, u64)> {
+        let held = (1 << BUTTON_FIRE) | if aim { 1 << BUTTON_AIM } else { 0 };
+        let mut world = world(seed, 0);
+        let mut seen = Vec::new();
+        for _ in 0..ticks {
+            let statics = &lent().1;
+            world.authority_step(
+                rules,
+                statics,
+                &mut QueryCounts::default(),
+                &[buttons(held, [0; BUTTONS])],
+            );
+            for shot in world.shots() {
+                seen.push((*shot, row(&world, 0), world.spread));
+            }
+        }
+        seen
+    }
+
+    /// Condition 7 of the shot's plan: the shots leave after the push, from where the tick leaves each shooter. A
+    /// soldier set 10 cm beside him is pushed apart from him in the tick, so his feet after the tick are not where the
+    /// same tick leaves him alone; each shot starts at the gun's height over his feet after the tick, by its bits.
+    #[test]
+    fn a_shot_leaves_from_where_the_push_leaves_its_shooter() {
+        let click = buttons(0, counted(BUTTON_FIRE, 1));
+        let (mut alone, mut pushed) = (world(0, 0), world(0, 0));
+        let his = row(&pushed, 0);
+        let id = pushed
+            .soldiers
+            .spawn(1, his.position + V3::new(0.1, 0.0, 0.0), his.facing)
+            .expect("slot 1 is free");
+        if let Some(beside) = pushed.soldiers.resolve_mut(id) {
+            beside.flags |= GROUNDED;
+        }
+        armed_step(&mut alone, &[click]);
+        armed_step(&mut pushed, &[click]);
+        let bits = |point: V3| point.to_array().map(f32::to_bits);
+        assert_ne!(
+            bits(row(&pushed, 0).position),
+            bits(row(&alone, 0).position),
+            "the push moved him"
+        );
+        for world in [&alone, &pushed] {
+            let [shot] = world.shots() else {
+                panic!("one shot");
+            };
+            let feet = row(world, 0).position;
+            assert_eq!(bits(shot.start), bits(shot::shot_start(armed(), feet)));
+            assert_eq!((shot.slot, shot.generation, shot.gun), (0, 1, 0));
+        }
+        // The soldier beside him has no player: he fires nothing.
+        assert!(pushed.shots().iter().all(|shot| shot.slot == 0));
+    }
+
+    /// One word a shot: over a burst the spread stream's place is the count of shots so far, and a tick with no shot
+    /// leaves the list empty (it is emptied when a tick starts). With his SMG (no spread) every shot is the unturned
+    /// one, `shot::fire`'s with any word.
+    #[test]
+    fn every_shot_draws_one_word_and_a_tick_without_one_lists_none() {
+        let shots = burst(armed(), 0, 60, false);
+        assert_eq!(shots.len(), 28);
+        for (count, (shot, his, place)) in (1_u64..).zip(&shots) {
+            assert_eq!(*place, count);
+            let unturned = shot::fire(
+                &lent().1,
+                armed(),
+                &weapon::SMG,
+                his.position,
+                his.facing,
+                his.aim_cm,
+                false,
+                0,
+            );
+            assert_eq!((shot.start, shot.end, shot.stop), unturned, "shot {count}");
+        }
+        let mut world = world(0, 0);
+        armed_step(&mut world, &[buttons(1 << BUTTON_FIRE, [0; BUTTONS])]);
+        assert_eq!(world.shots().len(), 1);
+        armed_step(&mut world, &[buttons(0, [0; BUTTONS])]);
+        assert!(world.shots().is_empty());
+        assert_eq!(world.spread, 1);
+    }
+
+    /// The made gun's spread (0.05 rad from the hip, 0.02 at the sights): each shot is `shot::fire`'s with its own
+    /// word of the stream, the hip's spread while he does not aim and the sights' while his row aims; one seed gives
+    /// the same shots twice and another seed others; and the spread does turn them, sideways only.
+    #[test]
+    fn a_made_spread_turns_each_shot_by_its_own_word_and_one_seed_gives_the_same_shots() {
+        let gun = made().gun.expect("a gun");
+        for aim in [false, true] {
+            // Shot n on tick ceil(270 n / 100): 17 in 45 ticks.
+            let shots = burst(made(), 5, 45, aim);
+            assert_eq!(shots.len(), 17, "aim {aim}");
+            let mut words = ChaCha8::new(&counting_seed(5), SPREAD_STREAM);
+            let mut turned = 0;
+            for (shot, his, _) in &shots {
+                assert_eq!(his.flags & AIMING != 0, aim);
+                let word = words.next_u32();
+                let expected = shot::fire(
+                    &lent().1,
+                    made(),
+                    &gun,
+                    his.position,
+                    his.facing,
+                    his.aim_cm,
+                    aim,
+                    word,
+                );
+                assert_eq!((shot.start, shot.end, shot.stop), expected);
+                let straight = shot::fire(
+                    &lent().1,
+                    made(),
+                    &gun,
+                    his.position,
+                    his.facing,
+                    his.aim_cm,
+                    aim,
+                    1 << 31,
+                );
+                turned += usize::from(shot.end != straight.1);
+                // Sideways only: the turn leaves the shot as high as it would be unturned.
+                assert_eq!(
+                    shot.end.to_array()[1].to_bits(),
+                    straight.1.to_array()[1].to_bits()
+                );
+            }
+            assert_eq!(turned, shots.len(), "every word turned its shot");
+            let again = burst(made(), 5, 45, aim);
+            assert_eq!(shots, again);
+            let other = burst(made(), 6, 45, aim);
+            assert_eq!(other.len(), shots.len());
+            assert!(other.iter().zip(&shots).all(|(a, b)| a.0.end != b.0.end));
+        }
+    }
+
+    /// A shot whose cast is refused (no number: here a facing of length 0 with no aim held) draws its word all the
+    /// same, before its row is written: the row ends where it starts, stopped by nothing.
+    #[test]
+    fn a_refused_shot_draws_its_word_and_ends_where_it_starts() {
+        let mut world = world(0, 0);
+        if let Some(his) = world.soldiers.occupied_mut(PLAYER_SLOT) {
+            his.facing = [0.0, 0.0];
+        }
+        armed_step(&mut world, &[buttons(0, counted(BUTTON_FIRE, 1))]);
+        let [shot] = world.shots() else {
+            panic!("one shot");
+        };
+        assert_eq!((shot.stop, shot.start), (shot::STOP_NONE, shot.end));
+        assert_eq!(world.spread, 1);
     }
 
     /// MOVE-AXES (a), the advisor agent's ruling 1: the held move is on the map's ground plane in its own axes,

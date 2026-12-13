@@ -12,8 +12,10 @@ use content::map::{Form, Toward};
 
 use crate::aim::{self, AimCm};
 use crate::collision::{RAY_REACH, Solid, StaticWorld};
+use crate::rng::signed_unit;
 use crate::rules::Rules;
 use crate::vec::V3;
+use crate::weapon::Gun;
 
 /// How far from a face an aimed point may lie and still be on it, in metres. An aim is a whole centimetre, so the
 /// point it names lies up to half a centimetre off the face the cursor met: 5.5 mm holds every such point, and a
@@ -265,6 +267,92 @@ pub fn shot_path(
         stop_m,
         short,
     })
+}
+
+/// What stopped a shot, as one byte of the state, the wire and the block: nothing (a cast `shot_stop` refuses: the
+/// shot ends where it starts), the end of its reach, the map's floor, or a shape of the static world.
+pub const STOP_NONE: u8 = 0;
+pub const STOP_REACH: u8 = 1;
+pub const STOP_FLOOR: u8 = 2;
+pub const STOP_SHAPE: u8 = 3;
+
+/// One shot of a tick, as the authority's part of the state holds it (ADR 0004 part 19's event list, the shots'
+/// part): who fired it (his slot and its generation), the gun, what stopped it (`STOP_*`), where it started and where
+/// it stopped. 30 bytes in the canonical state (`world::visit_shot`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shot {
+    pub slot: u16,
+    pub generation: u16,
+    pub gun: u8,
+    pub stop: u8,
+    pub start: V3,
+    pub end: V3,
+}
+
+impl Shot {
+    /// No shot: every field zero.
+    pub const NONE: Self = Self {
+        slot: 0,
+        generation: 0,
+        gun: 0,
+        stop: STOP_NONE,
+        start: V3::new(0.0, 0.0, 0.0),
+        end: V3::new(0.0, 0.0, 0.0),
+    };
+}
+
+/// A shot's way turned sideways by `k` times its own way across the map turned a quarter (`(-z, 0, x)`): across only,
+/// never up or down (his SANDBOX-RULES (a)), so a level shot stays level. `k` is a tangent: the turn is `atan(k)`, and
+/// a spread drawn uniform in `k` is uniform in its tangent, not its angle (the same to 0.1 % below 0.1 rad). With `k`
+/// 0 the way comes back as it went, bit for bit, a minus zero in it included: a gun with no spread turns nothing.
+#[must_use]
+pub fn spread_turn(direction: V3, k: f32) -> V3 {
+    if k == 0.0 {
+        return direction;
+    }
+    let [x, y, z] = direction.to_array();
+    V3::new(x - k * z, y, z + k * x)
+}
+
+/// One shot of the gun `gun` from a soldier with his feet at `feet`, this facing and this aim, as the authority fires
+/// it (ADR 0004 part 8): `word` is the shot's one draw from the spread's stream, taken whatever the spread. The spread
+/// is the sights' while he aims down them (`aiming`), else the one from the hip; it turns `shot_direction`'s way by
+/// `signed_unit(word)` times its tangent (`spread_turn`), and the shot stops where `shot_stop` says at the gun's range.
+/// So with no spread the shot is `shot_path`'s at that reach, start and stop by their bits (the aim line's tie). Gives
+/// the start, the stop and what stopped it; a cast `shot_stop` refuses ends at its start, stopped by nothing.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn fire(
+    world: &StaticWorld,
+    rules: &Rules,
+    gun: &Gun,
+    feet: V3,
+    facing: [f32; 2],
+    aim: AimCm,
+    aiming: bool,
+    word: u32,
+) -> (V3, V3, u8) {
+    let start = shot_start(rules, feet);
+    let tangent = if aiming {
+        gun.spread_tan_sights
+    } else {
+        gun.spread_tan
+    };
+    let turned = spread_turn(
+        shot_direction(world, rules, start, facing, aim),
+        signed_unit(word) * tangent,
+    );
+    match shot_stop(world, start, turned, gun.range_m) {
+        Some((t, stop)) => {
+            let kind = match stop {
+                ShotStop::Reach => STOP_REACH,
+                ShotStop::Floor => STOP_FLOOR,
+                ShotStop::Shape(_) => STOP_SHAPE,
+            };
+            (start, start + turned.scale(t), kind)
+        }
+        None => (start, start, STOP_NONE),
+    }
 }
 
 #[cfg(test)]
@@ -778,6 +866,106 @@ mod tests {
             (floor.t, floor.stop, floor.short),
             (3.0, ShotStop::Shape(1), false)
         );
+    }
+
+    /// The spread's turn: `k` 0 (or minus 0) hands the way back bit for bit, a minus zero in it included (plain
+    /// arithmetic would make `-0.0 + 0.0` a plus zero); any other `k` turns it across only, by `atan(k)`, and keeps
+    /// its height.
+    #[test]
+    fn a_spread_of_0_turns_nothing_and_any_other_turns_a_shot_across_only() {
+        let bits = |way: V3| way.to_array().map(f32::to_bits);
+        for way in [v(-0.0, 0.0, 1.0), v(3.0, -0.25, -0.0), v(-0.0, -0.0, -0.0)] {
+            for k in [0.0, -0.0] {
+                assert_eq!(bits(spread_turn(way, k)), bits(way), "{way:?} {k}");
+            }
+        }
+        // East, turned by 0.05's tangent: across to +z, as high as before, by the angle itself.
+        let k = crate::fmath::tangent_of(0.05);
+        let turned = spread_turn(v(2.0, -0.5, 0.0), k);
+        assert_eq!(turned, v(2.0, -0.5, 2.0 * k));
+        assert!((turned.to_array()[2] / turned.to_array()[0] - k).abs() < 1e-7);
+        // A way along z turns toward -x: the quarter turn is (-z, 0, x).
+        assert_eq!(spread_turn(v(0.0, 0.0, 4.0), 0.5), v(-2.0, 0.0, 4.0));
+    }
+
+    /// The aim line's tie, restated (revision 9's condition 1): with no spread a shot is `shot_path`'s, start and
+    /// stop by their bits, and the page's line, which ends at the aimed point when the shot reaches it and else where
+    /// the shot stops, lies on the shot's path. One case each: a floor spot the shot passes (the line ends at the
+    /// spot, the shot runs on), a point on a shape (both end there), a shot stopped short (both end at the shape), and
+    /// a kept facing (no point: both end at the stop).
+    #[test]
+    fn with_no_spread_a_shot_is_the_aim_line_s_path_and_runs_on_past_its_end() {
+        let world = lane();
+        let rules = his();
+        let gun = crate::weapon::Gun {
+            range_m: 400.0,
+            ..crate::weapon::SMG
+        };
+        let bits = |point: V3| point.to_array().map(f32::to_bits);
+        for (what, aim, line_ends_at_stop, kind) in [
+            ("a floor spot passed", cm(500, 0, 0), false, STOP_SHAPE),
+            ("a point on a shape", cm(1_000, 50, 0), true, STOP_SHAPE),
+            ("stopped short", cm(4_000, 0, 0), true, STOP_SHAPE),
+            ("a kept facing", AimCm::NONE, true, STOP_SHAPE),
+        ] {
+            let path =
+                shot_path(&world, &rules, v(0.0, 0.0, 0.0), EAST, aim, 400.0).expect("a path");
+            for word in [0, 1 << 31, u32::MAX] {
+                let (start, end, stop) = fire(
+                    &world,
+                    &rules,
+                    &gun,
+                    v(0.0, 0.0, 0.0),
+                    EAST,
+                    aim,
+                    false,
+                    word,
+                );
+                assert_eq!(
+                    (bits(start), bits(end), stop),
+                    (bits(path.start), bits(path.stop_m), kind),
+                    "{what}"
+                );
+            }
+            // The line's end: the aimed point when the shot reaches it, else the stop.
+            let line_end = if path.t >= 1.0 {
+                path.aim_m
+            } else {
+                path.stop_m
+            };
+            assert_eq!(line_end == path.stop_m, line_ends_at_stop, "{what}");
+            if !line_ends_at_stop {
+                assert!(path.t > 1.0, "{what}: the shot runs on past the line's end");
+            }
+        }
+        // The hard end at the range: in the open a shot ends at its gun's range, stopped by nothing in the way.
+        let short_gun = crate::weapon::Gun {
+            range_m: 20.0,
+            ..crate::weapon::SMG
+        };
+        let (start, end, stop) = fire(
+            &world,
+            &rules,
+            &short_gun,
+            v(0.0, 0.0, 0.0),
+            EAST,
+            AimCm::NONE,
+            false,
+            0,
+        );
+        assert_eq!((stop, end), (STOP_REACH, start + v(20.0, 0.0, 0.0)));
+        // A cast refused (no facing and no aim: a way of length 0) ends where it starts.
+        let (start, end, stop) = fire(
+            &world,
+            &rules,
+            &gun,
+            v(0.0, 0.0, 0.0),
+            [0.0, 0.0],
+            AimCm::NONE,
+            false,
+            7,
+        );
+        assert_eq!((stop, end), (STOP_NONE, start));
     }
 
     /// The repository's test scene, and its shapes' ids in the order of their indices (their rank by id).

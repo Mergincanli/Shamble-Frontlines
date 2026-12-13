@@ -1,11 +1,11 @@
 //! The simulation's float helpers and its two maths routines (ADR 0004 part 7: "transcendental maths only via
 //! pinned libm"). This is the one file of the simulation that names `libm`, and only by full paths, each in a function
 //! of its own that hands on the routine's own result: the exponential in `exp_of`, the sine and cosine (one routine,
-//! `sincos`) in `sincos_of`. Each of those has one caller here, `share_per_tick` and `facing_of`, and outside the
-//! simulation the vectors call them (PM-0004-22: libm's own bits compared natively, in Node and in each browser);
-//! the rule scan holds that (`tests/rules_scan.rs`), and devtools' `tests/layering.rs` keeps the room, the endpoint
-//! and the players' module off them. Both routines are pure Rust, with no fused multiply-add, on every target; they
-//! run while a match's constants are worked out, never in a tick.
+//! `sincos`) in `sincos_of`. Their callers here are the ones the rule scan names (`tests/rules_scan.rs`):
+//! `share_per_tick` for the exponential, `facing_of` and `tangent_of` for the sine and cosine; outside the simulation
+//! the vectors call them (PM-0004-22: libm's own bits compared natively, in Node and in each browser), and devtools'
+//! `tests/layering.rs` keeps the room, the endpoint and the players' module off them. Both routines are pure Rust,
+//! with no fused multiply-add, on every target; they run while a match's constants are worked out, never in a tick.
 
 /// Degrees to radians: pi over 180 as a double, the same bits as `f64::to_radians`'s own constant (pinned by a test).
 pub const DEG_TO_RAD: f64 = core::f64::consts::PI / 180.0;
@@ -56,6 +56,15 @@ pub fn sincos_of(x: f64) -> (f64, f64) {
 #[must_use]
 pub fn share_per_tick(rate_per_s: f64, dt_s: f64) -> f32 {
     (1.0 - exp_of(-(rate_per_s * dt_s))) as f32
+}
+
+/// The tangent of an angle in radians: libm's sine over its cosine, in f64, narrowed once. Worked out once when a
+/// match starts, for a gun's two spreads (`weapon::Gun::take`), never in a tick. Its domain is the content's spread,
+/// 0 to 1.5 rad (`content::weapon`), where the cosine stays above 0.07; at 0 it is exactly 0.
+#[must_use]
+pub fn tangent_of(rad: f64) -> f32 {
+    let (sin, cos) = sincos_of(rad);
+    (sin / cos) as f32
 }
 
 /// The direction a heading in degrees faces, as (x, z): 0 degrees faces +z, 90 faces +x. The whole quarter turns are
@@ -146,6 +155,23 @@ mod tests {
         for (deg, bits) in cases {
             let [x, z] = facing_of(deg);
             assert_eq!([x.to_bits(), z.to_bits()], bits, "{deg}");
+        }
+    }
+
+    /// A spread's tangent, by bits, at the made test gun's two spreads (0.05 rad from the hip, 0.02 at the sights),
+    /// his sandbox's 0.06 and the content's ceiling of 1.5: each the f32 a second implementation gives (Python's
+    /// `math.tan`, the C library's, narrowed by `struct.pack('<f', ...)` on 2026-12-13). At 0 it is exactly 0, so a
+    /// gun with no spread turns no shot.
+    #[test]
+    fn a_spread_s_tangent_is_the_correctly_rounded_one() {
+        for (rad, bits) in [
+            (0.05, 0x3d4c_f889_u32),
+            (0.02, 0x3ca3_dca2),
+            (0.06, 0x3d76_0e2b),
+            (1.5, 0x4161_9f6b),
+            (0.0, 0),
+        ] {
+            assert_eq!(tangent_of(rad).to_bits(), bits, "{rad}");
         }
     }
 }

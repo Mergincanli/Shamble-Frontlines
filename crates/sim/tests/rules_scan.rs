@@ -109,13 +109,18 @@ const MATHS: &str = "libm";
 const MATHS_FILE: &str = "fmath.rs";
 const MATHS_CALLS: [(&str, &str); 2] = [("exp_of", "exp"), ("sincos_of", "sincos")];
 
-/// libm's two routines as the simulation reaches them, by their own names, each with its one caller (rust-reviewer's
-/// block 17, Q1). Each name may stand only in `fmath.rs`, and there only in its own `fn` and in the body of its one
-/// caller. A name counts wherever it stands as a whole token (a call, a path, `use`, `as`, `pub use`, a function
-/// pointer, a macro's argument), test code included, so no file but `fmath.rs` reaches them and no other function
-/// there does. Outside `src/` the vectors call them (crates/devtools), and nothing else may: devtools'
-/// `tests/layering.rs` holds that for the room, the client endpoint and the players' module.
-const RAW: [(&str, &str); 2] = [("exp_of", "share_per_tick"), ("sincos_of", "facing_of")];
+/// libm's two routines as the simulation reaches them, by their own names, each with the callers named here
+/// (rust-reviewer's block 17, Q1; the sine and cosine's second, `tangent_of`, came with the shot's spread, the advisor
+/// agent's condition 8 of 2026-12-13). Each name may stand only in `fmath.rs`, and there only in its own `fn` and in
+/// the body of one of its callers. A name counts wherever it stands as a whole token (a call, a path, `use`, `as`,
+/// `pub use`, a function pointer, a macro's argument), test code included, so no file but `fmath.rs` reaches them and
+/// no other function there does. Outside `src/` the vectors call them (crates/devtools), and nothing else may:
+/// devtools' `tests/layering.rs` holds that for the room, the client endpoint and the players' module.
+const RAW: [(&str, &str); 3] = [
+    ("exp_of", "share_per_tick"),
+    ("sincos_of", "facing_of"),
+    ("sincos_of", "tangent_of"),
+];
 
 /// A fused multiply-add under the names it has outside std's `mul_add` (C's, which the `libm` crate and the
 /// toolchain's own routines share): Mustafa's MUL-ADD (a) again. The built-file check refuses the same names in
@@ -555,11 +560,21 @@ fn breaches_of(file: &str, source: &str, simulation: bool) -> Vec<String> {
                 token.line
             ));
         }
-        if let Some((_, caller)) = RAW.iter().find(|(raw, _)| simulation && *raw == name) {
-            let own = before == "fn" || enclosing_fn(&t, i) == Some(*caller);
+        let callers: Vec<&str> = RAW
+            .iter()
+            .filter(|(raw, _)| simulation && *raw == name)
+            .map(|(_, caller)| *caller)
+            .collect();
+        if !callers.is_empty() {
+            let own = before == "fn" || enclosing_fn(&t, i).is_some_and(|f| callers.contains(&f));
             if file != MATHS_FILE || !own {
+                let named = callers
+                    .iter()
+                    .map(|caller| format!("`{caller}`"))
+                    .collect::<Vec<_>>()
+                    .join(" or ");
                 found.push(format!(
-                    "{file}:{}: `{name}`: libm's routine as the simulation reaches it stands only in `fmath.rs`, in its own `fn` and in `{caller}` (ADR 0004 part 7)",
+                    "{file}:{}: `{name}`: libm's routine as the simulation reaches it stands only in `fmath.rs`, in its own `fn` and in {named} (ADR 0004 part 7)",
                     token.line
                 ));
             }
@@ -711,7 +726,9 @@ const BITES: [(&str, &str); 43] = [
 /// (B7-1's bites): a routine in a function not allowed it, another routine of libm's, an import with a bare call,
 /// libm in a second file, a path that goes on, a function's address.
 #[rustfmt::skip]
-const LATER_BITES: [(&str, &str, &str); 40] = [
+const LATER_BITES: [(&str, &str, &str); 41] = [
+    // The spread's tangent (condition 8): `tangent_of` may reach the sine and cosine, and no other routine.
+    ("fmath.rs", "fn tangent_of(x: f64) -> f32 { exp_of(x) as f32 }", "`exp_of`: libm's routine as the simulation reaches it stands only in `fmath.rs`, in its own `fn` and in `share_per_tick`"),
     // security-auditor's L1 on C3: another routine of the same family, a path from the crate root, a renamed crate.
     ("fmath.rs", "fn exp_of(x: f64) -> f32 { libm::expf(x as f32) }", "are called as `libm::expf` in `exp_of`"),
     ("fmath.rs", "fn facing_of(x: f64) -> f64 { ::libm::exp(x) }", "are called as `libm::exp` in `facing_of`"),
@@ -760,11 +777,12 @@ const LATER_BITES: [(&str, &str, &str); 40] = [
 ];
 
 /// And what those rules let through: a build's refusal under a target feature, the library in its own file with
-/// its own names, words that only look like the banned ones, and the maths rule's two allowed calls.
+/// its own names, words that only look like the banned ones, and the maths rule's allowed callers.
 #[rustfmt::skip]
-const LATER_CONTROLS: [(&str, &str); 9] = [
+const LATER_CONTROLS: [(&str, &str); 10] = [
     ("fmath.rs", "pub fn exp_of(x: f64) -> f64 { libm::exp(x) }\npub fn share_per_tick(rate: f64, dt: f64) -> f32 { (1.0 - exp_of(-(rate * dt))) as f32 }"),
     ("fmath.rs", "pub fn sincos_of(x: f64) -> (f64, f64) { libm::sincos(x) }\npub fn facing_of(deg: f64) -> [f32; 2] { let (s, c) = sincos_of(deg * K); [s as f32, 0.0 - c as f32] }"),
+    ("fmath.rs", "pub fn sincos_of(x: f64) -> (f64, f64) { libm::sincos(x) }\npub fn tangent_of(rad: f64) -> f32 { let (s, c) = sincos_of(rad); (s / c) as f32 }"),
     ("world.rs", "// libm, exp_of and sincos_of live in fmath.rs\nfn f(libmx: u32, exp_offset: u32, my_exp_of: u32) -> &'static str { \"libm::exp(x) and sincos_of\" }"),
     ("lib.rs", "#[cfg(any(target_feature = \"fma\", target_feature = \"avx2\"))]\ncompile_error!(\"the simulation is built without them\");"),
     ("lib.rs", "#[cfg(target_feature = \"fma\")] compile_error!(\"x\"); fn f(fmax: u32, format: u32) -> u32 { fmax + format }"),

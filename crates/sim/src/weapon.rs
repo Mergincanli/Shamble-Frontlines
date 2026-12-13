@@ -1,17 +1,19 @@
 //! A soldier's weapon: its part of his row, the gun's rules, and the owner's part of its step (ADR 0004 part 4:
 //! timers count whole units; ADR 0001 part 5: a fire edge meets the server's own cooldown).
 //!
-//! Nothing here is a float. The timers count units of a 3,000th of a second (`crate::time`), 100 to a tick, so a
-//! gun whose interval is no whole number of ticks keeps its rate: what is left of a tick when a shot leaves is
-//! carried into the next gap. The step takes the gun's rules, his own weapon state, whether he sprints this tick
-//! and the tick's fire value, and nothing else: no static world, no other row, no random stream. So it is the part
-//! a client can run for its own soldier later; what a shot does in the world is the authority's part, and it
-//! comes with the shot itself.
+//! The step and the weapon's state hold no float. The timers count units of a 3,000th of a second (`crate::time`),
+//! 100 to a tick, so a gun whose interval is no whole number of ticks keeps its rate: what is left of a tick when a
+//! shot leaves is carried into the next gap. The step takes the gun's timers, his own weapon state, whether he
+//! sprints this tick and the tick's fire value, and nothing else: no static world, no other row, no random stream.
+//! So it is the part a client can run for its own soldier later. What a shot does in the world is the authority's
+//! part (`shot::fire`, called by the world's shot phase), and it alone reads the gun's three floats: its range and
+//! the tangents of its two spreads.
 
 use content::time::{DurationError, units_from_seconds};
 use content::weapon::Weapon as Table;
 
 use crate::aim::AimCm;
+use crate::fmath::tangent_of;
 use crate::time::UNITS_PER_TICK;
 
 /// A tick, as the weapon's timers count it.
@@ -55,8 +57,10 @@ impl Weapon {
     };
 }
 
-/// A gun's rules in whole units, worked out once when a match starts (`Gun::take`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A gun's rules, worked out once when a match starts (`Gun::take`): its three timers in whole units, which the
+/// owner's step reads, and its range and the tangents of its two spreads, which only the authority's shot reads.
+/// No `Eq`: the three floats are compared bit for bit by the tests that need it.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Gun {
     /// The time between two shots: a tick or more, so at most one shot leaves in a tick.
     pub interval: u16,
@@ -64,15 +68,25 @@ pub struct Gun {
     pub raise: u16,
     /// A click made while the gun cannot fire is kept when at most this much of the gap between two shots is left.
     pub click_keep: u16,
+    /// How far a shot goes, in metres: the table's range as an `f32`, which the page's line takes too.
+    pub range_m: f32,
+    /// How far a shot may turn sideways for each unit of its way, from the hip and at the sights: the tangents of the
+    /// table's two spreads (`fmath::tangent_of`), so a shot turns at most the table's angle.
+    pub spread_tan: f32,
+    pub spread_tan_sights: f32,
 }
 
-/// His SMG's three durations in units, as his table stood on 9 December 2026 (0.072 s; 0.15 s and the tick that
-/// sets it; 0.15 s): the gun the simulation's own tests fire. `Gun::take`'s test holds the three numbers.
+/// His SMG as his table stood on 9 December 2026 (0.072 s; 0.15 s and the tick that sets it; 0.15 s; 55 m; no
+/// spread from the hip, and none at the sights by his SPREAD-SIGHTS (b)): the gun the simulation's own tests fire.
+/// `Gun::take`'s test holds its numbers.
 #[cfg(test)]
 pub(crate) const SMG: Gun = Gun {
     interval: 216,
     raise: 550,
     click_keep: 450,
+    range_m: 55.0,
+    spread_tan: 0.0,
+    spread_tan_sights: 0.0,
 };
 
 /// A weapon table that no match can be played on, though every value is inside its range.
@@ -135,6 +149,11 @@ impl Gun {
             interval: held("fire_interval_s", interval, u16::MAX)?,
             raise: held("sprint_to_fire_delay_s", wait, u16::MAX - TICK)? + TICK,
             click_keep: held("click_kept_within_s", keep, u16::MAX)?,
+            // The content holds the range above 0 and at most 1,000 m, inside the cast's reach (`RAY_REACH`), and
+            // each spread at 0 to 1.5 rad: nothing here can be refused.
+            range_m: table.range_m as f32,
+            spread_tan: tangent_of(table.spread_rest_rad),
+            spread_tan_sights: tangent_of(table.spread_rest_ads_rad),
         })
     }
 }
@@ -255,12 +274,13 @@ mod tests {
         aim: AIM,
     };
 
-    /// A made gun: the interval, the wait after a sprint and the keep, in units.
+    /// A made gun: the interval, the wait after a sprint and the keep, in units; his SMG's range, and no spread.
     fn gun(interval: u16, wait: u16, keep: u16) -> Gun {
         Gun {
             interval,
             raise: wait + TICK,
             click_keep: keep,
+            ..SMG
         }
     }
 
@@ -522,13 +542,28 @@ mod tests {
 
     #[test]
     fn a_weapon_table_gives_the_guns_rules_in_whole_units() {
-        // His SMG's numbers: 216 units a shot, a wait of 450 with the tick that sets it, a keep of 450.
+        // His SMG's numbers: 216 units a shot, a wait of 450 with the tick that sets it, a keep of 450; 55 m and no
+        // spread.
         assert_eq!(Gun::take(&table(0.072, 0.15, 0.15)), Ok(SMG));
         assert_eq!(SMG, gun(216, 450, 450));
-        // The test bundle's made gun: 0.09 s, 0.2 s and 0.1 s.
+        // The test bundle's made gun: 0.09 s, 0.2 s and 0.1 s; 40 m; the tangents of 0.05 rad from the hip and 0.02
+        // at the sights, by their bits (`fmath`'s test holds them against a second implementation).
         let set = content::load(content::bundle::test_bundle().as_bytes())
             .expect("the test bundle loads");
-        assert_eq!(Gun::take(&set.weapons()[0]), Ok(gun(270, 600, 300)));
+        let made = Gun::take(&set.weapons()[0]).expect("the made gun plays");
+        assert_eq!(
+            made,
+            Gun {
+                range_m: 40.0,
+                spread_tan: made.spread_tan,
+                spread_tan_sights: made.spread_tan_sights,
+                ..gun(270, 600, 300)
+            }
+        );
+        assert_eq!(
+            [made.spread_tan, made.spread_tan_sights].map(f32::to_bits),
+            [0x3d4c_f889, 0x3ca3_dca2]
+        );
         // A gun of one shot a tick, with no wait and no keep.
         assert_eq!(Gun::take(&table(1.0 / 30.0, 0.0, 0.0)), Ok(gun(100, 0, 0)));
     }

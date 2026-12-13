@@ -13,12 +13,15 @@ use sim::aim::AimCm;
 use sim::soldiers::{AIMING, GROUNDED, SPRINTING, Soldier};
 use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, Weapon};
 
-/// His SMG in units, as the recording's frozen content gives it: 0.072 s between two shots; 0.15 s after a sprint
-/// and the tick that sets it; a click kept within 0.15 s.
+/// His SMG, as the recording's frozen content gives it: 0.072 s between two shots; 0.15 s after a sprint and the
+/// tick that sets it; a click kept within 0.15 s; 55 m; no spread from the hip, and none at the sights.
 const SMG: Gun = Gun {
     interval: 216,
     raise: 550,
     click_keep: 450,
+    range_m: 55.0,
+    spread_tan: 0.0,
+    spread_tan_sights: 0.0,
 };
 
 /// The route's named parts, in the route's order: each is read by the test below.

@@ -668,7 +668,8 @@ mod tests {
             lines,
             format!(
                 "tick = 3\nplayer.buttons = 1\nplayer.presses = [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n\
-                 {his}{others}-- the authority's part --\nseed = (32 bytes, never shown)\n"
+                 {his}{others}-- the authority's part --\nseed = (32 bytes, never shown)\n\
+                 spread.position = [0, 0, 0, 0, 0, 0, 0, 0]\nshots.count = [0]\n"
             )
         );
         // No byte of the seed is in the text: not as letters, not as numbers.
@@ -707,6 +708,72 @@ mod tests {
         assert_eq!(
             field_diff(&lines, &got),
             ["player.buttons: expected 1, got 3"]
+        );
+    }
+
+    /// C2 (security-auditor's condition for the change-set whose random streams join the authority's part, change-set
+    /// 4a's review, round 1): the streams' key and buffered words reach a reader only through `secret`. Its test, as
+    /// its words have it: the state's lines (`state_lines`) of two worlds that differ only in their seed are equal at
+    /// tick 0 and after equal draws, here a second of fire held, one draw of the spread's stream a shot, at no spread.
+    /// Its stated limit: with a spread (the made test gun's) the lines differ in the shots' ends and stops alone, a
+    /// draw's effect, which every client sees as the tracer.
+    #[test]
+    fn the_state_s_lines_of_two_seeds_are_equal_at_tick_0_and_after_equal_draws() {
+        use sim::body::QueryCounts;
+        use sim::collision::StaticWorld;
+        use sim::rules::Rules;
+        use sim::soldiers::spawn_points;
+        use sim::weapon::Gun;
+        use sim::{BUTTON_FIRE, MatchSetup, PlayerCommand, SEED_BYTES};
+
+        let set = content::load(content::bundle::test_bundle().as_bytes())
+            .expect("the test bundle loads");
+        let map = set.map("test-scene").expect("its map");
+        let (statics, spawns) = (
+            StaticWorld::build(map).expect("the map builds"),
+            spawn_points(map),
+        );
+        let movement = Rules::take(&set.movements()[0]).expect("its movement table plays");
+        let made = Gun::take(&set.weapons()[0]).expect("the made gun plays");
+        let still = Gun {
+            spread_tan: 0.0,
+            spread_tan_sights: 0.0,
+            ..made
+        };
+        let fire = PlayerCommand {
+            buttons: 1 << BUTTON_FIRE,
+            ..PlayerCommand::NONE
+        };
+        let lines = |seed: u8, gun: Gun, ticks: usize| {
+            let rules = Rules {
+                gun: Some(gun),
+                ..movement.clone()
+            };
+            let setup = MatchSetup {
+                seed: [seed; SEED_BYTES],
+                start_tick: 0,
+            };
+            let mut world = World::new(&setup, &rules, &spawns);
+            for _ in 0..ticks {
+                world.authority_step(&rules, &statics, &mut QueryCounts::default(), &[fire]);
+            }
+            state_lines(&world)
+        };
+        assert_eq!(lines(1, still, 0), lines(2, still, 0));
+        // 28 ticks of fire held at 0.09 s: shots on ticks 0, 3, 6, 9, 11, 14, 17, 19, 22, 25 and 27, so 11 words
+        // drawn, and the last tick fired one.
+        let (one, two) = (lines(1, still, 28), lines(2, still, 28));
+        assert_eq!(one, two);
+        assert!(one.contains("spread.position = [11, 0, 0, 0, 0, 0, 0, 0]\nshots.count = [1]\n"));
+        assert!(one.contains("seed = (32 bytes, never shown)\n"));
+        // The limit: with the made spread the two seeds' lines differ in the shot's end (and may in its stop), only.
+        let differing = field_diff(&lines(1, made, 28), &lines(2, made, 28));
+        assert!(!differing.is_empty());
+        assert!(
+            differing
+                .iter()
+                .all(|line| line.starts_with("shot.end.") || line.starts_with("shot.stop:")),
+            "{differing:?}"
         );
     }
 }
