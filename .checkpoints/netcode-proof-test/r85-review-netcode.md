@@ -11,7 +11,7 @@ spikes/netcode-proof-run` is empty), so file:line below is the spike at 0d9bea36
 - [x] other points (Q4)
 - [x] verdict
 
-## VERDICT: APPROVE (no Critical, High or Medium; two Lows as optional follow-ups)
+## VERDICT: APPROVE (no Critical, High or Medium; three Lows as optional follow-ups)
 
 ## Findings, ranked
 ### L1 (Low): the R85 command has not run through a real sshd login
@@ -32,6 +32,14 @@ spikes/netcode-proof-run` is empty), so file:line below is the spike at 0d9bea36
   ever differs from the transcript. But the result depends on that sharing and on the order things run.
 - Fix (optional follow-up): in build(), set `rowsJson.readme.r84_step3` itself, next to the assert.
 
+### L3 (Low, wording): "nothing journalled" is wider than what is tested
+- The R85 test's title says "nothing journalled" (tests/run-rows.test.mjs:2717). The x3-image stop does write lines:
+  - row 2 wrote `start` and `done run 2 #1` before it (r1-run.ps1:1041-1042);
+  - Complete-RunStop writes `stop run 3 row stop` (:2546).
+- Only the T0 line (`done run 3 #2`) is missing, and that is all the test asserts (:2736). The builder's report (reading
+  3) says it precisely.
+- Fix (optional follow-up): change the title to "no T0 journalled".
+
 ## Answers
 ### Q1: placement and restarts: correct
 - **Order in row 3:**
@@ -47,7 +55,8 @@ spikes/netcode-proof-run` is empty), so file:line below is the spike at 0d9bea36
   so the miss takes Complete-EarlyStop's results path (:3387, :2510-2530).
 - **A first start:** Invoke-RunSteps runs rows 0 to 13 in order (:2437-2457). Row 2 ends by writing `start` and
   `done run 2 #1` (:1041-1042). An x3-image stop then goes through Complete-RunStop (:2537-2561):
-  - it writes the `stop run 3 row stop` line, as every row 3 stop does;
+  - it writes the `stop run 3 row stop` line, as every row 3 stop does. So the pair's journal holds `start`,
+    `done run 2 #1` and that stop line; only the T0 line `done run 3 #2` is absent (L3);
   - it deletes the run's known_hosts (R43);
   - it prints the text and contacts no machine.
 - **A restart:** row 3 runs again on every start. It is not in lg_skip, and the loop at :2437 has no journal skip for
@@ -92,7 +101,8 @@ spikes/netcode-proof-run` is empty), so file:line below is the spike at 0d9bea36
 - **The exit status:** it is echo's.
   - With os-release missing (impossible on Ubuntu, where base-files is Essential), bash's `.` returns 1 and goes on,
     printing one empty line with exit 0: x3-image. Dash would exit 2: row 3's text.
-  - Both stop. The empty-line case is tested (run-rows :2746-2750).
+  - Both stop. The empty-line case is tested (run-rows :2746-2750). The bash-against-dash behaviour of `.` on a
+    missing file is from memory, not checked; neither case can happen on Ubuntu, and both end in a stop.
 - **The exact-line rule:**
   - It needs exit 0, a count of exactly 1 and a case-sensitive `-cne` against run.image.version (r1-run.ps1:1061-1062,
     :1275).
@@ -155,8 +165,32 @@ spikes/netcode-proof-run` is empty), so file:line below is the spike at 0d9bea36
 - **One more chance of a transient 255** in row 3, which prints row 3's "Delete LG, then RS" text, also on restarts
   late in a run. This is the same class as 'run 3 #1' and 'run 3 #2' today, and R85 rules it. No change.
 - **LG on another Ubuntu is found only after LG's build** (row 9, up to T0 + 45). The ruling chose row 9. Hetzner bills
-  by the started hour, so an earlier find (row 8) would not cost less. No change.
+  by the started hour (from memory, not checked), so an earlier find (row 8) would not cost less. No change.
+- **Where the new lines run under PowerShell 5.1:** so far they have run only under pwsh 7.7 (run-rows). Their first 5.1
+  run is his next preflight's PF12 replay, which costs nothing and comes before any machine exists. On 5.1 it walks:
+  - the pass branches of row 3's compare (:1061-1062) and row 9's `$ver` term (:1275): every walk past row 9 ("on
+    time" and the others) gets the base reply 24.04;
+  - the x3-image stop (:1062): the 97th walk;
+  - row 9's miss path with run 9 #7's block in lg-checks.txt: "9: not lg" and "9: user data not UTF-8"
+    (REPLAY_TABLE), where the block is `exit 0` with 24.04.
+- **What 5.1 never walks:** row 3's unread stop (:1061 true) and `$ver` alone failing row 9. These are run-rows walks,
+  not replay walks. This is the same gap as row 2's retries (set 1's F3), and the code is plain comparisons that
+  behave the same in 5.1.
+
+## Checked again by me (read-only)
+- **r1-run.ps1's hash:** SHA-256 at 0d9bea36 (via `git show`) and in the working tree is
+  c6ba4c1307f7231376152075e06308f6d82092308695cfae6f3ca66a5647bae4, the report's (:11).
+- **gen-data --check:** `same` for all seven.
+- **ossh-run4 item 8, spot-checked against the transcript:**
+  - leg A: ELAPSED 60.123, "timed out" (:105-107);
+  - leg B: ssh pid 12767 alive at 90.092 s, then gone (:112-114);
+  - leg C: ELAPSED 45.107, with `ssh -G` showing `serveralivecountmax 3` (:119-121, :174).
+  - This is only confirmatory for R85: the diff has no hunk in run.fetch, so R85 leaves the fetch config as set 3 made
+    it.
+- **CI on 0d9bea36 (gh api check-runs):** gate success, smoke success, toolchain still in progress when I read it.
 
 ## Not checked by me
-- The test suite was not rerun (the builder reports 213/213). gen-data --check was rerun: all same.
-- No real Hetzner image read; the 24.04 evidence is the container's 24.04.5 plus os-release(5).
+- **The spike's test suite:** I did not rerun it. The builder reports 213/213. CI does not run it either: no hit for
+  spikes, `--test` or netcode-proof-run in .github or tools/gate.mjs.
+- **A real Hetzner image:** not read. The 24.04 evidence is the container's 24.04.5 plus os-release(5).
+- **Two points from memory, not checked:** Hetzner's billing by the started hour, and bash and dash on a missing file.
