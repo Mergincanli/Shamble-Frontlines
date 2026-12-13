@@ -2,7 +2,7 @@
   "schema": 1,
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "366142389317e054090aaa136be2479d05ec3579",
+    "commit": "a65049ce86c710d84a026130dddd6c87c2ff571a",
     "walks": "tests/walks.mjs (run-rows.test.mjs's own walks)",
     "ruling": "R50 (\"Ruling: U5's five points\")"
   },

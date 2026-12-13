@@ -1843,8 +1843,9 @@ test("the computed checks of R39-R49 in the data: the carry-over's precedence, t
   // "Ruling: row 0's README words". F1's set: the plan at ef1de403 holds those and "Ruling: F1, Windows names in R72"
   // (R80, read in place; no addendum of F1's is read). R1-FIX's set 1: the plan at 36614238 holds "Ruling: R1's first
   // attempt, row 2's key read and PF15" (R81-R84, read in place) and its brief; the builder's addendum follows it in the
-  // worktree's plan; the data records that commit.
-  assert.equal(DATA.source.commit, "366142389317e054090aaa136be2479d05ec3579");
+  // worktree's plan. R1-FIX's regeneration (F2, "Ruling: R1-FIX's review pass"): the plan at a65049ce is the final one
+  // (sets 1 and 3's addenda and both rulings in their final form); the data records that commit.
+  assert.equal(DATA.source.commit, "a65049ce86c710d84a026130dddd6c87c2ff571a");
   assert.ok(DATA.rows["run 22"].command.includes("redact-check.mjs <run>\\results\\s14`") && !DATA.rows["run 22"].command.includes("<run>\\r1\\s14"), "R39");
   assert.ok(DATA.rows["run 21"].command.includes("from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere. When row 15b's lines are absent, the TRIAL files come from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not be packed' in summary.txt, as R21 says, and is no stop `[R40]`"), "R40, with its last clause as the readings ruling words it");
   const range = "every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`";
