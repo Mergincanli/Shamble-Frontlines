@@ -43,6 +43,7 @@ of his own check, its choices listed as defaults for his veto; his typed go only
    on the preview link and lists its choices as defaults for his veto (BOARD-LOOP point 3). Balance: a tuning pick is
    a default for his veto, proven by sims (CLAUDE.md step 4).
 2. **Design decisions the docs don't settle:** new rules, units or mechanics, economy changes beyond tuning, art direction.
+   Where a builder's default ends and these begin, and how each merges: "The classes, mapped" (his DEFAULT-LINE (a)).
 3. **The rules themselves:** changes to hard constraints, ADRs, `CLAUDE.md`, `.claude/` (this file included), CI
    (`.github/`), security rules, or the gate's own files: every file `tools/gate.mjs` or `.github/workflows/` run as
    code or read as settings, not the game files they check (today `tools/gate.mjs`, `tools/smoke.mjs`,
@@ -115,6 +116,9 @@ reviewers (step 5) for the change type apply at every tier.
   Advisor merges after its merge check. At risk tier 0 or 1, and none of the needs-mustafa triggers:
   - escalation category 1 (what it asks in place of his check);
   - a decision doc that records only decisions he pasted (the word-for-word look, below);
+  - escalation category 2 (a new game system or mechanic included), only once the word-for-word look has read his paste
+    at its source: the pull request names the DECISIONS entry that holds it, and anything beyond that entry is not
+    pasted (his DEFAULT-LINE (a));
   - step 0: a refusal that blocks a step (a day session finishes it);
   - step 2: a change to `shamble-*.js` or the pages, or a headline claim that needs a sim, render, measurement or
     bug-repro ("verify in a day session");
