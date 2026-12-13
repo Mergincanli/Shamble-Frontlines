@@ -1,5 +1,6 @@
 import { cutText, isWorkerToPage, Ring, type PageToWorker, type WorkerStats } from "@shamble/sim-worker";
 import { BLOCK_BYTES, BLOCK_LAYOUT, checkLayoutHash } from "@shamble/types";
+import { ShotEvents } from "../shot/events.ts";
 import { ownGun } from "../soldier/rows.ts";
 import { Blend } from "./blend.ts";
 import { GunLatch } from "./gun-latch.ts";
@@ -84,8 +85,9 @@ const POSTED = 64;
  * was due and the one view made of it when it arrived, sends the older ones back to the Worker's pool with the next
  * frame's input (one message per frame), and checks the layout hash of the first block of every Worker start
  * before any offset of a block is trusted. From every block it reads the tick, the server's echo of the player's
- * input, the link's counts and the owner's soldier, stamina and flags. Each frame it picks the two blocks the frame
- * is drawn between and how far between them (`pick`; the rule is `blend.ts`'s). The page never touches the Wasm.
+ * input, the link's counts, the owner's soldier, stamina and flags, and the shots (`shots`). Each frame it picks the
+ * two blocks the frame is drawn between and how far between them (`pick`; the rule is `blend.ts`'s). The page never
+ * touches the Wasm.
  *
  * It is also the one owner of "the match is over" (`end`): whatever ends the match, a message that makes no sense,
  * an error the Worker reports or an error event of the Worker itself, ends it here, once.
@@ -118,6 +120,8 @@ export class WorkerLink {
   #ownFlags = 0;
   // A development build's memory of his gun for the readout; a production build has no readout and holds none.
   readonly #gun: GunLatch | null = __SHAMBLE_DEVTOOLS__ ? new GunLatch() : null;
+  // The shots every block brought, taken once as it arrives, until a frame plays them (shot/events.ts).
+  readonly #shots = new ShotEvents();
   // The buffers the page is done with, for the next input post: the first `#doneCount` places of a list that never
   // shrinks. So taking a block makes no list and, once the list has its size, grows none: what a block costs does
   // not depend on how many blocks fall between two frames.
@@ -223,6 +227,11 @@ export class WorkerLink {
   /** His gun as every block so far showed it, for the readout (`GunLatch`); `null` in a production build. */
   get gun(): GunLatch | null {
     return this.#gun;
+  }
+
+  /** The shots of every block so far, taken as each arrived and kept until a frame plays them. */
+  get shots(): ShotEvents {
+    return this.#shots;
   }
 
   /** From the Worker's finished step to the page holding the block, in milliseconds. */
@@ -452,6 +461,8 @@ export class WorkerLink {
     this.#heldDue[place] = dueAt;
     this.#blocks += 1;
     this.#tick = view.getUint32(TICK, true);
+    // Its shots, now: the frame's pick of two blocks may never draw this one.
+    this.#shots.take(view);
     this.#echoHeld = view.getUint32(HELD, true);
     // A replayed recording's blocks echo the recording's keys and name the recording's posts, not this page's: the
     // press tally and the three checks of the page's own posts below are a live match's alone (development builds).

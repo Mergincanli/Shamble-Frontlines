@@ -24,9 +24,11 @@ import {
   MOVEMENT_VERSION,
   PRESET_NUMBERS,
   WEAPON_FORMAT,
+  WEAPON_NUMBERS,
   WEAPON_VERSION,
   readCamera,
   readMovement,
+  readWeapon,
 } from "./content.ts";
 
 /** A Rust file of the content crate. */
@@ -115,6 +117,22 @@ test("the movement table's number fields are the loader's own, and the page read
   expect(read.ok && read.value.body_height_m).toBe(1.8);
   expect(read.ok && read.value.gun_height_m).toBe(1.36);
   expect(read.ok && read.value.aim_dead_zone_m).toBe(0.3);
+});
+
+test("the weapon table's number fields are the loader's own, and the line's reach is its range as the simulation's gun holds it", () => {
+  const fields = /^pub const FIELDS: \[Field; (\d+)\] = \[\n((?: {4}Field \{[^\n]*\n)+)\];$/m.exec(rust("weapon.rs"));
+  expect(fields, "FIELDS in crates/content/src/weapon.rs").not.toBeNull();
+  const named = [...(fields?.[2] ?? "").matchAll(/name: "([a-z0-9_]+)"/g)].map((match) => match[1]);
+  expect(named).toHaveLength(Number(fields?.[1]));
+  expect([...WEAPON_NUMBERS]).toEqual(named);
+  // The simulation's gun takes the range once, narrowed to 32 bits (crates/sim/src/weapon.rs, `Gun::take`): `as f32`
+  // rounds to the nearest, ties to even, as the page's `Math.fround` (content.ts) does.
+  const gun = readFileSync(new URL("../../../../crates/sim/src/weapon.rs", import.meta.url), "utf8");
+  expect(gun.match(/^ {12}range_m: table\.range_m as f32,$/gm)).toHaveLength(1);
+  // The game's own table reads on the page: his SMG's 55 m, which 32 bits hold exactly.
+  const read = readWeapon(JSON.parse(readFileSync(new URL("../../../../content/weapons/smg.json", import.meta.url), "utf8")));
+  expect(read.ok && read.value.range_m).toBe(55);
+  expect(Math.fround(55)).toBe(55);
 });
 
 // One list of cases for the loader's read and the page's (crates/content/src/camera_cases.json; the Rust half is

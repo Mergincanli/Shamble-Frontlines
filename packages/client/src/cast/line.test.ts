@@ -1,11 +1,11 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT, type Shape } from "@shamble/types";
 import { expect, test } from "vitest";
-import { PLAIN_LINES_MOST, PLAIN_LINE_PLAIN, PLAIN_LINE_RED } from "../picture.ts";
+import { PLAIN_LINES_MOST, PLAIN_LINE_DARK, PLAIN_LINE_PLAIN, PLAIN_LINE_RED } from "../picture.ts";
 import { OWN_AIM_HELD, SOLDIER_ALIVE, SOLDIER_OCCUPIED, UP } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
 import { facingToward } from "./cast.ts";
 import { add } from "./f32.ts";
-import { AimLine, FLOOR_ABOVE_M, LINE_REACH_M, MARK_FROM_M, PLAIN, RED, SEGMENTS_MOST, floorUnder } from "./line.ts";
+import { AimLine, DARK, FLOOR_ABOVE_M, LINE_REACH_M, MARK_FROM_M, PLAIN, RED, SEGMENTS_MOST, floorUnder } from "./line.ts";
 import { type CastWorld, buildCastWorld } from "./world.ts";
 
 // The sights' line and the page's own turn (line.ts) on worlds and blocks built here: the seed, each keep, the
@@ -32,10 +32,12 @@ interface Him {
   flags?: number;
   /** The post the room ran last for the block's tick (`link.post_used`), around the 32-bit circle; 0 when left out. */
   used?: number;
+  /** Whether his gun is up (his row's `ready`); it is when left out. */
+  ready?: boolean;
 }
 
 /** A block with the page's own soldier in it, as the endpoint writes him. */
-function blockOf({ at, facing = [0, 1], aim, generation = 1, flags = SOLDIER_OCCUPIED | SOLDIER_ALIVE, used = 0 }: Him): DataView {
+function blockOf({ at, facing = [0, 1], aim, generation = 1, flags = SOLDIER_OCCUPIED | SOLDIER_ALIVE, used = 0, ready = true }: Him): DataView {
   const view = new DataView(new ArrayBuffer(BLOCK_BYTES));
   const start = SOLDIERS.offset + SLOT * SOLDIERS.stride;
   view.setUint32(BLOCK_LAYOUT.link.offset + BLOCK_LAYOUT.link.fields.post_used.offset, used, true);
@@ -47,6 +49,7 @@ function blockOf({ at, facing = [0, 1], aim, generation = 1, flags = SOLDIER_OCC
   view.setFloat32(start + FIELD.facing_x.offset, facing[0], true);
   view.setFloat32(start + FIELD.facing_z.offset, facing[1], true);
   view.setUint8(start + FIELD.flags.offset, flags);
+  view.setUint8(start + FIELD.ready.offset, ready ? 1 : 0);
   if (aim !== undefined) {
     view.setUint8(OWN.offset + OWN.fields.own_flags.offset, OWN_AIM_HELD);
     view.setFloat32(OWN.offset + OWN.fields.aim_x.offset, Math.fround(aim[0] / 100), true);
@@ -97,10 +100,38 @@ function floorAt(world: CastWorld, x: number, y: number, z: number): number {
 
 test("the line's segments fit the picture's plain lines, its colours are the picture's two, and it is drawn as far as the aim reaches", () => {
   expect(SEGMENTS_MOST).toBeLessThanOrEqual(PLAIN_LINES_MOST);
-  expect([PLAIN, RED]).toEqual([PLAIN_LINE_PLAIN, PLAIN_LINE_RED]);
+  expect([PLAIN, RED, DARK]).toEqual([PLAIN_LINE_PLAIN, PLAIN_LINE_RED, PLAIN_LINE_DARK]);
   expect(LINE_REACH_M).toBe(400);
   const line = new AimLine(EMPTY, GUN, CLOSE, BODY);
   expect([line.points.length, line.colours.length, line.count, line.turn]).toEqual([SEGMENTS_MOST * 6, SEGMENTS_MOST, 0, Number.NaN]);
+});
+
+test("with a gun the line reaches its range as the simulation holds it, with none the aim's reach; while his gun is not up its plain parts are darker", () => {
+  // Along a kept facing on open ground the shot runs to its reach: the gun's range, narrowed to 32 bits as
+  // `Gun::take` holds it; with no gun, the aim's 400 m.
+  const him = blockOf({ at: [0, 0, 0], facing: [1, 0] });
+  const ends = (line: AimLine): number[][] => {
+    line.update(null, him, 1, NO_RAY, true, true, 1);
+    return segments(line).map((segment) => segment.slice(3));
+  };
+  expect(ends(new AimLine(EMPTY, GUN, CLOSE, BODY, Math.fround(55)))).toEqual([[55, G, 0], [55, G, 0]]);
+  expect(ends(new AimLine(EMPTY, GUN, CLOSE, BODY, Math.fround(40.3)))).toEqual([[Math.fround(40.3), G, 0], [Math.fround(40.3), G, 0]]);
+  expect(ends(new AimLine(EMPTY, GUN, CLOSE, BODY))).toEqual([[LINE_REACH_M, G, 0], [LINE_REACH_M, G, 0]]);
+  // His gun down (the wait after a sprint): the same line, darker; a short shot's red stays red.
+  const line = new AimLine(EMPTY, GUN, CLOSE, BODY);
+  line.update(null, blockOf({ at: [0, 0, 0], ready: false }), 1, down(5, 0), true, true, 1);
+  expect([segments(line), colours(line)]).toEqual([
+    [
+      [...tipOf([0, 0, 0], turnOf(1, 0)), 5, G, 0],
+      [5, 0, 0, 5, G, 0],
+    ],
+    [DARK, DARK],
+  ]);
+  const short = new AimLine(worldOf([box("wall", [3, 0, -2], [3.2, 3, 2])]), GUN, CLOSE, BODY);
+  short.update(null, blockOf({ at: [0, 0, 0], ready: false }), 1, down(6, 0), true, true, 1);
+  expect(colours(short)).toEqual([DARK, DARK, DARK, RED, RED, RED, DARK]);
+  short.update(null, blockOf({ at: [0, 0, 0] }), 1, down(6, 0), true, true, 1);
+  expect(colours(short)).toEqual([PLAIN, PLAIN, PLAIN, RED, RED, RED, PLAIN]);
 });
 
 test("the floor under a point: the highest top at most 5 cm above it among the shapes it stands over, else the ground", () => {

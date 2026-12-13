@@ -56,6 +56,25 @@ export interface GunRows {
 }
 
 /**
+ * The shots as the page took and drew them (shot/): the shots the blocks brought; the effects begun (one a shot
+ * played); the shots never played (a full pool, or too old when their frame came) and the effects cut short at the
+ * plain lines' most; the shots heard and not; and the click-to-flash time, from a press of fire made while his gun
+ * was still to the frame that drew his flash: the newest, the median of the last 20, and how many are held (in
+ * milliseconds; no number before the first).
+ */
+export interface ShotRows {
+  readonly taken: number;
+  readonly drawn: number;
+  readonly unplayed: number;
+  readonly cut: number;
+  readonly heard: number;
+  readonly unheard: number;
+  readonly clickToFlash: number;
+  readonly clickToFlashMedian: number;
+  readonly clickToFlashCount: number;
+}
+
+/**
  * The paced replay of a recording (the readout's "Replay lane-walk" button): not asked for, running, or its verdict:
  * how many steps ran, the first step (from 1) whose shared hash was not its hashes file's (`null`: every one was), and
  * how many of the page's input posts the Worker ignored meanwhile. Never a hash.
@@ -116,6 +135,7 @@ export interface ReportData {
   /** `null` until a block holds the page's own soldier. */
   readonly soldier: SoldierRows | null;
   readonly gun: GunRows;
+  readonly shots: ShotRows;
   /** How many soldiers the newest block says the match holds. */
   readonly soldiers: number;
   /** How far between the two blocks the last frame was drawn: 0 is the older, 1 the newer. */
@@ -153,6 +173,15 @@ function soldierWords(soldier: SoldierRows | null): string {
 function gunWords(gun: GunRows): string {
   const last = gun.waits === 0 ? "none yet" : `${gun.lastWaitTicks} ticks`;
   return `${gun.state === "none" ? "none yet" : gun.state} · waits: ${gun.waits} · last wait: ${last}`;
+}
+
+/** The shots in words, for the readout: how many came, were drawn, went unplayed or were cut, were heard, and the click-to-flash time. */
+function shotWords(shots: ShotRows): string {
+  const timed =
+    shots.clickToFlashCount === 0
+      ? "no reading yet"
+      : `${ms(shots.clickToFlash)} (median ${ms(shots.clickToFlashMedian)} of ${shots.clickToFlashCount})`;
+  return `${shots.taken} taken · ${shots.drawn} drawn · ${shots.unplayed} unplayed · ${shots.cut} cut · ${shots.heard} heard · click to flash: ${timed}`;
 }
 
 /** A point in metres, to the centimetre. */
@@ -212,6 +241,7 @@ export function readoutLines(data: ReportData): string[] {
     `soldier: ${soldierWords(data.soldier)}`,
     `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}`,
     `gun: ${gunWords(data.gun)}`,
+    `shots: ${shotWords(data.shots)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
     pause === null
@@ -301,6 +331,15 @@ export function formatReport(data: ReportData): string {
     ["gun.state", data.gun.state],
     ["gun.waits", data.gun.waits],
     ["gun.lastWaitTicks", data.gun.waits === 0 ? "(none)" : data.gun.lastWaitTicks],
+    ["shots.taken", data.shots.taken],
+    ["shots.drawn", data.shots.drawn],
+    ["shots.unplayed", data.shots.unplayed],
+    ["shots.cut", data.shots.cut],
+    ["shots.heard", data.shots.heard],
+    ["shots.unheard", data.shots.unheard],
+    ["shots.clickToFlash", ms(data.shots.clickToFlash)],
+    ["shots.clickToFlashMedian", ms(data.shots.clickToFlashMedian)],
+    ["shots.clickToFlashCount", data.shots.clickToFlashCount],
     ["soldiers", data.soldiers],
     ["blend", fixed(data.blend, 3)],
     ["cameraYaw", fixed(data.cameraYaw, 3)],

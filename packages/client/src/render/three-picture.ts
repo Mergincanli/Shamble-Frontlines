@@ -22,12 +22,19 @@ interface Backend {
 /** The pixel ratio is followed up to this; a quality tier may lower it later. */
 const MAX_PIXEL_RATIO = 2;
 /**
- * The plain lines' colours, by `Picture.plainLines`' numbers (`PLAIN_LINE_PLAIN`, `PLAIN_LINE_RED`): placeholders
- * that decide nothing of the look. Each is three's own conversion of the authored colour into the values it works
- * in, which is what a material's colour holds: written into a vertex's colour under a white material, the plain one
- * draws as a material of that colour does.
+ * The plain lines' colours, by `Picture.plainLines`' numbers (`PLAIN_LINE_PLAIN`, `PLAIN_LINE_RED`,
+ * `PLAIN_LINE_DARK`, `PLAIN_LINE_TRACER`, `PLAIN_LINE_FLASH`): placeholders that decide nothing of the look (the
+ * darker grey, the tracer's and the flash's are defaults for his veto). Each is three's own conversion of the
+ * authored colour into the values it works in, which is what a material's colour holds: written into a vertex's
+ * colour under a white material, the plain one draws as a material of that colour does.
  */
-const PLAIN_LINE_COLOURS = [new THREE.Color(0xf2c230), new THREE.Color(0xe5342b)] as const;
+const PLAIN_LINE_COLOURS = [
+  new THREE.Color(0xf2c230),
+  new THREE.Color(0xe5342b),
+  new THREE.Color(0x5c5c5c),
+  new THREE.Color(0xffe9a8),
+  new THREE.Color(0xfff6e0),
+] as const;
 
 /** The graphics adapter as the browser names it; empty when the browser gives nothing (every part may be hidden). */
 function adapterText(backend: Backend): string {
@@ -76,7 +83,9 @@ export function createThreePicture(): Picture {
   // The plain lines: one object over two buffers made once, drawn only while a caller has given it segments, in one
   // draw call. A colour a vertex: three multiplies the material's colour by it, so the material is white. Drawn
   // over the scene: after everything else and without the depth test, so a wall between the camera and a segment
-  // does not hide it (change-set 8's tracers, which a wall must hide, take an object of their own).
+  // does not hide it. The shots' tracers and flashes are drawn here too, over walls as the aim line is (a default
+  // for his veto). No other soldier fires yet; a tracer over a wall would show a shooter the wall hides, so before
+  // one does, the shots take a depth-tested object of their own (docs/status/lane-1.md).
   const lines = new THREE.BufferGeometry();
   const linePoints = new THREE.Float32BufferAttribute(new Float32Array(PLAIN_LINES_MOST * 6), 3);
   const lineColours = new THREE.Float32BufferAttribute(new Float32Array(PLAIN_LINES_MOST * 6), 3);

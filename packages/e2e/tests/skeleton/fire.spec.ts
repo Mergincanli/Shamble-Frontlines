@@ -1,7 +1,7 @@
 // The trigger in Chromium (Shoot's first half): the left mouse button held after a press on the picture is fire. The
 // press goes to the local server as any key does and comes back in the block: the key diagram's eighth box lights
-// from the echo. Nothing is drawn and nothing sounds yet (the shot is the next change-set's); what a player feels now
-// is the sprint. Fire held ends a sprint on the tick and keeps it off, and one short click breaks it for the wait
+// from the echo. Each shot it fires is drawn and sounds (the shot, the first test below); what a player feels of the
+// trigger is the sprint. Fire held ends a sprint on the tick and keeps it off, and one short click breaks it for the wait
 // after a sprint and the one tick its kept shot leaves on. His gun is read tick by tick from each block's `ready`
 // byte, and the readout's gun row, which the page holds from every block, must count the same waits.
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -71,6 +71,62 @@ async function breakSince(page: Page, from: number): Promise<TickSample[]> {
   expect(broke.map((sample) => sample.tick)).toEqual(broke.map((_, at) => (broke[0]?.tick ?? 0) + at));
   return broke;
 }
+
+/** One frame of the page as the shot's test samples it: the newest tick, the shots taken and drawn, and the segments drawn. */
+interface ShotFrame {
+  tick: number;
+  taken: number;
+  drawn: number;
+  segments: number;
+}
+
+// The shot (Shoot's first half, "the shot"): one click fires one shot, the server's, and the page draws it. Within a
+// window of ticks (never one named block) a block brings his shot; the frames' drawn segments rise above none and fall
+// back to none (he does not aim, so nothing but the shot's tracer and flash is drawn); and the readout times the click
+// to the flash. What it looks and sounds like is his Brave check and his listen.
+test("one click: a block brings his shot within a window of ticks, its tracer and flash are drawn and gone, and the click is timed to the flash", async ({ page }) => {
+  const { at } = await open(page);
+  const before = await report(page);
+  expect([before.shots.taken, before.shots.drawn, before.drawnSegments]).toEqual([0, 0, 0]);
+  // Every frame from before the click until his shot has been drawn and is gone again, at most 120 frames: the
+  // sampler runs in the page, and the click waits until it has three frames, so it never starts after the shot.
+  type Sampled = { __shotFrames: ShotFrame[]; __shotDone: boolean; __shambleReport(): { tick: number; drawnSegments: number | null; shots: { taken: number; drawn: number } } };
+  await page.evaluate(() => {
+    const kept = window as unknown as Sampled;
+    kept.__shotFrames = [];
+    kept.__shotDone = false;
+    const sample = (): void => {
+      const data = kept.__shambleReport();
+      const segments = data.drawnSegments ?? -1;
+      kept.__shotFrames.push({ tick: data.tick, taken: data.shots.taken, drawn: data.shots.drawn, segments });
+      const gone = data.shots.drawn >= 1 && segments === 0 && kept.__shotFrames.some((seen) => seen.segments > 0);
+      if (gone || kept.__shotFrames.length >= 120) kept.__shotDone = true;
+      else requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.waitForFunction(() => (window as unknown as Sampled).__shotFrames.length >= 3);
+  await page.mouse.click(at.x, at.y);
+  await page.waitForFunction(() => (window as unknown as Sampled).__shotDone, null, { timeout: 60_000 });
+  const frames = await page.evaluate(() => (window as unknown as Sampled).__shotFrames);
+  // A block brought his shot within two seconds of ticks of the report read before the click.
+  const took = frames.find((seen) => seen.taken > 0);
+  expect(took, "a block brought his shot").toBeDefined();
+  expect((took?.tick ?? Number.POSITIVE_INFINITY) - before.tick).toBeLessThanOrEqual(2 * before.tickHz);
+  // One shot, drawn once: no segment before it, some while it shows, none at the end.
+  const rise = frames.findIndex((seen) => seen.segments > 0);
+  expect(rise, `the drawn segments, frame by frame: ${frames.map((seen) => seen.segments).join(" ")}`).toBeGreaterThan(0);
+  expect(frames.slice(0, rise).every((seen) => seen.segments === 0)).toBe(true);
+  expect([frames.at(-1)?.taken, frames.at(-1)?.drawn, frames.at(-1)?.segments]).toEqual([1, 1, 0]);
+  // Nothing was dropped, and the readout timed the click to the flash: once, in under a second.
+  const after = await report(page);
+  expect([after.shots.taken, after.shots.drawn, after.shots.unplayed, after.shots.cut]).toEqual([1, 1, 0, 0]);
+  expect(after.shots.clickToFlashCount).toBe(1);
+  expect([after.shots.clickToFlash > 0, after.shots.clickToFlash < 1000]).toEqual([true, true]);
+  await expect(page.locator("#overlay pre")).toContainText("shots: 1 taken · 1 drawn · 0 unplayed · 0 cut");
+  expect([after.errors, after.messages.refused]).toEqual([0, 0]);
+  console.log(`the shot: taken at tick ${took?.tick} (the report before the click read tick ${before.tick}); segments frame by frame ${frames.map((seen) => seen.segments).join(" ")}; heard ${after.shots.heard}, unheard ${after.shots.unheard}; click to flash ${after.shots.clickToFlash.toFixed(1)} ms`);
+});
 
 test("fire held ends a sprint on the tick and keeps it off; a short click breaks it for the wait; the aim and fire share a hand", async ({ page }) => {
   const { at, rest, walk, sprint, wait } = await open(page);

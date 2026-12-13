@@ -1,6 +1,6 @@
 import SimWorker from "@shamble/sim-worker/worker?worker";
 import { FrameTimes } from "../harness/frame-times.ts";
-import { actionBit, BUTTON_NAMES } from "../input/actions.ts";
+import { ACTIONS, actionBit, BUTTON_NAMES } from "../input/actions.ts";
 import { KeyboardInput } from "../input/keyboard.ts";
 import { moveWord } from "../input/move.ts";
 import { MIDDLE_BUTTON, MIDDLE_HELD, PointerInput } from "../input/pointer.ts";
@@ -8,9 +8,14 @@ import { runHeader } from "../harness/run-header.ts";
 import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
 import { StaminaBar, staminaMeter } from "../hud/stamina.ts";
-import { AimLine } from "../cast/line.ts";
+import { AimLine, LINE_REACH_M } from "../cast/line.ts";
 import { buildCastWorld } from "../cast/world.ts";
-import { NO_SOLDIER, OWN_SPRINT_LOCKED, readOwn, soldierCount } from "../soldier/rows.ts";
+import { drawnTip, ShotEffects } from "../shot/effects.ts";
+import { tickOf } from "../shot/events.ts";
+import feel from "../shot/feel.json";
+import { ClickToFlash } from "../shot/latency.ts";
+import { ShotSound } from "../shot/sound.ts";
+import { NO_SOLDIER, OWN_SPRINT_LOCKED, ownId, readOwn, soldierCount } from "../soldier/rows.ts";
 import { type ContentFile, type ContentSource, fetchContent, PageContent, takeWorkerError, takeWorkerMessage } from "./content.ts";
 import { installErrorHook } from "./error-hook.ts";
 import { readFlags } from "./flags.ts";
@@ -26,6 +31,9 @@ const COMMIT = __SHAMBLE_COMMIT__;
 
 /** The readout is rewritten this often, never every frame. */
 const READOUT_EVERY_MS = 250;
+/** No aim line, before the match's content is read: the frame's plain lines are then the shots' alone. */
+const NO_POINTS = new Float32Array(0);
+const NO_COLOURS = new Uint8Array(0);
 
 /**
  * The app shell's boot order: the picture first (`await renderer.init()` before the first frame), then the content
@@ -79,9 +87,13 @@ export async function startGame(source: ContentSource): Promise<void> {
   // scene's counts are kept for the readout (counted here once, never in a frame).
   let delivered: { readonly files: readonly ContentFile[]; readonly scene: SceneRows } | null = null;
   let sights: AimLine | null = null;
+  let bodyHeightM = 0;
   const content = new PageContent((read) => {
     picture.setContent(read.picture);
-    sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM);
+    // The line reaches as far as the match's gun does; with no gun, as far as the aim does.
+    const reach = read.sights.rangeM ?? LINE_REACH_M;
+    sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM, reach);
+    bodyHeightM = read.picture.bodyHeightM;
     if (__SHAMBLE_DEVTOOLS__) {
       const drawn = picture.inventory() ?? [];
       const count = (kind: string): number => drawn.filter((object) => object.kind === kind).length;
@@ -115,6 +127,13 @@ export async function startGame(source: ContentSource): Promise<void> {
   };
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
+  // The shots, in every build (shot/): each one's tracer and flash, its sound, and in a development build the
+  // click-to-flash time. The sound starts on a press of fire, inside its event, as a browser lets a page.
+  const effects = new ShotEffects(feel);
+  const sound = new ShotSound(feel);
+  const latency = __SHAMBLE_DEVTOOLS__ ? new ClickToFlash() : null;
+  const fireButton = ACTIONS.indexOf("fire");
+  const tip = new Float32Array(3);
   // The cursor, wherever it is over the page (the canvas fills the window); the canvas keeps the browser's menu off
   // the right button, which is the aim since the sights (his ROWS-6-7).
   const pointer = new PointerInput();
@@ -144,7 +163,12 @@ export async function startGame(source: ContentSource): Promise<void> {
       pointer.pressed(event.button, event.buttons, event.clientX, event.clientY);
     }
     const before = keys.mouseHeld;
+    const fired = keys.pressesByButton[fireButton] ?? 0;
     keys.mouse(event.buttons, at(event), event.button);
+    if ((keys.pressesByButton[fireButton] ?? 0) !== fired) {
+      sound.wake();
+      latency?.press(at(event));
+    }
     if (!turn && (keys.mouseHeld & ~before) === 0) return;
     try {
       canvas.setPointerCapture(event.pointerId);
@@ -251,6 +275,17 @@ export async function startGame(source: ContentSource): Promise<void> {
       // From the newest block held, which is readable between frames too (the picked pair is a frame's own).
       soldier: readOwn(link.newestView),
       gun: link.gun?.rows() ?? { state: "none", waits: 0, lastWaitTicks: 0 },
+      shots: {
+        taken: link.shots.taken,
+        drawn: effects.shown,
+        unplayed: link.shots.dropped + link.shots.stale,
+        cut: effects.dropped,
+        heard: sound.played,
+        unheard: sound.unheard,
+        clickToFlash: latency?.newest ?? Number.NaN,
+        clickToFlashMedian: latency?.median() ?? Number.NaN,
+        clickToFlashCount: latency?.count ?? 0,
+      },
       soldiers: soldierCount(link.newestView),
       blend: link.blend,
       cameraYaw: picture.cameraYaw(),
@@ -327,12 +362,26 @@ export async function startGame(source: ContentSource): Promise<void> {
     // his shot's line while he aims (cast/line.ts). A recording replayed in the match's place is no one's cursor to
     // turn: nothing is turned or drawn over it.
     const aiming = (keys.held & aimBit) !== 0;
+    const live = link.replayState === "none";
     let ownTurn = Number.NaN;
     if (sights !== null) {
-      sights.update(link.older, link.newer, link.blend, ray, aiming, link.replayState === "none", link.posts | 0);
+      sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0);
       ownTurn = sights.turn;
-      picture.plainLines(sights.points, sights.count, sights.colours);
     }
+    // The shots due against the newer block begin their tracers, flashes and sound: his own from his gun as this
+    // frame draws it, any other from where the server started it. The frame's plain lines are one buffer, the aim
+    // line's first, then the shots' (shot/effects.ts). A frame with no shot due works out no gun tip.
+    const tick = tickOf(link.newer);
+    if (link.shots.due(tick) > 0) {
+      const own = live ? ownId(link.newer) : NO_SOLDIER;
+      const tipped = own !== NO_SOLDIER && drawnTip(link.older, link.newer, link.blend, ownTurn, bodyHeightM, tip);
+      effects.start(link.shots, tick, timeMs, own, tipped ? tip : null);
+      sound.play(effects.started);
+      if (effects.ownStarted > 0) latency?.flash(performance.timeOrigin + timeMs, effects.ownStarted);
+    }
+    if (sights !== null) effects.draw(timeMs, sights.points, sights.colours, sights.count);
+    else effects.draw(timeMs, NO_POINTS, NO_COLOURS, 0);
+    picture.plainLines(effects.points, effects.count, effects.colours);
     picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY, turnPixels: pointer.takeTurn(), aiming, ownTurn });
     frames?.push(timeMs);
     readout?.(timeMs);

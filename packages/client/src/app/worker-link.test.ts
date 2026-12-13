@@ -58,6 +58,25 @@ function setUp() {
   return { link, sent, clock, port, ready, deliver };
 }
 
+// The shot: a block's shots are taken the moment it arrives, so a block that no frame ever draws (three come between
+// two frames, and only two are drawn between) loses none.
+test("every block's shots are taken as it arrives, also those of blocks no frame picks", () => {
+  const { link, ready } = setUp();
+  ready();
+  const shots = BLOCK_LAYOUT.shots;
+  const withShots = (tick: number, count: number): ArrayBuffer => {
+    const buffer = block(tick);
+    const view = new DataView(buffer);
+    view.setUint32(BLOCK_LAYOUT.header.offset + BLOCK_LAYOUT.header.fields.shot_count.offset, count, true);
+    for (let at = 0; at < count; at += 1) view.setUint32(shots.offset + at * shots.stride + shots.fields.shooter.offset, 100 + tick, true);
+    return buffer;
+  };
+  for (let tick = 1; tick <= 5; tick += 1) link.onMessage({ type: "block", buffer: withShots(tick, tick % 2), dueAt: 0, startAt: 0, doneAt: 0 });
+  // Five blocks, three of them with a shot, before any frame: the pool holds all three, oldest first.
+  expect([link.shots.taken, link.shots.waiting]).toEqual([3, 3]);
+  expect([0, 1, 2].map((k) => link.shots.shooter(k))).toEqual([101, 103, 105]);
+});
+
 // The tools read the newest block between frames (the readout, the browser tests' report). The picked pair is a
 // frame's own: once a frame has posted, a block of the pair may have gone back to the Worker, and its view then reads
 // nothing (seen on the page: the soldier's rows read as none every second time). The newest held block never has.

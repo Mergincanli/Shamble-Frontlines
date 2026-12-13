@@ -40,6 +40,11 @@ export interface Report {
   soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; aiming: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
   /** His gun as every block so far showed it: its state now, the waits after a sprint that ended, the last one's ticks. */
   gun: { state: "none" | "ready" | "sprinting" | "waiting"; waits: number; lastWaitTicks: number };
+  /**
+   * The shots as the page took and drew them (shot/), and the click-to-flash time in milliseconds: the newest, the
+   * median of the last twenty, and how many are held (no number before the first).
+   */
+  shots: { taken: number; drawn: number; unplayed: number; cut: number; heard: number; unheard: number; clickToFlash: number; clickToFlashMedian: number; clickToFlashCount: number };
   soldiers: number;
   blend: number;
   fps: number;

@@ -1,7 +1,7 @@
 import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, facingToward, shotPath, shotPathOf } from "./cast.ts";
 import type { CastWorld } from "./world.ts";
 import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
-import { NO_SOLDIER, POSE, UP, ownAimCm, ownFacing, ownId, ownPose, postUsed } from "../soldier/rows.ts";
+import { GUN_READY, NO_SOLDIER, POSE, UP, ownAimCm, ownFacing, ownGun, ownId, ownPose, postUsed } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
 
 // The sights' line and the page's own turn (change-set 4d, the aim line). Presentation, never authority: once a
@@ -31,10 +31,17 @@ import { gunTip } from "../soldier/stand-in.ts";
 
 /** The most segments a frame's line takes: the line, the stop's dot (two), the red part, the aimed point's mark (two), the upright mark. */
 export const SEGMENTS_MOST = 7;
-/** A segment's colour by `Picture.plainLines`' numbers: the plain line's, and the red of a shot that stops short. */
+/**
+ * A segment's colour by `Picture.plainLines`' numbers: the plain line's; the red of a shot that stops short; and the
+ * plain line's darker grey, which it takes while his gun is not up (his row's `ready`: the wait after a sprint).
+ */
 export const PLAIN = 0;
 export const RED = 1;
-/** How far the line is drawn, in metres: the aim's own reach, until Shoot brings the gun's range. */
+export const DARK = 2;
+/**
+ * How far the line is drawn in a match with no gun, in metres: the aim's own reach. A match's gun brings its range
+ * (`AimLine`'s `reachM`), and the line then ends where the shot's reach does.
+ */
 export const LINE_REACH_M = AIM_REACH_M;
 /** A top at most this far above a point still counts as the floor under it, in metres: his sandbox's start value (UPRIGHT-MARK); his Brave check decides. */
 export const FLOOR_ABOVE_M = Math.fround(0.05);
@@ -80,8 +87,10 @@ export function floorUnder(world: CastWorld, point: Float32Array, out: Float32Ar
 
 /**
  * The page's own aim, its own soldier's turn and his sights' line, frame by frame. Made once a match with the
- * match's world (`buildCastWorld`; none when the map is one the copy refuses: then nothing is turned or drawn) and
- * the movement table's numbers: the gun's height, the close aim's distance and his body's height.
+ * match's world (`buildCastWorld`; none when the map is one the copy refuses: then nothing is turned or drawn), the
+ * movement table's numbers (the gun's height, the close aim's distance and his body's height) and the line's reach:
+ * the match's gun's range as the simulation holds it (`Math.fround` of the table's `range_m`, as `Gun::take`'s
+ * `as f32`; content.ts), or, in a match with no gun, the aim's own reach (`LINE_REACH_M`).
  */
 export class AimLine {
   /** The turn the picture draws his figure at this frame, in radians (`PictureFrame.ownTurn`); no number for the server's. */
@@ -95,6 +104,7 @@ export class AimLine {
   readonly #gunHeightM: number;
   readonly #closeAimM: number;
   readonly #bodyHeightM: number;
+  readonly #reachM: number;
   /** The soldier the facing and the aim below are held for: a new one takes the server's. */
   #soldier = NO_SOLDIER;
   /** The page's facing for him, the unit vector across the map (x, z), and the aim it holds for him, in centimetres. */
@@ -110,11 +120,12 @@ export class AimLine {
   readonly #under = new Float32Array(3);
   readonly #path = shotPathOf();
 
-  constructor(world: CastWorld | null, gunHeightM: number, closeAimM: number, bodyHeightM: number) {
+  constructor(world: CastWorld | null, gunHeightM: number, closeAimM: number, bodyHeightM: number, reachM: number = LINE_REACH_M) {
     this.#world = world;
     this.#gunHeightM = gunHeightM;
     this.#closeAimM = closeAimM;
     this.#bodyHeightM = bodyHeightM;
+    this.#reachM = reachM;
   }
 
   /**
@@ -177,17 +188,19 @@ export class AimLine {
     const tip = this.#tip;
     const path = this.#path;
     if (!gunTip(pose, this.#bodyHeightM, tip)) return;
-    if (!shotPath(world, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, LINE_REACH_M, path)) return;
+    if (!shotPath(world, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, this.#reachM, path)) return;
     const stop = path.stop;
     const aimed = path.aim;
+    // The plain parts are darker while his gun is not up: in the wait after a sprint, which aiming ends.
+    const plain = ownGun(newer) === GUN_READY ? PLAIN : DARK;
     // The plain line ends at the aimed point when the shot reaches it, else where the shot stops (along a kept
     // facing the path's aimed point is its stop, so the two are one).
     const end = (path.t[0] ?? 0) >= 1 ? aimed : stop;
-    this.#segment(tip, end, PLAIN);
+    this.#segment(tip, end, plain);
     if (path.facts[FACT_SHORT] === 1) {
       // Short: a dot at the stop, red on to the aimed point, and a red mark there.
-      this.#cross(stop, 1, 0, PLAIN);
-      this.#cross(stop, 0, 1, PLAIN);
+      this.#cross(stop, 1, 0, plain);
+      this.#cross(stop, 0, 1, plain);
       this.#segment(stop, aimed, RED);
       this.#cross(aimed, 1, 1, RED);
       this.#cross(aimed, 1, -1, RED);
@@ -195,7 +208,7 @@ export class AimLine {
     // The upright mark: from the floor under the plain line's end up to it, where the end stands clear of that floor.
     const under = this.#under;
     floorUnder(world, end, under);
-    if (Math.fround((end[1] ?? 0) - (under[1] ?? 0)) > MARK_FROM_M) this.#segment(under, end, PLAIN);
+    if (Math.fround((end[1] ?? 0) - (under[1] ?? 0)) > MARK_FROM_M) this.#segment(under, end, plain);
   }
 
   /** One more segment of this frame's line, from one point to another (x, y, z each). */

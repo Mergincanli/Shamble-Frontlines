@@ -85,11 +85,22 @@ export interface PictureFrame {
   readonly ownTurn: number;
 }
 
-/** The most segments `Picture.plainLines` draws: its user is the sights' aim line (cast/line.ts); change-set 8's tracers raise it. */
-export const PLAIN_LINES_MOST = 8;
-/** A segment's colour, by number: the plain line's, and the red of a shot that stops short. What each looks like is the picture's. */
+/**
+ * The most segments `Picture.plainLines` draws in one frame: one buffer, the sights' aim line first (at most seven
+ * segments, cast/line.ts), then the shots' tracers and flashes (shot/effects.ts), which drop their oldest effect
+ * rather than pass it.
+ */
+export const PLAIN_LINES_MOST = 32;
+/**
+ * A segment's colour, by number: the plain line's; the red of a shot that stops short; the plain line's darker grey
+ * while his gun comes back up after a sprint; a shot's tracer; its flash at the gun. What each looks like is the
+ * picture's.
+ */
 export const PLAIN_LINE_PLAIN = 0;
 export const PLAIN_LINE_RED = 1;
+export const PLAIN_LINE_DARK = 2;
+export const PLAIN_LINE_TRACER = 3;
+export const PLAIN_LINE_FLASH = 4;
 
 /** The renderer's own counts for the last frame it drew. */
 export interface RenderCounters {
@@ -147,10 +158,10 @@ export interface Picture {
    */
   cameraYaw(): number;
   /**
-   * Plain lines over the scene: `count` segments, each two points of x, y, z in metres and one colour
-   * (`PLAIN_LINE_PLAIN` or `PLAIN_LINE_RED`), read from `points` and `colours` during this call and drawn until the
-   * next one. They are drawn over everything else: a wall between the camera and a segment does not hide it. At
-   * most `PLAIN_LINES_MOST` segments; 0 draws none.
+   * Plain lines over the scene: `count` segments, each two points of x, y, z in metres and one colour (one of the
+   * `PLAIN_LINE_` numbers), read from `points` and `colours` during this call and drawn until the next one. They are
+   * drawn over everything else: a wall between the camera and a segment does not hide it, the shots' tracers and
+   * flashes included. At most `PLAIN_LINES_MOST` segments; 0 draws none.
    */
   plainLines(points: Float32Array, count: number, colours: Uint8Array): void;
   /**

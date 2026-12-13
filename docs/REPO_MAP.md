@@ -136,6 +136,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `packages/client/src/overlay/` | The development readout, its Copy report button and the key diagram; cut from production builds |
 | `packages/client/src/picture.ts` | The interface between the app shell and the picture; engine-architect reviews every change to it |
 | `packages/client/src/render/` | The picture on three.js's WebGPU renderer with the WebGL 2 fallback: scene, floor, soldiers, plain lines, counts |
+| `packages/client/src/shot/` | The shots on the page: the blocks' shots pooled, their stand-in tracers and flashes, the stand-in sound, the click-to-flash time; numbers in feel.json |
 | `packages/client/src/soldier/` | The soldiers as the page reads them from the blocks: rows, blending between ticks, the stand-in and its gun bar |
 | `packages/e2e/` | Playwright tests: playwright.config.ts (projects node, chromium, firefox) and the specs in tests/ |
 | `packages/e2e/tests/` | The specs, one folder per area: skeleton, rules, replay, paced, node, and the two below |
