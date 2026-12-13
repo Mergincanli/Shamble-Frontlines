@@ -10,7 +10,10 @@ use devtools::files::frozen;
 use devtools::replay::Replay;
 use devtools::scripts::{Content, SHOOT_ROUTE, shoot};
 use sim::aim::AimCm;
+use sim::rules::Rules;
+use sim::shot::{STOP_FLOOR, STOP_REACH, STOP_SHAPE, Shot, ShotStop, shot_path};
 use sim::soldiers::{AIMING, GROUNDED, SPRINTING, Soldier};
+use sim::vec::V3;
 use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, Weapon};
 
 /// His SMG, as the recording's frozen content gives it: 0.072 s between two shots; 0.15 s after a sprint and the
@@ -86,13 +89,61 @@ fn the_shoot_recording_fires_where_its_route_says() {
         panic!("the frozen bundle holds one weapon document");
     };
     assert_eq!(Gun::take(table), Ok(SMG));
+    // The match's movement rules, as the room takes them from the same frozen bundle.
+    let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
     let recording = shoot(&Content::of(&bundle, "test-scene"));
     let mut replay = Replay::new(&recording, &bundle).expect("it replays");
-    let mut every = Vec::new();
+    let (mut every, mut listed) = (Vec::new(), Vec::new());
+    let (mut standing, mut ran_on) = (0_usize, 0_usize);
     while replay.next().is_some() {
         let step = every.len() + 1;
-        let rows = replay.sim().local().room().world().soldiers().rows();
+        let room = replay.sim().local().room();
+        let rows = room.world().soldiers().rows();
         let his = rows[usize::from(sim::PLAYER_SLOT)];
+        // The tick's list (the shot's pull request): at most his one shot. With no spread each shot is the aim
+        // line's path at the gun's range from where the tick left him, his feet, facing and aim after the tick:
+        // start and stop by their bits, and what stopped it (PM-0004-54's tie, read on every shot of the route; on
+        // his standing shots the page's line is drawn from that same place). Where the shot reaches the aimed
+        // point the line ends there and the shot runs on.
+        let shots = room.world().shots();
+        assert!(shots.len() <= 1, "step {step}: {} shots", shots.len());
+        if let Some(Shot {
+            slot,
+            generation,
+            gun,
+            stop,
+            start,
+            end,
+        }) = shots.first()
+        {
+            assert_eq!(
+                (*slot, *generation, *gun),
+                (sim::PLAYER_SLOT, his.generation, 0)
+            );
+            let path = shot_path(
+                room.statics(),
+                &rules,
+                his.position,
+                his.facing,
+                his.aim_cm,
+                SMG.range_m,
+            )
+            .expect("a path");
+            let bits = |point: V3| point.to_array().map(f32::to_bits);
+            let kind = match path.stop {
+                ShotStop::Reach => STOP_REACH,
+                ShotStop::Floor => STOP_FLOOR,
+                ShotStop::Shape(_) => STOP_SHAPE,
+            };
+            assert_eq!(
+                (bits(*start), bits(*end), *stop),
+                (bits(path.start), bits(path.stop_m), kind),
+                "step {step}"
+            );
+            standing += usize::from(his.velocity == V3::new(0.0, 0.0, 0.0));
+            ran_on += usize::from(path.t > 1.0);
+        }
+        listed.push(shots.len());
         // On every step: the gun there is, no flag bit but the kept click's, both timers inside the gun's own
         // numbers, and the magazine and the reload at 0 (their room is in the state, their rules are not yet).
         let weapon = his.weapon;
@@ -262,6 +313,13 @@ fn the_shoot_recording_fires_where_its_route_says() {
     assert_eq!(fired("at rest again"), none);
     assert_eq!(end("at rest again").weapon, Weapon::NONE);
     // Over the whole route: the shots of the named parts and no other.
-    let all = shots(&every, 0, every.len()).len();
-    assert_eq!(all, 1 + 14 + 2 + 2 + 14 + 7 + 1 + 9 + 14 + 3 + 278);
+    let all = shots(&every, 0, every.len());
+    assert_eq!(all.len(), 1 + 14 + 2 + 2 + 14 + 7 + 1 + 9 + 14 + 3 + 278);
+    // The tick's lists list exactly those shots: one on each step the gap shows, none on any other.
+    let on: Vec<usize> = (0..listed.len()).filter(|at| listed[*at] == 1).collect();
+    assert_eq!(on, all);
+    // The tie held on all 345: 303 fired standing, the rest walking, in the air or after a sprint. Every aim of the
+    // route is a spot on the floor (the street, the grass), so every shot runs on past the point its line ends at;
+    // a point on a shape, a shot stopped short and a kept facing are `sim::shot`'s own four cases.
+    assert_eq!((standing, ran_on), (303, 345));
 }
