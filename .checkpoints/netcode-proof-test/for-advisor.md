@@ -1,6 +1,26 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-13 00:2x UTC: R85's review passed; the regeneration (set 5) running
+- **Security review of 0d9bea36 (r85-review-security.md): passes, two Lows (follow-ups).**
+  - S1: the exact-line compares are culture-aware (`-ceq` and `-cne`). In pwsh 7.7, "24.04" followed by NUL, a soft
+    hyphen or a zero-width space compares equal to "24.04". The pattern runs through the whole script and has no
+    real reach, since a machine that can send such bytes can simply print 24.04. Fix in a later set: ordinal
+    compares throughout.
+  - N1: the two exit-status rules are not tested on their own. Fix: add a walk that replies `fail(1, ["24.04"])`.
+  - Not a finding, a recorded limit: the check reads VERSION_ID, not ID.
+- **Netcode review of 0d9bea36 (r85-review-netcode.md): APPROVE, three Lows (follow-ups).**
+  - L1: the command never ran through a real SSH login. 'run 3 #1' proves the same bash login path just before it.
+  - L2: rows.json's 97 depends on a shared object (gen-data.mjs:1736 and :2307). It works, and coverage.test.mjs:545
+    guards it.
+  - L3: a test title says "nothing journalled" where only T0 is checked.
+  - Also checked: the replay against old data (one walk added, 94 identical), SAMPLE-branches /96 to /97, R84's and
+    R80's counts not weakened, `gen-data --check` same seven times.
+- **No ruling is needed:** the plan is final at a65049ce, the last commit that changed it.
+- **Set 5, the regeneration (F2):** the builder regenerates with `--commit a65049ce`. Only the labels move, and
+  r1-run.ps1 must keep c6ba4c13…bae4. Then `--check --plan` runs on a65049ce's plan, followed by the tests, the gate
+  and the snapshot. Then come the look and READY.
+
 ## 2026-12-13 00:1x UTC (Amsterdam 01:1x): sets 3 and 4 committed; R85's review running
 - **Set 3 (R87)** is committed at a65049ce86c710d84a026130dddd6c87c2ff571a.
   - 211 of 211 tests pass, with no test added, removed or renamed. The gate passes, and CI is green (gate, smoke,
