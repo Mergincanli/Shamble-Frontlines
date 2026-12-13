@@ -2,21 +2,22 @@
 // crates/client-endpoint/src/layout.rs. Do not edit. To write it again:
 // SHAMBLE_WRITE_TYPES=1 cargo test -p client-endpoint
 
-export const LAYOUT_HASH = 0xbe08bfb3;
+export const LAYOUT_HASH = 0x3e207630;
 
 export const BLOCK_LAYOUT = {
   header: {
     offset: 0,
-    stride: 12,
+    stride: 16,
     rows: 1,
     fields: {
       tick: { offset: 0, type: "u32" },
       layout_hash: { offset: 4, type: "u32" },
       soldier_count: { offset: 8, type: "u32" },
+      shot_count: { offset: 12, type: "u32" },
     },
   },
   echo: {
-    offset: 12,
+    offset: 16,
     stride: 20,
     rows: 1,
     fields: {
@@ -28,7 +29,7 @@ export const BLOCK_LAYOUT = {
     },
   },
   link: {
-    offset: 32,
+    offset: 36,
     stride: 16,
     rows: 1,
     fields: {
@@ -39,7 +40,7 @@ export const BLOCK_LAYOUT = {
     },
   },
   own: {
-    offset: 48,
+    offset: 52,
     stride: 20,
     rows: 1,
     fields: {
@@ -53,7 +54,7 @@ export const BLOCK_LAYOUT = {
     },
   },
   soldiers: {
-    offset: 68,
+    offset: 72,
     stride: 40,
     rows: 48,
     fields: {
@@ -71,7 +72,23 @@ export const BLOCK_LAYOUT = {
       ready: { offset: 38, type: "u8" },
     },
   },
+  shots: {
+    offset: 1992,
+    stride: 32,
+    rows: 48,
+    fields: {
+      shooter: { offset: 0, type: "u32" },
+      start_x: { offset: 4, type: "f32" },
+      start_y: { offset: 8, type: "f32" },
+      start_z: { offset: 12, type: "f32" },
+      end_x: { offset: 16, type: "f32" },
+      end_y: { offset: 20, type: "f32" },
+      end_z: { offset: 24, type: "f32" },
+      gun: { offset: 28, type: "u8" },
+      stop: { offset: 29, type: "u8" },
+    },
+  },
 } as const;
 
 /** The length of the block's sections together: a block is never shorter. */
-export const BLOCK_BYTES = 1988;
+export const BLOCK_BYTES = 3528;

@@ -1,17 +1,17 @@
 //! The block writer: the bytes the simulation hands the page each tick (ADR 0002 part 5). One buffer, allocated once
 //! and never moved, so the Worker reads its place once; every value is written field by field at the place the
 //! layout table gives, at a fixed width and little-endian, with no `unsafe`. The block is its header, the server's
-//! echo of the player's input, the link's counts, the player's own part and the soldiers' rows.
+//! echo of the player's input, the link's counts, the player's own part, the soldiers' rows and the shots.
 
 use protocol::messages::{
     AimPoint, OwnSoldier, OwnWeapon, SOLDIER_AIMING, SOLDIER_ALIVE, SOLDIER_GROUNDED,
-    SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, SOLDIER_SPRINTING,
+    SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, SOLDIER_SPRINTING, ShotEvent,
 };
 use sim::ids::SoldierId;
 use sim::weapon::{self, Weapon};
 
 use crate::endpoint::Readout;
-use crate::layout::{self, BLOCK_BYTES, ElementType, LAYOUT_HASH, SOLDIER_ROWS};
+use crate::layout::{self, BLOCK_BYTES, ElementType, LAYOUT_HASH, SHOT_ROWS, SOLDIER_ROWS};
 
 /// Where a field lies in the block: its section's start plus its place in the row (for a section of several rows,
 /// in its first row). Taken by name, in constants: a name the table does not hold, or a field of another type than
@@ -81,6 +81,25 @@ const ROW_READY: usize = byte("soldiers", "ready");
 const ROW_STRIDE: usize = match layout::section("soldiers") {
     Some(section) => section.stride as usize,
     None => panic!("the block's layout lacks the soldiers' section"),
+};
+const SHOT_COUNT: usize = word("header", "shot_count");
+/// The fields of the shots' first row; shot `n` lies `n` strides further on.
+const SHOT_SHOOTER: usize = word("shots", "shooter");
+const SHOT_START: [usize; 3] = [
+    float("shots", "start_x"),
+    float("shots", "start_y"),
+    float("shots", "start_z"),
+];
+const SHOT_END: [usize; 3] = [
+    float("shots", "end_x"),
+    float("shots", "end_y"),
+    float("shots", "end_z"),
+];
+const SHOT_GUN: usize = byte("shots", "gun");
+const SHOT_STOP: usize = byte("shots", "stop");
+const SHOT_STRIDE: usize = match layout::section("shots") {
+    Some(section) => section.stride as usize,
+    None => panic!("the block's layout lacks the shots' section"),
 };
 
 /// The five flag bits a row shows, each at the wire's own bit: a soldier holds it, he is alive, he stands on
@@ -163,6 +182,8 @@ pub struct BlockWriter {
     byte_len: u32,
     /// Where the row written last lies from the first row, when one was written.
     row: Option<usize>,
+    /// How many shot rows the block before held: those past this block's count are made zero again.
+    shot_rows: usize,
 }
 
 impl BlockWriter {
@@ -180,7 +201,40 @@ impl BlockWriter {
             bytes: vec![0; byte_len as usize].into_boxed_slice(),
             byte_len,
             row: None,
+            shot_rows: 0,
         })
+    }
+
+    /// The shots' part of the block: the header's count and one row a shot, in the order given, at most the
+    /// section's rows (a caller hands no more; past them none is written). The rows the block before held past this
+    /// count are zero again, so a row past the count is always all zero.
+    fn write_shots(&mut self, shots: &[ShotEvent]) {
+        let shown = shots.len().min(SHOT_ROWS as usize);
+        let bytes = &mut self.bytes;
+        let put = |bytes: &mut [u8], at: usize, value: u32| {
+            bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        };
+        put(bytes, SHOT_COUNT, u32::try_from(shown).unwrap_or(0));
+        for (row, shot) in (0..).step_by(SHOT_STRIDE).zip(&shots[..shown]) {
+            let shooter = SoldierId {
+                slot: shot.slot,
+                generation: shot.generation,
+            };
+            put(bytes, SHOT_SHOOTER + row, shooter.to_bits());
+            let floats =
+                (SHOT_START.into_iter().zip(shot.start)).chain(SHOT_END.into_iter().zip(shot.end));
+            for (at, bits) in floats {
+                put(bytes, at + row, bits);
+            }
+            bytes[SHOT_GUN + row] = shot.gun;
+            bytes[SHOT_STOP + row] = shot.stop;
+        }
+        if self.shot_rows > shown {
+            let first = SHOT_SHOOTER + shown * SHOT_STRIDE;
+            let end = SHOT_SHOOTER + self.shot_rows * SHOT_STRIDE;
+            bytes[first..end].fill(0);
+        }
+        self.shot_rows = shown;
     }
 
     /// Writes the block for this tick from what the endpoint knows: the tick, then the layout's hash, which the
@@ -190,8 +244,16 @@ impl BlockWriter {
     /// share of `stamina_full`. A float is written as the bits the snapshot brought, never worked on; the aim alone
     /// is made here, his held aim's whole centimetres over 100. Before the first snapshot that carries him, and for
     /// a slot the block has no row for, there is no row, the count is 0 and the owner's soldier is all ones. A row
-    /// he no longer holds is zero again. The padding is never written.
-    pub fn write(&mut self, readout: &Readout, refused: u32, own: Option<Own>, stamina_full: u64) {
+    /// he no longer holds is zero again. Then `shots`, the shots of the snapshots taken since the block before
+    /// (`write_shots`). The padding is never written.
+    pub fn write(
+        &mut self,
+        readout: &Readout,
+        refused: u32,
+        own: Option<Own>,
+        stamina_full: u64,
+        shots: &[ShotEvent],
+    ) {
         let mut put = |at: usize, value: u32| {
             self.bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
         };
@@ -205,6 +267,7 @@ impl BlockWriter {
         put(RECEIVED, readout.received);
         put(REFUSED, refused);
         put(POST_USED, readout.post_used);
+        self.write_shots(shots);
 
         let own = own.filter(|own| u32::from(own.slot) < SOLDIER_ROWS);
         let row = own.map(|own| usize::from(own.slot) * ROW_STRIDE);
@@ -330,7 +393,7 @@ mod tests {
     #[test]
     fn every_value_is_written_at_the_table_s_place() {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
-        assert_eq!(writer.byte_len(), 1_988);
+        assert_eq!(writer.byte_len(), 3_528);
         assert_eq!(writer.bytes(), [0; BYTES]);
         let mut echo_presses = [0; 16];
         for (counter, value) in echo_presses.iter_mut().zip(1..) {
@@ -345,20 +408,20 @@ mod tests {
             received: 6,
             ..Readout::default()
         };
-        writer.write(&readout, 9, None, FULL);
+        writer.write(&readout, 9, None, FULL, &[]);
         assert_eq!(writer.bytes()[..4], [0x01, 0x02, 0x03, 0x04]);
-        let words: Vec<u32> = (4..52).step_by(4).map(|at| word(&writer, at)).collect();
-        // The hash and the count of soldiers; the held buttons and the counters four to a word, button 0 in the
-        // lowest byte; sent, received, refused and the post used; then the owner's soldier, all ones while there is
-        // none.
+        let words: Vec<u32> = (4..56).step_by(4).map(|at| word(&writer, at)).collect();
+        // The hash, the count of soldiers and the count of shots; the held buttons and the counters four to a word,
+        // button 0 in the lowest byte; sent, received, refused and the post used; then the owner's soldier, all
+        // ones while there is none.
         let presses = [0x0403_0201, 0x0807_0605, 0x0C0B_0A09, 0x100F_0E0D];
-        let (head, link) = ([LAYOUT_HASH, 0, 0x8001], [5, 6, 9, 77, u32::MAX]);
+        let (head, link) = ([LAYOUT_HASH, 0, 0, 0x8001], [5, 6, 9, 77, u32::MAX]);
         assert_eq!(words, [&head[..], &presses, &link].concat());
         // The next tick replaces the last one; with no soldier everything behind the owner's id is zero.
-        writer.write(&Readout::default(), 0, None, FULL);
+        writer.write(&Readout::default(), 0, None, FULL, &[]);
         assert_eq!(word(&writer, 4), LAYOUT_HASH);
-        assert!(writer.bytes()[8..48].iter().all(|byte| *byte == 0));
-        assert!(writer.bytes()[52..].iter().all(|byte| *byte == 0));
+        assert!(writer.bytes()[8..52].iter().all(|byte| *byte == 0));
+        assert!(writer.bytes()[56..].iter().all(|byte| *byte == 0));
     }
 
     /// Netcode-architect's S3 and engine-architect's 6.1, the writer's half: his row lies at his slot and holds his
@@ -369,15 +432,15 @@ mod tests {
     fn his_row_and_the_owner_s_part_hold_his_record_at_the_layout_s_places() {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
         let soldier = soldier();
-        writer.write(&Readout::default(), 0, own(&soldier, 3), FULL);
+        writer.write(&Readout::default(), 0, own(&soldier, 3), FULL, &[]);
         assert_eq!(word(&writer, 8), 1);
         // His id: the slot in the high 16 bits, the generation in the low 16 (`SoldierId::to_bits`).
         let id = 3 << 16 | 0x0203;
-        let row = 68 + 3 * 40;
+        let row = 72 + 3 * 40;
         let floats = |writer: &BlockWriter, at: usize, count: usize| -> Vec<u32> {
             (0..count).map(|part| word(writer, at + 4 * part)).collect()
         };
-        assert_eq!((word(&writer, 48), word(&writer, row)), (id, id));
+        assert_eq!((word(&writer, 52), word(&writer, row)), (id, id));
         assert_eq!(floats(&writer, row + 4, 3), soldier.position);
         assert_eq!(floats(&writer, row + 16, 3), soldier.velocity);
         assert_eq!(floats(&writer, row + 28, 2), soldier.facing);
@@ -385,12 +448,12 @@ mod tests {
         // Flags, his own team, `ready` (he walks with his gun up) and the spare byte.
         assert_eq!(writer.bytes()[row + 36..row + 40], [0b0111, 5, 1, 0]);
         // The owner's part: the join's team, half a bar (127 of 255), an aim held and no lock, the spare byte.
-        assert_eq!(writer.bytes()[52..56], [2, 127, 2, 0]);
+        assert_eq!(writer.bytes()[56..60], [2, 127, 2, 0]);
         let metres = [-32.01_f32, 0.55, 24.0];
-        assert_eq!(floats(&writer, 56, 3), metres.map(f32::to_bits));
-        assert_eq!(floats(&writer, 56, 3)[0], (-3_201.0_f32 / 100.0).to_bits());
+        assert_eq!(floats(&writer, 60, 3), metres.map(f32::to_bits));
+        assert_eq!(floats(&writer, 60, 3)[0], (-3_201.0_f32 / 100.0).to_bits());
         // Every other row is zero, before his and after it.
-        assert!(writer.bytes()[68..row].iter().all(|byte| *byte == 0));
+        assert!(writer.bytes()[72..row].iter().all(|byte| *byte == 0));
         assert!(writer.bytes()[row + 40..].iter().all(|byte| *byte == 0));
 
         // "No aim yet" never crosses as a number: the bit is clear and the point is zero, never -327.68.
@@ -398,9 +461,9 @@ mod tests {
             aim: AimPoint::NONE,
             ..soldier.clone()
         };
-        writer.write(&Readout::default(), 0, own(&unaimed, 3), FULL);
+        writer.write(&Readout::default(), 0, own(&unaimed, 3), FULL, &[]);
         assert_eq!(
-            (writer.bytes()[54], floats(&writer, 56, 3)),
+            (writer.bytes()[58], floats(&writer, 60, 3)),
             (0, vec![0; 3])
         );
         // An aim at the map's origin is an aim: the bit is set and the point is zero.
@@ -408,9 +471,9 @@ mod tests {
             aim: AimPoint { x: 0, y: 0, z: 0 },
             ..soldier.clone()
         };
-        writer.write(&Readout::default(), 0, own(&origin, 3), FULL);
+        writer.write(&Readout::default(), 0, own(&origin, 3), FULL, &[]);
         assert_eq!(
-            (writer.bytes()[54], floats(&writer, 56, 3)),
+            (writer.bytes()[58], floats(&writer, 60, 3)),
             (2, vec![0; 3])
         );
     }
@@ -425,8 +488,8 @@ mod tests {
         let (mut aiming, mut locked_rows) = (0, 0);
         for flags in (0..=SOLDIER_FLAGS).filter(|flags| flags & SOLDIER_OCCUPIED != 0) {
             let soldier = OwnSoldier { flags, ..soldier() };
-            writer.write(&Readout::default(), 0, own(&soldier, 0), FULL);
-            let (row, owner) = (writer.bytes()[68 + 36], writer.bytes()[54]);
+            writer.write(&Readout::default(), 0, own(&soldier, 0), FULL, &[]);
+            let (row, owner) = (writer.bytes()[72 + 36], writer.bytes()[58]);
             assert_eq!(row, flags & 0b10_1111, "{flags}");
             assert_eq!(row & 0b1101_0000, 0, "{flags}");
             assert_eq!(row & 32 != 0, flags & SOLDIER_AIMING != 0, "{flags}");
@@ -445,7 +508,7 @@ mod tests {
     /// same state, and no other byte of the block moves with it.
     #[test]
     fn the_ready_byte_is_0_while_he_sprints_and_in_the_wait_and_1_in_the_gap_between_two_shots() {
-        const READY: usize = 68 + 3 * 40 + 38;
+        const READY: usize = 72 + 3 * 40 + 38;
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
         let mut block = |sprinting: bool, weapon: OwnWeapon| {
             let sprint = if sprinting { SOLDIER_SPRINTING } else { 0 };
@@ -454,7 +517,7 @@ mod tests {
                 weapon,
                 ..soldier()
             };
-            writer.write(&Readout::default(), 0, own(&soldier, 3), FULL);
+            writer.write(&Readout::default(), 0, own(&soldier, 3), FULL, &[]);
             let state = Weapon {
                 gun: weapon.gun,
                 flags: weapon.flags,
@@ -583,31 +646,31 @@ mod tests {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
         let soldier = soldier();
         let rows = |writer: &BlockWriter| -> Vec<usize> {
-            let held = |row: &usize| writer.bytes()[68 + 40 * row..108 + 40 * row] != [0; 40];
+            let held = |row: &usize| writer.bytes()[72 + 40 * row..112 + 40 * row] != [0; 40];
             (0..48).filter(held).collect()
         };
-        writer.write(&Readout::default(), 0, own(&soldier, 3), FULL);
+        writer.write(&Readout::default(), 0, own(&soldier, 3), FULL, &[]);
         assert_eq!(rows(&writer), [3]);
-        writer.write(&Readout::default(), 0, own(&soldier, 47), FULL);
+        writer.write(&Readout::default(), 0, own(&soldier, 47), FULL, &[]);
         assert_eq!((rows(&writer), word(&writer, 8)), (vec![47], 1));
-        assert_eq!(word(&writer, 48), 47 << 16 | 0x0203);
+        assert_eq!(word(&writer, 52), 47 << 16 | 0x0203);
         for slot in [48, 49, 255] {
-            writer.write(&Readout::default(), 0, own(&soldier, 3), FULL);
-            writer.write(&Readout::default(), 0, own(&soldier, slot), FULL);
+            writer.write(&Readout::default(), 0, own(&soldier, 3), FULL, &[]);
+            writer.write(&Readout::default(), 0, own(&soldier, slot), FULL, &[]);
             assert_eq!((rows(&writer), word(&writer, 8)), (vec![], 0), "{slot}");
-            assert_eq!(word(&writer, 48), u32::MAX);
-            assert!(writer.bytes()[52..].iter().all(|byte| *byte == 0));
+            assert_eq!(word(&writer, 52), u32::MAX);
+            assert!(writer.bytes()[56..].iter().all(|byte| *byte == 0));
         }
-        writer.write(&Readout::default(), 0, own(&soldier, 0), FULL);
-        writer.write(&Readout::default(), 0, None, FULL);
+        writer.write(&Readout::default(), 0, own(&soldier, 0), FULL, &[]);
+        writer.write(&Readout::default(), 0, None, FULL, &[]);
         assert_eq!((rows(&writer), word(&writer, 8)), (vec![], 0));
-        assert!(writer.bytes()[52..].iter().all(|byte| *byte == 0));
+        assert!(writer.bytes()[56..].iter().all(|byte| *byte == 0));
     }
 
     #[test]
     fn the_padding_stays_zero_and_the_buffer_never_moves() {
         let mut writer = BlockWriter::new(1024).expect("1 KiB of padding is allowed");
-        assert_eq!(writer.byte_len(), 1_988 + 1024);
+        assert_eq!(writer.byte_len(), 3_528 + 1024);
         assert_eq!(writer.bytes().len(), BYTES + 1024);
         let place = writer.bytes().as_ptr();
         let full = Readout {
@@ -622,7 +685,13 @@ mod tests {
         let soldier = soldier();
         for tick in [0, 1, u32::MAX] {
             // His row is the last one: the bytes next to the padding.
-            writer.write(&Readout { tick, ..full }, u32::MAX, own(&soldier, 47), FULL);
+            writer.write(
+                &Readout { tick, ..full },
+                u32::MAX,
+                own(&soldier, 47),
+                FULL,
+                &[],
+            );
             assert_eq!(word(&writer, 0), tick);
             assert!(writer.bytes()[BYTES..].iter().all(|byte| *byte == 0));
             assert_eq!(writer.bytes().as_ptr(), place);
@@ -634,5 +703,62 @@ mod tests {
         assert!(BlockWriter::new(MAX_PAD_BYTES).is_some());
         assert!(BlockWriter::new(MAX_PAD_BYTES + 1).is_none());
         assert!(BlockWriter::new(u32::MAX).is_none());
+    }
+
+    /// A made shot: every field its own number, the floats' bits as they came (a minus zero among them).
+    fn shot(at: u16) -> ShotEvent {
+        ShotEvent {
+            slot: at,
+            generation: 0x0100 + at,
+            gun: 2,
+            stop: 3,
+            start: [0x4120_0000 + u32::from(at), 0x3FAE_147B, 0x8000_0000],
+            end: [0x4248_0000, 0x3FAE_147B, 0xC0A0_0000 - u32::from(at)],
+        }
+    }
+
+    /// The shots' section: the header counts them; each row holds its shot at the layout's places, the shooter as a
+    /// row's id and the floats by their bits, the two spare bytes zero; a row past the count is all zero, and a block
+    /// that holds fewer shots than the one before makes the rows it no longer holds zero again. More than the section
+    /// holds is never written past it.
+    #[test]
+    fn the_shots_are_written_at_the_layout_s_places_and_a_row_past_the_count_is_zero() {
+        let section = layout::section_offset("shots").expect("the shots' section") as usize;
+        let mut writer = BlockWriter::new(0).expect("no padding");
+        let three = [shot(0), shot(1), shot(47)];
+        writer.write(&Readout::default(), 0, None, FULL, &three);
+        assert_eq!(word(&writer, SHOT_COUNT), 3);
+        for (n, sent) in three.iter().enumerate() {
+            let row = section + n * SHOT_STRIDE;
+            assert_eq!(
+                word(&writer, row),
+                (u32::from(sent.slot) << 16) | u32::from(sent.generation)
+            );
+            let floats: Vec<u32> = (0..6).map(|k| word(&writer, row + 4 + 4 * k)).collect();
+            assert_eq!(floats, [sent.start, sent.end].concat());
+            assert_eq!(writer.bytes()[row + 28..row + 32], [2, 3, 0, 0]);
+        }
+        let past = section + 3 * SHOT_STRIDE;
+        let end = section + 48 * SHOT_STRIDE;
+        assert!(writer.bytes()[past..end].iter().all(|byte| *byte == 0));
+        assert_eq!(end, BLOCK_BYTES as usize);
+        // One shot, then none: the rows the block before held are zero again.
+        writer.write(&Readout::default(), 0, None, FULL, &three[2..]);
+        assert_eq!(word(&writer, SHOT_COUNT), 1);
+        assert_eq!(word(&writer, section), 47 << 16 | 0x012F);
+        assert!(
+            writer.bytes()[section + SHOT_STRIDE..end]
+                .iter()
+                .all(|byte| *byte == 0)
+        );
+        writer.write(&Readout::default(), 0, None, FULL, &[]);
+        assert_eq!(word(&writer, SHOT_COUNT), 0);
+        assert!(writer.bytes()[section..end].iter().all(|byte| *byte == 0));
+        // The whole section, and more than it holds: 48 written, none past the block's end.
+        let many: Vec<ShotEvent> = (0..60).map(shot).collect();
+        writer.write(&Readout::default(), 0, None, FULL, &many);
+        assert_eq!(word(&writer, SHOT_COUNT), 48);
+        assert_eq!(word(&writer, end - SHOT_STRIDE), 47 << 16 | 0x012F);
+        assert_eq!(writer.bytes().len(), BLOCK_BYTES as usize);
     }
 }

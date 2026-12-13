@@ -297,7 +297,7 @@ test("a first block of another layout is refused, and the failure is said once",
 
 test("a block of the wrong length, an error from the Worker and an unknown message each end the match and stop the Worker", () => {
   for (const [message, said] of [
-    [{ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES + 4), dueAt: 0, startAt: 0, doneAt: 0 }, "a block of 1992 bytes, not 1988"],
+    [{ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES + 4), dueAt: 0, startAt: 0, doneAt: 0 }, "a block of 3532 bytes, not 3528"],
     [{ type: "error", message: "unreachable executed" }, "unreachable executed"],
     // An error longer than any text this build's Worker tells (a whole panic buffer after its lead, 1,040 code
     // units): the page says its own fixed sentence, never the long text.
@@ -424,7 +424,7 @@ test("the echo and the link's counts are read from every block, and a block too 
   const headerOnly = BLOCK_LAYOUT.header.stride;
   short.link.onMessage({ type: "ready", blockBytes: headerOnly, tickHz: 30 });
   const reason = short.link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, headerOnly), dueAt: 0, startAt: 0, doneAt: 0 });
-  expect(reason).toBe("a block of 12 bytes is shorter than its 1988 bytes of sections");
+  expect(reason).toBe("a block of 16 bytes is shorter than its 3528 bytes of sections");
   expect(short.port.terminated).toBe(1);
 });
 

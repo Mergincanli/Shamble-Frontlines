@@ -18,8 +18,8 @@ use protocol::codec::{
     Control, DecodeError, decode_control, decode_snapshot, encode_control, encode_input,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, Join, OwnSoldier, PROTOCOL_VERSION, REDUNDANCY_CAP, RejectReason,
-    SnapshotAck, ViewTime,
+    AimPoint, Command, Input, Join, MAX_SHOTS, OwnSoldier, PROTOCOL_VERSION, REDUNDANCY_CAP,
+    RejectReason, ShotEvent, SnapshotAck, ViewTime,
 };
 use protocol::wrap::{press_edges, seq_newer, ticks_after};
 use sim::aim::{AimCm, aim_point};
@@ -126,6 +126,11 @@ pub struct Endpoint {
     seat: Option<(u8, u8)>,
     /// A full stamina bar, in the simulation's units: what the block's share of his stamina is taken of.
     stamina_full: u64,
+    /// The shots of the snapshots taken since the last block, in the order they came, the first `shot_count`: the
+    /// next block holds them, and then they are gone. Past the list's room a shot is dropped and counted.
+    shots: [ShotEvent; MAX_SHOTS],
+    shot_count: usize,
+    shots_dropped: u32,
 }
 
 impl Endpoint {
@@ -145,7 +150,7 @@ impl Endpoint {
     ) -> Option<Self> {
         let readout = Readout::default();
         let mut writer = BlockWriter::new(pad_bytes)?;
-        writer.write(&readout, 0, None, stamina_full);
+        writer.write(&readout, 0, None, stamina_full, &[]);
         Some(Self {
             content_hash,
             state: EndpointState::Joining,
@@ -167,6 +172,9 @@ impl Endpoint {
             soldier: None,
             seat: None,
             stamina_full,
+            shots: [ShotEvent::NONE; MAX_SHOTS],
+            shot_count: 0,
+            shots_dropped: 0,
         })
     }
 
@@ -183,6 +191,13 @@ impl Endpoint {
     #[must_use]
     pub const fn pacer(&self) -> &PressPacer {
         &self.pacer
+    }
+
+    /// The shots dropped because more came between two blocks than a block holds (48): never in local play, where
+    /// one snapshot comes to each block and carries at most one shot a soldier.
+    #[must_use]
+    pub const fn shots_dropped(&self) -> u32 {
+        self.shots_dropped
     }
 
     /// The player's own soldier, field for field as the room's simulation holds his row, from the newest snapshot
@@ -210,9 +225,10 @@ impl Endpoint {
         self.writer.byte_len()
     }
 
-    /// Writes the block for the page from what the endpoint knows now: the readout, and the player's own soldier
-    /// once a snapshot has carried him, in the row of the slot the join gave. `refused_elsewhere` is added to the
-    /// block's count of refused messages: in local play, what the local server and the link refused.
+    /// Writes the block for the page from what the endpoint knows now: the readout, the player's own soldier once a
+    /// snapshot has carried him, in the row of the slot the join gave, and the shots of the snapshots taken since
+    /// the last block, which leave with it. `refused_elsewhere` is added to the block's count of refused messages:
+    /// in local play, what the local server and the link refused.
     pub fn write_block(&mut self, refused_elsewhere: u32) {
         let refused = self.readout.refused.wrapping_add(refused_elsewhere);
         let own = self.soldier.as_ref().zip(self.seat);
@@ -221,8 +237,10 @@ impl Endpoint {
             slot,
             team,
         });
+        let shots = self.shots.get(..self.shot_count).unwrap_or(&[]);
         self.writer
-            .write(&self.readout, refused, own, self.stamina_full);
+            .write(&self.readout, refused, own, self.stamina_full, shots);
+        self.shot_count = 0;
     }
 
     /// Writes the `Join` into `out`, for the control channel, and says whether it did. Local play has no token.
@@ -382,6 +400,20 @@ impl Endpoint {
         }
         if snapshot.soldier.is_some() {
             self.soldier = snapshot.soldier;
+        }
+        // The tick's shots join those the next block holds, after any taken since the last block.
+        let listed = snapshot
+            .shots
+            .get(..usize::from(snapshot.shot_count))
+            .unwrap_or(&[]);
+        for shot in listed {
+            if let Some(place) = self.shots.get_mut(self.shot_count) {
+                *place = *shot;
+                // A place was found, so the count is below the list's 48 and this add is exact.
+                self.shot_count = self.shot_count.saturating_add(1);
+            } else {
+                self.shots_dropped = self.shots_dropped.wrapping_add(1);
+            }
         }
         let Some(own) = snapshot.own else {
             return;
@@ -829,6 +861,78 @@ mod tests {
         endpoint.on_datagram(&snapshot_of(102, Some(soldier_at(13.0))));
         endpoint.write_block(0);
         assert_eq!(shown(&endpoint), (1, 1, 13.0));
+    }
+
+    /// A snapshot at `tick` that carries these shots, and nothing else.
+    fn snapshot_with(tick: u32, shots: &[ShotEvent]) -> Vec<u8> {
+        let mut listed = [ShotEvent::NONE; MAX_SHOTS];
+        for (place, shot) in listed.iter_mut().zip(shots) {
+            *place = *shot;
+        }
+        let snapshot = Snapshot {
+            server_tick: tick,
+            baseline_tick: None,
+            newest_command_received: None,
+            last_processed_command: None,
+            group: 0,
+            own: None,
+            soldier: None,
+            shots: listed,
+            shot_count: u8::try_from(shots.len()).expect("at most 48"),
+        };
+        let mut bytes = Vec::new();
+        encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
+        bytes
+    }
+
+    /// The shots of the snapshots taken since the last block go into the next block, in the order they came, and
+    /// leave with it: the block after holds none. A late snapshot's shots are not taken; past the 48 a block holds,
+    /// shots are dropped and counted.
+    #[test]
+    fn each_shot_reaches_one_block_and_a_late_snapshot_s_shots_none() {
+        use crate::layout::section_offset;
+        let shot = |slot: u16| ShotEvent {
+            slot,
+            generation: 1,
+            gun: 0,
+            stop: 1,
+            start: [0; 3],
+            end: [0x3F80_0000; 3],
+        };
+        let block = |endpoint: &Endpoint| {
+            let bytes = endpoint.block();
+            let word =
+                |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().expect("four bytes"));
+            let rows = section_offset("shots").expect("the shots' section") as usize;
+            let count = word(12) as usize;
+            let slots: Vec<u32> = (0..count).map(|n| word(rows + 32 * n) >> 16).collect();
+            slots
+        };
+        let mut endpoint = joined(0);
+        endpoint.write_block(0);
+        assert_eq!(block(&endpoint), Vec::<u32>::new());
+        endpoint.on_datagram(&snapshot_with(101, &[shot(0)]));
+        endpoint.write_block(0);
+        assert_eq!(block(&endpoint), [0]);
+        endpoint.write_block(0);
+        assert_eq!(block(&endpoint), Vec::<u32>::new());
+        // Two snapshots before one block: both ticks' shots, in order.
+        endpoint.on_datagram(&snapshot_with(102, &[shot(3)]));
+        endpoint.on_datagram(&snapshot_with(103, &[shot(5), shot(6)]));
+        endpoint.write_block(0);
+        assert_eq!(block(&endpoint), [3, 5, 6]);
+        // A late snapshot, and one that came twice: none of their shots.
+        endpoint.on_datagram(&snapshot_with(102, &[shot(9)]));
+        endpoint.on_datagram(&snapshot_with(103, &[shot(9)]));
+        endpoint.write_block(0);
+        assert_eq!(block(&endpoint), Vec::<u32>::new());
+        // 48 and 5 more before one block: 48 go, 5 are dropped and counted.
+        let many: Vec<ShotEvent> = (0..48).map(shot).collect();
+        endpoint.on_datagram(&snapshot_with(104, &many));
+        endpoint.on_datagram(&snapshot_with(105, &many[..5]));
+        endpoint.write_block(0);
+        assert_eq!(block(&endpoint), (0..48).collect::<Vec<u32>>());
+        assert_eq!(endpoint.shots_dropped(), 5);
     }
 
     /// The room confirms a sequence the endpoint has not sent yet (a room that counts wrong, or bytes changed on

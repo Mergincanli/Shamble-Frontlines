@@ -1,35 +1,38 @@
 import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
-import type { LayoutCheck, OwnSoldier, OwnState, OwnWeapon, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
+import type { LayoutCheck, OwnSoldier, OwnState, OwnWeapon, ShotEvent, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
 import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward, Weapon } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
   expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash", "numberLimits"]);
-  expect(Object.keys(types.BLOCK_LAYOUT)).toEqual(["header", "echo", "link", "own", "soldiers"]);
+  expect(Object.keys(types.BLOCK_LAYOUT)).toEqual(["header", "echo", "link", "own", "soldiers", "shots"]);
   expect(types.BLOCK_LAYOUT.header.fields.layout_hash).toEqual({ offset: 4, type: "u32" });
   // Each section starts where the one before it ends: its rows times its stride further on.
-  const { header, echo, link, own, soldiers } = types.BLOCK_LAYOUT;
-  const sections = [header, echo, link, own, soldiers];
+  const { header, echo, link, own, soldiers, shots } = types.BLOCK_LAYOUT;
+  const sections = [header, echo, link, own, soldiers, shots];
   let at = 0;
   for (const section of sections) {
     expect(section.offset).toBe(at);
     at += section.rows * section.stride;
   }
-  expect([at, types.BLOCK_BYTES]).toEqual([1988, 1988]);
-  // The soldiers' rows: one per slot of a match, 48 of 40 bytes; a float is a field type of its own.
-  expect([soldiers.rows, soldiers.stride, own.rows]).toEqual([48, 40, 1]);
+  expect([at, types.BLOCK_BYTES]).toEqual([3528, 3528]);
+  // The soldiers' rows: one per slot of a match, 48 of 40 bytes; a float is a field type of its own. The shots'
+  // rows (the shot's pull request): the most a snapshot carries, 48 of 32 bytes, counted in the header.
+  expect([soldiers.rows, soldiers.stride, own.rows, shots.rows, shots.stride]).toEqual([48, 40, 1, 48, 32]);
   expect(soldiers.fields.facing_x).toEqual({ offset: 28, type: "f32" });
   expect(header.fields.soldier_count).toEqual({ offset: 8, type: "u32" });
+  expect(header.fields.shot_count).toEqual({ offset: 12, type: "u32" });
+  expect(shots.fields.end_z).toEqual({ offset: 24, type: "f32" });
   const check: LayoutCheck = types.checkLayoutHash(new ArrayBuffer(0));
   expect(check.ok).toBe(false);
 });
 
 // Only the type check (tsc) proves what this test is for: that each message type is exported and has the shape its
 // Rust type gives. Vitest strips types, so here it can only fail on the three values checked at the end.
-test("values of the thirteen message types build (their shapes are proven by tsc, not by this run)", () => {
+test("values of the fourteen message types build (their shapes are proven by tsc, not by this run)", () => {
   const hash = Array.from({ length: 32 }, () => 0) as Join["content_hash"];
-  const join: Join = { token: [1, 2, 3], protocol_version: 2, content_hash: hash };
+  const join: Join = { token: [1, 2, 3], protocol_version: 3, content_hash: hash };
   const accepted: JoinAccepted = {
     slot: 0,
     team: 1,
@@ -66,6 +69,10 @@ test("values of the thirteen message types build (their shapes are proven by tsc
     pull: [0, 0],
     weapon,
   };
+  // One shot of the tick: who fired, the gun, what stopped it (1, its reach), where it started and stopped as bits.
+  const shot: ShotEvent = { slot: 0, generation: 1, gun: 0, stop: 1, start: [0x4148_0000, 0x3fae_147b, 0], end: [0x4260_0000, 0x3fae_147b, 0] };
+  // @ts-expect-error a shot's point has three numbers
+  const flat: ShotEvent = { ...shot, end: [0, 0] };
   const snapshot: Snapshot = {
     server_tick: 92,
     baseline_tick: null,
@@ -74,7 +81,10 @@ test("values of the thirteen message types build (their shapes are proven by tsc
     group: ack.group,
     own,
     soldier,
+    shots: [shot],
+    shot_count: 1,
   };
+  expect([snapshot.shots[0]?.stop, flat.slot]).toEqual([1, 0]);
   const reason: RejectReason = "RoomFull";
   const rejected: JoinRejected = { reason };
   expect(rejected.reason).toBe("RoomFull");

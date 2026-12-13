@@ -104,12 +104,20 @@ impl Section {
 /// are 0. `ready` is 1 while his gun is up, else 0: he does not sprint and the wait after a sprint is over. The gap
 /// between two shots does not count: a gun that fires stays ready between its shots (`sim::weapon::ready`). The byte
 /// at 39 is spare and 0.
+///
+/// `shots` holds the shots of the snapshots taken since the block before, in the order they came, `shot_count` of
+/// them (the header's); a row past the count is all zero. `shooter` is the soldier who fired, as a row's `id`;
+/// `start_x` to `start_z` where the shot started and `end_x` to `end_z` where it stopped, in metres, the bits the
+/// snapshot brought; `gun` the gun's rank in the match; `stop` what stopped it: 0 nothing (a cast with no number), 1
+/// its reach, 2 the floor, 3 a shape. The bytes at 30 and 31 are spare and 0. Each block's shots are new ones: the
+/// page takes them once, from the block they came in.
 #[rustfmt::skip]
 pub const BLOCK_LAYOUT: &[Section] = &[
-    Section { name: "header", stride: 12, rows: 1, fields: &[
+    Section { name: "header", stride: 16, rows: 1, fields: &[
         Field { name: "tick",          ty: ElementType::U32, offset: 0 },
         Field { name: "layout_hash",   ty: ElementType::U32, offset: 4 },
         Field { name: "soldier_count", ty: ElementType::U32, offset: 8 },
+        Field { name: "shot_count",    ty: ElementType::U32, offset: 12 },
     ] },
     Section { name: "echo", stride: 20, rows: 1, fields: &[
         Field { name: "held",          ty: ElementType::U32, offset: 0 },
@@ -147,12 +155,29 @@ pub const BLOCK_LAYOUT: &[Section] = &[
         Field { name: "team",     ty: ElementType::U8,  offset: 37 },
         Field { name: "ready",    ty: ElementType::U8,  offset: 38 },
     ] },
+    Section { name: "shots", stride: 32, rows: SHOT_ROWS, fields: &[
+        Field { name: "shooter", ty: ElementType::U32, offset: 0 },
+        Field { name: "start_x", ty: ElementType::F32, offset: 4 },
+        Field { name: "start_y", ty: ElementType::F32, offset: 8 },
+        Field { name: "start_z", ty: ElementType::F32, offset: 12 },
+        Field { name: "end_x",   ty: ElementType::F32, offset: 16 },
+        Field { name: "end_y",   ty: ElementType::F32, offset: 20 },
+        Field { name: "end_z",   ty: ElementType::F32, offset: 24 },
+        Field { name: "gun",     ty: ElementType::U8,  offset: 28 },
+        Field { name: "stop",    ty: ElementType::U8,  offset: 29 },
+    ] },
 ];
 
 /// The rows of the `soldiers` section: the soldiers one match holds (`sim::soldiers::MAX_SOLDIERS`).
 pub const SOLDIER_ROWS: u32 = {
     assert!(sim::soldiers::MAX_SOLDIERS <= u32::MAX as usize);
     sim::soldiers::MAX_SOLDIERS as u32
+};
+
+/// The rows of the `shots` section: the most shots one snapshot carries (`protocol::messages::MAX_SHOTS`).
+pub const SHOT_ROWS: u32 = {
+    assert!(protocol::messages::MAX_SHOTS <= u32::MAX as usize);
+    protocol::messages::MAX_SHOTS as u32
 };
 
 /// The hash of `BLOCK_LAYOUT`, written into every block's header and printed into the generated TypeScript.
@@ -478,8 +503,9 @@ mod tests {
         }
         assert_eq!(layout_hash(TAG_PAIR[0]), 0xdf17_8262);
         assert_eq!(layout_hash(TAG_PAIR[1]), 0xf024_b003);
-        // The block's own table, by the same script: the number the page checks every block against.
-        assert_eq!(LAYOUT_HASH, 0xbe08_bfb3);
+        // The block's own table, by a script of the same kind (the shot's pull request: written from this file's doc,
+        // it gives main's 0xbe08bfb3 for the table before the shots): the number the page checks every block against.
+        assert_eq!(LAYOUT_HASH, 0x3e20_7630);
     }
 
     const EMPTY: Section = section("empty", 4, &[]);
@@ -514,13 +540,27 @@ mod tests {
         }
         // Each section starts where the one before it ends: a section of several rows ends its rows times its
         // stride further on.
-        let starts = ["header", "echo", "link", "own", "soldiers", "links"].map(section_offset);
+        let starts = [
+            "header", "echo", "link", "own", "soldiers", "shots", "links",
+        ]
+        .map(section_offset);
         assert_eq!(
             starts,
-            [Some(0), Some(12), Some(32), Some(48), Some(68), None]
+            [
+                Some(0),
+                Some(16),
+                Some(36),
+                Some(52),
+                Some(72),
+                Some(1_992),
+                None
+            ]
         );
-        assert_eq!((SOLDIER_ROWS, BLOCK_BYTES), (48, 68 + 48 * 40));
-        assert_eq!(BLOCK_BYTES, 1_988);
+        assert_eq!(
+            (SOLDIER_ROWS, SHOT_ROWS, BLOCK_BYTES),
+            (48, 48, 72 + 48 * 40 + 48 * 32)
+        );
+        assert_eq!(BLOCK_BYTES, 3_528);
         assert_eq!(offsets::<2>(BASE), ([0, 8], 16));
         assert_eq!(offsets::<2>(GOOD), ([0, 8], 32));
         assert_eq!(end_of(of_rows(FIRST, 5), 16), 56);
