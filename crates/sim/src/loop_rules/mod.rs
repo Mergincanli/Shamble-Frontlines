@@ -77,10 +77,11 @@
 //!   window of `pick_window` (2c's 15 s), its players shared so both sides end closest in players (his SPLIT-ORDER
 //!   (b), read as closest to half each, a default), a level tie settled by a coin drawn from the match seed (his
 //!   SPLIT-TIE (b)). While it is open, each of the team's squad leaders may pick a side on the pop-up (`SidePick`,
-//!   `split_view`), and his squad moves in his pick's tick; a pick for a side that cannot take his squad with the
-//!   sharing still reachable places it on the other, the interim until part 2b of that step builds his LEADER-PICKS
-//!   (a) with his addition. When it ends, the game places every squad and every player with no squad still on the
-//!   team, present or away, by 1c's "No pick in time: the game fills the side that has a free place", each where the
+//!   `split_view`, which tells him whether each side can take his squad), and his squad moves in his pick's tick; a
+//!   pick for a side that cannot take his squad with the sharing still reachable is refused (his LEADER-PICKS (a) with
+//!   his addition, part 2b of that step). When it ends, or once no leader is left on the team (his PICK-WAIT (b)), the
+//!   game places every squad and every player with no squad still on it, present or away, by 1c's "No pick in time:
+//!   the game fills the side that has a free place", each where the
 //!   sharing stays reachable (his SPLIT-PICK-GAP). The leader picks, as his 1c, his SQUAD-LEADER answer (relayed) and
 //!   his LEADER-PICKS (a) say; when and how the sharing is read, how a pick from anyone else is answered, the order and
 //!   the readings are the rules builder's defaults, which `match_rules.rs`'s header lists.
@@ -92,9 +93,9 @@
 //! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; leaders'
 //!   hand-overs, then ask-backs; buildings fallen; tech tiers; sides picked; who joined, after the falls and the
 //!   picks, as in the economy; activity last. Then the end check; the AFK check while no result stands; the placement
-//!   point while no result stands and a window is open (the squads picked in the tick move, and at the window's end
-//!   the game places the rest); the time-out, the last of the timers; a window's opening; then the joins taken handed
-//!   on, naming each player's team after the moves.
+//!   point while no result stands and a window is open (the squads picked in the tick move, and at the window's end,
+//!   or once no leader is left on the team, the game places the rest); the time-out, the last of the timers; a
+//!   window's opening; then the joins taken handed on, naming each player's team after the moves.
 //! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD, the squads' defaults and the readings `match_rules.rs`'s header
 //!   lists.
 //!
