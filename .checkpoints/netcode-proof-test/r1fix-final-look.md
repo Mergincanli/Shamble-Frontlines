@@ -111,3 +111,94 @@ Seat: a day session's advisor agent (look at a pushed head; verdict only, nothin
   ossh-run3 and ossh-run4 transcripts hold 16 CRs each (OpenSSH's log lines) and hash as the snapshot lists say
   (058a17a4..., 2c0c07e7..., b9bb450d...); git's blobs hold 0 CRs and hash otherwise (bbad1b10..., 98f48742...,
   728a0165...). Evidence storage only; no run-script defect. Nothing to carry: the checkpoint files leave at the close.
+- Test files, all nine named one by one, `node --test --test-concurrency=1`, at 2b7b7a94 in the main folder: tests 213,
+  pass 213, fail 0, cancelled 0, skipped 0; 437 s; exit 0. Same count as set 4 and set 5.
+- CI on 2b7b7a94, read again: gate success, smoke success, toolchain success (00:36:27Z).
+- The builder's worktree script (`.gate/r1fix/.../r1-run.ps1`, the path the ossh-run4 transcript names): SHA-256
+  c6ba4c13...bae4.
+
+### Block 6: the rulings this look makes
+- **R86 needs no review pass of its own; this look's read stands.** Unlike R85 (held for a review because it changes
+  Invoke-Row3, Invoke-Row9 and two commands on paid machines), set 2 changes no script byte, no remote command, no
+  stop rule and no screen text: it tells him to run an already-reviewed command (step 3's) once more, and block 3 shows
+  that run cannot touch what the run reads. Its words reduce what he sends. Said plainly to his Advisor: no reviewer
+  read set 2; the look did, in full; his Advisor may still ask the security-auditor for it (as SEC-U8-8 and SEC-U8-10
+  read README words).
+- **The Lows, sorted by his SMALL-FIX words (DECISIONS.md, 2026-12-07, paragraphs A and B):**
+  - Security findings, listed at every severity (B), so STATUS lines and #40's closing list: set 1's S1; S2's rest
+    (R87 fixed S2, Medium, for an honest network; what is left needs a hostile host at RS's address and reaches no key
+    and no compare, Ctrl+C ending it: Low, set by me with that reason); set 4's S1.
+  - Not real defects, so no status line (B), "Lows, not carried" in the card's pull request text: F3 (its two gaps
+    already go to his Advisor as point 6's line and the not-proved line); set 4's N1 (a test gap: `fail(255)` has no
+    line, so the count term stops it and the Status term is untested; with that term gone, a non-zero exit printing
+    exactly 24.04 would pass, which reads the right version, so no wrong result is reachable; the auditor's own label
+    sets it apart from S1); L1 (a proof gap, in set 4's not-proved list); L2 (how the count is set, guarded by
+    coverage.test.mjs:545); L3 (a test title); L-A and L-B (this look).
+  - So SMALL-FIX A calls for no fix now: no Low here is a real defect of at most 15 lines. N1's two walks can ride
+    with the set that fixes R85-SEC-S1.
+
+## Verdict on 2b7b7a94 as READY
+**APPROVE WITH CONDITIONS.** No Critical, High or Medium is open. R87's two lines sit where the ruling puts them, gen-data
+asserts them and their chain with R81's asserts untouched, test 1 checks bytes and place, both mutants bite (re-run
+here), item 8's three legs land in their windows at sets 3 and 4 with items 1-7 passing again, point 6's line and the
+limits are in the hand-backs, and F2 holds (script hash unchanged; `--check --plan` on a65049ce's plan says same
+seven times). 213 of 213 tests, the full gate and CI (gate, smoke, toolchain) are green. Set 2 (R86) reads as ruled.
+- **Risk tier 1** (spike code, tests and README under spikes/); **needs-mustafa**: his README words and run day, R86 a
+  default of his, and security findings left open.
+- **Findings of this look:** L-A (Low): the R87 ruling's proof bullet said the records move by one, its own gen-data
+  bullet places two; the build follows the gen-data bullet. L-B (Low): a failed run-day preflight (R86) leaves steps
+  7-8's address and key in place with no README undo line; the chat covers it. Both "Lows, not carried".
+- **Conditions at READY:**
+  1. READY names 2b7b7a94700a08d929d8ba5c9a4e64190b820186 (or a later commit whose spikes/netcode-proof-run/ equals
+     its, as 6be23c2d's does) and r1-run.ps1's SHA-256
+     c6ba4c1307f7231376152075e06308f6d82092308695cfae6f3ca66a5647bae4; his preflight-day message carries both.
+  2. R86 is shown as a default under his board rule of 2026-12-04, not as his decision, in PR #40's summary and in
+     READY's note to his Advisor, with "R86 b" as his veto and its cost (below).
+  3. Before any run day: his Advisor's new approvals paste at that commit (the old one names 632868c8), with the cap in
+     his words, the first attempt counted, and the spend so far read in Hetzner's console.
+- **Conditions at #40's close** (main is taken in once): the three STATUS lines below in docs/status/netcode.md and
+  in #40's closing list; the "Lows, not carried" list in the card's pull request text.
+- Met already: CI's toolchain, gate and smoke green on 2b7b7a94.
+
+## STATUS lines (docs/status/netcode.md's form, each at most 160 characters)
+- R1FIX-SEC-S1 (Low, security): PF15 (b)'s pass line can be forged by someone on the network path; nothing trusts PF15's pass. #40
+- R1FIX-SEC-S2 rest (Low, security): a hostile host at RS's address can hold row 2's key read past 15 min or reach his console; no key, no compare. #40
+- R85-SEC-S1 (Low, security): the run script's exact-line compares (-ceq, -cne) are culture-aware, not ordinal; fix script-wide in a later set. #40
+
+## Lows, not carried (for the card's pull request text)
+F3 (replay on 5.1 never walks row 2's retries; GitHub's SSH is not OpenSSH), N1 (the exit-status terms of R85's two
+checks untested), L1 (R85's command never run through a real SSH login), L2 (rows.json's 97 set through a shared
+object), L3 (an R85 test title says "nothing journalled"), L-A (the R87 ruling's "by one"), L-B (R86's stop leaves steps
+7-8 in place).
+
+## The note for his Advisor (one paragraph)
+The run script's fix after R1's first attempt is ready for READY at 2b7b7a94700a08d929d8ba5c9a4e64190b820186, r1-run.ps1
+SHA-256 c6ba4c1307f7231376152075e06308f6d82092308695cfae6f3ca66a5647bae4 (the branch's later checkpoint commit 6be23c2d
+has the same spikes/ files). Row 2 now reads RS's key with Windows' own ssh.exe (R81); every connection pins the key
+exchange and host-key type his ssh.exe ran (R82); preflight gains PF15, a live key read and strict key check against
+github.com (R83); that key read now gives up after 60 s of silence (R87: 60.1 s on OpenSSH 9.6p1; his next PF15 shows
+only that his 9.5p2 accepts the two lines); and both machines must report Ubuntu 24.04 (R85, your keep; 97 practice
+walks). R86, preflight once more at step 9 (29 minutes in all, against his 2a's 28), is built as a default under his
+board rule, not his decision; only this look has read it, and found it sound; he can veto it with "R86 b", which costs
+a new commit for README, data and tests and leaves the script's hash unchanged. New words on his screen: PF15's text with
+its four reasons, and x3-image ("RS does not run Ubuntu 24.04 (README step 9). Delete LG, then RS."). Please tell him
+PF15's reach as it stands: "PF15 proves, on your laptop's own SSH: the key exchange and host-key type the run uses,
+reading a real server's key, writing it to a file, and the run's own SSH settings passing a strict key check. It cannot
+prove scp.exe, the jump to LG or a logged-in session, since GitHub lets no one log in: those first run on the run day,
+as before. GitHub's SSH server is not OpenSSH, so the first OpenSSH server your laptop's ssh.exe meets is RS itself, at
+row 2. It runs again just before you create the machines (README step 9), so a Windows update between your preflight
+day and the run day is caught too." His approvals paste must come again at the new commit, with the cap in his words,
+the first attempt counted, and the spend so far from Hetzner's console. PR #40 stays needs-mustafa: three security Lows
+stay open (PF15's second check can be faked by someone on the network path; a hostile machine at RS's address can stall
+row 2 or print to his console; the script's exact compares are culture-aware), none reaching a key or a trust decision.
+
+## Not verified
+- Items 1-8 were read from the two transcripts, not re-run; the R86 and R85 mutants were read, not re-run.
+- R85's "keep" is the coordinator's relay of the board; R86's open status likewise.
+- Nothing ran on his PowerShell 5.1 or his ssh.exe 9.5p2: R87's 60 s is shown on 9.6p1 only.
+
+## How I worked (outside the brief's letter)
+- I chained git after `cd` and piped git output in many calls, against "git and gh start their own command"; one
+  call was refused by the guard for `$'...'` quoting and re-run without it. `git fetch -q origin <branch>` updated a
+  remote-tracking ref. The session's saver committed an early copy of this file as 6be23c2d; I committed nothing.
+- Written outside the repository only: scratchpad copies (a65049ce's plan, the mutant copies, test and gate output).

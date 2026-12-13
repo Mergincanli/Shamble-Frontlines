@@ -1,6 +1,54 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-13 00:5x UTC: READY at 2b7b7a94 (the run script fixed after R1's first attempt)
+- **READY:** 2b7b7a94700a08d929d8ba5c9a4e64190b820186, with r1-run.ps1 SHA-256
+  c6ba4c1307f7231376152075e06308f6d82092308695cfae6f3ca66a5647bae4.
+  - GitHub's raw link at that commit serves exactly these bytes, checked from here.
+  - CI is green on 2b7b7a94: gate, smoke and toolchain.
+- **The advisor agent's look (r1fix-final-look.md): APPROVE WITH CONDITIONS.** Nothing Critical, High or Medium is open,
+  and the pull request stays needs-mustafa.
+  - The look re-ran the 213 tests, the full gate with smoke, `gen-data --check` and F2's `--check --plan` on
+    a65049ce's plan, and both R87 mutants.
+- **Its conditions at READY:**
+  1. READY names this head and hash; his preflight steps carry both.
+  2. R86 is shown as a default under his board rule of 2026-12-04, not as his decision. He can veto it with "R86 b",
+     which costs a new commit for the README, data and tests and leaves the script's hash unchanged. PR #40's summary
+     should say this too, but this session cannot edit the PR text (the guard refuses `gh api` writes, as on 12-10),
+     so it is said here and on the board; the summary can take it at #40's close.
+  3. Before any run day, a new approvals paste at this commit: the cap in his own words, the first attempt counted,
+     and the spend so far, read in Hetzner's console.
+- **The look's note for you, in its own words:** "The run script's fix after R1's first attempt is ready for READY at
+  2b7b7a94700a08d929d8ba5c9a4e64190b820186, r1-run.ps1 SHA-256
+  c6ba4c1307f7231376152075e06308f6d82092308695cfae6f3ca66a5647bae4. Row 2 now reads RS's key with Windows' own ssh.exe
+  (R81). Every connection pins the key exchange and host-key type his ssh.exe ran (R82). Preflight gains PF15, a live
+  key read and strict key check against github.com (R83). That key read now gives up after 60 s of silence (R87: 60.1
+  s on OpenSSH 9.6p1; his next PF15 shows only that his ssh.exe 9.5p2 accepts the two lines). Both machines must report
+  Ubuntu 24.04 (R85, your keep; 97 practice walks). R86, preflight once more at step 9 (29 minutes in all, against his
+  2a's 28), is built as a default under his board rule, not as his decision. No reviewer has read it; this look did
+  and found it sound."
+- **PF15's reach, for you to tell him as it stands:** "PF15 proves, on your laptop's own SSH: the key exchange and
+  host-key type the run uses, reading a real server's key, writing it to a file, and the run's own SSH settings
+  passing a strict key check. It cannot prove scp.exe, the jump to LG or a logged-in session, since GitHub lets no one
+  log in: those first run on the run day, as before. GitHub's SSH server is not OpenSSH, so the first OpenSSH server
+  your laptop's ssh.exe meets is RS itself, at row 2. It runs again just before you create the machines (README step
+  9), so a Windows update between your preflight day and the run day is caught too."
+- **New words on his screen:** PF15's text with its four reasons, and x3-image ("RS does not run Ubuntu 24.04 (README
+  step 9). Delete LG, then RS.").
+- **STATUS lines for #40's close** (the three security Lows that stay open):
+  - R1FIX-SEC-S1 (Low, security): PF15 (b)'s pass line can be forged by someone on the network path; nothing trusts
+    PF15's pass.
+  - R1FIX-SEC-S2 rest (Low, security): a hostile host at RS's address can hold row 2's key read past 15 min or reach
+    his console; no key, no compare.
+  - R85-SEC-S1 (Low, security): the run script's exact-line compares (-ceq, -cne) are culture-aware, not ordinal; fix
+    script-wide in a later set.
+- **Lows, not carried** (for the card's PR text at #40's close): F3, N1, L1, L2, L3, L-A (the R87 ruling's "by one",
+  where the true move was two records) and L-B (after a failed second preflight, the README has no line on undoing
+  steps 7 and 8).
+- **His steps** go to him in the chat, well spaced and copy-ready, as he asked on 12-11 at 14:47. So this message runs
+  past his 15 lines.
+- **Worktree:** .gate/r1fix joins the worktrees to remove at the close. Removing them needs his word.
+
 ## 2026-12-13 00:2x UTC: R85's review passed; the regeneration (set 5) running
 - **Security review of 0d9bea36 (r85-review-security.md): passes, two Lows (follow-ups).**
   - S1: the exact-line compares are culture-aware (`-ceq` and `-cne`). In pwsh 7.7, "24.04" followed by NUL, a soft
