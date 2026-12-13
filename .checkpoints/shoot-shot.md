@@ -1,48 +1,52 @@
 # Card: "the shot", Shoot's first half, pull request 2 of 4 (lane 1: Builder V11; goal: his GUN-FIRST (a), GUN-SIZE (a))
-_Overwritten, never appended. Written 2026-12-13 16:41 UTC: the plan is written and goes to the advisor agent; no code yet._
+_Overwritten, never appended. Written 2026-12-13 17:03 UTC: the plan is approved on 24 conditions; step 1 starts._
 ## Goal
 He fires and sees and hears each shot the server fires: a flash at his gun, a tracer to where the shot stops, a short
 stand-in sound; the aim line dark grey while his gun comes back up after a sprint; in a development build the readout's
-click-to-flash time. Stop line 6,600 counted lines (his GUN-SIZE (a)); merged by 18 December (his Advisor's tripwire); it
-merges on his typed go for its exact head, after his listen on the preview (SHOT-EARS (a); his order of 11 December).
+click-to-flash time. Stop line 6,600 counted lines (his GUN-SIZE (a)); merged by 18 December; it merges on his typed go
+for its exact head, after his listen on the preview (SHOT-EARS (a)). Class needs-mustafa, risk tier 1.
 ## Branch and last pushed commit
-`claude/nice-hypatia-7u6c9z` (the session's branch, standing in for `cs/<slug>`), from main
-4ba4519414c7a764fb16597cc739a71c90b18e4b. Last pushed: none before this card.
+`claude/nice-hypatia-7u6c9z` (stands in for `cs/<slug>`), from main 4ba4519414c7a764fb16597cc739a71c90b18e4b.
+Last pushed: 5ee6311e9a803f2336c899cf09e7cacfedbb9adf (the card).
 ## Done
-The guard check (it asked, he denied); the first report; the status thread; the reads (CLAUDE.md, REPO_MAP, STATUS,
-lane-1.md, V10's card at bde77d10, #123's text, Shoot plan revision 8 at 94055a82); the plan, outside git at
-`.gate/notes/shoot-shot/plan.md`, its gist below.
-## The plan in short (each step its own green commit, the gate after each)
-1. Simulation: `Gun` takes the range and two spreads (tangents, the pinned libm at match start); spread stream id 2;
-   `World` gains the stream's position (a plain u64) and the tick's shot list with its count, in the authority's part
-   after the seed, hashed (condition 11); phase order: fold, moves and weapon steps (answers kept per slot), push, shots
-   in slot order from the place after the push, tick; one draw per shot, always; the sideways turn d + k (-dz, 0, dx),
-   k = u tan(spread); N4 and C2 met (C2 by my reading: its source wording is not in this container).
-2. Wire and room: the snapshot's shots (at most 48; the decoder refuses more, a non-finite point, an unknown stop kind);
-   protocol 3; his own shots included until Lag (ADR 0001 part 6's sentence departed from, marked in the code; one line in
-   lane-1.md and one in the summary).
-3. Block and Worker: the header's `shot_count`; a `shots` section, 48 rows of 32 bytes.
-4. Recordings: `shoot` anew, its shots read part by part (PM-0004-54's tie); `walk`, `lane-walk`, `first-loop` anew
-   (the whole column only).
-5. The page, `packages/client/src/shot/`: events read on arrival, effects (a tracer streak and a flash star as plain
-   lines), the sound (Web Audio, made in code, low, capped), the click-to-flash time, `feel.json`; `picture.ts`'s
-   `PLAIN_LINES_MOST` 8 to 32 and three colours; `cast/line.ts` dark grey while the gun is not up, the gun's range as its
-   reach; `fire.spec.ts` one test.
-6. Close: lane-1.md lines (M1; NC-6's reach and where it closes; N4 and C2 met; the Lag departure), REPO_MAP's row,
-   renders, the readout pair; one review pass (rust-reviewer, netcode-architect, engine-architect), one small-fix pass,
-   CI, the advisor agent's look, READY.
-## Conditions carried (V10's cards: bde77d10; 26e472a9 for revision 9)
-11: the shot list in `World`'s authority part, hashed. 12: N4, C2; revision 9's condition-7 defaults for his veto; NC-6
-open with its reach; the darker line's 0.15 s. 13: class needs-mustafa, the merge route his Advisor's. 15: M1's line in
-lane-1.md. Revision 9's condition 1 (the tie restated, four cases) and its four risks.
+Guard check, first report, status thread; the reads; the plan (`.gate/notes/shoot-shot/plan.md`) and the advisor agent's
+APPROVE on 24 conditions (`.gate/notes/shoot-shot/advisor-plan.md`, both outside git); base: 647 Rust tests pass.
+## Steps (each its own green commit, the gate after each)
+1a. E2-3 and N4: `StateSink::secret` takes a `Secret` its outside readers can only count or hash; the replay report
+    names the first step either column differs at. 1b. The shot in the simulation, the recordings made anew, C2's test,
+    the hashes of before with the new fields left out. 1c. `shoot`'s shots read part by part (PM-0004-54's tie).
+2. Wire and room. 3. Block, endpoint, Worker; the made gun's shots by bits, native and Node. 4. The page; `fire.spec.ts`;
+   the browser's turned shots. 5. Docs lines, renders, the close.
+## Symbols (condition 24). Added, by file; nothing public removed but `Gun`'s `Eq`
+- sim `rng.rs`: `SPREAD_STREAM` (2), `signed_unit`. `fmath.rs`: `tangent_of`. `weapon.rs`: `Gun.range_m`,
+  `Gun.spread_tan`, `Gun.spread_tan_sights` (f32: `Gun` keeps `PartialEq`, loses `Eq`; the module's float sentence
+  says the owner's step stays whole numbers). `shot.rs`: `Shot` (slot, generation, gun, stop, start, end), `STOP_NONE`,
+  `STOP_REACH`, `STOP_FLOOR`, `STOP_SHAPE`, `spread_turn`, `fire`. `world.rs`: `World.spread` (u64), `World.shots`,
+  `World.shot_count`, `World::shots`, `visit_shot`, `Secret`. `state_hash.rs`: `Fnv1a64` public. `lib.rs`: exports.
+- protocol: `ShotEvent`, `MAX_SHOTS` (48), `Snapshot.shots` and `Snapshot.shot_count` (a fixed array), `FLAG_SHOTS`,
+  `DecodeError::Stop`, `EncodeError::Shot`, `decode_snapshot_into`; `PROTOCOL_VERSION` 3.
+- client-endpoint `layout.rs`: header `shot_count`; section `shots` (`shooter`, `start_x/y/z`, `end_x/y/z`, `gun`,
+  `stop`), `SHOT_ROWS`. devtools: `spread_shots`, vector `spread-shots.txt`.
+- page `packages/client/src/shot/`: `events.ts` (`ShotEvents`), `effects.ts` (`ShotEffects`), `sound.ts` (`ShotSound`,
+  `noiseBurst`), `latency.ts` (`ClickToFlash`), `feel.json`; `picture.ts`: `PLAIN_LINES_MOST` 32, `PLAIN_LINE_DARK`,
+  `PLAIN_LINE_TRACER`, `PLAIN_LINE_FLASH`; `cast/line.ts`: a reach argument, `DARK`; `soldier/rows.ts`: shot readers.
+## Conditions to keep in view (full text in the notes)
+Brave list (0) to (5) and "merge #<n>"; C2 to its source words (state_lines equal at tick 0 and after equal draws, at
+spread 0; the hip spread's limit stated); `World` holds the position, never a `ChaCha8`; shots after the push, one draw
+each, refused shots draw too, the spread by the row's AIMING flag; `u` by 24 bits; `k == 0` leaves the bits;
+native and Wasm by bits on the made gun; the Lag mark cites SHOOT and ADR 0001:303 and the unquantised 1,440 B; no
+`Vec` in `Snapshot`, step_alloc 0 with shots; hostile-bytes tests; comments of three-picture.ts:76-79 and picture.ts:88;
+one merged plain-line buffer, oldest effect dropped at 32; event pool size, age drop; another's shot from its start;
+reach = `Math.fround(range_m)`, AIM_REACH_M with no gun; noise from a fixed-seed generator. Defaults for his veto add:
+spread uniform in its tangent; tracer and flash drawn over walls; no art-director look.
 ## Size
-Forecast about 4,000 counted lines (2,800 to 5,200), against 6,600; the count is posted at 5,610.
+Planned against 4,808 (1,882 at 2.555); count posted at 5,610; stop at 6,600.
 ## Next
-1. The advisor agent's review of the plan; its conditions folded into the build. 2. Step 1.
+Step 1a.
 ## Open questions for Mustafa
 None. To come: his listen and his typed go for the final head.
-## Slips (this seat's own, none refused but one)
-Chained git reads on one shell line, one git inside another's argument, one `git -C` (the guard refused it); board
-thread reads piped into jq, one with a changed page size. Stopped: one git per call, git first; board commands as given.
+## Slips (this seat's own)
+Chained git reads and one git inside another's argument; one `git -C` (refused by the guard); board thread reads piped
+into jq, one with a changed page size. Stopped: one git per call, git first; board commands as given.
 ## Hand-over
 The board add-on is active (nothing of it in git or the notes). Notes outside git: `.gate/notes/shoot-shot/`.
