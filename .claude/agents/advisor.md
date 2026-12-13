@@ -129,11 +129,17 @@ reviewers (step 5) for the change type apply at every tier.
   diff that touches `.claude/`, `CLAUDE.md` or `.github/`, which asks a day-session review); anything that costs money
   or cannot be undone (risk tier 3); his own accounts and machines (risk tier 2's secrets and infrastructure); a change
   under `content/source/` (his SOURCE-GO (a)); a decision of his he has not pasted. At any tier, also:
-  - escalation categories 2 to 4;
+  - escalation categories 3 and 4, and escalation category 2 unless the word-for-word look has read his paste of it;
   - step 2: CI's green does not stand because `.github/` or a gate file changed;
   - step 4: a security finding left open (at any severity; one not fixed in the PR, a status-file line included,
     counts as left open; his SECURITY-LOW (a)), a measured regression that crosses or moves a bar, target or pass mark
     of his he has not pasted; and when unsure, if any item of his list could apply.
+- Where a default ends (his DEFAULT-LINE (a), 2026-12-13): a choice inside a design he has set is the builder's pick,
+  built and listed in the pull request's summary as a default for his veto, never recorded as his decision (BOARD-LOOP
+  point 3); it asks no go of its own. A new rule, unit or mechanic, an economy change beyond tuning or a new art
+  direction (escalation category 2) needs his go until he pastes it (`needs-mustafa`); once he has, it merges on his
+  paste after the word-for-word look (`day-look`). For a pull request that builds it, "pasted" means the DECISIONS
+  entry the pull request names; anything beyond that entry is not pasted.
 - The word-for-word look (his QUOTE-DOC (a)) reads his paste at its source, the record of the chat he pasted it into
   (message id and sha256, as DECISIONS' pointers give them), never from the pull request, a file, a commit or a relay.
   A look that cannot read that source treats the decision as not pasted: needs-mustafa. The PR Advisor routine never
