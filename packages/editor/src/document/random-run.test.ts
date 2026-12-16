@@ -13,30 +13,34 @@ import { MAX_REGIONS, MAX_SHAPES, MAX_SPAWNS } from "./rules.ts";
 
 const SCENE = readFileSync(new URL("../../../../content/maps/test-scene.json", import.meta.url), "utf8");
 const KINDS: readonly Kind[] = ["add", "remove", "change", "bounds", "batch"];
-/** Run A's tries refused in their own words, by case, at its seed (TE-E1-L2): the 22 cases the run makes, each tried. */
+/**
+ * Run A's tries refused in their own words, by case, at its seed (TE-E1-L2): the 22 cases the run makes, each tried.
+ * Moved by the dummy and the hit: the test scene gained a spawn (target_yard), so run A starts from 9 spawns and its
+ * draws differ from there on; every case is still tried.
+ */
 const RUN_A_CASES: Readonly<Record<string, number>> = {
-  "spawn17 spawns": 11,
-  "shape513 shapes": 3,
-  "region65 regions": 2,
+  "spawn17 spawns": 9,
+  "shape513 shapes": 2,
+  "region65 regions": 3,
   "lastSpawn spawns": 1,
-  "beyondAim min x": 3,
+  "beyondAim min x": 4,
   "beyondAim max x": 2,
   "beyondAim min y": 5,
-  "beyondAim max y": 5,
+  "beyondAim max y": 6,
   "beyondAim min z": 4,
-  "beyondAim max z": 3,
-  "offGrid bounds": 8,
-  "offGrid spawns": 5,
-  "offGrid shapes": 8,
-  "offGrid regions": 6,
-  "badId spawns": 9,
-  "badId shapes": 9,
+  "beyondAim max z": 2,
+  "offGrid bounds": 9,
+  "offGrid spawns": 6,
+  "offGrid shapes": 9,
+  "offGrid regions": 10,
+  "badId spawns": 12,
+  "badId shapes": 8,
   "badId regions": 5,
-  "underCm shapes": 9,
-  "underCm regions": 11,
+  "underCm shapes": 11,
+  "underCm regions": 15,
   "pastBounds spawns": 4,
   "pastBounds shapes": 8,
-  "pastBounds regions": 13,
+  "pastBounds regions": 11,
 };
 
 /** The level open gives, or a failed test. */

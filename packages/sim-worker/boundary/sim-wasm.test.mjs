@@ -222,7 +222,8 @@ test("each class of refusal is an Error with a plain reason, never a trap, and t
   expect(elsewhere).not.toBe(frozen);
   const classes = [
     [() => new Sim(new Uint8Array(31), 0, 0, BUNDLE), "the match seed must be 32 bytes and is 31"],
-    [() => new Sim(SEED, 1, 0, BUNDLE), "only local play (0)"],
+    // Local play (0) and local play with the map's targets (1) are the two modes (the dummy and the hit): 2 is none.
+    [() => new Sim(SEED, 2, 0, BUNDLE), "mode 2 does not exist: only local play (0) and local play with the map's targets (1)"],
     // The whole number counts: 256 must not be cut down to 0, which is local play.
     [() => new Sim(SEED, 256, 0, BUNDLE), "mode 256 does not exist"],
     [() => new Sim(SEED, 0, 0xffff_ffff, BUNDLE), "above the writer's cap"],
