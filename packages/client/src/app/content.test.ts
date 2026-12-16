@@ -184,8 +184,17 @@ const WEAPON = {
   falloff_end_m: 30,
   falloff_min_share: 0.3,
 };
-/** The gun's height and the close aim in `MOVEMENT`, and no gun (no weapon table): what the sights' line is handed. */
-const SIGHTS = { gunHeightM: 1 + MOVEMENT_NUMBERS.indexOf("gun_height_m") / 8, closeAimM: 1 + MOVEMENT_NUMBERS.indexOf("aim_dead_zone_m") / 8, rangeM: null };
+/**
+ * The gun's height, the close aim and the hit cylinder (its radius, height and a level shot's grace) in `MOVEMENT`,
+ * and no gun (no weapon table): what the sights' line is handed.
+ */
+const made = (name: string): number => 1 + MOVEMENT_NUMBERS.indexOf(name) / 8;
+const SIGHTS = {
+  gunHeightM: made("gun_height_m"),
+  closeAimM: made("aim_dead_zone_m"),
+  rangeM: null,
+  hitSizeM: [made("hit_cylinder_radius_m"), made("hit_cylinder_height_m"), made("level_shot_height_grace_m")],
+};
 /** A whole bundle the loader would take, from its files in path order. */
 const bundleOf = (files: readonly { path: string; text: string }[]): string =>
   `${JSON.stringify({ files, format: "shamble-content-bundle", version: 1 }, null, 2)}\n`;
@@ -700,7 +709,8 @@ test("the match's one movement table is read field by field, and its height is t
   expect(SIGHTS.gunHeightM).not.toBe(SIGHTS.closeAimM);
   const raised = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, gun_height_m: 1.5, aim_dead_zone_m: 0.25 }, null, 2)}\n` };
   const sights = readContent(encode(bundleOf([CAMERA_FILE, mapFile, raised])));
-  expect(sights.ok && sights.value.sights).toStrictEqual({ gunHeightM: 1.5, closeAimM: 0.25, rangeM: null });
+  expect(sights.ok && sights.value.sights).toStrictEqual({ gunHeightM: 1.5, closeAimM: 0.25, rangeM: null, hitSizeM: SIGHTS.hitSizeM });
+  expect(new Set(SIGHTS.hitSizeM).size).toBe(3);
   // None, two, or one that does not read: the Wasm makes no match on the first two; the page refuses each in fixed words.
   const second = { path: "movement/zzz.json", text: `${JSON.stringify({ ...MOVEMENT, id: "zzz" }, null, 2)}\n` };
   const broken = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, body_height_m: "<b>tall</b>" }, null, 2)}\n` };

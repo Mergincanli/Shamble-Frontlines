@@ -3,6 +3,7 @@ import { BLOCK_BYTES, BLOCK_LAYOUT, checkLayoutHash } from "@shamble/types";
 import { ShotEvents } from "../shot/events.ts";
 import { ownGun } from "../soldier/rows.ts";
 import { Blend } from "./blend.ts";
+import { DummyTally } from "./dummy-tally.ts";
 import { GunLatch } from "./gun-latch.ts";
 import { EchoTally } from "./press-tally.ts";
 
@@ -120,6 +121,8 @@ export class WorkerLink {
   #ownFlags = 0;
   // A development build's memory of his gun for the readout; a production build has no readout and holds none.
   readonly #gun: GunLatch | null = __SHAMBLE_DEVTOOLS__ ? new GunLatch() : null;
+  // And its tally of the other soldiers, the dummies: their falls and returns between two refreshes too.
+  readonly #dummies: DummyTally | null = __SHAMBLE_DEVTOOLS__ ? new DummyTally() : null;
   // The shots every block brought, taken once as it arrives, until a frame plays them (shot/events.ts).
   readonly #shots = new ShotEvents();
   // The buffers the page is done with, for the next input post: the first `#doneCount` places of a list that never
@@ -227,6 +230,11 @@ export class WorkerLink {
   /** His gun as every block so far showed it, for the readout (`GunLatch`); `null` in a production build. */
   get gun(): GunLatch | null {
     return this.#gun;
+  }
+
+  /** The other soldiers as every block so far showed them, for the readout (`DummyTally`); `null` in a production build. */
+  get dummies(): DummyTally | null {
+    return this.#dummies;
   }
 
   /** The shots of every block so far, taken as each arrived and kept until a frame plays them. */
@@ -486,6 +494,7 @@ export class WorkerLink {
     // His gun, from every block and not only the ones a readout's refresh falls on: a replay's blocks too, since the
     // readout shows the soldier of whatever match the blocks are of.
     if (__SHAMBLE_DEVTOOLS__ && this.#gun !== null) this.#gun.take(this.#tick, ownGun(view));
+    if (__SHAMBLE_DEVTOOLS__ && this.#dummies !== null) this.#dummies.take(this.#tick, view);
     const postUsed = view.getUint32(POST_USED, true);
     if (!live) {
       this.#postUsed = postUsed;

@@ -5,7 +5,7 @@
 // after a sprint and the one tick its kept shot leaves on. His gun is read tick by tick from each block's `ready`
 // byte, and the readout's gun row, which the page holds from every block, must count the same waits.
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { builtText, needsBuild, type Report, report, running, type Soldier, soldier, type TickSample, ticks, watch } from "./report.ts";
+import { builtText, drawn, needsBuild, type Point, postedRay, type Ray, type Report, report, running, type Soldier, soldier, type TickSample, ticks, watch } from "./report.ts";
 
 test.beforeAll(() => void needsBuild());
 // A small picture, as the sights' spec has it: the software renderer draws it several times as fast.
@@ -219,4 +219,186 @@ test("fire held ends a sprint on the tick and keeps it off; a short click breaks
   await page.mouse.click(at.x, at.y, { clickCount: 3 });
   expect(await page.evaluate(() => getSelection()?.toString() ?? "")).toBe("");
   console.log(`the trigger: fire held broke the sprint for ${held.length} ticks (gun down ${wait}, then up; he walked at ${Math.min(...walked).toFixed(3)} to ${Math.max(...walked).toFixed(3)} m/s of a walk of ${walk}); a click broke it for ${clicked.length} ticks (the wait's ${wait} and the shot's); the S leg went ${far.toFixed(1)} m of about 55 free; the gun's row: ${JSON.stringify(end.gun)}`);
+});
+
+/** The page's newest tick. */
+const tickNow = async (page: Page): Promise<number> => (await report(page)).tick;
+
+/** Waits until the page has read `count` more ticks. */
+async function more(page: Page, count: number): Promise<void> {
+  const from = await tickNow(page);
+  await expect.poll(() => tickNow(page), { message: `${count} more ticks`, timeout: 20_000, intervals: [50] }).toBeGreaterThanOrEqual(from + count);
+}
+
+/**
+ * Walks him along a ground axis `way` (the camera's forward or its right, as `keys` walk him: the first key along it,
+ * the second against it) until his place along it is `target`, to within half a metre, and gives him as he stands
+ * there: movement.spec.ts's walk, along the camera's own axes at the table's turn. A key held for n ticks carries him
+ * n ticks of his walk speed in all, so each hold is planned from what is left, cut short by what a frame and a tick
+ * may add, and the next hold closes the rest, the other way if he went past.
+ */
+async function walkAlong(page: Page, way: readonly [number, number], keys: readonly [string, string], target: number, pace: { hz: number; walk: number }): Promise<Soldier> {
+  for (let holds = 0; holds < 12; holds += 1) {
+    const stood = await soldier(page, (own) => own.speed === 0, "he stands on his way to the dummy");
+    const left = target - (stood.x * way[0] + stood.z * way[1]);
+    if (Math.abs(left) <= 0.5) return stood;
+    const heldTicks = Math.max(1, Math.floor(((Math.abs(left) - 0.45) * pace.hz) / pace.walk));
+    const key = keys[left > 0 ? 0 : 1];
+    await page.keyboard.down(key);
+    await page.waitForTimeout((heldTicks * 1000) / pace.hz);
+    await page.keyboard.up(key);
+    // The hold's last ticks reach the page before he is asked for again: a short hold may not have moved him yet.
+    await more(page, 6);
+  }
+  throw new Error("twelve holds did not bring him to his place in front of the dummy");
+}
+
+/** The ray the page posted last: where it starts (the camera's place), then its direction. */
+async function rayNow(page: Page): Promise<Ray> {
+  const ray = await postedRay(page);
+  if (ray === null) throw new Error("the page has posted no ray");
+  return ray;
+}
+
+/** The posted ray once the camera rests: two rays posted at least four frames apart are the same, bit for bit. */
+async function restingRay(page: Page): Promise<Ray> {
+  let last = await rayNow(page);
+  await expect
+    .poll(
+      async () => {
+        await drawn(page, (await report(page)).frames + 4);
+        const ray = await rayNow(page);
+        const same = ray.every((part, at) => part === last[at]);
+        last = ray;
+        return same;
+      },
+      { message: "the camera comes to rest on him", timeout: 40_000 },
+    )
+    .toBe(true);
+  return last;
+}
+
+/**
+ * The cursor at `at`, and where the page's ray through it, posted once three more frames are drawn, passes the height
+ * `y`: its x and z, and the ray itself.
+ */
+async function crossing(page: Page, at: { x: number; y: number }, y: number): Promise<{ x: number; z: number; ray: Ray }> {
+  await page.mouse.move(at.x, at.y);
+  await drawn(page, (await report(page)).frames + 3);
+  const ray = await rayNow(page);
+  const along = (y - ray[1]) / ray[4];
+  return { x: ray[0] + ray[3] * along, z: ray[2] + ray[5] * along, ray };
+}
+
+// The dummy and the hit (his first hit): the test scene's dummy stands at its spawn, target_yard. He walks to five
+// metres in front of it as the camera looks, the cursor is put on its body by the page's own posted rays (the camera
+// resting, the cursor inside its dead zone, so the cursor alone moves the ray), and fire is held. Tick by tick, from
+// every block the page took (the readout's tally): its health falls by the SMG's damage a shot, a shot every fire
+// interval, it falls on the thirteenth within a window of ticks from the press, and on the down time's tick after its
+// fall it stands again, whole. In a window as wide as a player's: the readout lies over the picture's whole top at
+// 640 pixels, and here it covers the top 300 pixels, above the dummy.
+test.describe("the dummy", () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test("aimed at the dummy, held fire brings hits, a fall and a return within a window of ticks", async ({ page }) => {
+    test.setTimeout(180_000);
+    const { walk } = await open(page);
+    const map = JSON.parse(builtText("maps/test-scene.json")) as { bounds: { min: Point }; spawns: { id: string; at: Point }[] };
+    const dummy = map.spawns.find((spawn) => spawn.id === "target_yard")?.at;
+    if (dummy === undefined) throw new Error("the test scene holds no target_yard");
+    const floor = map.bounds.min[1];
+    const movement = numbers("movement/soldier.json");
+    const smg = numbers("weapons/smg.json");
+    const health = movement["dummy_health"] ?? Number.NaN;
+    const downS = movement["dummy_down_time_s"] ?? Number.NaN;
+    const radius = movement["hit_cylinder_radius_m"] ?? Number.NaN;
+    const damage = smg["damage"] ?? Number.NaN;
+    const interval = smg["fire_interval_s"] ?? Number.NaN;
+    const fullTo = smg["falloff_start_m"] ?? Number.NaN;
+    const start = await report(page);
+    const hz = start.tickHz;
+    // The page holds the map's dummy from the first block, standing and whole.
+    expect(start.dummies).toEqual({ count: 1, down: 0, firstHealth: health, falls: 0, returns: 0 });
+    await expect(page.locator("#overlay pre")).toContainText(`soldiers: 2 · blend: `);
+    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 1 (0 down) · first's health: ${health.toFixed(2)} · falls: 0 · returns: 0`);
+
+    // His place: five metres in front of the dummy as the camera looks (the table's turn), inside the SMG's full
+    // damage. The cursor first goes where the dummy will be, inside the dead zone, so the camera rests once he does.
+    const yaw = ((numbers("camera/follow.json")["turn_deg"] ?? Number.NaN) * Math.PI) / 180;
+    const forward: [number, number] = [-Math.sin(yaw), -Math.cos(yaw)];
+    const right: [number, number] = [Math.cos(yaw), -Math.sin(yaw)];
+    const place: [number, number] = [dummy[0] - forward[0] * 5, dummy[2] - forward[1] * 5];
+    const guess = { x: 640, y: 354 };
+    await page.mouse.move(guess.x, guess.y);
+    const pace = { hz, walk };
+    await walkAlong(page, forward, ["KeyW", "KeyS"], place[0] * forward[0] + place[1] * forward[1], pace);
+    const there = await walkAlong(page, right, ["KeyD", "KeyA"], place[0] * right[0] + place[1] * right[1], pace);
+    const off = Math.hypot(there.x - dummy[0], there.z - dummy[2]);
+    expect([off > 4, off < 6, off < fullTo], `he stands ${off.toFixed(2)} m from the dummy`).toEqual([true, true, true]);
+    const rest = await restingRay(page);
+
+    // The cursor onto the dummy's body: where the ray through it passes a metre above the floor is the dummy's middle.
+    // The two steps of the cursor give the change of that point a pixel (the view is the same: the camera rests and
+    // the cursor stays inside the dead zone), and each move closes what is left, until it is under a centimetre.
+    const height = floor + 1;
+    const step = 16;
+    const p0 = await crossing(page, guess, height);
+    const px = await crossing(page, { x: guess.x + step, y: guess.y }, height);
+    const py = await crossing(page, { x: guess.x, y: guess.y + step }, height);
+    const [a, b, c, d] = [(px.x - p0.x) / step, (py.x - p0.x) / step, (px.z - p0.z) / step, (py.z - p0.z) / step];
+    const det = a * d - b * c;
+    let at = guess;
+    let near = p0;
+    for (let moves = 0; moves < 4 && Math.hypot(dummy[0] - near.x, dummy[2] - near.z) >= 0.01; moves += 1) {
+      const [ex, ez] = [dummy[0] - near.x, dummy[2] - near.z];
+      at = { x: at.x + (d * ex - b * ez) / det, y: at.y + (-c * ex + a * ez) / det };
+      near = await crossing(page, at, height);
+    }
+    expect(Math.hypot(dummy[0] - near.x, dummy[2] - near.z), "the cursor's ray passes through the dummy's middle").toBeLessThan(0.01);
+    // The camera never moved: every ray started where the resting one did, bit for bit.
+    expect([p0, px, py, near].every(({ ray }) => ray[0] === rest[0] && ray[1] === rest[1] && ray[2] === rest[2])).toBe(true);
+    // The cursor is on the picture, clear of the readout, and the aim the server holds is on the dummy's body: a point
+    // on its round within the centimetres an aim is held in, above the floor.
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.id, [at.x, at.y])).toBe("view");
+    const aimed = await soldier(
+      page,
+      (own) => own.speed === 0 && own.aim !== null && Math.hypot(own.aim[0] - dummy[0], own.aim[2] - dummy[2]) <= radius + 0.01 && own.aim[1] > floor,
+      "the aim the server holds is on the dummy's body",
+    );
+
+    // Fire held until it falls, then let go; it stands again by itself.
+    const pressedAt = await tickNow(page);
+    await page.mouse.down();
+    await expect.poll(async () => (await report(page)).dummies.falls, { message: "held fire fells the dummy", timeout: 20_000, intervals: [50] }).toBe(1);
+    await page.mouse.up();
+    await expect.poll(async () => (await report(page)).dummies.returns, { message: "the dummy stands again", timeout: 20_000, intervals: [100] }).toBe(1);
+    await more(page, 3);
+
+    // Tick by tick from the press, every tick read: the first one's health each time it changed.
+    const kept = await ticks(page, pressedAt);
+    expect(kept.filter((sample, index) => index > 0 && sample.tick !== (kept[index - 1]?.tick ?? 0) + 1).map((sample) => sample.tick), "the page read every tick's block").toEqual([]);
+    const changes = kept.filter((sample, index) => index === 0 || sample.dummies.firstHealth !== kept[index - 1]?.dummies.firstHealth);
+    const shots = Math.ceil(health / damage);
+    // Thirteen hits of the table's damage, the last one to 0, and then whole again: nothing else, before or after.
+    const want = [...Array.from({ length: shots }, (_, hit) => health - hit * damage), 0, health];
+    expect(changes.map((sample) => sample.dummies.firstHealth)).toEqual(want);
+    const hits = changes.slice(1, shots + 1);
+    const fall = changes[shots];
+    const back = changes[shots + 1];
+    if (fall === undefined || back === undefined) throw new Error("no fall and return among the ticks");
+    // The window: the first hit within a second of ticks from the press, then a hit every fire interval (in whole
+    // ticks, the interval's floor or ceiling: fire stayed held and no shot missed), the fall on the last of them.
+    expect((hits[0]?.tick ?? Number.POSITIVE_INFINITY) - pressedAt).toBeLessThanOrEqual(hz);
+    const gaps = hits.slice(1).map((sample, index) => sample.tick - (hits[index]?.tick ?? 0));
+    expect(gaps.filter((gap) => gap < Math.floor(interval * hz) || gap > Math.ceil(interval * hz)), `the ticks between hits: ${gaps.join(" ")}`).toEqual([]);
+    expect([fall.dummies.down, fall.dummies.falls, fall.dummies.returns]).toEqual([1, 1, 0]);
+    // Down from its fall to its return, which comes on the down time's tick after the fall, standing and whole.
+    expect(kept.filter((sample) => sample.tick >= fall.tick && sample.tick < back.tick && sample.dummies.down !== 1)).toEqual([]);
+    expect(back.tick - fall.tick).toBe(Math.round(downS * hz));
+    expect([back.dummies.count, back.dummies.down, back.dummies.falls, back.dummies.returns]).toEqual([1, 0, 1, 1]);
+    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 1 (0 down) · first's health: ${health.toFixed(2)} · falls: 1 · returns: 1`);
+    const end = await report(page);
+    expect([end.errors, end.messages.refused]).toEqual([0, 0]);
+    console.log(`the dummy: he stood ${off.toFixed(2)} m from it, the aim on its body at ${JSON.stringify(aimed.aim)}; the first hit ${(hits[0]?.tick ?? 0) - pressedAt} ticks after the press, ${hits.length} hits ${gaps.join(" ")} ticks apart, its fall at tick ${fall.tick} and its return ${back.tick - fall.tick} ticks after; ${end.shots.taken} shots taken, ${end.shots.drawn} drawn`);
+  });
 });

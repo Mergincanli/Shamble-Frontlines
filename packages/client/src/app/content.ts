@@ -203,6 +203,12 @@ export interface SightsContent {
   readonly gunHeightM: number;
   readonly closeAimM: number;
   readonly rangeM: number | null;
+  /**
+   * The movement table's hit cylinder: its radius, its height and a level shot's grace above its head and below its
+   * feet, in metres, as the table holds them (the dummy and the hit). The sights meet the other soldiers' bodies by
+   * it, as the simulation's rules do.
+   */
+  readonly hitSizeM: readonly [number, number, number];
 }
 
 /** What the page's reading gives: the picture's content, the sights' two numbers, and the bundle's files for the readout. */
@@ -597,7 +603,8 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   if (weapons > 1) return { ok: false, problem: NOT_THE_WEAPON };
   // The gun's range as the simulation holds it: `Gun::take` narrows the table's number to 32 bits (`as f32`).
   const rangeM = weapon === null ? null : Math.fround(weapon.range_m);
-  const sights = { gunHeightM: movement.gun_height_m, closeAimM: movement.aim_dead_zone_m, rangeM };
+  const hitSizeM = [movement.hit_cylinder_radius_m, movement.hit_cylinder_height_m, movement.level_shot_height_grace_m] as const;
+  const sights = { gunHeightM: movement.gun_height_m, closeAimM: movement.aim_dead_zone_m, rangeM, hitSizeM };
   return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, sights, files } };
 }
 

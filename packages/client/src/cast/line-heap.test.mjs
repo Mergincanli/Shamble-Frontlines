@@ -56,7 +56,7 @@ const KINDS = [
   ["subject", "some"],
   ["subject", "all"],
   ["subject", "all"],
-  ...new Array(9).fill(["subject", "none"]),
+  ...new Array(10).fill(["subject", "none"]),
   ["planted-a", "some"],
   ["planted-b", "some"],
 ];

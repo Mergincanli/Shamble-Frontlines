@@ -23,10 +23,10 @@ interface Backend {
 const MAX_PIXEL_RATIO = 2;
 /**
  * The plain lines' colours, by `Picture.plainLines`' numbers (`PLAIN_LINE_PLAIN`, `PLAIN_LINE_RED`,
- * `PLAIN_LINE_DARK`, `PLAIN_LINE_TRACER`, `PLAIN_LINE_FLASH`): placeholders that decide nothing of the look (the
- * darker grey, the tracer's and the flash's are defaults for his veto). Each is three's own conversion of the
- * authored colour into the values it works in, which is what a material's colour holds: written into a vertex's
- * colour under a white material, the plain one draws as a material of that colour does.
+ * `PLAIN_LINE_DARK`, `PLAIN_LINE_TRACER`, `PLAIN_LINE_FLASH`, `PLAIN_LINE_HIT`): placeholders that decide nothing of the
+ * look (the darker grey, the tracer's, the flash's and the hit cross's white are defaults for his veto). Each is three's
+ * own conversion of the authored colour into the values it works in, which is what a material's colour holds: written
+ * into a vertex's colour under a white material, the plain one draws as a material of that colour does.
  */
 const PLAIN_LINE_COLOURS = [
   new THREE.Color(0xf2c230),
@@ -34,6 +34,7 @@ const PLAIN_LINE_COLOURS = [
   new THREE.Color(0x5c5c5c),
   new THREE.Color(0xffe9a8),
   new THREE.Color(0xfff6e0),
+  new THREE.Color(0xffffff),
 ] as const;
 
 /** The graphics adapter as the browser names it; empty when the browser gives nothing (every part may be hidden). */
@@ -190,8 +191,9 @@ export function createThreePicture(): Picture {
           camera.updateMatrixWorld();
           drawn = true;
         }
-        // No stand-in is drawn before the match's floor is: the soldiers come with the first frame of the match.
-        if (waiting === null) soldiers.place(poses);
+        // No stand-in is drawn before the match's floor is: the soldiers come with the first frame of the match. His
+        // own figure is grey, every other soldier's the second colour.
+        if (waiting === null) soldiers.place(poses, own);
       }
       renderer?.render(scene, camera);
     },

@@ -28,12 +28,16 @@ export function tickOf(block: DataView | null): number {
   return block !== null && block.buffer.byteLength > 0 && block.byteLength >= BLOCK_BYTES ? block.getUint32(TICK, true) : -1;
 }
 
+/** A shot's `stop` when a soldier's body stopped it: it hit him (the block's layout). */
+export const STOP_SOLDIER = 4;
+
 /**
  * The pool: a ring of the shots taken and not yet played, oldest first, each with its block's tick, its shooter (as
- * a soldiers' row's `id`), and its start and end, x, y, z each in metres, the bits the block brought.
+ * a soldiers' row's `id`), its start and end, x, y, z each in metres, the bits the block brought, and what stopped it.
  */
 export class ShotEvents {
   readonly #shooter = new Uint32Array(EVENTS_MOST);
+  readonly #stop = new Uint8Array(EVENTS_MOST);
   readonly #tick = new Uint32Array(EVENTS_MOST);
   readonly #points = new Float32Array(EVENTS_MOST * 6);
   /** The oldest shot's place in the ring, and how many shots it holds. */
@@ -90,6 +94,7 @@ export class ShotEvents {
       const row = SHOTS.offset + shot * SHOTS.stride;
       const at = place * 6;
       this.#shooter[place] = block.getUint32(row + FIELD.shooter.offset, true);
+      this.#stop[place] = block.getUint8(row + FIELD.stop.offset);
       this.#tick[place] = tick;
       this.#points[at] = block.getFloat32(row + FIELD.start_x.offset, true);
       this.#points[at + 1] = block.getFloat32(row + FIELD.start_y.offset, true);
@@ -121,6 +126,11 @@ export class ShotEvents {
   /** The shooter of the `k`th oldest shot, as a soldiers' row's `id`. */
   shooter(k: number): number {
     return this.#shooter[(this.#first + k) % EVENTS_MOST] ?? 0;
+  }
+
+  /** Whether the `k`th oldest shot hit a soldier: a body stopped it (`STOP_SOLDIER`). */
+  hitSoldier(k: number): boolean {
+    return this.#stop[(this.#first + k) % EVENTS_MOST] === STOP_SOLDIER;
   }
 
   /** The `k`th oldest shot's start, then its end, x, y, z each, into `out`'s first six places. */

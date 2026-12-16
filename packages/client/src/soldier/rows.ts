@@ -187,6 +187,30 @@ export function turnOwn(poses: Float32Array, slot: number, turn: number): void {
   poses[slot * POSE + 3] = turn;
 }
 
+/**
+ * The other soldiers who stand in one block, for the sights' cast among their bodies (cast.ts's `CastBodies`; the
+ * advisor agent's condition 18: the newest block's rows as the endpoint casts among them, never a frame's blended
+ * poses): every row that holds a soldier on his feet (occupied and alive) but the page's own (`ownSlot`), in the rows'
+ * order, each one's slot into `slots` and his feet, x, y, z in metres, into `feet`, the bits the block brought. The
+ * count, at most as many as `slots` holds; 0 without a block. Nothing is made.
+ */
+export function standingOthers(block: DataView | null, slots: Int32Array, feet: Float32Array): number {
+  if (!whole(block)) return 0;
+  const own = ownSlot(block);
+  const standing = SOLDIER_OCCUPIED | SOLDIER_ALIVE;
+  let count = 0;
+  for (let row = 0; row < ROWS && count < slots.length && 3 * count + 2 < feet.length; row += 1) {
+    const start = at(row);
+    if (row === own || (block.getUint8(start + FIELD.flags.offset) & standing) !== standing) continue;
+    slots[count] = row;
+    feet[3 * count] = block.getFloat32(start + FIELD.pos_x.offset, true);
+    feet[3 * count + 1] = block.getFloat32(start + FIELD.pos_y.offset, true);
+    feet[3 * count + 2] = block.getFloat32(start + FIELD.pos_z.offset, true);
+    count += 1;
+  }
+  return count;
+}
+
 /** How many soldiers a block says the match holds (its header's count), or 0 without a block. */
 export function soldierCount(block: DataView | null): number {
   return whole(block) ? block.getUint32(BLOCK_LAYOUT.header.fields.soldier_count.offset, true) : 0;

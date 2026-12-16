@@ -3,7 +3,7 @@
 // tick (ADR 0002 part 5).
 import init, { panic_buffer, Sim, tick_hz } from "../pkg/sim_wasm.js";
 import { type HostEnv, SimHost } from "./host.ts";
-import { isPageToWorker, MODE_LOCAL, type PageToWorker, type WorkerToPage } from "./messages.ts";
+import { isPageToWorker, MODE_LOCAL_TARGETS, type PageToWorker, type WorkerToPage } from "./messages.ts";
 import { trapMessage } from "./panic-message.ts";
 import type { LinearMemory } from "./read-block.ts";
 
@@ -46,7 +46,9 @@ async function start(padBytes: number, bundle: ArrayBuffer): Promise<void> {
   // The seed is drawn here and goes nowhere else: no message carries it and nothing logs it (ADR 0004 part 8).
   const seed = crypto.getRandomValues(new Uint8Array(32));
   // The content crosses once, here: the game's loader takes the bundle whole or the constructor throws its reason.
-  const sim = new Sim(seed, MODE_LOCAL, padBytes, new Uint8Array(bundle));
+  // Every local match, the level tool's Play and its check among them, holds the map's targets (his DUMMY-SPAWN (c),
+  // a default for his veto): a map with none plays alone, and this mode refuses nothing local play alone takes.
+  const sim = new Sim(seed, MODE_LOCAL_TARGETS, padBytes, new Uint8Array(bundle));
   seed.fill(0);
   live = new SimHost(sim, hostEnv(wasmSide), tick_hz());
   host = live;

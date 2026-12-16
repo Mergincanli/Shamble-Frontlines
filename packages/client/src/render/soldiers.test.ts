@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { DOWN, NONE, POSE, ROWS, UP } from "../soldier/rows.ts";
 import { GUN_TIP, gunTip } from "../soldier/stand-in.ts";
 import { rayThrough } from "./ray.ts";
-import { buildSoldiers } from "./soldiers.ts";
+import { buildSoldiers, OTHER_BODY } from "./soldiers.ts";
 
 /** A frame's poses with these rows set: [row, x, y, z, turn, state]. */
 function poses(rows: readonly (readonly [number, number, number, number, number, number])[]): Float32Array {
@@ -36,6 +36,21 @@ test("one stand-in per row, hidden until a frame places it; a placed one stands 
     expect(soldiers.group.children.some((root) => root.visible)).toBe(false);
     soldiers.dispose();
   }
+});
+
+test("his own figure is grey and every other soldier's the second colour, row by row as the frame says which is his", () => {
+  const soldiers = buildSoldiers(1.8);
+  const all = poses([[0, 0, 0, 0, 0, UP], [1, 5, 0, 0, 0, UP], [2, 9, 0, 0, 0, DOWN]]);
+  const colours = (): (number | null)[] => [0, 1, 2, 3].map((row) => soldiers.drawnBody(row));
+  soldiers.place(all, 0);
+  expect(colours()).toEqual([0x8c8c8c, OTHER_BODY, OTHER_BODY, null]);
+  // Another frame names another row his: the colours follow it, and with none every figure is another's.
+  soldiers.place(all, 2);
+  expect(colours()).toEqual([OTHER_BODY, OTHER_BODY, 0x8c8c8c, null]);
+  soldiers.place(all);
+  expect(colours()).toEqual([OTHER_BODY, OTHER_BODY, OTHER_BODY, null]);
+  expect(OTHER_BODY).not.toBe(0x8c8c8c);
+  soldiers.dispose();
 });
 
 // The advisor agent's C1: the turn is atan2 of the facing, which is the turn three gives an object about y. The gun

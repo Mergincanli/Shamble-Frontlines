@@ -94,14 +94,15 @@ export interface PictureFrame {
 export const PLAIN_LINES_MOST = 32;
 /**
  * A segment's colour, by number: the plain line's; the red of a shot that stops short; the plain line's darker grey
- * while his gun comes back up after a sprint; a shot's tracer; its flash at the gun. What each looks like is the
- * picture's.
+ * while his gun comes back up after a sprint; a shot's tracer; its flash at the gun; the cross where a shot hit a
+ * soldier (the dummy and the hit). What each looks like is the picture's.
  */
 export const PLAIN_LINE_PLAIN = 0;
 export const PLAIN_LINE_RED = 1;
 export const PLAIN_LINE_DARK = 2;
 export const PLAIN_LINE_TRACER = 3;
 export const PLAIN_LINE_FLASH = 4;
+export const PLAIN_LINE_HIT = 5;
 
 /** The renderer's own counts for the last frame it drew. */
 export interface RenderCounters {

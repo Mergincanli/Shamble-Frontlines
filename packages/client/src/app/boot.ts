@@ -92,7 +92,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     picture.setContent(read.picture);
     // The line reaches as far as the match's gun does; with no gun, as far as the aim does.
     const reach = read.sights.rangeM ?? LINE_REACH_M;
-    sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM, reach);
+    sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM, reach, read.sights.hitSizeM);
     bodyHeightM = read.picture.bodyHeightM;
     if (__SHAMBLE_DEVTOOLS__) {
       const drawn = picture.inventory() ?? [];
@@ -275,6 +275,7 @@ export async function startGame(source: ContentSource): Promise<void> {
       // From the newest block held, which is readable between frames too (the picked pair is a frame's own).
       soldier: readOwn(link.newestView),
       gun: link.gun?.rows() ?? { state: "none", waits: 0, lastWaitTicks: 0 },
+      dummies: link.dummies?.rows() ?? { count: 0, down: 0, firstHealth: null, falls: 0, returns: 0 },
       shots: {
         taken: link.shots.taken,
         drawn: effects.shown,

@@ -4,10 +4,14 @@ import { type Box, DRAWN_HEIGHT_M, GUN_BAR } from "../soldier/stand-in.ts";
 
 // The plain stand-in soldiers (change-set 4c, step 4): one figure per row of a block, made once per match and placed
 // each frame from the rows' poses (`soldier/rows.ts`). A stand-in shows where a soldier is, how tall he is and which
-// way he faces, and nothing more: a few boxes in one mid grey with a darker gun bar (his GREY-COLOURS (a)). It is a
-// placeholder that decides nothing of the look; the look is LOOK_V2's, and the real soldier replaces this file.
+// way he faces, and nothing more: a few boxes in one mid grey with a darker gun bar (his GREY-COLOURS (a)); since the
+// dummy and the hit every other soldier than the page's own in one plain second colour (a default for his veto), so
+// a dummy is told from him at a glance. It is a placeholder that decides nothing of the look; the look is LOOK_V2's,
+// and the real soldier replaces this file.
 
 const BODY_GREY = 0x8c8c8c;
+/** Every other soldier's body: a muted brown, a stand-in his Brave check decides. */
+export const OTHER_BODY = 0x9c6b4e;
 const GUN_GREY = 0x2a2a2a;
 /** How far a soldier who is down is lifted, at the drawn height: half the figure's width, so he lies on the floor. */
 const LYING_LIFT_M = 0.25;
@@ -58,14 +62,20 @@ function boxes(parts: readonly Box[]): THREE.BufferGeometry {
 export interface Soldiers {
   /** The group that holds every stand-in; the picture adds it to its scene and takes it out again. */
   readonly group: THREE.Group;
-  /** Places every stand-in by this frame's poses (`blendRows`): hidden where a row holds no soldier. Allocates nothing. */
-  place(poses: Float32Array): void;
+  /**
+   * Places every stand-in by this frame's poses (`blendRows`): hidden where a row holds no soldier. `own` is the page's
+   * own soldier's row (`ownSlot`; none by default): his body is grey, every other soldier's the second colour.
+   * Allocates nothing.
+   */
+  place(poses: Float32Array, own?: number): void;
   /**
    * The turn a row's stand-in is drawn at, in radians, read back from the figure itself and not from the poses it was
    * placed by; `null` while the row's figure is hidden. For the development report, which the browser tests read.
    */
   drawnTurn(row: number): number | null;
-  /** Frees the two geometries and the two materials, each once. */
+  /** The colour a row's body is drawn in, read back from its figure, 0xRRGGBB; `null` while the row's figure is hidden. */
+  drawnBody(row: number): number | null;
+  /** Frees the two geometries and the three materials, each once. */
   dispose(): void;
 }
 
@@ -74,30 +84,37 @@ export function buildSoldiers(heightM: number): Soldiers {
   const body = boxes(BODY);
   const gun = boxes(GUN);
   const bodyMaterial = new THREE.MeshStandardNodeMaterial({ color: BODY_GREY, roughness: 1 });
+  const otherMaterial = new THREE.MeshStandardNodeMaterial({ color: OTHER_BODY, roughness: 1 });
   const gunMaterial = new THREE.MeshStandardNodeMaterial({ color: GUN_GREY, roughness: 1 });
   const scale = heightM / DRAWN_HEIGHT_M;
   const group = new THREE.Group();
   const roots: THREE.Group[] = [];
+  const bodies: THREE.Mesh[] = [];
   for (let row = 0; row < ROWS; row += 1) {
     const root = new THREE.Group();
-    root.add(new THREE.Mesh(body, bodyMaterial), new THREE.Mesh(gun, gunMaterial));
+    const figure = new THREE.Mesh(body, otherMaterial);
+    root.add(figure, new THREE.Mesh(gun, gunMaterial));
     root.scale.setScalar(scale);
     // A soldier who is down is rolled onto his side and then turned: he lies on the floor, still facing his way.
     root.rotation.order = "YXZ";
     root.visible = false;
     roots.push(root);
+    bodies.push(figure);
     group.add(root);
   }
   return {
     group,
-    place(poses): void {
+    place(poses, own = -1): void {
       for (let row = 0; row < ROWS; row += 1) {
         const root = roots[row];
-        if (root === undefined) continue;
+        const figure = bodies[row];
+        if (root === undefined || figure === undefined) continue;
         const at = row * POSE;
         const state = poses[at + 4] ?? NONE;
         root.visible = state !== NONE;
         if (state === NONE) continue;
+        const material = row === own ? bodyMaterial : otherMaterial;
+        if (figure.material !== material) figure.material = material;
         const down = state === DOWN;
         root.position.set(poses[at] ?? 0, (poses[at + 1] ?? 0) + (down ? LYING_LIFT_M * scale : 0), poses[at + 2] ?? 0);
         root.rotation.set(0, poses[at + 3] ?? 0, down ? Math.PI / 2 : 0);
@@ -107,10 +124,17 @@ export function buildSoldiers(heightM: number): Soldiers {
       const root = roots[row];
       return root === undefined || !root.visible ? null : root.rotation.y;
     },
+    drawnBody(row): number | null {
+      const root = roots[row];
+      const figure = bodies[row];
+      if (root === undefined || figure === undefined || !root.visible) return null;
+      return figure.material === bodyMaterial ? BODY_GREY : figure.material === otherMaterial ? OTHER_BODY : null;
+    },
     dispose(): void {
       body.dispose();
       gun.dispose();
       bodyMaterial.dispose();
+      otherMaterial.dispose();
       gunMaterial.dispose();
     },
   };

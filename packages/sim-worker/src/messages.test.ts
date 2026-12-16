@@ -1,13 +1,13 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { isPageToWorker, isWorkerStats, isWorkerToPage, MAX_BUNDLE_BYTES, MODE_LOCAL, type PageToWorker, type WorkerStats, type WorkerToPage } from "./messages.ts";
+import { isPageToWorker, isWorkerStats, isWorkerToPage, MAX_BUNDLE_BYTES, MODE_LOCAL, MODE_LOCAL_TARGETS, type PageToWorker, type WorkerStats, type WorkerToPage } from "./messages.ts";
 import { ERROR_TEXT_UNITS } from "./panic-message.ts";
 
 // The build writes `__SHAMBLE_DEVTOOLS__` into the code as a literal; here no build has, so a test that asks about a
 // replay names it for itself, and it is gone again after every test.
 afterEach(() => vi.unstubAllGlobals());
 
-test("local play is mode 0", () => {
-  expect(MODE_LOCAL).toBe(0);
+test("local play is mode 0, and with the map's targets mode 1", () => {
+  expect([MODE_LOCAL, MODE_LOCAL_TARGETS]).toEqual([0, 1]);
 });
 
 /** The largest `f32`, as a double. */

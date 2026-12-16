@@ -1,4 +1,4 @@
-import { PLAIN_LINES_MOST, PLAIN_LINE_FLASH, PLAIN_LINE_TRACER } from "../picture.ts";
+import { PLAIN_LINES_MOST, PLAIN_LINE_FLASH, PLAIN_LINE_HIT, PLAIN_LINE_TRACER } from "../picture.ts";
 import { NO_SOLDIER, POSE, ownPose } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
 import type { ShotEvents } from "./events.ts";
@@ -6,13 +6,14 @@ import type { ShotEvents } from "./events.ts";
 // What a shot looks like for now (the shot, Shoot's first half): stand-ins drawn as plain lines, over walls as the
 // sights' aim line is (defaults for his veto, with their numbers in feel.json). Each shot the server fired starts,
 // on the first frame whose newer block is its tick's or later, a flash at the gun (a small star) and a tracer (a
-// short streak that runs from the gun to where the shot stopped). His own shot leaves his gun where his figure holds
-// it this frame, as his aim line does; any other soldier's leaves from where the server started it, never from his
-// gun. The frame's plain lines are one buffer: the aim line's segments first, then the effects', oldest first; when
-// they would pass the picture's most, the oldest effect is dropped, and counted. Numbers only, and every array is
-// made once: a frame makes nothing.
+// short streak that runs from the gun to where the shot stopped); a shot that hit a soldier, a hit marker too (the
+// dummy and the hit): a small cross where it stopped, across the shot's way and upright, so it faces the shooter. His
+// own shot leaves his gun where his figure holds it this frame, as his aim line does; any other soldier's leaves from
+// where the server started it, never from his gun. The frame's plain lines are one buffer: the aim line's segments
+// first, then the effects', oldest first; when they would pass the picture's most, the oldest effect is dropped, and
+// counted. Numbers only, and every array is made once: a frame makes nothing.
 
-/** The tracer's and the flash's numbers (feel.json): stand-ins his Brave check decides. */
+/** The tracer's, the flash's and the hit cross's numbers (feel.json): stand-ins his Brave check decides. */
 export interface EffectFeel {
   /** How fast the tracer's streak runs from the gun to where the shot stopped, in metres a second. */
   readonly tracer_speed_m_per_s: number;
@@ -22,12 +23,18 @@ export interface EffectFeel {
   readonly flash_time_s: number;
   /** Half the width of the flash's star, in metres. */
   readonly flash_size_m: number;
+  /** How long the cross where a shot hit a soldier shows, in seconds. */
+  readonly hit_cross_time_s: number;
+  /** Half the length of each of the cross's two strokes, in metres. */
+  readonly hit_cross_size_m: number;
 }
 
 /** The most effects alive at once: as many as the buffer has segments, so the cap below always decides first. */
 export const EFFECTS_MOST = PLAIN_LINES_MOST;
 /** A flash's segments: its star, one along each axis. */
 const FLASH_SEGMENTS = 3;
+/** A hit cross's segments: its two strokes. */
+const CROSS_SEGMENTS = 2;
 
 /** Scratch for `drawnTip`: the page's own soldier's pose this frame. */
 const DRAWN = new Float32Array(POSE);
@@ -60,12 +67,19 @@ export class ShotEffects {
   readonly #length: number;
   readonly #flashMs: number;
   readonly #flashSize: number;
-  /** The effects alive, oldest first: when each began, where its shot left from and stopped, and how far that is. */
+  readonly #crossMs: number;
+  readonly #crossSize: number;
+  /**
+   * The effects alive, oldest first: when each began, where its shot left from and stopped, how far that is, and
+   * whether it hit a soldier (1) or not (0).
+   */
   #alive = 0;
   readonly #since = new Float64Array(EFFECTS_MOST);
   readonly #from = new Float32Array(EFFECTS_MOST * 3);
   readonly #to = new Float32Array(EFFECTS_MOST * 3);
   readonly #reach = new Float64Array(EFFECTS_MOST);
+  readonly #hit = new Uint8Array(EFFECTS_MOST);
+  #crosses = 0;
   #shown = 0;
   #dropped = 0;
   // Scratch: one shot's start and end, as the pool hands them.
@@ -76,11 +90,18 @@ export class ShotEffects {
     this.#length = feel.tracer_length_m;
     this.#flashMs = feel.flash_time_s * 1000;
     this.#flashSize = feel.flash_size_m;
+    this.#crossMs = feel.hit_cross_time_s * 1000;
+    this.#crossSize = feel.hit_cross_size_m;
   }
 
   /** Effects begun so far: one a shot played. */
   get shown(): number {
     return this.#shown;
+  }
+
+  /** Hit crosses begun so far: one a shot played that hit a soldier. */
+  get crosses(): number {
+    return this.#crosses;
   }
 
   /** Effects dropped before their time: the oldest, when the buffer or the list was full. */
@@ -120,6 +141,9 @@ export class ShotEffects {
       const dy = (shot[4] ?? 0) - (from[1] ?? 0);
       const dz = (shot[5] ?? 0) - (from[2] ?? 0);
       this.#reach[at] = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const hit = events.hitSoldier(k);
+      this.#hit[at] = hit ? 1 : 0;
+      if (hit) this.#crosses += 1;
       this.#alive += 1;
       this.#shown += 1;
     }
@@ -161,12 +185,13 @@ export class ShotEffects {
     return Math.max(0, timeMs - (this.#since[at] ?? timeMs)) / 1000;
   }
 
-  /** How many segments effect `at` draws at `timeMs`: its streak while it runs, its star while it shows. */
+  /** How many segments effect `at` draws at `timeMs`: its streak while it runs, its star and its cross while they show. */
   #segments(at: number, timeMs: number): number {
     const age = this.#age(at, timeMs);
     const tracer = this.#speed * age < (this.#reach[at] ?? 0) ? 1 : 0;
     const flash = age * 1000 < this.#flashMs ? FLASH_SEGMENTS : 0;
-    return tracer + flash;
+    const cross = this.#hit[at] === 1 && age * 1000 < this.#crossMs ? CROSS_SEGMENTS : 0;
+    return tracer + flash + cross;
   }
 
   /** Effect `at`'s segments at `timeMs`, after those written so far. */
@@ -203,6 +228,28 @@ export class ShotEffects {
         this.count += 1;
       }
     }
+    if (this.#hit[at] === 1 && age * 1000 < this.#crossMs) {
+      // The cross: two strokes through where the shot stopped, across its way on the ground and upright, each at 45
+      // degrees; a shot straight up or down crosses along x.
+      const dx = (this.#to[at * 3] ?? 0) - (this.#from[at * 3] ?? 0);
+      const dz = (this.#to[at * 3 + 2] ?? 0) - (this.#from[at * 3 + 2] ?? 0);
+      const flat = Math.sqrt(dx * dx + dz * dz);
+      const acrossX = flat > 0 ? -dz / flat : 1;
+      const acrossZ = flat > 0 ? dx / flat : 0;
+      const reach = this.#crossSize * Math.SQRT1_2;
+      for (let stroke = 0; stroke < CROSS_SEGMENTS; stroke += 1) {
+        const up = stroke === 0 ? 1 : -1;
+        const base = this.count * 6;
+        for (let n = 0; n < 3; n += 1) {
+          const centre = this.#to[at * 3 + n] ?? 0;
+          const out = (n === 0 ? acrossX : n === 2 ? acrossZ : up) * reach;
+          this.points[base + n] = centre - out;
+          this.points[base + 3 + n] = centre + out;
+        }
+        this.colours[this.count] = PLAIN_LINE_HIT;
+        this.count += 1;
+      }
+    }
   }
 
   /** The oldest effect leaves before its time, and is counted; the others move up one place. */
@@ -216,6 +263,7 @@ export class ShotEffects {
   #move(from: number, to: number): void {
     this.#since[to] = this.#since[from] ?? 0;
     this.#reach[to] = this.#reach[from] ?? 0;
+    this.#hit[to] = this.#hit[from] ?? 0;
     for (let n = 0; n < 3; n += 1) {
       this.#from[to * 3 + n] = this.#from[from * 3 + n] ?? 0;
       this.#to[to * 3 + n] = this.#to[from * 3 + n] ?? 0;
