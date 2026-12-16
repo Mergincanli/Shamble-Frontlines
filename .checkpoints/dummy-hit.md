@@ -1,5 +1,5 @@
 # Card: "the dummy and the hit", Shoot's first half, pull request 3 of 4 (lane 1: Builder V11)
-_Overwritten, never appended. Written 2026-12-16 17:50 UTC: the plan approved on 33 conditions; no code yet._
+_Overwritten, never appended. Written 2026-12-16 18:30 UTC: step 0 pushed (cdd1d174); next step 1, the content._
 ## Goal
 A dummy stands in the yard. He shoots it: a hit marker, 8 of its 100 health a hit (less with distance), at zero it
 falls, 4 s later it stands again at its own spawn. He aims at its body and the shot goes there. NC-6 closes for
@@ -10,7 +10,11 @@ revision 8 (94055a82) and his answers of 30 November: HIT-SHAPE (a), COME-BACK (
 branch. A new branch: restarting `claude/nice-hypatia-7u6c9z` needs a force push, which CLAUDE.md forbids.
 ## Done
 The plan (`.gate/notes/dummy-hit/plan.md`) and the advisor agent's APPROVE on 33 conditions
-(`.gate/notes/dummy-hit/advisor-plan.md`), both outside git. No code.
+(`.gate/notes/dummy-hit/advisor-plan.md`), both outside git. Step 0 (cdd1d174): recording format 2 with a mode byte,
+both readers take the header's mode, every recording written again (hashes files: first line only); 663 Rust tests,
+clippy, rustfmt, wasm32, the gate PASS; the Worker's reader replays every recording on the built Wasm here. The test
+that `shoot` replayed alone fails at its first differing step waits for step 7 (`shoot` with a dummy). No draft PR yet,
+so CI has not run on this branch (CI-DIET: pushes to a branch run nothing).
 ## Steps (each its own green commit, the gate after each)
 0. Recording format 2 with a mode byte (condition 1): both readers take the header's mode; every recording anew.
 1. Content: weapon 2, movement 5, no migrations (VERSION-RULE); the Export's own names, a dummy's (condition 3);
@@ -38,8 +42,7 @@ The plan (`.gate/notes/dummy-hit/plan.md`) and the advisor agent's APPROVE on 33
 ## Size (re-summed, condition 6)
 About 5,650 counted lines against 7,500; the count is posted at 6,375; at 7,500 stop and ask his Advisor.
 ## Next
-Board: the re-sum; DUMMY-SPAWN answered to lane 3 with the rename and the range test; the come-back seam named for
-the Rules Builder; then step 0.
+Step 1, the content (board posts of the plan's approval, DUMMY-SPAWN and the come-back seam are done).
 ## Open questions for Mustafa
 None. To come: his typed go for the exact head (SOURCE-GO), his Brave list (in the advisor notes), his merge go.
 ## Hand-over
