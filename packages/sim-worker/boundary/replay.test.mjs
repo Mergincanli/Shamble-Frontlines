@@ -117,7 +117,8 @@ test("a recording with a move and a cursor ray replays on the players' file to t
   const { bytes, recording, expected, content } = committed("first-loop");
   const wished = Uint8Array.from(bytes);
   const view = new DataView(wished.buffer);
-  const stepsAt = 87 + new TextEncoder().encode(recording.mapId).length;
+  // Format 2's header: 84 fixed bytes (the mode's byte among them), the map's id, then the count of steps.
+  const stepsAt = 88 + new TextEncoder().encode(recording.mapId).length;
   for (let index = 99; index < recording.steps.length; index += 1) {
     const at = stepsAt + 68 * index;
     view.setUint32(at + 32, 0x259c, true);

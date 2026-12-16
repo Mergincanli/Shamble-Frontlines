@@ -11,7 +11,7 @@ import inspector from "node:inspector";
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { readMap, readMovement } from "../app/content.ts";
 import { OWN_AIM_HELD, SOLDIER_ALIVE, SOLDIER_OCCUPIED } from "../soldier/rows.ts";
-import { AIM_GROUND, FACT_STOP, STOP_FLOOR, STOP_REACH, aimPoint, shotPath, shotPathOf } from "./cast.ts";
+import { AIM_GROUND, FACT_STOP, STOP_FLOOR, STOP_REACH, aimPoint, castBodiesOf, shotPath, shotPathOf } from "./cast.ts";
 import { AimLine, RED } from "./line.ts";
 import { buildCastWorld } from "./world.ts";
 
@@ -41,6 +41,8 @@ const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
 const OWN = BLOCK_LAYOUT.own;
 const SLOT = 5;
+/** No body, as the line casts among today. */
+const NO_BODIES = castBodiesOf(0);
 /** A block with the page's own soldier at `feet`, facing +x; `aim` is the aim the server holds for him, in centimetres (none when left out). */
 function blockOf(feet, flags, aim) {
   const view = new DataView(new ArrayBuffer(BLOCK_BYTES));
@@ -122,7 +124,7 @@ function resting(name, feet) {
   const line = new AimLine(world, GUN, CLOSE, BODY);
   const rays = grid(feet[0] + 0.049, feet[0] + 0.051, feet[2] + 0.029, feet[2] + 0.031);
   const aim = new Int32Array(3);
-  if (aimPoint(world, rays[0], aim) !== AIM_GROUND) throw new Error("the resting loop's rays come down on the floor by his feet");
+  if (aimPoint(world, NO_BODIES, rays[0], aim) !== AIM_GROUND) throw new Error("the resting loop's rays come down on the floor by his feet");
   const start = SOLDIERS.offset + SLOT * SOLDIERS.stride;
   const facings = [Float32Array.of(0.6, 0.8), Float32Array.of(0.8, -0.6)];
   const blocks = facings.map((facing) => {
@@ -183,7 +185,7 @@ const LOOPS = [
 // The two stops no segment shows, read once from the shot's own path, from where each loop's soldier is drawn:
 // down the open lane the shot ends at its reach, and past the aim held in the air it ends on the floor.
 const path = shotPathOf();
-const stopOf = (feet, ax, ay, az) => (shotPath(world, GUN, CLOSE, Float32Array.of(feet[0], feet[1], feet[2]), Float32Array.of(1, 0), ax, ay, az, 400, path) ? path.facts[FACT_STOP] : -1);
+const stopOf = (feet, ax, ay, az) => (shotPath(world, NO_BODIES, GUN, CLOSE, Float32Array.of(feet[0], feet[1], feet[2]), Float32Array.of(1, 0), ax, ay, az, 400, path) ? path.facts[FACT_STOP] : -1);
 const stops = { reach: stopOf([10.05, 0, 16.03], -32768, 0, 0) === STOP_REACH, floor: stopOf([26.05, 0, 7.03], 2800, 50, 700) === STOP_FLOOR };
 
 const session = new inspector.Session();

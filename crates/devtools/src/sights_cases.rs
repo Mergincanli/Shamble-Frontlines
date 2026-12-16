@@ -10,7 +10,9 @@
 //! this text's own ([`HIS`] and four more), never read from a content file. Named cases come from tables, each with
 //! the answer its table expects (a line whose answer is another one is written as `broken:`, and a text with such a
 //! line is neither committed nor passed); 1,000 seeded cursor rays, 1,000 seeded shots and 1,000 seeded facings on
-//! the test scene follow, and a last line counts the answers of each class ([`CLASSES`]).
+//! the test scene follow; then the cases among standing bodies (the dummy and the hit, version 2: its rays and shots
+//! by name on the made world, 200 seeded of each, and the body's own hold on the constants' line); and a last line
+//! counts the answers of each class ([`CLASSES`]).
 //!
 //! [`Answers`] is what answers the cases: the simulation ([`Simulation`]), or, in the native test, a model of the
 //! page's copy and its four shadows (`tests/sights_cases.rs`).
@@ -25,18 +27,19 @@ use content::{Document, load_file};
 use sim::aim::{self, AIM_REACH_M, AimCm, AimFrom, FACING_NEAR};
 use sim::collision::{RAY_REACH, RayHit, StaticWorld};
 use sim::rules::Rules;
-use sim::shot::{self, AimCase, Bodies, HOLD, ShotPath, ShotStop};
+use sim::shot::{self, AimCase, BODY_HOLD, Bodies, HOLD, ShotPath, ShotStop};
+use sim::soldiers::{ALIVE, OCCUPIED, Soldier};
 use sim::vec::V3;
 
 use crate::content_proofs::map_file;
 use crate::world_proofs::{HEADINGS, PATHS, Rng, SEED, SpecialPath, differs, path_world, ray};
 
 /// The text's first line. A change to a line's fields makes it the next number.
-pub const FIRST_LINE: &str = "shamble-sights 1";
+pub const FIRST_LINE: &str = "shamble-sights 2";
 /// How many seeded rays, how many seeded shots and how many seeded facings the committed text holds.
 pub const SEEDED: u32 = 1_000;
 /// The classes of answers the last line counts, in its order. The native test refuses a class counted 0.
-pub const CLASSES: [&str; 17] = [
+pub const CLASSES: [&str; 19] = [
     "cast-none",
     "cast-shape",
     "ray-none",
@@ -54,9 +57,12 @@ pub const CLASSES: [&str; 17] = [
     "stop-floor",
     "stop-reach",
     "short",
+    "ray-body",
+    "stop-soldier",
 ];
 
-/// What answers the cases: the five questions the page's copy answers.
+/// What answers the cases: the five questions the page's copy answers, and two of them among bodies (the dummy and
+/// the hit), which the simulation answers unless an answerer says otherwise.
 pub trait Answers {
     fn cast(&self, world: &StaticWorld, origin: V3, direction: V3, limit: f32) -> Option<RayHit>;
     fn aim(&self, world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimCm, AimFrom)>;
@@ -71,6 +77,32 @@ pub trait Answers {
         aim: AimCm,
         reach_m: f32,
     ) -> Option<ShotPath>;
+
+    /// A cursor's ray among `bodies`.
+    fn aim_among(
+        &self,
+        world: &StaticWorld,
+        bodies: &Bodies<'_>,
+        origin: V3,
+        direction: V3,
+    ) -> Option<(AimCm, AimFrom)> {
+        aim::aim_point(world, bodies, origin, direction)
+    }
+
+    /// A shot's path among `bodies`.
+    #[allow(clippy::too_many_arguments)]
+    fn shot_among(
+        &self,
+        world: &StaticWorld,
+        bodies: &Bodies<'_>,
+        rules: &Rules,
+        feet: V3,
+        facing: [f32; 2],
+        aim: AimCm,
+        reach_m: f32,
+    ) -> Option<ShotPath> {
+        shot::shot_path(world, bodies, rules, feet, facing, aim, reach_m)
+    }
 }
 
 /// The simulation's own answers: what the committed text holds.
@@ -361,6 +393,80 @@ type ShotCase<'t> = (
     f32,
     Want<'t>,
 );
+
+/// A cursor's ray among bodies (the dummy and the hit): its name, its world, the bodies' feet (slots 1 onward; the
+/// aimer's own, slot 0, is none of them), the ray; `hit`, `body` or `ground` and the aim, or `none`. Each body's
+/// cylinder is the rules' ([`HIS`] on the test table: a 0.35 m round, 1.7 m tall), as they stand: the line carries
+/// the rules' level grace too (0.45 m), which a cursor's aim does not use (`Bodies::aimed_at`).
+type BodyRayCase<'t> = (
+    &'t str,
+    &'t str,
+    &'t [[f32; 3]],
+    [f32; 3],
+    [f32; 3],
+    Want<'t>,
+);
+/// A shot among bodies: its world, its rules, the bodies' feet (slots 1 onward), his feet (slot 0), his facing, the
+/// aim, the reach; as a shot's answer, what stops it may be `soldier` (and a level shot meets a body within the
+/// rules' grace above its head and below its feet: the test table's 0.45 m).
+type BodyShotCase<'t> = (
+    &'t str,
+    &'t str,
+    Two,
+    &'t [[f32; 3]],
+    [f32; 3],
+    [f32; 2],
+    AimCm,
+    f32,
+    Want<'t>,
+);
+
+/// One body in the made world's open ground, its floor at 1 m; two at one spot; one 2 m before it; one standing on
+/// the box `a_right` (its top at 3 m); one beside `tie_box`, behind its face from the west.
+const ONE: &[[f32; 3]] = &[[-10.0, 1.0, 10.0]];
+const TWIN: &[[f32; 3]] = &[[-10.0, 1.0, 10.0], [-10.0, 1.0, 10.0]];
+const ROW: &[[f32; 3]] = &[[-10.0, 1.0, 10.0], [-12.0, 1.0, 10.0]];
+const ON_BOX: &[[f32; 3]] = &[[1.0, 3.0, 0.0]];
+const BEHIND: &[[f32; 3]] = &[[8.0, 1.0, 11.0]];
+
+/// The named rays among bodies, all on the made world: its side, its top and down onto it, a graze, beside it, over
+/// its head (slanted, and level within a level shot's grace, which the aim does not use), the nearer of two, one
+/// behind a shape, a start inside one, and the AIM-REFERENCE three on the body on a box (its chest, the box's face
+/// below its feet, past its head).
+#[rustfmt::skip]
+const BODY_RAYS: [BodyRayCase; 14] = [
+    ("body-side", "made", ONE, [-20.0, 2.0, 10.0], [1.0, 0.0, 0.0], "body"),
+    ("body-top", "made", ONE, [-10.0, 11.0, 10.0], DOWN, "body"),
+    ("body-top-slanted", "made", ONE, [-20.0, 11.5, 4.0], [10.0, -8.8, 6.0], "body"),
+    ("body-graze", "made", ONE, [-20.0, 2.0, 10.35], [1.0, 0.0, 0.0], ""),
+    ("body-beside", "made", ONE, [-20.0, 2.0, 10.5], [1.0, 0.0, 0.0], "hit"),
+    ("body-over-head", "made", ONE, [-20.0, 4.0, 10.0], [1.0, -0.05, 0.0], "ground"),
+    ("body-level-over-head", "made", ONE, [-20.0, 3.0, 10.0], [1.0, 0.0, 0.0], "none"),
+    ("body-nearer-of-two", "made", ROW, [-20.0, 2.0, 10.0], [1.0, 0.0, 0.0], "body -1235"),
+    ("body-twins", "made", TWIN, [-20.0, 2.0, 10.0], [1.0, 0.0, 0.0], "body -1035"),
+    ("body-behind-shape", "made", BEHIND, [-20.0, 1.5, 11.0], [1.0, 0.0, 0.0], "hit 600"),
+    ("body-start-inside", "made", ONE, [-10.0, 2.0, 10.0], [1.0, 0.0, 0.0], "body -1000 200 1000"),
+    ("body-on-box-chest", "made", ON_BOX, [-20.0, 8.0, 0.0], [20.65, -4.0, 0.0], "body"),
+    ("body-on-box-ledge", "made", ON_BOX, [1.0, 2.0, 10.0], [0.0, 0.0, -1.0], "hit 100 200 100"),
+    ("body-on-box-past-head", "made", ON_BOX, [1.0, 6.0, 10.0], [0.0, -0.1, -1.0], "ground"),
+];
+
+/// The named shots among bodies, on the made world with his rules: the line before a floor spot behind a body (short),
+/// on the body it aims at (whole), past a body to a shape behind it (short), along his facing into a body, a level
+/// shot inside the grace over a head and one past it, a slanted one through the grace (no grace), the lower slot of
+/// two, and a shot that starts inside another's body.
+#[rustfmt::skip]
+const BODY_SHOTS: [BodyShotCase; 9] = [
+    ("line-floor-behind-body", "made", HIS, ONE, [-20.0, 1.0, 10.0], EAST, cm(-500, 100, 1_000), 400.0, "floor/soldier/short"),
+    ("line-on-body", "made", HIS, ONE, [-20.0, 1.0, 10.0], EAST, cm(-1_035, 200, 1_000), 400.0, "shape/soldier/whole"),
+    ("line-shape-behind-body", "made", HIS, &[[-10.0, 1.0, 11.0]], [-20.0, 1.0, 11.0], EAST, cm(600, 150, 1_100), 400.0, "shape/soldier/short"),
+    ("keep-into-body", "made", HIS, ONE, [-20.0, 1.0, 10.0], EAST, AimCm::NONE, 400.0, "keep/soldier/whole"),
+    ("level-within-grace", "made", HIS, ONE, [-20.0, 1.5, 10.0], EAST, AimCm::NONE, 400.0, "keep/soldier/whole"),
+    ("level-past-grace", "made", HIS, ONE, [-20.0, 2.0, 10.0], EAST, AimCm::NONE, 400.0, "keep/reach/whole"),
+    ("slanted-through-grace", "made", HIS, ONE, [-20.0, 1.0, 10.0], EAST, cm(500, 400, 1_000), 400.0, "shape/reach/whole"),
+    ("lower-slot-of-two", "made", HIS, TWIN, [-20.0, 1.0, 10.0], EAST, cm(-500, 100, 1_000), 400.0, "floor/soldier/short"),
+    ("start-inside-another", "made", HIS, ONE, [-10.0, 1.0, 10.0], EAST, AimCm::NONE, 400.0, "keep/soldier/whole"),
+];
 
 #[rustfmt::skip]
 const CASTS: [CastCase; 12] = [
@@ -774,6 +880,12 @@ impl<'v, A: Answers> Vector<'v, A> {
             self.line(&asked, "none", "none", want, &["shot-none"]);
             return Ok(());
         };
+        self.path_line(&asked, world, &path, want);
+        Ok(())
+    }
+
+    /// A shot's answer, its path's every part by its bits, and its line.
+    fn path_line(&mut self, asked: &str, world: &World, path: &ShotPath, want: Want) {
         let (case, case_class) = match path.aim_case {
             AimCase::Keep => ("keep", "shot-keep"),
             AimCase::Floor => ("floor", "shot-floor"),
@@ -786,8 +898,7 @@ impl<'v, A: Answers> Vector<'v, A> {
             }
             ShotStop::Floor => ("floor -".to_owned(), "floor", "stop-floor"),
             ShotStop::Reach => ("reach -".to_owned(), "reach", "stop-reach"),
-            // The sights' cases cast the static world alone: no body stands in them yet (the aim meets bodies in the
-            // dummy's third step, with cases of its own).
+            // A body, by its slot: only the body cases have any.
             ShotStop::Soldier(slot) => (format!("soldier {slot}"), "soldier", "stop-soldier"),
         };
         let (short, short_class) = if path.short {
@@ -804,12 +915,193 @@ impl<'v, A: Answers> Vector<'v, A> {
             bits(&path.stop_m.to_array())
         );
         self.line(
-            &asked,
+            asked,
             &answer,
             &format!("{case}/{by}/{short} {t}"),
             want,
             &[case_class, stop_class, short_class],
         );
+    }
+
+    /// The rows a body case casts among: slot 0 his own (standing at `feet` where he shoots; none where he only
+    /// aims), then a standing body at each of `bodies`, slots 1 onward.
+    fn rows(feet: Option<[f32; 3]>, bodies: &[[f32; 3]]) -> Vec<Soldier> {
+        let standing = |at: [f32; 3]| Soldier {
+            flags: OCCUPIED | ALIVE,
+            position: v(at),
+            ..Soldier::EMPTY
+        };
+        let his = feet.map_or(Soldier::EMPTY, standing);
+        std::iter::once(his)
+            .chain(bodies.iter().copied().map(standing))
+            .collect()
+    }
+
+    /// The bodies' part of a body case's line: their count, then each one's feet.
+    fn told_bodies(bodies: &[[f32; 3]]) -> String {
+        let feet: Vec<String> = bodies.iter().map(|at| bits(at)).collect();
+        format!("{} {}", bodies.len(), feet.join(" "))
+    }
+
+    fn body_ray(&mut self, case: &BodyRayCase) -> Result<(), String> {
+        let (name, world, bodies, origin, direction, want) = *case;
+        let (world, rules) = (self.world(world)?, self.rules(HIS)?);
+        let asked = format!(
+            "body-ray {} {name} {} {} {} {}",
+            world.name,
+            bits(&[rules.hit_radius, rules.hit_height, rules.level_grace]),
+            Self::told_bodies(bodies),
+            bits(&origin),
+            bits(&direction)
+        );
+        let rows = Self::rows(None, bodies);
+        let among = Bodies::aimed_at(&rows, 0, rules);
+        match self
+            .answers
+            .aim_among(&world.world, &among, v(origin), v(direction))
+        {
+            None => self.line(&asked, "none", "none", want, &["ray-none"]),
+            Some((aim, from)) => {
+                let (word, class) = match from {
+                    AimFrom::Hit => ("hit", "ray-hit"),
+                    AimFrom::Body => ("body", "ray-body"),
+                    AimFrom::Ground => ("ground", "ray-ground"),
+                };
+                let answer = format!("{word} {} {} {}", aim.x, aim.y, aim.z);
+                self.line(&asked, &answer, &answer, want, &[class]);
+            }
+        }
+        Ok(())
+    }
+
+    fn body_shot(&mut self, case: &BodyShotCase) -> Result<(), String> {
+        let (name, world, two, bodies, feet, facing, aim, reach, want) = *case;
+        let (world, rules) = (self.world(world)?, self.rules(two)?);
+        let asked = format!(
+            "body-shot {} {name} {} {} {} {} {} {} {} {} {}",
+            world.name,
+            bits(&[rules.gun_height, rules.aim_dead_zone]),
+            bits(&[rules.hit_radius, rules.hit_height, rules.level_grace]),
+            Self::told_bodies(bodies),
+            bits(&feet),
+            bits(&facing),
+            aim.x,
+            aim.y,
+            aim.z,
+            bits(&[reach])
+        );
+        let rows = Self::rows(Some(feet), bodies);
+        let among = Bodies::of(&rows, 0, rules);
+        let Some(path) =
+            self.answers
+                .shot_among(&world.world, &among, rules, v(feet), facing, aim, reach)
+        else {
+            self.line(&asked, "none", "none", want, &["shot-none"]);
+            return Ok(());
+        };
+        self.path_line(&asked, world, &path, want);
+        Ok(())
+    }
+
+    /// The seeded cases among bodies, on the made world, after every other line (their own draws): `count` cursor
+    /// rays from cameras over the map toward points on, near or past one to three standing bodies, and `count` shots
+    /// toward such points, along a facing, at a floor spot or at the point, his rules or without the close aim. Of
+    /// the shots, two in six come from feet anywhere on the floor, one in six from within 1.5 m of the first body and
+    /// one in six from just outside its round (0.36 to 0.5 m from its axis, where the round's sums cancel least); one
+    /// in six comes from feet raised over its head (the body raised up to 2 m), at a point inside it under its top,
+    /// and one in six from the floor at a body raised over his gun, at a point inside it over its bottom: those meet
+    /// the cylinder's top and bottom, whose `t` the shot's answer carries by its bits. Their slants make products no
+    /// f32 holds exactly, so a step done in another order, or fused, shows.
+    fn seeded_bodies(&mut self, count: u32) -> Result<(), String> {
+        let spot = |rng: &mut Rng| {
+            [
+                rng.between(-1_800, 2_800) as f32 / 100.0,
+                1.0,
+                rng.between(-1_800, 1_800) as f32 / 100.0,
+            ]
+        };
+        let near = |rng: &mut Rng, at: [f32; 3]| {
+            [
+                at[0] + rng.between(-60, 61) as f32 / 100.0,
+                at[1] + rng.between(-50, 250) as f32 / 100.0,
+                at[2] + rng.between(-60, 61) as f32 / 100.0,
+            ]
+        };
+        let mut rng = Rng::new(SEED, 103);
+        for number in 0..count {
+            let bodies: Vec<[f32; 3]> = (0..rng.between(1, 4)).map(|_| spot(&mut rng)).collect();
+            let camera = [
+                rng.between(-2_000, 3_000) as f32 / 100.0,
+                rng.between(400, 1_150) as f32 / 100.0,
+                rng.between(-2_000, 2_000) as f32 / 100.0,
+            ];
+            let target = near(&mut rng, bodies[0]);
+            let direction = [0, 1, 2].map(|k| target[k] - camera[k]);
+            let name = format!("seed-body-ray-{number:04}");
+            self.body_ray(&(&name, "made", &bodies, camera, direction, ""))?;
+        }
+        let height = self.rules(HIS)?.hit_height;
+        let within = |rng: &mut Rng, at: [f32; 3], most: i32| {
+            [
+                at[0] + rng.between(-most, most + 1) as f32 / 100.0,
+                at[1],
+                at[2] + rng.between(-most, most + 1) as f32 / 100.0,
+            ]
+        };
+        let mut rng = Rng::new(SEED, 104);
+        for number in 0..count {
+            let mut bodies: Vec<[f32; 3]> =
+                (0..rng.between(1, 4)).map(|_| spot(&mut rng)).collect();
+            let mut feet = spot(&mut rng);
+            let kind = rng.between(0, 6);
+            let mut target = near(&mut rng, bodies[0]);
+            match kind {
+                2 => feet = within(&mut rng, bodies[0], 150),
+                5 => loop {
+                    feet = within(&mut rng, bodies[0], 50);
+                    let off = [feet[0] - bodies[0][0], feet[2] - bodies[0][2]];
+                    let square = off[0] * off[0] + off[1] * off[1];
+                    if square > 0.36 * 0.36 && square <= 0.25 {
+                        break;
+                    }
+                },
+                3 => {
+                    bodies[0][1] = rng.between(100, 300) as f32 / 100.0;
+                    feet = within(&mut rng, bodies[0], 300);
+                    feet[1] = bodies[0][1] + rng.between(180, 600) as f32 / 100.0;
+                    target = within(&mut rng, bodies[0], 30);
+                    target[1] = bodies[0][1] + height - rng.between(1, 31) as f32 / 100.0;
+                }
+                4 => {
+                    bodies[0][1] = rng.between(240, 500) as f32 / 100.0;
+                    feet = within(&mut rng, bodies[0], 300);
+                    feet[1] = 1.0;
+                    target = within(&mut rng, bodies[0], 30);
+                    target[1] = bodies[0][1] + rng.between(1, 31) as f32 / 100.0;
+                }
+                _ => {}
+            }
+            let (across, along) = (target[0] - feet[0], target[2] - feet[2]);
+            let length = (across * across + along * along).sqrt();
+            let facing = if length > 0.0 {
+                [across / length, along / length]
+            } else {
+                EAST
+            };
+            let to_point = cm(
+                (target[0] * 100.0) as i16,
+                (target[1] * 100.0) as u16,
+                (target[2] * 100.0) as i16,
+            );
+            let aim = match (kind, rng.between(0, 3)) {
+                (3 | 4, _) | (_, 2) => to_point,
+                (_, 0) => AimCm::NONE,
+                _ => cm((target[0] * 100.0) as i16, 100, (target[2] * 100.0) as i16),
+            };
+            let two = if rng.between(0, 10) == 0 { NEAR } else { HIS };
+            let name = format!("seed-body-shot-{number:04}");
+            self.body_shot(&(&name, "made", two, &bodies, feet, facing, aim, 400.0, ""))?;
+        }
         Ok(())
     }
 
@@ -893,12 +1185,13 @@ fn write(answers: &impl Answers, seeded: u32) -> Result<String, String> {
         .map(rules)
         .collect::<Result<Vec<Rules>, String>>()?;
     let mut text = format!(
-        "{FIRST_LINE}\nconstants aim-reach-m {} ray-reach {} facing-near {} hold {} aim-reach-cm {AIM_REACH_CM} \
-         aim-height-max-cm {AIM_HEIGHT_MAX_CM}\n",
+        "{FIRST_LINE}\nconstants aim-reach-m {} ray-reach {} facing-near {} hold {} body-hold {} aim-reach-cm \
+         {AIM_REACH_CM} aim-height-max-cm {AIM_HEIGHT_MAX_CM}\n",
         bits(&[AIM_REACH_M]),
         bits(&[RAY_REACH]),
         bits(&[FACING_NEAR]),
-        bits(&[HOLD])
+        bits(&[HOLD]),
+        bits(&[BODY_HOLD])
     );
     for world in &worlds {
         told(world, &mut text);
@@ -941,6 +1234,15 @@ fn write(answers: &impl Answers, seeded: u32) -> Result<String, String> {
         vector.shot(case)?;
     }
     vector.seeded(seeded)?;
+    // The dummy and the hit: the cases among bodies after every line of before, so that each of those stays as it
+    // was, and their seeded part a fifth of the others'.
+    for case in &BODY_RAYS {
+        vector.body_ray(case)?;
+    }
+    for case in &BODY_SHOTS {
+        vector.body_shot(case)?;
+    }
+    vector.seeded_bodies(seeded / 5)?;
     let counts: Vec<String> = CLASSES
         .iter()
         .zip(vector.classes)

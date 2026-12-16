@@ -44,7 +44,16 @@ fn cases(text: &str) -> BTreeMap<&str, &str> {
         let mut words = line.strip_prefix("broken: ").unwrap_or(line).split(' ');
         let kind = words.next().unwrap_or("");
         assert!(
-            ["cast", "ray", "floor", "facing", "shot"].contains(&kind),
+            [
+                "cast",
+                "ray",
+                "floor",
+                "facing",
+                "shot",
+                "body-ray",
+                "body-shot"
+            ]
+            .contains(&kind),
             "{line}"
         );
         let name = words.nth(1).expect("a case's name");
@@ -695,12 +704,21 @@ fn the_committed_text_stands_on_its_own() {
     );
     let none = |count: &&str| count.parse::<u32>().map_or(true, |count| count == 0);
     assert!(!counts.iter().skip(1).step_by(2).any(none), "{counts:?}");
-    // Each case has a name of its own (`cases`), and the seeded ones are as many as the text is made with.
+    // Each case has a name of its own (`cases`), and the seeded ones are as many as the text is made with; the
+    // dummy's cases among bodies (14 rays and 9 shots by name) a fifth as many seeded.
     let cases = cases(&committed);
-    assert_eq!(cases.len(), 18 + 80 + 5 + 24 + 74 + 3 * SEEDED as usize);
+    let bodies = 14 + 9 + 2 * (SEEDED / 5) as usize;
+    assert_eq!(
+        cases.len(),
+        18 + 80 + 5 + 24 + 74 + 3 * SEEDED as usize + bodies
+    );
     for seeded in ["seed-ray-", "seed-shot-", "seed-facing-"] {
         let count = cases.keys().filter(|name| name.starts_with(seeded)).count();
         assert_eq!(count, SEEDED as usize, "{seeded}");
+    }
+    for seeded in ["seed-body-ray-", "seed-body-shot-"] {
+        let count = cases.keys().filter(|name| name.starts_with(seeded)).count();
+        assert_eq!(count, (SEEDED / 5) as usize, "{seeded}");
     }
     // Each world a loader takes: its document, put together again from the text's own lines with its last newline,
     // is taken by the loader and gives the box, the floor and the solids the text lists after it, bit for bit.

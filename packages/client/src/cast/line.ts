@@ -1,4 +1,4 @@
-import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, facingToward, shotPath, shotPathOf } from "./cast.ts";
+import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, castBodiesOf, facingToward, shotPath, shotPathOf } from "./cast.ts";
 import type { CastWorld } from "./world.ts";
 import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
 import { GUN_READY, NO_SOLDIER, POSE, UP, ownAimCm, ownFacing, ownGun, ownId, ownPose, postUsed } from "../soldier/rows.ts";
@@ -119,6 +119,8 @@ export class AimLine {
   readonly #tip = new Float32Array(3);
   readonly #under = new Float32Array(3);
   readonly #path = shotPathOf();
+  /** The bodies his aim and his shot meet: none yet. */
+  readonly #bodies = castBodiesOf(0);
 
   constructor(world: CastWorld | null, gunHeightM: number, closeAimM: number, bodyHeightM: number, reachM: number = LINE_REACH_M) {
     this.#world = world;
@@ -161,7 +163,7 @@ export class AimLine {
     // This frame's aim, as the server will cast it from the same ray: a ray that aims at nothing leaves the aim he
     // holds, as a command with no aim does. Then rule 2i from where he is drawn: an aim that does not turn him
     // leaves his facing.
-    aimPoint(world, ray, aim);
+    aimPoint(world, this.#bodies, ray, aim);
     this.#centre[0] = pose[0] ?? 0;
     this.#centre[1] = pose[2] ?? 0;
     if (facingToward(this.#closeAimM, this.#centre, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, facing)) {
@@ -188,7 +190,7 @@ export class AimLine {
     const tip = this.#tip;
     const path = this.#path;
     if (!gunTip(pose, this.#bodyHeightM, tip)) return;
-    if (!shotPath(world, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, this.#reachM, path)) return;
+    if (!shotPath(world, this.#bodies, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, this.#reachM, path)) return;
     const stop = path.stop;
     const aimed = path.aim;
     // The plain parts are darker while his gun is not up: in the wait after a sprint, which aiming ends.
