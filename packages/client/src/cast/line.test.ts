@@ -388,3 +388,39 @@ test("a kept facing: the line runs level along it to where the shot stops, with 
   expect([higher.count, segments(higher)[1]]).toEqual([2, [30, 0, 7, 30, Math.fround(0.16), 7]]);
   expect(colours(higher)).toEqual([PLAIN, PLAIN]);
 });
+
+// Condition 18, as the review's NC-3 read it: the bodies the line meets are the newest block's, as the endpoint casts
+// among the newest snapshot's, and not the frame's newer block, which trails it by up to two blocks at a fall or a
+// return.
+test("the line meets the other soldiers of the newest block, not those of the frame's pair", () => {
+  /** His block with another soldier (slot 1) standing at `at`, or down. */
+  const among = (at: [number, number, number], standing: boolean): DataView => {
+    const view = blockOf({ at: [0, 0, 0] });
+    const start = SOLDIERS.offset + SOLDIERS.stride;
+    view.setUint32(start + FIELD.id.offset, ((1 << 16) | 1) >>> 0, true);
+    view.setFloat32(start + FIELD.pos_x.offset, at[0], true);
+    view.setFloat32(start + FIELD.pos_y.offset, at[1], true);
+    view.setFloat32(start + FIELD.pos_z.offset, at[2], true);
+    view.setUint8(start + FIELD.flags.offset, standing ? SOLDIER_OCCUPIED | SOLDIER_ALIVE : SOLDIER_OCCUPIED);
+    return view;
+  };
+  const stands = among([5, 0, 0], true);
+  const lies = among([5, 0, 0], false);
+  // The cursor straight down onto the other soldier's spot: on him while he stands, on the floor once he is down.
+  const pointsOf = (newer: DataView, newest: DataView): number[][] => {
+    const line = new AimLine(EMPTY, GUN, CLOSE, BODY, LINE_REACH_M, [0.3, 1.8, 0.6]);
+    line.update(null, newer, 1, down(5, 0), true, true, 1, newest);
+    return segments(line);
+  };
+  const onFloor = pointsOf(lies, lies);
+  const onHim = pointsOf(stands, stands);
+  expect(onHim).not.toEqual(onFloor);
+  // He fell after the frame's pair: the newest block has him down, so the line runs on as over the floor.
+  expect(pointsOf(stands, lies)).toEqual(onFloor);
+  // He stands again after the frame's pair: the line meets him already.
+  expect(pointsOf(lies, stands)).toEqual(onHim);
+  // With no newest block given, the frame's newer block stands in for it.
+  const line = new AimLine(EMPTY, GUN, CLOSE, BODY, LINE_REACH_M, [0.3, 1.8, 0.6]);
+  line.update(null, stands, 1, down(5, 0), true, true, 1);
+  expect(segments(line)).toEqual(onHim);
+});

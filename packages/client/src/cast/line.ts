@@ -92,7 +92,7 @@ export function floorUnder(world: CastWorld, point: Float32Array, out: Float32Ar
  * the match's gun's range as the simulation holds it (`Math.fround` of the table's `range_m`, as `Gun::take`'s
  * `as f32`; content.ts), or, in a match with no gun, the aim's own reach (`LINE_REACH_M`); and the movement table's
  * hit cylinder (its radius and height and a level shot's grace: the dummy and the hit), with which the aim and the
- * shot meet the other soldiers who stand in the frame's newer block (`standingOthers`), as the endpoint and the
+ * shot meet the other soldiers who stand in the newest block held (`standingOthers`), as the endpoint and the
  * server cast among them. Without it no body is met.
  */
 export class AimLine {
@@ -122,7 +122,7 @@ export class AimLine {
   readonly #tip = new Float32Array(3);
   readonly #under = new Float32Array(3);
   readonly #path = shotPathOf();
-  /** The bodies his aim and his shot meet, filled each frame from the newer block: room for every row but his. */
+  /** The bodies his aim and his shot meet, filled each frame from the newest block: room for every row but his. */
   readonly #bodies = castBodiesOf(ROWS - 1);
   readonly #meetsBodies: boolean;
 
@@ -148,10 +148,21 @@ export class AimLine {
    * `blend` are that pick; `ray` is the cursor's ray as the page posts it this frame (six zeros for none); `aiming`
    * is whether the page's own player holds the aim; `live` is whether the blocks are the match the page plays
    * (not a recording replayed in its place, whose soldier is no one's cursor to turn); `post` is the number of the
-   * post that carries this frame's ray, a whole 32-bit number. Writes `turn`, and the segments while he aims and
-   * stands.
+   * post that carries this frame's ray, a whole 32-bit number; `newest` is the newest block held, whose other
+   * soldiers the aim and the shot meet, as the endpoint casts among the newest snapshot's (condition 18: up to two
+   * blocks after the frame's `newer` at a fall or a return; the review's NC-3), `newer` when not given. Writes
+   * `turn`, and the segments while he aims and stands.
    */
-  update(older: DataView | null, newer: DataView | null, blend: number, ray: Float32Array, aiming: boolean, live: boolean, post: number): void {
+  update(
+    older: DataView | null,
+    newer: DataView | null,
+    blend: number,
+    ray: Float32Array,
+    aiming: boolean,
+    live: boolean,
+    post: number,
+    newest: DataView | null = newer,
+  ): void {
     this.turn = Number.NaN;
     this.count = 0;
     const world = this.#world;
@@ -173,11 +184,11 @@ export class AimLine {
         aim[2] = 0;
       }
     }
-    // This frame's aim, as the server will cast it from the same ray, among the bodies as the newer block has them: a
-    // ray that aims at nothing leaves the aim he holds, as a command with no aim does. Then rule 2i from where he is
+    // This frame's aim, as the server will cast it from the same ray, among the bodies as the newest block has them:
+    // a ray that aims at nothing leaves the aim he holds, as a command with no aim does. Then rule 2i from where he is
     // drawn: an aim that does not turn him leaves his facing.
     const bodies = this.#bodies;
-    bodies.count = this.#meetsBodies ? standingOthers(newer, bodies.slots, bodies.feet) : 0;
+    bodies.count = this.#meetsBodies ? standingOthers(newest, bodies.slots, bodies.feet) : 0;
     aimPoint(world, bodies, ray, aim);
     this.#centre[0] = pose[0] ?? 0;
     this.#centre[1] = pose[2] ?? 0;
