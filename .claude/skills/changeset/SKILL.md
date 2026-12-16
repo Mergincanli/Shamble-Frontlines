@@ -27,8 +27,8 @@ Follow the loop in CLAUDE.md exactly. Do not skip or merge steps.
    real defect of at most 15 changed lines is fixed whatever its severity; a larger one: Critical and High are fixed,
    in the Rust core, the netcode and security a Medium rides along, elsewhere a Medium or a real-defect Low is one line
    in the lane's status file. The fix of a High gets one look by the reviewer who found it, on that fix only. A Low
-   that is not a real defect, or a wording finding, causes no push and no new review: it goes under "Lows, not
-   carried" in the pull request text.
+   that is not a real defect, or a wording finding, causes no push and no new review, and gets no id and no status
+   line: it goes under "Lows, not carried" in the pull request text. A security finding stays listed at every severity.
 6. **Commit and a concise pull request summary.** Commit on the branch: what changed, why, and the evidence. Then: CI
    green on the exact commit, the advisor agent's look at the final head, and /advisor-report (10 to 15 lines). The
    card leaves the tree in the last commit. No dated report and no docs pass. A builder chat never merges (CLAUDE.md,

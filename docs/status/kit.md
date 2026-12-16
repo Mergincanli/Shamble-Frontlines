@@ -15,11 +15,12 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - R4-1 (Critical, security): Guard reading gap: one command form can hide a program from the day guard. old 9
 - FU-P4b (decision): Guard: the cost of asks on every day line it cannot fully read; a change is his call. old 44
-- kit-v2-2 finding 4 (Medium, security): Advisor approval read from a PR comment by the account every session posts as. old 44
+- kit-v2-2 finding 4 (Medium, security): Advisor approval read from a PR comment by the account every session posts as. Day-look lets it carry a merge. old 44
 - ROUTINE-MERGE (decision): Change-set to narrow the PR Advisor routine's merge list to his item 11: his to name. old 45
 - PX-1 (Medium, security): Merge check trusts the gate and smoke runs by name alone. old 52
 - GUARD-LINES (security): Guard merge check reads gate and smoke only (routine-guard.mjs:6, :1073, :1569; main also requires toolchain). Guard change-set.
 - DAY-LOOK-TEXT: Guard refusal at routine-guard.mjs:1590 says "on Mustafa's go"; a day-look PR merges on none (his rules of 11 December). Guard change-set.
+- LOOK-RECORD (Low, security): The word-for-word look reads a chat record the builder's own session can write.
 - W1 (Medium, security): Guard write-side gap, the first of two. old 52
 - W2 (Medium, security): Guard write-side gap, the second of two. old 52
 - W3 (Low, security): Guard folder-check gap. old 52
