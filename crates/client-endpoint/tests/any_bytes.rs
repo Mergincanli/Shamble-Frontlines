@@ -13,9 +13,9 @@ use protocol::codec::{
     Control, KIND_SNAPSHOT, OWN_WEAPON_BYTES, decode_input, encode_control, encode_snapshot,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, JoinAccepted, JoinRejected, MAX_SHOTS, OwnSoldier, OwnState,
-    OwnWeapon, REDUNDANCY_CAP, RejectReason, SHOT_STOP_MOST, SOLDIER_FLAGS, SOLDIER_OCCUPIED,
-    ShotEvent, Snapshot, WEAPON_FLAGS,
+    AimPoint, Command, Input, JoinAccepted, JoinRejected, MAX_OTHERS, MAX_SHOTS, NO_HIT,
+    OtherSoldier, OwnSoldier, OwnState, OwnWeapon, REDUNDANCY_CAP, RejectReason, SHOT_STOP_MOST,
+    SHOT_STOP_SOLDIER, SOLDIER_FLAGS, SOLDIER_OCCUPIED, ShotEvent, Snapshot, WEAPON_FLAGS,
 };
 use protocol::wrap::press_edges;
 use sim::aim::AimCm;
@@ -132,7 +132,8 @@ impl Random {
         }
     }
 
-    /// A shot a decoder takes: any slot, generation and gun, a stop kind among the four, six finite floats.
+    /// A shot a decoder takes: any slot, generation and gun, a stop kind among the five, six finite floats, and the
+    /// stop's hit: a soldier's names a slot of the match with any generation and damage, any other none.
     fn shot(&mut self) -> ShotEvent {
         let finite = |random: &mut Self| loop {
             let bits = random.next() as u32;
@@ -140,13 +141,26 @@ impl Random {
                 return bits;
             }
         };
+        let stop = self.below(5) as u8;
+        let (hit_slot, hit_generation, damage) = if stop == SHOT_STOP_SOLDIER {
+            (
+                self.below(48) as u16,
+                self.next() as u16,
+                self.next() as u16,
+            )
+        } else {
+            (NO_HIT, NO_HIT, 0)
+        };
         ShotEvent {
             slot: self.next() as u16,
             generation: self.next() as u16,
             gun: self.next() as u8,
-            stop: self.below(4) as u8,
+            stop,
             start: [(); 3].map(|()| finite(self)),
             end: [(); 3].map(|()| finite(self)),
+            hit_slot,
+            hit_generation,
+            damage,
         }
     }
 
@@ -188,6 +202,7 @@ impl Random {
             },
             pull: [(); 2].map(|()| self.float_bits()),
             weapon,
+            health: self.next() as u16,
         }
     }
 
@@ -345,6 +360,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                         soldier: random.chance(90).then(|| random.soldier()),
                         shots: [ShotEvent::NONE; MAX_SHOTS],
                         shot_count: 0,
+                        others: [OtherSoldier::NONE; MAX_OTHERS],
+                        other_count: 0,
                     };
                     match random.below(25) {
                         0 => snapshot.server_tick = random.near(server_tick, 3),
@@ -361,8 +378,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     }
                     // A weapon flag bit that means nothing has no wire form, so the encoder would refuse the record
                     // and the endpoint would never meet it: the record is written without the bit, and the byte is
-                    // put back in its place (the record closes the snapshot, the weapon's ten bytes close the
-                    // record, and its flags are the second of them).
+                    // put back in its place (the record closes the snapshot, the weapon's ten bytes and his health's
+                    // two close the record, and the weapon's flags are the second of its ten).
                     let lie = snapshot.soldier.as_mut().and_then(|soldier| {
                         let flags = soldier.weapon.flags;
                         soldier.weapon.flags &= WEAPON_FLAGS;
@@ -383,7 +400,7 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     if encode_snapshot(&snapshot, &mut bytes).is_err() {
                         random.fill(&mut bytes, KIND_SNAPSHOT);
                     } else if let Some(flags) = lie {
-                        let at = bytes.len() - OWN_WEAPON_BYTES + 1;
+                        let at = bytes.len() - 2 - OWN_WEAPON_BYTES + 1;
                         (bytes[at], lied) = (flags, true);
                     }
                     // Seldom: one changed bit in the tick can put it far ahead, and every snapshot after that

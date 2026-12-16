@@ -19,14 +19,15 @@ pub mod queue;
 
 use protocol::codec::{Control, decode_control, decode_input, encode_control, encode_snapshot};
 use protocol::messages::{
-    AimPoint, Input, JoinAccepted, JoinRejected, MAX_SHOTS, OwnSoldier, OwnState, OwnWeapon,
-    PROTOCOL_VERSION, RejectReason, ShotEvent, Snapshot,
+    AimPoint, Input, JoinAccepted, JoinRejected, MAX_OTHERS, MAX_SHOTS, OtherSoldier, OwnSoldier,
+    OwnState, OwnWeapon, PROTOCOL_VERSION, RejectReason, ShotEvent, Snapshot,
 };
 use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
 use queue::{CommandQueue, Inserted, Queued};
 use sim::aim::{self, AimCm};
 use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
+use sim::ids::SoldierId;
 use sim::rules::Rules;
 use sim::shot::{self, Bodies, Shot};
 use sim::soldiers::{self, Soldier};
@@ -69,14 +70,19 @@ const _: () = {
             && wire::SHOT_STOP_REACH == shot::STOP_REACH
             && wire::SHOT_STOP_FLOOR == shot::STOP_FLOOR
             && wire::SHOT_STOP_SHAPE == shot::STOP_SHAPE
-            && wire::SHOT_STOP_MOST == shot::STOP_SHAPE
+            && wire::SHOT_STOP_SOLDIER == shot::STOP_SOLDIER
+            && wire::SHOT_STOP_MOST == shot::STOP_SOLDIER
     );
+    // The wire's match is the simulation's: every slot of its table is one the wire names, so each shot, each hit
+    // and every soldier but the receiver fits its list; and "no hit" is the simulation's id that names no soldier.
+    assert!(wire::MAX_SOLDIERS == soldiers::MAX_SOLDIERS);
     assert!(wire::MAX_SHOTS >= soldiers::MAX_SOLDIERS);
+    assert!(wire::MAX_OTHERS + 1 >= soldiers::MAX_SOLDIERS);
+    assert!(wire::NO_HIT == SoldierId::NONE.slot && wire::NO_HIT == SoldierId::NONE.generation);
 };
 
 /// A shot of the tick as a snapshot carries it: field for field, each `f32` as its bits (unquantised). The pattern
-/// names every field of the shot, so one added later does not compile until it is handed over here. The hit and its
-/// damage join the wire with protocol 4 (the dummy and the hit, step 4): set aside here in plain sight until then.
+/// names every field of the shot, so one added later does not compile until it is handed over here.
 fn shot_event(row: &Shot) -> ShotEvent {
     let Shot {
         slot,
@@ -85,8 +91,8 @@ fn shot_event(row: &Shot) -> ShotEvent {
         stop,
         start,
         end,
-        hit: _,
-        damage: _,
+        hit,
+        damage,
     } = *row;
     ShotEvent {
         slot,
@@ -95,13 +101,46 @@ fn shot_event(row: &Shot) -> ShotEvent {
         stop,
         start: start.to_array().map(f32::to_bits),
         end: end.to_array().map(f32::to_bits),
+        hit_slot: hit.slot,
+        hit_generation: hit.generation,
+        damage,
+    }
+}
+
+/// Another soldier's row as a snapshot carries it to the player in `PLAYER_SLOT`: what a client draws him from, each
+/// `f32` as its bits (unquantised), his flags with the sprint lock taken out (his own to know: the advisor agent's
+/// condition 21; the encoder refuses a record that holds it, so one sprinting soldier would leave no snapshot). The
+/// pattern names every field of the row, so one added later does not compile until it is decided here whether it is
+/// sent; those set aside are his own to know, or the room's.
+fn other_soldier(slot: u16, row: &Soldier) -> OtherSoldier {
+    let Soldier {
+        generation,
+        flags,
+        team,
+        position,
+        velocity: _,
+        stamina: _,
+        facing,
+        held_move: _,
+        aim_cm: _,
+        pull: _,
+        weapon: _,
+        health,
+    } = *row;
+    OtherSoldier {
+        slot,
+        generation,
+        flags: flags & !soldiers::SPRINT_LOCKED,
+        team,
+        position: position.to_array().map(f32::to_bits),
+        facing: facing.map(f32::to_bits),
+        health,
     }
 }
 
 /// A soldier's row as a snapshot carries it: field for field, each `f32` as its bits (ADR 0001 part 4: "sent
 /// unquantised"). Both patterns name every field, the row's and his weapon's, so one added to either later does not
-/// compile until it is handed over here. His health joins the wire with protocol 4 (the dummy and the hit, step 4):
-/// set aside here in plain sight until then.
+/// compile until it is handed over here.
 fn own_soldier(row: &Soldier) -> OwnSoldier {
     let Soldier {
         generation,
@@ -123,7 +162,7 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
                 ammo,
                 reload,
             },
-        health: _,
+        health,
     } = *row;
     OwnSoldier {
         generation,
@@ -148,6 +187,7 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
             ammo,
             reload,
         },
+        health,
     }
 }
 
@@ -515,6 +555,21 @@ impl Room {
             *place = shot_event(row);
             shot_count = shot_count.saturating_add(1);
         }
+        // The other soldiers: every row that holds one but his own, their slots rising, the felled among them (their
+        // flags say so). Every soldier goes to the player as the room holds him, unfiltered: what a client may be
+        // shown of whom is a later change-set's (lane-1.md's line on unfiltered data).
+        let mut others = [OtherSoldier::NONE; MAX_OTHERS];
+        let mut other_count = 0_u8;
+        let mut places = others.iter_mut();
+        for (slot, row) in (0..=u16::MAX).zip(rows) {
+            if slot == PLAYER_SLOT || row.flags & soldiers::OCCUPIED == 0 {
+                continue;
+            }
+            if let Some(place) = places.next() {
+                *place = other_soldier(slot, row);
+                other_count = other_count.saturating_add(1);
+            }
+        }
         let message = Snapshot {
             server_tick: self.world.tick(),
             baseline_tick: None,
@@ -528,6 +583,8 @@ impl Room {
             soldier,
             shots,
             shot_count,
+            others,
+            other_count,
         };
         // A snapshot counts as sent only once it is written: an ack names a tick the player could have decoded, and a
         // state with no wire form is counted, never passed over in silence (RULES-FINITE, its room half).
@@ -708,9 +765,10 @@ mod tests {
             "no snapshot while nobody has joined"
         );
         let rejected = |reason| Some(Control::JoinRejected(JoinRejected { reason }));
-        // The version before this one (a snapshot with no shots) and the one after are both refused, and the first.
-        assert_eq!(PROTOCOL_VERSION, 3);
-        for other in [1, 2, 4] {
+        // The version before this one (a shot with no hit, a snapshot with no others) and the one after are both
+        // refused, and the first.
+        assert_eq!(PROTOCOL_VERSION, 4);
+        for other in [1, 3, 5] {
             assert_eq!(
                 answer(&mut room, &join(other, HASH)),
                 rejected(RejectReason::ProtocolVersion)
@@ -1625,13 +1683,24 @@ mod tests {
         };
         offer(&mut room, &[fire], None);
         assert_eq!(room.counters().aims_dropped, 0);
-        // Until protocol 4 (this pull request's step 4) the wire has no stop for a body: the tick of the hit writes
-        // no snapshot, and the room counts it.
-        let mut bytes = Vec::new();
-        assert!(!room.step(&mut bytes));
-        assert_eq!(room.counters().snapshots_unwritten, 1);
+        // The tick of the hit: its snapshot carries the shot stopped by the dummy, the dummy's slot and generation and
+        // the damage, and the dummy itself, felled.
+        let hit = step(&mut room);
+        assert_eq!(room.counters().snapshots_unwritten, 0);
         let dummy = room.world().soldiers().rows()[1];
         assert_eq!(dummy.flags & soldiers::ALIVE, 0, "one hit fells it");
+        assert_eq!(hit.shot_count, 1);
+        let shot = hit.shots[0];
+        assert_eq!(shot.stop, protocol::messages::SHOT_STOP_SOLDIER);
+        assert_eq!((shot.hit_slot, shot.hit_generation), (1, dummy.generation));
+        assert!(shot.damage >= 800, "{}", shot.damage);
+        assert_eq!(hit.other_count, 1);
+        let other = hit.others[0];
+        assert_eq!(
+            (other.slot, other.generation, other.health),
+            (1, dummy.generation, 0)
+        );
+        assert_eq!(other.flags & protocol::messages::SOLDIER_ALIVE, 0);
         let late = Command {
             presses,
             buttons: 0,
@@ -1650,5 +1719,30 @@ mod tests {
             }
         );
         assert_eq!(room.counters().refused(), 0);
+    }
+
+    /// Another soldier's sprint lock is his own to know (the advisor agent's condition 21): his record leaves it out,
+    /// so a sprinting soldier's snapshot is written, with every other flag of his as the row holds it.
+    #[test]
+    fn another_soldier_s_record_leaves_his_sprint_lock_out_and_is_written() {
+        let all = soldiers::ALL_FLAGS;
+        let row = Soldier {
+            flags: all,
+            position: sim::vec::V3::new(1.5, 0.25, -3.0),
+            facing: [0.6, 0.8],
+            health: 4_000,
+            ..Soldier::EMPTY
+        };
+        let other = other_soldier(9, &row);
+        assert_eq!(other.flags, all & !soldiers::SPRINT_LOCKED);
+        assert_eq!((other.slot, other.health), (9, 4_000));
+        let mut message = step(&mut with_player(room(40)));
+        (message.others[0], message.other_count) = (other, 1);
+        let mut bytes = Vec::new();
+        assert_eq!(encode_snapshot(&message, &mut bytes), Ok(()));
+        assert_eq!(
+            decode_snapshot(&bytes).map(|taken| taken.others[0]),
+            Ok(other)
+        );
     }
 }

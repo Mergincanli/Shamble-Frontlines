@@ -456,7 +456,8 @@ mod tests {
     use content::map::{Bounds, Form, MapDocument, Shape};
     use protocol::codec::{decode_input, encode_snapshot};
     use protocol::messages::{
-        JoinAccepted, JoinRejected, MAX_SHOTS, OwnState, OwnWeapon, ShotEvent, Snapshot,
+        JoinAccepted, JoinRejected, MAX_OTHERS, MAX_SHOTS, NO_HIT, OtherSoldier, OwnState,
+        OwnWeapon, ShotEvent, Snapshot,
     };
     use sim::vec::V3;
 
@@ -541,6 +542,8 @@ mod tests {
             soldier: None,
             shots: [ShotEvent::NONE; MAX_SHOTS],
             shot_count: 0,
+            others: [OtherSoldier::NONE; MAX_OTHERS],
+            other_count: 0,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -568,6 +571,7 @@ mod tests {
                 ammo: 0,
                 reload: 0,
             },
+            health: 10_000,
         }
     }
 
@@ -583,6 +587,8 @@ mod tests {
             soldier,
             shots: [ShotEvent::NONE; MAX_SHOTS],
             shot_count: 0,
+            others: [OtherSoldier::NONE; MAX_OTHERS],
+            other_count: 0,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -883,6 +889,8 @@ mod tests {
             soldier: None,
             shots: listed,
             shot_count: u8::try_from(shots.len()).expect("at most 48"),
+            others: [OtherSoldier::NONE; MAX_OTHERS],
+            other_count: 0,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -902,6 +910,9 @@ mod tests {
             stop: 1,
             start: [0; 3],
             end: [0x3F80_0000; 3],
+            hit_slot: NO_HIT,
+            hit_generation: NO_HIT,
+            damage: 0,
         };
         let block = |endpoint: &Endpoint| {
             let bytes = endpoint.block();

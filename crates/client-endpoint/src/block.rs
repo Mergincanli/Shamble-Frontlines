@@ -369,6 +369,7 @@ mod tests {
             },
             pull: [0.125_f32, -0.25].map(f32::to_bits),
             weapon: REST,
+            health: 4_321,
         }
     }
 
@@ -714,6 +715,9 @@ mod tests {
             stop: 3,
             start: [0x4120_0000 + u32::from(at), 0x3FAE_147B, 0x8000_0000],
             end: [0x4248_0000, 0x3FAE_147B, 0xC0A0_0000 - u32::from(at)],
+            hit_slot: protocol::messages::NO_HIT,
+            hit_generation: protocol::messages::NO_HIT,
+            damage: 0,
         }
     }
 

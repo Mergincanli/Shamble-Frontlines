@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
-import type { LayoutCheck, OwnSoldier, OwnState, OwnWeapon, ShotEvent, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
+import type { LayoutCheck, OtherSoldier, OwnSoldier, OwnState, OwnWeapon, ShotEvent, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
 import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward, Weapon } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
@@ -30,9 +30,9 @@ test("the package exports the layout, its hash and the check", () => {
 
 // Only the type check (tsc) proves what this test is for: that each message type is exported and has the shape its
 // Rust type gives. Vitest strips types, so here it can only fail on the three values checked at the end.
-test("values of the fourteen message types build (their shapes are proven by tsc, not by this run)", () => {
+test("values of the fifteen message types build (their shapes are proven by tsc, not by this run)", () => {
   const hash = Array.from({ length: 32 }, () => 0) as Join["content_hash"];
-  const join: Join = { token: [1, 2, 3], protocol_version: 3, content_hash: hash };
+  const join: Join = { token: [1, 2, 3], protocol_version: 4, content_hash: hash };
   const accepted: JoinAccepted = {
     slot: 0,
     team: 1,
@@ -68,11 +68,27 @@ test("values of the fourteen message types build (their shapes are proven by tsc
     aim,
     pull: [0, 0],
     weapon,
+    health: 10_000,
   };
-  // One shot of the tick: who fired, the gun, what stopped it (1, its reach), where it started and stopped as bits.
-  const shot: ShotEvent = { slot: 0, generation: 1, gun: 0, stop: 1, start: [0x4148_0000, 0x3fae_147b, 0], end: [0x4260_0000, 0x3fae_147b, 0] };
+  // One shot of the tick: who fired, the gun, what stopped it (4, a soldier's body), where it started and stopped as
+  // bits, and the soldier it hit (his slot and its generation) with the damage, in hundredths of a point.
+  const shot: ShotEvent = {
+    slot: 0,
+    generation: 1,
+    gun: 0,
+    stop: 4,
+    start: [0x4148_0000, 0x3fae_147b, 0],
+    end: [0x4260_0000, 0x3fae_147b, 0],
+    hit_slot: 1,
+    hit_generation: 3,
+    damage: 800,
+  };
   // @ts-expect-error a shot's point has three numbers
   const flat: ShotEvent = { ...shot, end: [0, 0] };
+  // Another soldier: what a client draws him from, his feet and facing as bits, and his health.
+  const other: OtherSoldier = { slot: 1, generation: 3, flags: 1, team: 1, position: [0x4120_0000, 0, 0], facing: [0xbf80_0000, 0], health: 9_200 };
+  // @ts-expect-error his facing has two numbers
+  const leaning: OtherSoldier = { ...other, facing: [0, 0, 0] };
   const snapshot: Snapshot = {
     server_tick: 92,
     baseline_tick: null,
@@ -83,8 +99,10 @@ test("values of the fourteen message types build (their shapes are proven by tsc
     soldier,
     shots: [shot],
     shot_count: 1,
+    others: [other],
+    other_count: 1,
   };
-  expect([snapshot.shots[0]?.stop, flat.slot]).toEqual([1, 0]);
+  expect([snapshot.shots[0]?.stop, flat.slot, snapshot.others[0]?.health, leaning.slot]).toEqual([4, 0, 9_200, 1]);
   const reason: RejectReason = "RoomFull";
   const rejected: JoinRejected = { reason };
   expect(rejected.reason).toBe("RoomFull");
