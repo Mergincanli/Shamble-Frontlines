@@ -1,32 +1,46 @@
 # Card: "the dummy and the hit", Shoot's first half, pull request 3 of 4 (lane 1: Builder V11)
-_Overwritten, never appended. Written 2026-12-16 17:05 UTC: the plan written, to the advisor agent; no code yet._
+_Overwritten, never appended. Written 2026-12-16 17:50 UTC: the plan approved on 33 conditions; no code yet._
 ## Goal
 A dummy stands in the yard. He shoots it: a hit marker, 8 of its 100 health a hit (less with distance), at zero it
 falls, 4 s later it stands again at its own spawn. He aims at its body and the shot goes there. NC-6 closes for
-standing bodies. Stop line 7,500 counted lines; merged by 22 December (his Advisor's tripwire). Built on Shoot plan
+standing bodies. Stop line 7,500 counted lines; merged by 22 December, so READY by about 19 December. Built on Shoot plan
 revision 8 (94055a82) and his answers of 30 November: HIT-SHAPE (a), COME-BACK (a), SANDBOX-RULES (a), VISION-USE (a).
 ## Branch and last pushed commit
-`claude/dummy-hit-179744027613707` from main 22c5609b (the shot, #130, merged at 120665a7). A new branch: restarting
-`claude/nice-hypatia-7u6c9z` needs a force push, which CLAUDE.md forbids. Last pushed: this card.
+`claude/dummy-hit-179744027613707` from main 22c5609b (the shot, #130, merged at 120665a7), tracking its own remote
+branch. A new branch: restarting `claude/nice-hypatia-7u6c9z` needs a force push, which CLAUDE.md forbids.
 ## Done
-The shot merged on his go (16 Dec 16:17 UTC); main's tree equals 120665a7's (checked). The plan is written
-(`.gate/notes/dummy-hit/plan.md`, outside git).
-## The plan in short (each step its own green commit, the gate after each)
-1. Content: weapon version 2 (damage, falloff), movement version 5 (health, down time, hit cylinder and grace), with
-   migrations and ties; the Testlines table's rows from his Export (`content/source/`: his go at merge, SOURCE-GO (a)).
-2. Simulation: health in hundredths, the down timer, dummies in the match's setup, the shot meeting soldiers'
-   cylinders, damage with falloff, death, coming back behind one function (`rules::come_back`), the hit in the shot row.
-3. The aim meets bodies (the simulation and the page's copy, by bits, with new vector cases) and NC-6 in the room.
-4. Protocol 4: the other soldiers and the hit in the snapshot. 5. Block and endpoint. 6. The page: a second colour,
-   the hit marker, the readout's dummy line, one fire test. 7. Recordings anew. 8. The close.
-## DUMMY-SPAWN (a default for his veto)
-(c): a spawn whose id begins `target_` holds a dummy in a local match made with dummies (`MODE_LOCAL_TARGETS`);
-test-scene gains `target_yard`; the range's targets need only a rename (lane 3's).
-## Size
-Forecast about 5,000 counted lines (3,500 to 6,500) against 7,500; the count is posted at 6,375.
+The plan (`.gate/notes/dummy-hit/plan.md`) and the advisor agent's APPROVE on 33 conditions
+(`.gate/notes/dummy-hit/advisor-plan.md`), both outside git. No code.
+## Steps (each its own green commit, the gate after each)
+0. Recording format 2 with a mode byte (condition 1): both readers take the header's mode; every recording anew.
+1. Content: weapon 2, movement 5, no migrations (VERSION-RULE); the Export's own names, a dummy's (condition 3);
+   the Testlines table's rows (`content/source/`: his typed go for the exact head, SOURCE-GO (a)).
+2. Simulation: health in hundredths in the shared row (his own a stand-in, never lowered); `down` in the authority's
+   part, in time units; `come_back.rs`; the shot meets cylinders (one rule: other, alive, his own left out); falloff by
+   the old game's curve, 3D distance; the grace for level shots only; the dead neither push nor are pushed.
+3. The aim meets bodies (`shot_stop` once; the page's copy by bits, new vector cases, heap frame); NC-6 in the room:
+   an aim on no surface loses its aim only, on its own counter.
+4. Protocol 4. 5. Block and endpoint. 6. The page. 7. Recordings. 8. The close (rust-reviewer, netcode-architect,
+   security-auditor; SMALL-FIX A in each prompt).
+## Symbols to add (condition 5; the close checks the diff against it); none removed
+- content: weapon `damage`, `falloff_start_m`, `falloff_end_m`, `falloff_min_share` (version 2); movement
+  `dummy_health`, `dummy_down_time_s`, `hit_cylinder_radius_m`, `hit_cylinder_height_m`, `level_shot_height_grace_m`
+  (version 5); the table's nine rows; the page's `WEAPON_NUMBERS` and `MOVEMENT_NUMBERS` grow.
+- sim: `come_back.rs` (`come_back`, `ComeBack`); `Soldier.health`; `Rules` dummy numbers; `Gun` damage and falloff;
+  `shot.rs` `STOP_SOLDIER`, `Bodies`, `damage_at`, `Shot.hit`, `Shot.damage`; `aim.rs` `AimFrom::Body`, `on_face`,
+  `on_body`; `World.down`, `MatchSetup.targets`; `soldiers.rs` `TARGET_PREFIX`, `TARGET_TEAM`, `target_spawns`.
+- protocol 4: `SHOT_STOP_SOLDIER`; `ShotEvent` hit slot, generation, damage; `OwnSoldier.health`; `OtherSoldier`,
+  `MAX_OTHERS` (47), `Snapshot.others`, `Snapshot.other_count`, `FLAG_OTHERS`; their refusals. room: `aims_dropped`.
+- block: rows' `health`; shots' `hit`, `damage`. sim-wasm: `MODE_LOCAL_TARGETS` (1). devtools: recording `VERSION` 2,
+  `Header.mode`; body cases in the sights text.
+- page: the copy's body cast; the line's bodies from the newest block's rows; other rows' readers; a second colour;
+  the hit cross (`PLAIN_LINE_HIT`, feel.json's two numbers); the readout's dummy line; one `fire.spec.ts` test.
+## Size (re-summed, condition 6)
+About 5,650 counted lines against 7,500; the count is posted at 6,375; at 7,500 stop and ask his Advisor.
 ## Next
-The advisor agent reviews the plan; its conditions fold into the build; step 1.
+Board: the re-sum; DUMMY-SPAWN answered to lane 3 with the rename and the range test; the come-back seam named for
+the Rules Builder; then step 0.
 ## Open questions for Mustafa
-None. To come: his go at merge for the `content/source/` rows, his Brave check, his typed go for the final head.
+None. To come: his typed go for the exact head (SOURCE-GO), his Brave list (in the advisor notes), his merge go.
 ## Hand-over
 The board add-on is active (nothing of it in git or the notes). Notes outside git: `.gate/notes/dummy-hit/`.
