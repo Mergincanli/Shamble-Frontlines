@@ -16,14 +16,17 @@ test("the package exports the layout, its hash and the check", () => {
     expect(section.offset).toBe(at);
     at += section.rows * section.stride;
   }
-  expect([at, types.BLOCK_BYTES]).toEqual([3528, 3528]);
-  // The soldiers' rows: one per slot of a match, 48 of 40 bytes; a float is a field type of its own. The shots'
-  // rows (the shot's pull request): the most a snapshot carries, 48 of 32 bytes, counted in the header.
-  expect([soldiers.rows, soldiers.stride, own.rows, shots.rows, shots.stride]).toEqual([48, 40, 1, 48, 32]);
+  expect([at, types.BLOCK_BYTES]).toEqual([4104, 4104]);
+  // The soldiers' rows: one per slot of a match, 48 of 44 bytes (his health at 40 since the dummy and the hit); a
+  // float is a field type of its own. The shots' rows (the shot's pull request): the most a snapshot carries, 48 of
+  // 40 bytes (the soldier hit and the damage at 32 and 36), counted in the header.
+  expect([soldiers.rows, soldiers.stride, own.rows, shots.rows, shots.stride]).toEqual([48, 44, 1, 48, 40]);
   expect(soldiers.fields.facing_x).toEqual({ offset: 28, type: "f32" });
+  expect(soldiers.fields.health).toEqual({ offset: 40, type: "u32" });
   expect(header.fields.soldier_count).toEqual({ offset: 8, type: "u32" });
   expect(header.fields.shot_count).toEqual({ offset: 12, type: "u32" });
   expect(shots.fields.end_z).toEqual({ offset: 24, type: "f32" });
+  expect([shots.fields.hit, shots.fields.damage]).toEqual([{ offset: 32, type: "u32" }, { offset: 36, type: "u32" }]);
   const check: LayoutCheck = types.checkLayoutHash(new ArrayBuffer(0));
   expect(check.ok).toBe(false);
 });

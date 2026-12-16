@@ -310,13 +310,13 @@ mod tests {
     #[test]
     fn a_new_match_holds_a_valid_block_at_tick_zero() {
         let sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
-        assert_eq!((sim.block_len(), BLOCK_BYTES), (3_528, 3_528));
+        assert_eq!((sim.block_len(), BLOCK_BYTES), (4_104, 4_104));
         // The tick, the layout's hash, no soldier and no shot yet; the echo's five words and the link's four, all
         // zero; the owner's soldier, all ones while there is none; and nothing else in the owner's part, in any
         // soldier's row or in any shot's row.
         let head = [&[0, LAYOUT_HASH, 0, 0][..], &[0; 9], &[u32::MAX]].concat();
         let all = words(&sim);
-        assert_eq!(all.len(), 882);
+        assert_eq!(all.len(), 1_026);
         assert_eq!(all[..14], head);
         assert!(all[14..].iter().all(|word| *word == 0));
         assert_eq!(sim.block_ptr(), sim.local().block().as_ptr());
@@ -469,7 +469,7 @@ mod tests {
                 slot: 0,
                 generation: room.generation,
             };
-            let row = section_words(&sim, "soldiers", 10);
+            let row = section_words(&sim, "soldiers", 11);
             let floats = (room
                 .position
                 .to_array()
@@ -482,6 +482,8 @@ mod tests {
             // The five flags a row shows (the lock of his sprint, 16, is none of them) and his team; `ready` is 1
             // (he walks, so his gun is up on every tick) and the spare byte 0.
             assert_eq!(row[9].to_le_bytes(), [room.flags & 47, room.team, 1, 0]);
+            // His health, the row's last word: the room's.
+            assert_eq!(row[10], u32::from(room.health), "step {number}");
             // The row shows "he aims down the sights" (32) from the step that ran the first post that held the
             // button, and the server's echo of the held buttons holds it too.
             assert_eq!(row[9] & 32 != 0, aiming, "step {number}");
@@ -498,7 +500,7 @@ mod tests {
         assert_ne!(section_words(&sim, "soldiers", 4)[1..], spawn);
         // Every other row is zero.
         let rows = section_offset("soldiers").expect("the section") as usize / 4;
-        assert!(words(&sim)[rows + 10..].iter().all(|word| *word == 0));
+        assert!(words(&sim)[rows + 11..].iter().all(|word| *word == 0));
     }
 
     /// The one number a replay reads is the local server's shared hash: two matches whose seeds differ agree on it

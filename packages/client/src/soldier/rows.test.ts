@@ -47,8 +47,8 @@ function poses(older: DataView | null, newer: DataView | null, share: number): F
 const pose = (all: Float32Array, row: number): number[] => [...all.subarray(row * POSE, row * POSE + POSE)];
 const states = (all: Float32Array): number[] => Array.from({ length: ROWS }, (_, row) => all[row * POSE + 4] ?? -1);
 
-test("the rows are the block's: 48 of 40 bytes, and a pose is five numbers", () => {
-  expect([ROWS, SOLDIERS.stride, POSE, NONE, UP, DOWN]).toEqual([48, 40, 5, 0, 1, 2]);
+test("the rows are the block's: 48 of 44 bytes, and a pose is five numbers", () => {
+  expect([ROWS, SOLDIERS.stride, POSE, NONE, UP, DOWN]).toEqual([48, 44, 5, 0, 1, 2]);
 });
 
 test("a view whose buffer was given away is no block: nothing is read from it, and nothing throws", () => {

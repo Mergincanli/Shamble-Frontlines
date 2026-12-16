@@ -72,6 +72,7 @@ impl<P: TransportPair> LocalMatch<P> {
                 pad_bytes,
                 statics.clone(),
                 rules.stamina_full,
+                [rules.hit_radius, rules.hit_height],
             )?,
             room: Room::new(setup, NO_CONTENT, rules, statics, spawns),
             link,

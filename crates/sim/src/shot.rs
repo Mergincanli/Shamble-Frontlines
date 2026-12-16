@@ -84,9 +84,20 @@ impl<'a> Bodies<'a> {
     /// The same bodies for a cursor's aim by `aimer`: as they stand, with no grace, which is a level shot's alone.
     #[must_use]
     pub const fn aimed_at(rows: &'a [Soldier], aimer: u16, rules: &Rules) -> Self {
+        Self::standing(rows, aimer, [rules.hit_radius, rules.hit_height])
+    }
+
+    /// The bodies among `rows` for a cursor's aim by `aimer`, of the cylinder `[radius, height]` (the rules' hit
+    /// radius and height), as they stand: `aimed_at` for a caller that holds the cylinder and not the rules, as a
+    /// client's endpoint does.
+    #[must_use]
+    pub const fn standing(rows: &'a [Soldier], aimer: u16, [radius, height]: [f32; 2]) -> Self {
         Self {
+            rows,
+            shooter: aimer,
+            radius,
+            height,
             grace: 0.0,
-            ..Self::of(rows, aimer, rules)
         }
     }
 
