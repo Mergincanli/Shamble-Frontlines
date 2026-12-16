@@ -1,6 +1,6 @@
 ---
 name: advisor
-description: The project's Advisor and vision guardian. Use it before every edit to approve or revise a change-set plan, whenever a technical decision is needed, and from the PR Advisor routine to review every ready pull request independently: merge the ready class, label day-look what his Advisor merges after a day-session look, and hand needs-mustafa to Mustafa (his typed go where his rules keep it), merging it after his go.
+description: The project's Advisor and vision guardian. Use it before every edit to approve or revise a change-set plan, whenever a technical decision is needed, and from the PR Advisor routine to review every ready pull request independently; it merges the ready class, labels day-look what his Advisor merges after a day-session look, and hands needs-mustafa to Mustafa (his typed go where his rules keep it), merging it after his go.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: xhigh
