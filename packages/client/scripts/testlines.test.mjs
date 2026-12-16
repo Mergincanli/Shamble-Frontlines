@@ -392,8 +392,8 @@ describe("his Export and the game's first movement table, the repository's own f
     // The camera file is left out of the check, and the check says so (his TUNE-HOME (b)): its home is the game.
     // The gun's file is held the same way, with his word since in its line (the gun's own tests are further down).
     expect(run("--check")).toBe(
-      `${PATHS.target}: 30 values, 18 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, each as the table names it\n` +
-        `${PATHS.weapon}: 6 values, 5 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
+      `${PATHS.target}: 35 values, 23 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, each as the table names it\n` +
+        `${PATHS.weapon}: 10 values, 9 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
         "content/camera/follow.json: left out of this check: its values started from his Export once and are tuned in the game from then on",
     );
   });

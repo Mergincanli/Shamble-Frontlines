@@ -543,20 +543,20 @@ test("the match's weapon table is read field by field, as the movement table is;
   expect(none.ok && none.value.sights.rangeM).toBeNull();
 });
 
-test("each kind is read at its newest version only: a movement file at version 1, 2, 3 or 5 is refused", () => {
-  // The loader's typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so
-  // does the page: version 3 of the movement kind lacks version 4's close aim, version 2 the gun's height as well,
-  // and version 1 thirteen fields more.
+test("each kind is read at its newest version only: a movement file at version 1, 2, 3, 4 or 6 is refused", () => {
+  // The loader's typed read takes the newest version only (VERSION-RULE: no older file is migrated), and so does the
+  // page: version 4 of the movement kind lacks version 5's dummy numbers, version 3 the close aim as well, version 2
+  // the gun's height too, and version 1 thirteen fields more.
   const mapText = `${JSON.stringify(MAP, null, 2)}\n`;
   const withMovement = (text: string) =>
     readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, { path: "movement/soldier.json", text }])));
   const read = withMovement(MOVEMENT_TEXT);
   if (!read.ok) throw new Error(read.problem);
   expect(read.value.files.map((file) => file.version)).toEqual([CAMERA_VERSION, MAP_VERSION, MOVEMENT_VERSION]);
-  expect(MOVEMENT_VERSION).toBe(4);
-  for (const version of ['"version": 1', '"version": 2', '"version": 3', '"version": 5', '"version": 0', '"version": 1.5', '"version": "4"']) {
-    expect(MOVEMENT_TEXT.replace('"version": 4', version), version).not.toBe(MOVEMENT_TEXT);
-    expect(withMovement(MOVEMENT_TEXT.replace('"version": 4', version)), version).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(MOVEMENT_VERSION).toBe(5);
+  for (const version of ['"version": 1', '"version": 2', '"version": 3', '"version": 4', '"version": 6', '"version": 0', '"version": 1.5', '"version": "5"']) {
+    expect(MOVEMENT_TEXT.replace('"version": 5', version), version).not.toBe(MOVEMENT_TEXT);
+    expect(withMovement(MOVEMENT_TEXT.replace('"version": 5', version)), version).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   }
 });
 
