@@ -9,9 +9,9 @@ use devtools::compare::{Column, first_difference};
 use devtools::files::{
     MANIFEST, check, counts_line, frozen, frozen_name, made, read_plain, vector_text, write,
 };
-use devtools::recording::{Recording, TickHashes, hashes_text, parse_hashes};
+use devtools::recording::{MODE_ALONE, Recording, TickHashes, hashes_text, parse_hashes};
 use devtools::replay::{Replay, counts_text};
-use devtools::scripts::{RECORDINGS, VECTOR_TICK};
+use devtools::scripts::{RECORDINGS, SHOOT_ROUTE, VECTOR_TICK};
 use devtools::sha256::{hex, sha256};
 use sim::state_hash::Fnv1a64;
 use sim::weapon::Weapon;
@@ -284,14 +284,29 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
 /// shots) and changed nothing else a recording can see (the advisor agent's condition 6 for the shot): with those
 /// fields left out, and the dummy's (each row's health and each slot's count down, which no recording alone
 /// counts), every tick's two hashes are main's of before (4ba45194), for all four recordings, so every shared column
-/// is main's byte for byte. And in `shoot` the shot's fields left out did not stay zero: its 345 shots are the
-/// tick's lists' 345 rows, one a tick at most, and the stream's place counts them.
+/// is main's byte for byte; `shoot` by its route of before played alone, as it now plays on with the yard's dummy
+/// (read part by part in `shoot_fires.rs`). And in `shoot` the shot's fields left out did not stay zero: its 345
+/// shots are the tick's lists' 345 rows, one a tick at most, and the stream's place counts them.
 #[test]
 fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
+    // Since the dummy and the hit `shoot` plays with the map's targets and goes on to the yard's dummy: its route up
+    // to "at rest again", played alone, is the trigger's recording of before, step for step.
+    let mut old_route = 0;
+    for stretch in SHOOT_ROUTE {
+        old_route += stretch.steps as usize;
+        if stretch.name == "at rest again" {
+            break;
+        }
+    }
+    assert_eq!(old_route, 983);
     let mut fired = Vec::new();
     for (name, before) in BEFORE_THE_SHOT {
         let bytes = read(&format!("{name}.rec"));
-        let recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        if name == "shoot" {
+            recording.header.mode = MODE_ALONE;
+            recording.steps.truncate(old_route);
+        }
         let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
         let mut replay = Replay::new(&recording, &content).expect("this build replays it");
         let (mut lines, mut not_zero, mut rows) = (Vec::new(), 0_usize, 0_usize);

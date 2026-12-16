@@ -37,12 +37,19 @@ use crate::sha256::{hex, sha256};
 pub const MAGIC: [u8; 8] = *b"SHMBLREC";
 /// Version 2 added the mode byte (the dummy and the hit): a version-1 file is refused by name, never guessed alone.
 pub const VERSION: u16 = 2;
-/// The modes a recording may name: the local match's own (`sim_wasm`), each played as it is named.
-pub const MODES: [u32; 1] = [sim_wasm::MODE_LOCAL];
+/// The modes a recording may name: the local match's own (`sim_wasm`), alone and with the map's targets, each
+/// played as it is named.
+pub const MODES: [u32; 2] = [sim_wasm::MODE_LOCAL, sim_wasm::MODE_LOCAL_TARGETS];
 /// The mode byte of a match alone: the players' `MODE_LOCAL`.
 pub const MODE_ALONE: u8 = match sim_wasm::MODE_LOCAL {
     mode @ 0..=255 => mode as u8,
     _ => panic!("the local match's mode must fit a recording's mode byte"),
+};
+/// The mode byte of a match with the map's targets, a dummy on each (the dummy and the hit): the players'
+/// `MODE_LOCAL_TARGETS`.
+pub const MODE_TARGETS: u8 = match sim_wasm::MODE_LOCAL_TARGETS {
+    mode @ 0..=255 => mode as u8,
+    _ => panic!("the targets' mode must fit a recording's mode byte"),
 };
 /// What a recording's seed starts with.
 pub const TEST_SEED_MARK: [u8; 8] = *b"TESTSEED";
@@ -577,6 +584,15 @@ mod tests {
         let mut other_mode = good.encode().expect("it has a file form");
         other_mode[8 + 2 + 32 + 4 + 2 + 2 + 32] = 7;
         assert_eq!(Recording::decode(&other_mode), Err(RecordingError::Mode(7)));
+        // The targets' mode is one it holds, written and read back as it was; the number after it is none.
+        let mut targets = good.clone();
+        targets.header.mode = MODE_TARGETS;
+        let bytes = targets.encode().expect("the targets' mode has a file form");
+        assert_eq!(
+            Recording::decode(&bytes).map(|read| read.header.mode),
+            Ok(MODE_TARGETS)
+        );
+        assert_eq!(refused(&|r| r.header.mode = 2), RecordingError::Mode(2));
         assert_eq!(
             refused(&|r| r.header.map_id = "m".repeat(65)),
             RecordingError::MapIdLength(65)

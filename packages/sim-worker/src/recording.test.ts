@@ -95,7 +95,11 @@ test("bytes that are no recording of this version are refused in plain words", (
   expect(changed((view) => view.setUint16(8, 3, true))).toBe("the recording has format version 3; this build reads version 2 only");
   expect(changed((_, bytes) => bytes.set(new TextEncoder().encode("REALSEED"), 10))).toContain("a public test seed and never a match's own");
   expect(refused(bytesOf(), 60)).toBe("the recording was made at 30 ticks a second; this build runs at 60");
-  expect(changed((view) => view.setUint8(82, 7))).toBe("the recording names mode 7; this build plays the modes [0] only");
+  expect(changed((view) => view.setUint8(82, 7))).toBe("the recording names mode 7; this build plays the modes [0, 1] only");
+  expect(changed((view) => view.setUint8(82, 2))).toBe("the recording names mode 2; this build plays the modes [0, 1] only");
+  // The mode with the map's targets (the dummy and the hit) is one it reads, and the replay makes its match in it.
+  expect(changed((view) => view.setUint8(82, 1))).toBe("taken");
+  expect(readRecording(bytesOf((view) => view.setUint8(82, 1)), 30).mode).toBe(1);
   expect(changed((view) => view.setUint8(83, 65))).toBe("the map's id is 65 bytes long; the most is 64");
   // A map id of one byte that is no UTF-8: refused as no text, also when the bytes end inside the count after it.
   const noText = new Uint8Array([...bytesOf().subarray(0, 83), 1, 0xff, ...bytesOf().subarray(84)]);

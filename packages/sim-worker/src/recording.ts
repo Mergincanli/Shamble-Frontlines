@@ -7,10 +7,13 @@
 // read by it.
 
 import { LOCAL_MAP } from "./local-map.ts";
-import { MODE_LOCAL } from "./messages.ts";
+import { MODE_LOCAL, MODE_LOCAL_TARGETS } from "./messages.ts";
 
-/** The modes a recording may name, as `recording.rs`'s `MODES`: the replay makes its match in the one it names. */
-export const RECORDING_MODES: readonly number[] = [MODE_LOCAL];
+/**
+ * The modes a recording may name, as `recording.rs`'s `MODES`, alone and with the map's targets (the dummy and the
+ * hit): the replay makes its match in the one it names.
+ */
+export const RECORDING_MODES: readonly number[] = [MODE_LOCAL, MODE_LOCAL_TARGETS];
 
 /** The map a local match is played on (local-map.ts), named here too for the tests that read a recording. */
 export { LOCAL_MAP };
