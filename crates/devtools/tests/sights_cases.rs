@@ -435,11 +435,13 @@ impl Answers for Model {
                 at[k]
             }
         });
-        let lifted = from == AimFrom::Hit && held[1] == low[1] && low[1] < high[1];
+        let lifted =
+            matches!(from, AimFrom::Hit | AimFrom::Body) && held[1] == low[1] && low[1] < high[1];
         self.tag(match (from, lifted) {
             (AimFrom::Ground, _) => "aim: the floor",
             (AimFrom::Hit, false) => "aim: a shape",
             (AimFrom::Hit, true) => "aim: a shape lifted",
+            (AimFrom::Body, _) => "aim: a body",
         });
         let aim = AimCm {
             x: i16::try_from(held[0]).ok()?,

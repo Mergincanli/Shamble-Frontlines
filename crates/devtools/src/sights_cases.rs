@@ -25,7 +25,7 @@ use content::{Document, load_file};
 use sim::aim::{self, AIM_REACH_M, AimCm, AimFrom, FACING_NEAR};
 use sim::collision::{RAY_REACH, RayHit, StaticWorld};
 use sim::rules::Rules;
-use sim::shot::{self, AimCase, HOLD, ShotPath, ShotStop};
+use sim::shot::{self, AimCase, Bodies, HOLD, ShotPath, ShotStop};
 use sim::vec::V3;
 
 use crate::content_proofs::map_file;
@@ -82,7 +82,7 @@ impl Answers for Simulation {
     }
 
     fn aim(&self, world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimCm, AimFrom)> {
-        aim::aim_point(world, origin, direction)
+        aim::aim_point(world, &Bodies::NONE, origin, direction)
     }
 
     fn on_floor(&self, world: &StaticWorld, aim: AimCm) -> bool {
@@ -102,7 +102,7 @@ impl Answers for Simulation {
         aim: AimCm,
         reach_m: f32,
     ) -> Option<ShotPath> {
-        shot::shot_path(world, rules, feet, facing, aim, reach_m)
+        shot::shot_path(world, &Bodies::NONE, rules, feet, facing, aim, reach_m)
     }
 }
 
@@ -709,6 +709,7 @@ impl<'v, A: Answers> Vector<'v, A> {
             Some((aim, from)) => {
                 let (word, class) = match from {
                     AimFrom::Hit => ("hit", "ray-hit"),
+                    AimFrom::Body => ("body", "ray-body"),
                     AimFrom::Ground => ("ground", "ray-ground"),
                 };
                 let answer = format!("{word} {} {} {}", aim.x, aim.y, aim.z);
@@ -848,7 +849,7 @@ impl<'v, A: Answers> Vector<'v, A> {
                 ),
                 _ => {
                     let (_, origin, direction) = ray(&mut rng, &scene.world, SCENE_BOX);
-                    aim::aim_point(&scene.world, origin, direction)
+                    aim::aim_point(&scene.world, &Bodies::NONE, origin, direction)
                         .map_or(AimCm::NONE, |(aim, _)| aim)
                 }
             };

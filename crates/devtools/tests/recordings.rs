@@ -69,8 +69,9 @@ fn every_recording_replays_to_its_hashes() {
             let difference = first_difference(&expected, &got, column);
             assert_eq!(difference, None, "{name}, {column:?}");
         }
-        // The loop stayed clean to its end: nothing refused, late or missing, and a command ran in every step
-        // after the one that carried the join.
+        // The loop stayed clean to its end: nothing refused, late or missing, no aim taken as none (NC-6: every aim
+        // the scripts' rays gave lies on a floor, a face or a body), and a command ran in every step after the one
+        // that carried the join.
         let counters = *replay.sim().local().room().counters();
         let unwritten = counters.snapshots_unwritten;
         let unclean = [
@@ -78,8 +79,9 @@ fn every_recording_replays_to_its_hashes() {
             counters.late,
             counters.missing,
             unwritten,
+            counters.aims_dropped,
         ];
-        assert_eq!(unclean, [0; 4], "{name}: {counters:?}");
+        assert_eq!(unclean, [0; 5], "{name}: {counters:?}");
         assert_eq!(counters.commands_run as usize, recording.steps.len() - 1);
         assert_eq!(
             counters.duplicates + counters.stale + counters.queue_full,

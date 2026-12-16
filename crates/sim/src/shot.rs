@@ -81,8 +81,35 @@ impl<'a> Bodies<'a> {
         }
     }
 
+    /// The same bodies for a cursor's aim by `aimer`: as they stand, with no grace, which is a level shot's alone.
+    #[must_use]
+    pub const fn aimed_at(rows: &'a [Soldier], aimer: u16, rules: &Rules) -> Self {
+        Self {
+            grace: 0.0,
+            ..Self::of(rows, aimer, rules)
+        }
+    }
+
+    /// Whether `point` lies on the body in `slot`, one that counts (`on_cylinder`).
+    #[must_use]
+    pub fn holds(&self, slot: u16, point: V3) -> bool {
+        self.rows.get(usize::from(slot)).is_some_and(|row| {
+            counts(row, slot, self.shooter)
+                && on_cylinder(row.position, [self.radius, self.height], point)
+        })
+    }
+
+    /// Whether `point` lies on any body that counts.
+    #[must_use]
+    pub fn any_holds(&self, point: V3) -> bool {
+        (0..=u16::MAX).zip(self.rows).any(|(slot, row)| {
+            counts(row, slot, self.shooter)
+                && on_cylinder(row.position, [self.radius, self.height], point)
+        })
+    }
+
     /// The first body a ray meets within `limit`, as `t` and its slot: the least `t`, and at one `t` the lower slot.
-    fn first(&self, start: V3, direction: V3, limit: f32) -> Option<(f32, u16)> {
+    pub(crate) fn first(&self, start: V3, direction: V3, limit: f32) -> Option<(f32, u16)> {
         let mut first: Option<(f32, u16)> = None;
         for (slot, row) in (0..=u16::MAX).zip(self.rows) {
             if !counts(row, slot, self.shooter) {
@@ -174,7 +201,7 @@ pub enum AimCase {
     Keep,
     /// A spot on the floor: the shot leaves level, toward the point over the spot at the start's height.
     Floor,
-    /// A point on a shape: the shot leaves toward the point itself.
+    /// A point on a shape, or on a body: the shot leaves toward the point itself.
     Shape,
 }
 
@@ -358,6 +385,64 @@ pub fn on_shape(shape: &Solid, start: V3, point: V3) -> bool {
     })
 }
 
+/// Whether a point lies on a face of a shape, from wherever it is seen (the room's check of a command's aim, NC-6: the
+/// advisor agent's condition 20): [`on_shape`]'s rule without its start. The point lies in the shape grown by [`HOLD`]
+/// (for a ramp also not above its slope by more than the hold), and within the hold of one of its faces: a side of its
+/// box, or a ramp's slope by `on_shape`'s own measure (a ramp's box top and its low end are no faces of the wedge).
+/// So a wall's top that the camera sees is a face, though no shot from his gun sees it.
+#[must_use]
+pub fn on_face(shape: &Solid, point: V3) -> bool {
+    let p = point.to_array();
+    let ramp = match shape.form {
+        Form::Box => None,
+        Form::Ramp { rises_toward } => Some(rises_toward),
+    };
+    let inside = (0..3).all(|k| shape.min[k] - HOLD <= p[k] && p[k] <= shape.max[k] + HOLD);
+    let under = ramp.is_none_or(|toward| {
+        let (over, size) = above(shape, toward, p);
+        over <= HOLD * size
+    });
+    if !(inside && under) {
+        return false;
+    }
+    let wedge = ramp.map(rise);
+    let side = (0..3).any(|k| {
+        let no_low = wedge.is_some_and(|(axis, up)| k == axis && up);
+        let no_high = wedge.is_some_and(|(axis, up)| k == 1 || (k == axis && !up));
+        (!no_low && (p[k] - shape.min[k]).abs() <= HOLD)
+            || (!no_high && (p[k] - shape.max[k]).abs() <= HOLD)
+    });
+    side || ramp.is_some_and(|toward| {
+        let (over, size) = above(shape, toward, p);
+        over.abs() <= HOLD * size
+    })
+}
+
+/// How far across the map a point may lie off a body's round and still be on it, in metres (the advisor agent's
+/// condition 20: its own hold, not [`HOLD`]). An aim is whole centimetres, each part rounded by up to half a
+/// centimetre, x and z together, so a point on the round may move up to half a centimetre's diagonal (7.07 mm) off it;
+/// a point on the top or the bottom moves up to half a centimetre in height, which [`HOLD`] holds. 7.5 mm holds every
+/// such point with the f32 arithmetic's millionths of a metre to spare: over the aim's grid of rays on the test scene's
+/// and the platform's bodies, the farthest honest aim lay 5.94 mm off a round (`aim`'s tests).
+pub const BODY_HOLD: f32 = 0.0075;
+
+/// Whether a point lies on the upright cylinder standing on `feet`, of `[radius, height]`: on its round within
+/// [`BODY_HOLD`] across the map and between its feet and its top within [`HOLD`]; or on its top or its bottom within
+/// [`HOLD`] in height, inside its round grown by [`BODY_HOLD`].
+#[must_use]
+pub fn on_cylinder(feet: V3, [radius, height]: [f32; 2], point: V3) -> bool {
+    let dx = point.x - feet.x;
+    let dz = point.z - feet.z;
+    let across = (dx * dx + dz * dz).sqrt();
+    let low = feet.y;
+    let high = feet.y + height;
+    let round =
+        (across - radius).abs() <= BODY_HOLD && point.y >= low - HOLD && point.y <= high + HOLD;
+    let ends = across <= radius + BODY_HOLD
+        && ((point.y - high).abs() <= HOLD || (point.y - low).abs() <= HOLD);
+    round || ends
+}
+
 /// Whether a shot that a shape stops at `t` stops short of the point it aims at: before the point (`t < 1`), and
 /// the point is a spot on the floor, which no shape is, or does not lie on that shape as the start sees it
 /// ([`on_shape`]). A shot that keeps his facing aims at no point, and one that the floor or the reach stops is
@@ -368,12 +453,15 @@ pub fn stops_short(shape: &Solid, start: V3, point: V3, floor_aim: bool, t: f32)
 }
 
 /// The path of a shot from a soldier with his feet at `feet`, this facing and this aim held, `reach_m` metres long
-/// (the page's draw length; a gun's range): the start, the direction and the stop, with the aimed point, the point
-/// it stops at and whether it stops short. Nothing where [`shot_stop`] gives nothing: this refuses nothing itself.
-/// It allocates nothing.
+/// (the page's draw length; a gun's range), among `bodies`: the start, the direction and the stop, with the aimed
+/// point, the point it stops at and whether it stops short. A body stops it as a shape does (the advisor agent's
+/// condition 16): before the point it aims at it stops short, as a wall in the way does, unless the point lies on that
+/// very body (`Bodies::holds`), where the line ends on what it aims at. Nothing where [`shot_stop`] gives nothing:
+/// this refuses nothing itself. It allocates nothing.
 #[must_use]
 pub fn shot_path(
     world: &StaticWorld,
+    bodies: &Bodies<'_>,
     rules: &Rules,
     feet: V3,
     facing: [f32; 2],
@@ -383,7 +471,7 @@ pub fn shot_path(
     let start = shot_start(rules, feet);
     let aimed = aimed(world, rules, start, aim);
     let direction = toward(start, facing, aimed);
-    let (t, stop) = shot_stop(world, &Bodies::NONE, start, direction, reach_m)?;
+    let (t, stop) = shot_stop(world, bodies, start, direction, reach_m)?;
     let stop_m = start + direction.scale(t);
     let aim_case = match aimed {
         None => AimCase::Keep,
@@ -395,6 +483,9 @@ pub fn shot_path(
             .solids()
             .get(index as usize)
             .is_some_and(|shape| stops_short(shape, start, point, floor_aim, t)),
+        (Some((point, floor_aim)), ShotStop::Soldier(slot)) => {
+            t < 1.0 && (floor_aim || !bodies.holds(slot, point))
+        }
         _ => false,
     };
     Some(ShotPath {
@@ -528,6 +619,34 @@ pub fn fire(
 mod tests {
     use super::*;
     use crate::movement_yard::{block, bounded_world, his, ramp};
+
+    /// The aim line on a world with no body, as every test of before the dummy has it.
+    fn shot_path(
+        world: &StaticWorld,
+        rules: &Rules,
+        feet: V3,
+        facing: [f32; 2],
+        aim: AimCm,
+        reach_m: f32,
+    ) -> Option<ShotPath> {
+        super::shot_path(world, &Bodies::NONE, rules, feet, facing, aim, reach_m)
+    }
+
+    /// The aim on a world with no body.
+    mod aim {
+        pub use crate::aim::{AimCm, AimFrom};
+        use crate::collision::StaticWorld;
+        use crate::shot::Bodies;
+        use crate::vec::V3;
+
+        pub fn aim_point(
+            world: &StaticWorld,
+            origin: V3,
+            direction: V3,
+        ) -> Option<(AimCm, AimFrom)> {
+            crate::aim::aim_point(world, &Bodies::NONE, origin, direction)
+        }
+    }
 
     const fn v(x: f32, y: f32, z: f32) -> V3 {
         V3::new(x, y, z)
@@ -1680,6 +1799,80 @@ mod tests {
         assert_eq!(
             [damage_at(&cliff, 20.0), damage_at(&cliff, away(20.0))],
             [800, 160]
+        );
+    }
+
+    /// The line meets bodies (the advisor agent's condition 16): on his table (a 0.3 m round, 1.8 m tall), a body
+    /// 10 m east before the floor spot he aims at stops his line short, red, as a wall in the way does; aimed at that
+    /// body's round itself, the line ends on it and is not short; past the body when it has fallen, the line runs on to
+    /// the floor spot.
+    #[test]
+    fn a_body_before_the_aimed_point_stops_the_line_short_and_one_aimed_at_ends_it() {
+        let world = bounded_world([-20.0, 0.0, -20.0], [50.0, 20.0, 20.0], &[]);
+        let rules = his();
+        let rows = [standing(v(0.0, 0.0, 0.0)), standing(v(10.0, 0.0, 0.0))];
+        let bodies = Bodies::of(&rows, 0, &rules);
+        let path = |bodies: &Bodies<'_>, aim| {
+            super::shot_path(&world, bodies, &rules, v(0.0, 0.0, 0.0), EAST, aim, 400.0)
+                .expect("a path")
+        };
+        let behind = path(&bodies, cm(2_000, 0, 0));
+        assert_eq!(
+            (behind.aim_case, behind.stop, behind.short),
+            (AimCase::Floor, ShotStop::Soldier(1), true)
+        );
+        let on = path(&bodies, cm(970, 100, 0));
+        assert_eq!(
+            (on.aim_case, on.stop, on.short),
+            (AimCase::Shape, ShotStop::Soldier(1), false)
+        );
+        let fallen = [
+            rows[0],
+            Soldier {
+                flags: OCCUPIED,
+                ..rows[1]
+            },
+        ];
+        let past = path(&Bodies::of(&fallen, 0, &rules), cm(2_000, 0, 0));
+        assert_eq!((past.stop, past.short), (ShotStop::Reach, false));
+    }
+
+    /// NC-6's face test (the advisor agent's condition 20): a face from wherever it is seen. A wall's top the camera
+    /// sees is a face, though his gun's shot from below it does not see it (`on_shape` says no); a ramp's slope and
+    /// its high end are faces; its box top is none; a point a centimetre off a face, past the hold, is on none.
+    #[test]
+    fn a_face_is_a_face_from_wherever_it_is_seen() {
+        let wall = Solid {
+            min: [10.0, 0.0, -2.0],
+            max: [10.5, 3.0, 2.0],
+            form: Form::Box,
+        };
+        let top = v(10.25, 3.0, 0.0);
+        assert!(on_face(&wall, top));
+        assert!(!on_shape(&wall, v(0.0, 1.36, 0.0), top));
+        assert!(on_face(&wall, v(10.0, 1.5, 0.5)));
+        assert!(!on_face(&wall, v(10.25, 3.01, 0.0)));
+        assert!(!on_face(&wall, v(9.99, 1.5, 0.5)));
+        assert!(
+            !on_face(&wall, v(10.25, 1.5, 0.0)),
+            "inside, far from every face"
+        );
+        let slope = Solid {
+            min: [20.0, 0.0, -2.0],
+            max: [24.0, 1.0, 2.0],
+            form: Form::Ramp {
+                rises_toward: Toward::PlusX,
+            },
+        };
+        assert!(on_face(&slope, v(22.0, 0.5, 0.0)));
+        assert!(on_face(&slope, v(24.0, 0.5, 0.0)), "its high end");
+        assert!(
+            !on_face(&slope, v(22.0, 1.0, 0.0)),
+            "its box top, over the slope"
+        );
+        assert!(
+            !on_face(&slope, v(22.0, 0.52, 0.0)),
+            "two centimetres over the slope"
         );
     }
 }

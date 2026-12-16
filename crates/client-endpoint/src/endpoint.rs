@@ -24,6 +24,7 @@ use protocol::messages::{
 use protocol::wrap::{press_edges, seq_newer, ticks_after};
 use sim::aim::{AimCm, aim_point};
 use sim::collision::StaticWorld;
+use sim::shot::Bodies;
 use sim::{BUTTONS, TICK_HZ};
 
 use crate::block::{BlockWriter, Own};
@@ -287,15 +288,18 @@ impl Endpoint {
 
     /// The aim of a command built from the post held now: the post's ray cast against the endpoint's world
     /// (`sim::aim::aim_point`: the first shape within the aim's reach, else the map's floor), and "no aim" for a post
-    /// with no ray, for six numbers that are no ray, and for a ray that meets nothing; the last two are counted.
+    /// with no ray, for six numbers that are no ray, and for a ray that meets nothing; the last two are counted. No
+    /// body joins the cast until the snapshot carries the other soldiers (the dummy and the hit, its step 5).
     fn cast_aim(&mut self) -> AimCm {
         let count = match self.post.ray {
             PostRay::None => return AimCm::NONE,
             PostRay::Refused => &mut self.readout.rays_refused,
-            PostRay::Ray(ray) => match aim_point(&self.world, ray.origin, ray.direction) {
-                Some((aim, _)) => return aim,
-                None => &mut self.readout.rays_missed,
-            },
+            PostRay::Ray(ray) => {
+                match aim_point(&self.world, &Bodies::NONE, ray.origin, ray.direction) {
+                    Some((aim, _)) => return aim,
+                    None => &mut self.readout.rays_missed,
+                }
+            }
         };
         *count = count.wrapping_add(1);
         AimCm::NONE

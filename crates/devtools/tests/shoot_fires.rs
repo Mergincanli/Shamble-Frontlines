@@ -11,7 +11,9 @@ use devtools::replay::Replay;
 use devtools::scripts::{Content, SHOOT_ROUTE, shoot};
 use sim::aim::AimCm;
 use sim::rules::Rules;
-use sim::shot::{STOP_FLOOR, STOP_REACH, STOP_SHAPE, STOP_SOLDIER, Shot, ShotStop, shot_path};
+use sim::shot::{
+    Bodies, STOP_FLOOR, STOP_REACH, STOP_SHAPE, STOP_SOLDIER, Shot, ShotStop, shot_path,
+};
 use sim::soldiers::{AIMING, GROUNDED, SPRINTING, Soldier};
 use sim::vec::V3;
 use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, Weapon};
@@ -131,6 +133,7 @@ fn the_shoot_recording_fires_where_its_route_says() {
             assert_eq!((*hit, *damage), (sim::ids::SoldierId::NONE, 0));
             let path = shot_path(
                 room.statics(),
+                &Bodies::NONE,
                 &rules,
                 his.position,
                 his.facing,
