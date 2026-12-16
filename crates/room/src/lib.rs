@@ -19,8 +19,8 @@ pub mod queue;
 
 use protocol::codec::{Control, decode_control, decode_input, encode_control, encode_snapshot};
 use protocol::messages::{
-    AimPoint, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, OwnWeapon, PROTOCOL_VERSION,
-    RejectReason, Snapshot,
+    AimPoint, Input, JoinAccepted, JoinRejected, MAX_SHOTS, OwnSoldier, OwnState, OwnWeapon,
+    PROTOCOL_VERSION, RejectReason, ShotEvent, Snapshot,
 };
 use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
 use queue::{CommandQueue, Inserted, Queued};
@@ -28,6 +28,7 @@ use sim::aim::AimCm;
 use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
+use sim::shot::{self, Shot};
 use sim::soldiers::{self, Soldier};
 use sim::weapon::{self, Weapon};
 use sim::{
@@ -61,7 +62,38 @@ const _: () = {
     assert!(
         wire::WEAPON_CLICK_KEPT == weapon::CLICK_KEPT && wire::WEAPON_FLAGS == weapon::ALL_FLAGS
     );
+    // A shot's stop kinds are the simulation's on the wire, and the wire's list holds every shot a tick can have:
+    // one a soldier.
+    assert!(
+        wire::SHOT_STOP_NONE == shot::STOP_NONE
+            && wire::SHOT_STOP_REACH == shot::STOP_REACH
+            && wire::SHOT_STOP_FLOOR == shot::STOP_FLOOR
+            && wire::SHOT_STOP_SHAPE == shot::STOP_SHAPE
+            && wire::SHOT_STOP_MOST == shot::STOP_SHAPE
+    );
+    assert!(wire::MAX_SHOTS >= soldiers::MAX_SOLDIERS);
 };
+
+/// A shot of the tick as a snapshot carries it: field for field, each `f32` as its bits (unquantised). The pattern
+/// names every field of the shot, so one added later does not compile until it is handed over here.
+fn shot_event(row: &Shot) -> ShotEvent {
+    let Shot {
+        slot,
+        generation,
+        gun,
+        stop,
+        start,
+        end,
+    } = *row;
+    ShotEvent {
+        slot,
+        generation,
+        gun,
+        stop,
+        start: start.to_array().map(f32::to_bits),
+        end: end.to_array().map(f32::to_bits),
+    }
+}
 
 /// A soldier's row as a snapshot carries it: field for field, each `f32` as its bits (ADR 0001 part 4: "sent
 /// unquantised"). Both patterns name every field, the row's and his weapon's, so one added to either later does not
@@ -452,6 +484,19 @@ impl Room {
             .get(usize::from(PLAYER_SLOT))
             .filter(|row| row.flags & soldiers::OCCUPIED != 0)
             .map(own_soldier);
+        // The tick's shots, every one, his own among them. Until Lag his own shots' events come back to him from
+        // the server, and his page draws and plays them from here (his SHOOT answer of 29 November 2026: "Until Lag
+        // the flash, the tracer, the kick and the sound follow the server's shot event",
+        // docs/archive/DECISIONS-to-2026-12-02.md:221). That departs from ADR 0001 part 6 (Proposed; its line 303:
+        // cosmetic events "never to the client whose own shots they are"), which Lag takes up again here, once his
+        // page predicts his own shots. And the list is unquantised: 48 shots are 1,440 bytes, past part 6's 1,150-byte
+        // datagram, which Slice 3's coding of the event section answers; local play's loopback takes it whole.
+        let mut shots = [ShotEvent::NONE; MAX_SHOTS];
+        let mut shot_count = 0_u8;
+        for (place, row) in shots.iter_mut().zip(self.world.shots()) {
+            *place = shot_event(row);
+            shot_count = shot_count.saturating_add(1);
+        }
         let message = Snapshot {
             server_tick: self.world.tick(),
             baseline_tick: None,
@@ -463,6 +508,8 @@ impl Room {
                 presses: player.presses,
             }),
             soldier,
+            shots,
+            shot_count,
         };
         // A snapshot counts as sent only once it is written: an ack names a tick the player could have decoded, and a
         // state with no wire form is counted, never passed over in silence (RULES-FINITE, its room half).
@@ -643,9 +690,9 @@ mod tests {
             "no snapshot while nobody has joined"
         );
         let rejected = |reason| Some(Control::JoinRejected(JoinRejected { reason }));
-        // The version before this one (a row of 60 bytes, with no weapon) and the one after are both refused.
-        assert_eq!(PROTOCOL_VERSION, 2);
-        for other in [1, 3] {
+        // The version before this one (a snapshot with no shots) and the one after are both refused, and the first.
+        assert_eq!(PROTOCOL_VERSION, 3);
+        for other in [1, 2, 4] {
             assert_eq!(
                 answer(&mut room, &join(other, HASH)),
                 rejected(RejectReason::ProtocolVersion)
@@ -681,7 +728,7 @@ mod tests {
         let counters = *room.counters();
         assert_eq!(
             (counters.joins, counters.rejections, counters.decode_errors),
-            (1, 4, 2)
+            (1, 5, 2)
         );
     }
 
@@ -1136,6 +1183,42 @@ mod tests {
     /// never more than one. The one whose counter jumps has each such command refused at the door and counted: his
     /// gun rests while the others fire, and a jump he has stood out counts as one press, so he ends with fewer
     /// shots than the holder.
+    /// The shot's pull request: each snapshot carries the tick's shots, his own among them, field for field from the
+    /// world's list (floats by their bits, the made gun's spread turning them), its rows past the count none; a tick
+    /// with no shot carries none. A second of fire held with the test gun (0.09 s a shot) fires 11 times, on ticks 0,
+    /// 3, 6, 9, 11, 14, 17, 19, 22, 25 and 27 of the 30.
+    #[test]
+    fn each_snapshot_carries_the_tick_s_shots_field_for_field() {
+        let mut room = armed();
+        let mut carried = 0;
+        for at in 0..30u16 {
+            let mut held = command(at, 1 + u32::from(at), 0);
+            held.buttons = 1 << sim::BUTTON_FIRE;
+            offer(&mut room, &[held], None);
+            let snapshot = step(&mut room);
+            let listed = room.world().shots();
+            assert_eq!(usize::from(snapshot.shot_count), listed.len(), "{at}");
+            for (sent, shot) in snapshot.shots.iter().zip(listed) {
+                assert_eq!(
+                    (sent.slot, sent.generation, sent.gun, sent.stop),
+                    (shot.slot, shot.generation, shot.gun, shot.stop)
+                );
+                assert_eq!(
+                    (sent.start, sent.end),
+                    (
+                        shot.start.to_array().map(f32::to_bits),
+                        shot.end.to_array().map(f32::to_bits)
+                    )
+                );
+                assert_eq!(sent.slot, sim::PLAYER_SLOT);
+            }
+            let past = &snapshot.shots[listed.len()..];
+            assert!(past.iter().all(|row| *row == ShotEvent::NONE));
+            carried += listed.len();
+        }
+        assert_eq!(carried, 11);
+    }
+
     #[test]
     fn a_press_every_tick_fires_at_a_hold_s_rate_and_a_jumping_counter_is_refused() {
         use protocol::messages::WEAPON_CLICK_KEPT;

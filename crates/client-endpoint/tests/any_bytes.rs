@@ -6,15 +6,16 @@
 //! that lies (`room/tests/any_bytes.rs`).
 
 use client_endpoint::endpoint::{Endpoint, EndpointState};
-use client_endpoint::layout::LAYOUT_HASH;
+use client_endpoint::layout::{LAYOUT_HASH, Section, field, section, section_offset};
 use client_endpoint::post::{Post, PostRay, clamp_move};
 use content::map::{Bounds, Form, MapDocument, Shape};
 use protocol::codec::{
     Control, KIND_SNAPSHOT, OWN_WEAPON_BYTES, decode_input, encode_control, encode_snapshot,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, OwnWeapon,
-    REDUNDANCY_CAP, RejectReason, SOLDIER_FLAGS, SOLDIER_OCCUPIED, Snapshot, WEAPON_FLAGS,
+    AimPoint, Command, Input, JoinAccepted, JoinRejected, MAX_SHOTS, OwnSoldier, OwnState,
+    OwnWeapon, REDUNDANCY_CAP, RejectReason, SHOT_STOP_MOST, SOLDIER_FLAGS, SOLDIER_OCCUPIED,
+    ShotEvent, Snapshot, WEAPON_FLAGS,
 };
 use protocol::wrap::press_edges;
 use sim::aim::AimCm;
@@ -26,6 +27,18 @@ const HASH: [u8; 32] = [0xC4; 32];
 /// spoilt (a sequence far ahead that ran, a rejected join) ends with its match, and the next one starts clean.
 const MATCHES: u32 = 100;
 const CALLS: u32 = 3_000;
+
+/// The block's shots, where the layout puts them: the header's count, the section and its start, and in a row the
+/// stop kind and the first of its six floats (the start's three, then the end's, four bytes apart).
+const SHOT_COUNT: usize = field("header", "shot_count")
+    .expect("the header counts the shots")
+    .offset as usize;
+const SHOTS: Section = section("shots").expect("the block has its shots");
+const SHOTS_AT: usize = section_offset("shots").expect("the block has its shots") as usize;
+const SHOT_STOP: usize = field("shots", "stop").expect("a shot has its stop").offset as usize;
+const SHOT_FLOATS: usize = field("shots", "start_x")
+    .expect("a shot has its start")
+    .offset as usize;
 
 /// splitmix64: a fixed stream, so a failure names its call and comes again.
 struct Random(u64);
@@ -116,6 +129,24 @@ impl Random {
             ((self.below(8_001) as f32 - 4_000.0) / 100.0).to_bits()
         } else {
             self.next() as u32
+        }
+    }
+
+    /// A shot a decoder takes: any slot, generation and gun, a stop kind among the four, six finite floats.
+    fn shot(&mut self) -> ShotEvent {
+        let finite = |random: &mut Self| loop {
+            let bits = random.next() as u32;
+            if f32::from_bits(bits).is_finite() {
+                return bits;
+            }
+        };
+        ShotEvent {
+            slot: self.next() as u16,
+            generation: self.next() as u16,
+            gun: self.next() as u8,
+            stop: self.below(4) as u8,
+            start: [(); 3].map(|()| finite(self)),
+            end: [(); 3].map(|()| finite(self)),
         }
     }
 
@@ -218,6 +249,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     // Snapshots handed in while the endpoint held a soldier, and snapshots whose one fault was a weapon flag bit
     // that means nothing.
     let (mut soldiers, mut weapon_lies) = (0u32, 0u32);
+    // Shots the room put in its snapshots, and shots the blocks showed.
+    let (mut shots_sent, mut shots_shown) = (0u64, 0u64);
     let answers = [
         control_bytes(&Control::JoinAccepted(JoinAccepted {
             slot: 0,
@@ -310,6 +343,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                             presses: last.as_ref().map_or([0; BUTTONS], |last| last.presses),
                         }),
                         soldier: random.chance(90).then(|| random.soldier()),
+                        shots: [ShotEvent::NONE; MAX_SHOTS],
+                        shot_count: 0,
                     };
                     match random.below(25) {
                         0 => snapshot.server_tick = random.near(server_tick, 3),
@@ -333,6 +368,17 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                         soldier.weapon.flags &= WEAPON_FLAGS;
                         (flags & !WEAPON_FLAGS != 0).then_some(flags)
                     });
+                    // The tick's shots (the shot's pull request), one snapshot in five: any count up to the list's
+                    // 48, each a shot a decoder takes. Only where no weapon lie is put back: the shots follow the
+                    // soldier's record, which then no longer closes the snapshot.
+                    if lie.is_none() && random.chance(20) {
+                        let count = random.below(49) as u8;
+                        for place in snapshot.shots.iter_mut().take(usize::from(count)) {
+                            *place = random.shot();
+                        }
+                        snapshot.shot_count = count;
+                        shots_sent += u64::from(count);
+                    }
                     let mut lied = false;
                     if encode_snapshot(&snapshot, &mut bytes).is_err() {
                         random.fill(&mut bytes, KIND_SNAPSHOT);
@@ -389,7 +435,25 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                 }
                 _ => {
                     endpoint.write_block(random.next() as u32);
-                    assert_eq!(endpoint.block()[4..8], LAYOUT_HASH.to_le_bytes(), "{at}");
+                    let block = endpoint.block();
+                    assert_eq!(block[4..8], LAYOUT_HASH.to_le_bytes(), "{at}");
+                    // The block's shots: at most the section's rows, each with a stop kind among the four and six
+                    // finite floats, and every row past the count all zero.
+                    let word = |place: usize| {
+                        let bytes = [0, 1, 2, 3].map(|k| block[place + k]);
+                        u32::from_le_bytes(bytes)
+                    };
+                    let (rows, stride) = (SHOTS.rows as usize, SHOTS.stride as usize);
+                    let count = word(SHOT_COUNT) as usize;
+                    assert!(count <= rows, "{at}: {count} shots in a block");
+                    for row in (SHOTS_AT..).step_by(stride).take(count) {
+                        assert!(block[row + SHOT_STOP] <= SHOT_STOP_MOST, "{at}");
+                        let floats = (0..6).map(|k| word(row + SHOT_FLOATS + 4 * k));
+                        assert!(floats.map(f32::from_bits).all(f32::is_finite), "{at}");
+                    }
+                    let past = &block[SHOTS_AT + stride * count..SHOTS_AT + stride * rows];
+                    assert!(past.iter().all(|byte| *byte == 0), "{at}");
+                    shots_shown += count as u64;
                 }
             }
         }
@@ -416,7 +480,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     println!(
         "the endpoint: {built} inputs built, {rejected} joins rejected, snapshots and presses {counts:?}; \
          {aimed} commands with an aim and {unaimed} with none, rays refused and missed {rays:?}; \
-         {weapon_lies} snapshots refused for a weapon flag bit alone"
+         {weapon_lies} snapshots refused for a weapon flag bit alone; {shots_sent} shots sent and {shots_shown} \
+         shown in blocks"
     );
     // Every kind of ray came by, many times: aims onto the map, rays that are none and rays that met nothing.
     assert!(aimed > 2_000 && unaimed > 2_000, "{aimed} {unaimed}");
@@ -424,6 +489,11 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     assert_eq!(u64::from(aimed + unaimed), u64::from(built));
     assert!(soldiers > 10_000, "{soldiers}");
     assert!(weapon_lies > 1_000, "{weapon_lies}");
+    // Shots came by many times, and blocks showed many of them: none past a block's rows, none without its stop.
+    assert!(
+        shots_sent > 10_000 && shots_shown > 1_000,
+        "{shots_sent} {shots_shown}"
+    );
     assert!(
         built > 30_000 && rejected > 10,
         "{built} inputs, {rejected} rejections"

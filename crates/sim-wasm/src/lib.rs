@@ -310,14 +310,15 @@ mod tests {
     #[test]
     fn a_new_match_holds_a_valid_block_at_tick_zero() {
         let sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
-        assert_eq!((sim.block_len(), BLOCK_BYTES), (1_988, 1_988));
-        // The tick, the layout's hash and no soldier yet; the echo's five words and the link's four, all zero; the
-        // owner's soldier, all ones while there is none; and nothing else in the owner's part or in any row.
-        let head = [&[0, LAYOUT_HASH, 0][..], &[0; 9], &[u32::MAX]].concat();
+        assert_eq!((sim.block_len(), BLOCK_BYTES), (3_528, 3_528));
+        // The tick, the layout's hash, no soldier and no shot yet; the echo's five words and the link's four, all
+        // zero; the owner's soldier, all ones while there is none; and nothing else in the owner's part, in any
+        // soldier's row or in any shot's row.
+        let head = [&[0, LAYOUT_HASH, 0, 0][..], &[0; 9], &[u32::MAX]].concat();
         let all = words(&sim);
-        assert_eq!(all.len(), 497);
-        assert_eq!(all[..13], head);
-        assert!(all[13..].iter().all(|word| *word == 0));
+        assert_eq!(all.len(), 882);
+        assert_eq!(all[..14], head);
+        assert!(all[14..].iter().all(|word| *word == 0));
         assert_eq!(sim.block_ptr(), sim.local().block().as_ptr());
         assert_eq!(tick_hz(), 30);
     }

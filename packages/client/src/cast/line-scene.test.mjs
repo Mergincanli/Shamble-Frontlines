@@ -24,7 +24,7 @@ const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
 const SLOT = 5;
 
-/** A block with the page's own soldier standing at `feet`, facing +x, holding no aim. */
+/** A block with the page's own soldier standing at `feet`, facing +x, holding no aim, his gun up. */
 function blockOf(feet) {
   const view = new DataView(new ArrayBuffer(BLOCK_BYTES));
   const start = SOLDIERS.offset + SLOT * SOLDIERS.stride;
@@ -37,6 +37,8 @@ function blockOf(feet) {
   view.setFloat32(start + FIELD.facing_x.offset, 1, true);
   view.setFloat32(start + FIELD.facing_z.offset, 0, true);
   view.setUint8(start + FIELD.flags.offset, SOLDIER_OCCUPIED | SOLDIER_ALIVE);
+  // His gun is up: the line keeps its plain colour.
+  view.setUint8(start + FIELD.ready.offset, 1);
   return view;
 }
 

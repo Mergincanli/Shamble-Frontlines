@@ -8,8 +8,8 @@
 //! wire width: two values are compared only with `wrap`'s compares, never with `<`.
 
 /// The protocol's version, which a `Join` carries and the room checks. 2: the own soldier's record holds his weapon
-/// (70 bytes where version 1 had 60).
-pub const PROTOCOL_VERSION: u16 = 2;
+/// (70 bytes where version 1 had 60). 3: a snapshot carries the tick's shots.
+pub const PROTOCOL_VERSION: u16 = 3;
 
 /// The buttons a command has room for: one held bit and one press counter each.
 pub const BUTTONS: usize = 16;
@@ -246,8 +246,48 @@ pub struct OwnSoldier {
     pub weapon: OwnWeapon,
 }
 
-/// Room to client, every tick: the snapshot's header (ADR 0001 part 6), the receiving player's own part and his own
-/// soldier. Its other sections enter with the data they hold.
+/// The most shots one snapshot carries: a soldier fires at most one a tick, and a match holds 48 soldiers (the room
+/// ties the two numbers).
+pub const MAX_SHOTS: usize = 48;
+
+/// What stopped a shot, as the wire carries it: the simulation's own (the room ties the two lists). Nothing (a cast
+/// with no number: the shot ends where it starts), the end of its reach, the map's floor, a shape.
+pub const SHOT_STOP_NONE: u8 = 0;
+pub const SHOT_STOP_REACH: u8 = 1;
+pub const SHOT_STOP_FLOOR: u8 = 2;
+pub const SHOT_STOP_SHAPE: u8 = 3;
+/// The last stop kind: a decoder refuses any above it.
+pub const SHOT_STOP_MOST: u8 = 3;
+
+/// One shot of the tick a snapshot is of (ADR 0004 part 19's event list, the shots' part): who fired it (his slot
+/// and the slot's generation), the gun, what stopped it (`SHOT_STOP_*`), and where it started and stopped, x, y, z in
+/// metres, each the bits of an `f32`, unquantised (Slice 3 codes the event section for the network). A shot has a
+/// wire form only when its stop kind is one of the four and its six numbers are finite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ShotEvent {
+    pub slot: u16,
+    pub generation: u16,
+    pub gun: u8,
+    pub stop: u8,
+    pub start: [u32; 3],
+    pub end: [u32; 3],
+}
+
+impl ShotEvent {
+    /// No shot: every field zero; the rows of a snapshot's list past its count.
+    pub const NONE: Self = Self {
+        slot: 0,
+        generation: 0,
+        gun: 0,
+        stop: SHOT_STOP_NONE,
+        start: [0; 3],
+        end: [0; 3],
+    };
+}
+
+/// Room to client, every tick: the snapshot's header (ADR 0001 part 6), the receiving player's own part, his own
+/// soldier and the tick's shots. Its other sections enter with the data they hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Snapshot {
@@ -267,4 +307,9 @@ pub struct Snapshot {
     pub own: Option<OwnState>,
     /// The receiving player's own soldier; none when the snapshot brings none.
     pub soldier: Option<OwnSoldier>,
+    /// The tick's shots, the first `shot_count` of them, in slot order (the event section's shots), and
+    /// `ShotEvent::NONE` past them. A fixed array, so a snapshot is made and read with no allocation.
+    #[cfg_attr(test, ts(as = "Vec<ShotEvent>"))]
+    pub shots: [ShotEvent; MAX_SHOTS],
+    pub shot_count: u8,
 }

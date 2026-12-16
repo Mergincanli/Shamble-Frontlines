@@ -13,9 +13,9 @@ use devtools::recording::{Recording, TickHashes, hashes_text, parse_hashes};
 use devtools::replay::{Replay, counts_text};
 use devtools::scripts::{RECORDINGS, VECTOR_TICK};
 use devtools::sha256::{hex, sha256};
-use sim::StateSink;
-use sim::state_hash::fnv1a_64;
+use sim::state_hash::Fnv1a64;
 use sim::weapon::Weapon;
+use sim::{Secret, StateSink};
 
 fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("recordings")
@@ -128,26 +128,74 @@ const BEFORE_THE_WEAPON: [(&str, &str); 3] = [
     ),
 ];
 
-/// A reader of the state that keeps its canonical bytes less the weapon's fields, counting those it leaves out:
-/// `shared` is the hash of the bytes where the authority's part begins, and the hash of them all is the whole
-/// state's.
-struct LessWeapon {
-    bytes: Vec<u8>,
-    shared: u64,
-    left_out: usize,
+/// The four recordings' hashes as they stood before the shot joined the authority's part of the state (main
+/// 4ba45194): the sha256 of each hashes file below its first line, taken before the files were made anew.
+const BEFORE_THE_SHOT: [(&str, &str); 4] = [
+    (
+        "first-loop",
+        "02d5bce2c2f313c500810afc7c5d16e732450b95ebd7f58cd9cd93296e37dd47",
+    ),
+    (
+        "lane-walk",
+        "39f402c33115780321c17ed48b133240cc9bde7b3b2a55a0f6e03309bfdd249c",
+    ),
+    (
+        "shoot",
+        "e31fe5a217324f574badbe169e48a9599169c8b3039b591dab1cba82d1bea5ed",
+    ),
+    (
+        "walk",
+        "0d696486f9946b7253c758bced091080caf59b468f3cb8f467dd013d5696178d",
+    ),
+];
+
+/// The shot's fields of the state: the spread stream's place, the tick's count of shots and each shot's fields.
+fn the_shot(name: &str) -> bool {
+    name == "spread.position" || name == "shots.count" || name.starts_with("shot.")
 }
 
-impl LessWeapon {
+/// The weapon's fields of the soldier's row, and the shot's.
+fn the_weapon_or_the_shot(name: &str) -> bool {
+    name.starts_with("soldier.weapon.") || the_shot(name)
+}
+
+/// A reader of the state that hashes its canonical bytes less the fields `leave` names, counting those it leaves
+/// out, noting whether one of them held a byte that is not zero, and counting the bytes it keeps: `shared` is the
+/// hash where the authority's part begins, and `hash` at the end the whole state's. The seed comes as a `Secret`,
+/// which it folds in without seeing it (E2-3).
+struct Less {
+    leave: fn(&str) -> bool,
+    hash: Fnv1a64,
+    bytes: usize,
+    shared: u64,
+    left_out: usize,
+    left_not_zero: bool,
+}
+
+impl Less {
+    fn new(leave: fn(&str) -> bool) -> Self {
+        Self {
+            leave,
+            hash: Fnv1a64::start(),
+            bytes: 0,
+            shared: 0,
+            left_out: 0,
+            left_not_zero: false,
+        }
+    }
+
     fn put(&mut self, name: &str, bytes: &[u8]) {
-        if name.starts_with("soldier.weapon.") {
+        if (self.leave)(name) {
             self.left_out += 1;
+            self.left_not_zero |= bytes.iter().any(|byte| *byte != 0);
         } else {
-            self.bytes.extend_from_slice(bytes);
+            self.hash.write(bytes);
+            self.bytes += bytes.len();
         }
     }
 }
 
-impl StateSink for LessWeapon {
+impl StateSink for Less {
     fn u16(&mut self, name: &'static str, value: u16) {
         self.put(name, &value.to_le_bytes());
     }
@@ -165,19 +213,20 @@ impl StateSink for LessWeapon {
     }
 
     fn authority(&mut self) {
-        self.shared = fnv1a_64(&self.bytes);
+        self.shared = self.hash.finish();
     }
 
-    // The seed's bytes are hashed and dropped with the reader: the recordings' seed is the public test seed.
-    fn secret<const N: usize>(&mut self, _: &'static str, value: &[u8; N]) {
-        self.bytes.extend_from_slice(value);
+    fn secret(&mut self, _: &'static str, value: Secret<'_>) {
+        value.hash_into(&mut self.hash);
+        self.bytes += value.len();
     }
 }
 
 /// The trigger made the soldier's row ten bytes longer and changed nothing a recording of before can see: no
-/// script of theirs touches the fire button. So with the weapon's six fields left out of the canonical bytes, every
-/// tick's two hashes are those of before, for all three recordings. And the fields left out did not stay zero:
-/// where a script sprints, the gun's wait runs.
+/// script of theirs touches the fire button. So with the weapon's six fields left out of the canonical bytes (and,
+/// since the shot, the shot's fields of the authority's part, which no shot of theirs fills), every tick's two hashes
+/// are those of before, for all three recordings. And the fields left out did not stay zero: where a script
+/// sprints, the gun's wait runs.
 #[test]
 fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
     let mut waits = Vec::new();
@@ -189,22 +238,19 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
         let (mut lines, mut waiting) = (Vec::new(), 0_usize);
         while let Some(with) = replay.next() {
             let world = replay.sim().local().room().world();
-            let mut less = LessWeapon {
-                bytes: Vec::new(),
-                shared: 0,
-                left_out: 0,
-            };
+            let mut less = Less::new(the_weapon_or_the_shot);
             world.visit(&mut less);
-            assert_eq!(less.left_out, 6 * sim::soldiers::MAX_SOLDIERS);
+            // The weapon's six fields a row, and the stream's place and the count of shots: no shot is listed.
+            assert_eq!(less.left_out, 6 * sim::soldiers::MAX_SOLDIERS + 2);
             // What is kept is the state of before, byte for byte in length: ten bytes less a row.
             assert_eq!(
-                less.bytes.len(),
+                less.bytes,
                 sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 10 * sim::soldiers::MAX_SOLDIERS
             );
             lines.push(TickHashes {
                 tick: with.tick,
                 shared: less.shared,
-                whole: fnv1a_64(&less.bytes),
+                whole: less.hash.finish(),
             });
             let his = world.soldiers().rows()[usize::from(sim::PLAYER_SLOT)];
             waiting += usize::from(his.weapon != Weapon::NONE);
@@ -217,6 +263,57 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
     }
     // The ticks on which his weapon's bytes were not all zero: he sprints only in `walk`.
     assert_eq!(waits, [("first-loop", 0), ("lane-walk", 0), ("walk", 409)]);
+}
+
+/// The shot joined the authority's part of the state (the spread stream's place, the tick's count of shots and its
+/// shots) and changed nothing else a recording can see (the advisor agent's condition 6 for the shot): with those
+/// fields left out, every tick's two hashes are main's of before (4ba45194), for all four recordings, so every
+/// shared column is main's byte for byte. And in `shoot` the fields left out did not stay zero: its 345 shots are
+/// the tick's lists' 345 rows, one a tick at most, and the stream's place counts them.
+#[test]
+fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
+    let mut fired = Vec::new();
+    for (name, before) in BEFORE_THE_SHOT {
+        let bytes = read(&format!("{name}.rec"));
+        let recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
+        let mut replay = Replay::new(&recording, &content).expect("this build replays it");
+        let (mut lines, mut not_zero, mut rows) = (Vec::new(), 0_usize, 0_usize);
+        while let Some(with) = replay.next() {
+            let world = replay.sim().local().room().world();
+            let mut less = Less::new(the_shot);
+            world.visit(&mut less);
+            let listed = world.shots().len();
+            assert!(listed <= 1, "{name}: {listed} shots in one tick");
+            assert_eq!(less.left_out, 2 + 10 * listed);
+            assert_eq!(
+                less.bytes,
+                sim::SHARED_STATE_BYTES + sim::SEED_BYTES,
+                "{name}: the state of before, byte for byte in length"
+            );
+            lines.push(TickHashes {
+                tick: with.tick,
+                shared: less.shared,
+                whole: less.hash.finish(),
+            });
+            not_zero += usize::from(less.left_not_zero);
+            rows += listed;
+        }
+        assert_eq!(lines.len(), recording.steps.len());
+        let text = hashes_text(&bytes, &lines);
+        let (_, below) = text.split_once('\n').expect("a first line");
+        assert_eq!(hex(&sha256(below.as_bytes())), before, "{name}");
+        fired.push((name, rows, not_zero > 0));
+    }
+    assert_eq!(
+        fired,
+        [
+            ("first-loop", 0, false),
+            ("lane-walk", 0, false),
+            ("shoot", 345, true),
+            ("walk", 0, false)
+        ]
+    );
 }
 
 /// A copy of the recordings' folder with one thing done to it, in the test run's own scratch folder: the frozen

@@ -7,7 +7,7 @@ _Each item: its id (if it had one), its severity (if its source gave one), "secu
 in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `docs/archive/STATUS-to-2026-12-09.md`._
 
 ## State
-- Held by lane 1's builder chat: Builder V10 (old 22; before it Builder V9, old 21).
+- Held by lane 1's builder chat: Builder V11 (before it Builder V10, old 22, and Builder V9, old 21).
 - Its order of work (his GUN-FIRST (a) and GUN-SIZE (a) of 2026-12-09, `docs/DECISIONS.md`): Shoot's first half, the SMG at
   dummies, in four pull requests (the trigger; the shot; the dummy and the hit; the walkers and the punch); then ROADS-ROOM,
   where his Advisor put it (after Shoot's first half, before slopes); then slopes and the end of Walk (its own step, his
@@ -16,8 +16,11 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries: AMMO-HALF, SHOOT and Shoot's seven, SHOOT-CUT to VISION-USE)
   stand in `docs/archive/DECISIONS-to-2026-12-02.md`, not in `docs/DECISIONS.md` (lane 1's main-in of 2026-12-10).
 - Shoot's first half, built so far: the trigger (#123). Fire is the left mouse button; the gun's state runs in the
-  simulation (the gap between two shots, the wait after a sprint, the kept click) and fire ends a sprint. No shot leaves
-  yet: nothing is cast, drawn or heard before the shot, the next pull request.
+  simulation (the gap between two shots, the wait after a sprint, the kept click) and fire ends a sprint. The shot
+  (#130, open): each shot leaves in the simulation with its spread, reaches the page and is drawn and heard.
+- Closed by the shot: N4 (the replay names the first step either column differs at); E2-3 (`Secret`: a reader only counts
+  or hashes the seed); C2 at spread 0 (two seeds' state_lines are equal at tick 0 and after equal draws). Its limit: with a
+  hip spread the two differ in the shot rows' end and stop alone.
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
   tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
 
@@ -130,7 +133,13 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - EA-H1: 34 of the copy's 78 narrowings removable unseen by the committed text. old 87
 - postUsed: a snapshot without his soldier keeps his row. old 88
 - Heap test: one run had two windows with bytes; cause not shown. old 89
-- NC-6 (security): Server must check a command's shape aim lies on a shape or a body. old 90
+- NC-6 (security): Server must check a command's shape aim lies on a shape or a body. Today a forged aim steers only a
+  tracer (nothing can be hit); it closes in the dummy and the hit, before a shot can hurt. old 90
+- M1: The double-click rule's two limits: a gun with no wait after a sprint, sprinted into a double click; a gap between
+  keep + 1 and keep + 2 ticks. The pull request that brings such a gun picks, with netcode-architect, a refusal or a rule.
+- LAG-OWN: Until Lag every snapshot carries his own shots too (his item 9), against ADR 0001 part 6; room marks the place.
+- SHOT-DEPTH: Tracers and flashes draw over walls; before another soldier's shots are drawn they need a depth-tested object.
+- SHOT-VIS (security): The room sends every shot to every client; ADR 0001's visibility filter comes before a second shooter.
 - AD-M1 (Medium): Stand-in aim line has no lightness contrast on light tops. old 91
 - BR-GAP: Brave's first run drew nothing for about 150 s while the simulation ran: not explained (with BR-LATE). old 92
 - EA-F13 (Low): Its one-writer item (the anchor), left for 3b, not shown done. old 92
@@ -141,7 +150,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - GE-N5 (Low): After a lost device the page says nothing outside the development readout. old 92
 - GE-N6 (Low): The WebGPU-did-not-start message cannot say why (no adapter, or the device refused). old 92
 - NA-N2 (Low): The hidden-tab pause to come from the mode once online play lands. old 92
-- NA-N3 (Low): Who picks the blend fraction between two blocks; events read from every block. old 92
+- NA-N3 (Low): Who picks the blend fraction between two blocks (its events half met: the shot reads every block's). old 92
 - PA-L4 (Low): The readout's frame time is the gap between frames, not the frame callback's own work. old 92
 - PA-N2 (Low): On a fast machine the allocation window can fall before the browser optimises the code. old 92
 - PROJ-DRAW: His PROJ-DRAW (a) of 2026-11-19, for change-set 9's plan. old 92
@@ -174,10 +183,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - 4A-NA-4C: Met in part: shared length still a constant (SHARED_STATE_BYTES); header mode for Slice 2. old 97
 - 4A-TE-4C: Known answer's all-fields-non-zero unconfirmed; sine search, movement plants at Walk's end. old 97
 - C1 (security): Once authority is elsewhere the shared hash covers only the client's own world, tested. old 97
-- C2 (security): Random streams' key and output only through secret, with a test on seed-only dumps. old 97
 - C3 (security): The server refuses to start a live match on a test seed. old 97
-- E2-3: secret is the only public way seed bytes leave the crate; a count-only wrapper types it. old 97
-- N4 (Low): files.rs and bin/replay.rs report the shared column's step first; all may differ sooner. old 97
 - PM-0002-31 (mark): How content files reach the Worker in development: after Shoot's first half. old 106
 - PM-0003-42 (mark): Frame pacing and power for the frame-rate cap: after Shoot's first half. old 106
 - PM-0004-25 (mark): Whether Wasm simd128 may be turned on: after Shoot's first half. old 106

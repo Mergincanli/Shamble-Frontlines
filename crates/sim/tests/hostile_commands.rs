@@ -26,7 +26,7 @@ use sim::soldiers::{AIMING, ALL_FLAGS, GROUNDED, SPRINTING, spawn_points};
 use sim::weapon::{self, Gun, Weapon};
 use sim::{
     BUTTON_AIM, BUTTON_FIRE, BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand,
-    SEED_BYTES, SpawnPoint, StateSink, World,
+    SEED_BYTES, Secret, SpawnPoint, StateSink, World,
 };
 
 /// How many commands the run feeds.
@@ -98,7 +98,7 @@ impl StateSink for Finite {
 
     fn authority(&mut self) {}
 
-    fn secret<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+    fn secret(&mut self, _: &'static str, _: Secret<'_>) {}
 }
 
 #[test]
@@ -240,6 +240,18 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
             assert!(!(shot && shot_before), "{at}: two shots in a row");
             shot_before = shot;
             shots += u64::from(shot);
+            // The tick's list of shots: his one shot when his gun fired, and none else (3B-ONE-PER-TICK). Its
+            // numbers are finite: the reading of the whole state above covers its rows.
+            let listed = world.shots();
+            assert_eq!(
+                listed.len(),
+                usize::from(shot),
+                "{at}: the tick's shots against his gun"
+            );
+            assert!(
+                listed.iter().all(|fired| fired.slot == PLAYER_SLOT),
+                "{at}: a shot by another slot"
+            );
             waits += u64::from(his.raise != 0);
             kept += u64::from(his.flags & weapon::CLICK_KEPT != 0);
             let rows = world.soldiers().rows().iter().enumerate();

@@ -10,7 +10,7 @@
 //! | `JoinAccepted` 0x02 | slot, team, squad `u8`; mode id length `u8`, the id (UTF-8); mode hash 32; content hash 32; server tick `u32`; tick rate, snapshot rate `u8` |
 //! | `JoinRejected` 0x03 | reason `u8` (1 protocol version, 2 content hash, 3 room full) |
 //! | `Input` 0x10 | ack count `u8`, per ack: group `u8`, tick `u32`; command count `u8`; the newest command: tick `u32`, sequence `u16`, its fields; each older one: how many ticks earlier `u8` (1 to 255), its fields |
-//! | `Snapshot` 0x11 | server tick `u32`; flags `u8`; group `u8`; then, each only with its flag: bit 0 the baseline, as ticks back `u16` (1 or more); bit 1 the newest command received `u16`; bit 2 the last command processed `u16`; bit 3 the own part: buttons `u16`, 16 press counters; bit 4 the own soldier, 70 bytes |
+//! | `Snapshot` 0x11 | server tick `u32`; flags `u8`; group `u8`; then, each only with its flag: bit 0 the baseline, as ticks back `u16` (1 or more); bit 1 the newest command received `u16`; bit 2 the last command processed `u16`; bit 3 the own part: buttons `u16`, 16 press counters; bit 4 the own soldier, 70 bytes; bit 5 the tick's shots: their count `u8` (1 to 48), then 30 bytes each |
 //!
 //! A command's fields are 32 bytes: move x, y `i8`; buttons `u16`; 16 press counters; aim x `i16`, y `u16`, z `i16`;
 //! view tick `u32`, fraction `u16`. An older command's sequence is one below the command before it, so it is not
@@ -23,11 +23,16 @@
 //! bytes: gun, flags `u8`; cooldown, raise, ammo, reload `u16`. A float whose bits are not a finite number, a flag
 //! bit that means nothing (the soldier's or his weapon's), or a soldier that holds no slot refuses the whole
 //! snapshot.
+//!
+//! A shot is 30 bytes: slot, generation `u16`; gun, stop `u8`; start x, y, z and end x, y, z, each the bits of an
+//! `f32` as a `u32`. A stop kind past `SHOT_STOP_MOST`, a float that is no finite number, or the shots' flag with no
+//! shot after it refuses the whole snapshot; the encoder refuses the same, and a count past `MAX_SHOTS`.
 
 use crate::messages::{
     AimPoint, BUTTONS, Command, Input, Join, JoinAccepted, JoinRejected, MAX_ACKS,
-    MAX_MODE_ID_BYTES, MAX_TOKEN_BYTES, OwnSoldier, OwnState, OwnWeapon, REDUNDANCY_CAP,
-    RejectReason, SOLDIER_FLAGS, SOLDIER_OCCUPIED, Snapshot, SnapshotAck, ViewTime, WEAPON_FLAGS,
+    MAX_MODE_ID_BYTES, MAX_SHOTS, MAX_TOKEN_BYTES, OwnSoldier, OwnState, OwnWeapon, REDUNDANCY_CAP,
+    RejectReason, SHOT_STOP_MOST, SOLDIER_FLAGS, SOLDIER_OCCUPIED, ShotEvent, Snapshot,
+    SnapshotAck, ViewTime, WEAPON_FLAGS,
 };
 use crate::wire::{Reader, put_i8, put_i16, put_u8, put_u16, put_u32, put_u64};
 
@@ -43,6 +48,7 @@ pub const FLAG_RECEIVED: u8 = 2;
 pub const FLAG_PROCESSED: u8 = 4;
 pub const FLAG_OWN: u8 = 8;
 pub const FLAG_SOLDIER: u8 = 16;
+pub const FLAG_SHOTS: u8 = 32;
 
 /// The own weapon's bytes: the last ten of his row.
 pub const OWN_WEAPON_BYTES: usize = 1 + 1 + 2 + 2 + 2 + 2;
@@ -50,14 +56,28 @@ pub const OWN_WEAPON_BYTES: usize = 1 + 1 + 2 + 2 + 2 + 2;
 /// The own soldier's bytes: his row as the simulation holds it.
 pub const OWN_SOLDIER_BYTES: usize = 2 + 1 + 1 + 12 + 12 + 8 + 8 + 2 + 6 + 8 + OWN_WEAPON_BYTES;
 
+/// One shot's bytes.
+pub const SHOT_BYTES: usize = 2 + 2 + 1 + 1 + 12 + 12;
+
 /// The longest encodings, for whoever sizes a buffer: a `Join` with the longest token, an `Input` at both caps, a
-/// `Snapshot` with every part.
+/// `Snapshot` with every part and every shot.
 pub const MAX_JOIN_BYTES: usize = 1 + 2 + MAX_TOKEN_BYTES + 2 + 32;
 pub const MAX_INPUT_BYTES: usize = 1 + 1 + MAX_ACKS * 5 + 1 + 6 + 32 + (REDUNDANCY_CAP - 1) * 33;
-pub const MAX_SNAPSHOT_BYTES: usize = 1 + 4 + 1 + 1 + 2 + 2 + 2 + 2 + BUTTONS + OWN_SOLDIER_BYTES;
+pub const MAX_SNAPSHOT_BYTES: usize =
+    1 + 4 + 1 + 1 + 2 + 2 + 2 + 2 + BUTTONS + OWN_SOLDIER_BYTES + 1 + MAX_SHOTS * SHOT_BYTES;
+/// The longest message of any kind (since the shot, a snapshot with every shot): what a link's slot or a buffer that
+/// carries every kind must take, as local play's loopback does.
+pub const MAX_MESSAGE_BYTES: usize =
+    longer(longer(MAX_JOIN_BYTES, MAX_INPUT_BYTES), MAX_SNAPSHOT_BYTES);
+
+/// The longer of two lengths, in a constant.
+const fn longer(a: usize, b: usize) -> usize {
+    if a > b { a } else { b }
+}
 
 // Each count and length has a fixed width on the wire.
 const _: () = assert!(MAX_ACKS <= 255 && REDUNDANCY_CAP >= 1 && REDUNDANCY_CAP <= 255);
+const _: () = assert!(MAX_SHOTS <= 255);
 const _: () = assert!(MAX_TOKEN_BYTES <= 65_535 && MAX_MODE_ID_BYTES <= 255);
 
 /// Why bytes were not taken as a message.
@@ -81,8 +101,11 @@ pub enum DecodeError {
     Utf8,
     /// A distance of 0 ticks, or a tick that would lie before tick 0.
     Gap,
-    /// A float of the own soldier whose bits are no finite number: a room must not put one into a client.
+    /// A float of the own soldier or of a shot whose bits are no finite number: a room must not put one into a
+    /// client.
     NotFinite,
+    /// A shot's stop kind past the last one there is.
+    Stop(u8),
 }
 
 /// Why a message has no wire form.
@@ -101,6 +124,9 @@ pub enum EncodeError {
     /// An own soldier no decoder takes: a float that is not finite, a flag bit that means nothing (his or his
     /// weapon's), or no slot held.
     Soldier,
+    /// A shot no decoder takes (a stop kind past the last one, a float that is not finite), or more shots than
+    /// `MAX_SHOTS`.
+    Shot,
 }
 
 /// The three messages of the control channel.
@@ -376,12 +402,36 @@ fn soldier_fault(soldier: &OwnSoldier) -> Option<SoldierFault> {
     }
 }
 
+/// Why a shot is taken by no decoder, if it is not: its stop kind first, then its floats. The encoder and the
+/// decoder ask this same question.
+fn shot_fault(shot: &ShotEvent) -> Option<DecodeError> {
+    if shot.stop > SHOT_STOP_MOST {
+        return Some(DecodeError::Stop(shot.stop));
+    }
+    let finite = shot
+        .start
+        .iter()
+        .chain(&shot.end)
+        .all(|bits| finite_bits(*bits));
+    (!finite).then_some(DecodeError::NotFinite)
+}
+
+/// The snapshot's listed shots: the first `shot_count`, when that many fit the list.
+fn listed(snapshot: &Snapshot) -> Option<&[ShotEvent]> {
+    snapshot.shots.get(..usize::from(snapshot.shot_count))
+}
+
 /// Writes a `Snapshot` into `out`, replacing what it held; with `out` empty, `Baseline` for a baseline that is not
-/// 1 to 65,535 ticks before the snapshot's own tick, and `Soldier` for an own soldier no decoder takes.
+/// 1 to 65,535 ticks before the snapshot's own tick, `Soldier` for an own soldier no decoder takes, and `Shot` for a
+/// shot no decoder takes or more shots than the list holds.
 pub fn encode_snapshot(snapshot: &Snapshot, out: &mut Vec<u8>) -> Result<(), EncodeError> {
     out.clear();
     if snapshot.soldier.as_ref().and_then(soldier_fault).is_some() {
         return Err(EncodeError::Soldier);
+    }
+    let shots = listed(snapshot).ok_or(EncodeError::Shot)?;
+    if shots.iter().any(|shot| shot_fault(shot).is_some()) {
+        return Err(EncodeError::Shot);
     }
     let back = match snapshot.baseline_tick {
         None => None,
@@ -402,6 +452,9 @@ pub fn encode_snapshot(snapshot: &Snapshot, out: &mut Vec<u8>) -> Result<(), Enc
     let mut flags = if snapshot.own.is_some() { FLAG_OWN } else { 0 };
     if snapshot.soldier.is_some() {
         flags |= FLAG_SOLDIER;
+    }
+    if !shots.is_empty() {
+        flags |= FLAG_SHOTS;
     }
     for (_, flag) in words.iter().filter(|(word, _)| word.is_some()) {
         flags |= flag;
@@ -443,7 +496,47 @@ pub fn encode_snapshot(snapshot: &Snapshot, out: &mut Vec<u8>) -> Result<(), Enc
             put_u16(out, timer);
         }
     }
+    if !shots.is_empty() {
+        put_u8(out, snapshot.shot_count);
+        for shot in shots {
+            put_u16(out, shot.slot);
+            put_u16(out, shot.generation);
+            out.extend_from_slice(&[shot.gun, shot.stop]);
+            for bits in shot.start.iter().chain(&shot.end) {
+                put_u32(out, *bits);
+            }
+        }
+    }
     Ok(())
+}
+
+/// Reads the shots' count and the shots into `shots`, the list's rows past them left as `ShotEvent::NONE`; the count
+/// is 1 to `MAX_SHOTS` (the flag stands for at least one), and each shot one a decoder takes (`shot_fault`).
+fn decode_shots(
+    reader: &mut Reader,
+    flags: u8,
+    shots: &mut [ShotEvent; MAX_SHOTS],
+) -> Result<u8, DecodeError> {
+    let count = reader.u8()?;
+    if count == 0 {
+        return Err(DecodeError::Flags(flags));
+    }
+    let take = within(count, MAX_SHOTS, DecodeError::TooMany)?;
+    for place in shots.iter_mut().take(take) {
+        let shot = ShotEvent {
+            slot: reader.u16()?,
+            generation: reader.u16()?,
+            gun: reader.u8()?,
+            stop: reader.u8()?,
+            start: [reader.u32()?, reader.u32()?, reader.u32()?],
+            end: [reader.u32()?, reader.u32()?, reader.u32()?],
+        };
+        if let Some(fault) = shot_fault(&shot) {
+            return Err(fault);
+        }
+        *place = shot;
+    }
+    Ok(count)
 }
 
 /// Reads an own soldier's 70 bytes; `Flags` (with the flag byte that held the bit, his or his weapon's) and
@@ -496,7 +589,9 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
     kind(&mut reader, KIND_SNAPSHOT)?;
     let server_tick = reader.u32()?;
     let flags = reader.u8()?;
-    if flags & !(FLAG_BASELINE | FLAG_RECEIVED | FLAG_PROCESSED | FLAG_OWN | FLAG_SOLDIER) != 0 {
+    let known =
+        FLAG_BASELINE | FLAG_RECEIVED | FLAG_PROCESSED | FLAG_OWN | FLAG_SOLDIER | FLAG_SHOTS;
+    if flags & !known != 0 {
         return Err(DecodeError::Flags(flags));
     }
     let group = reader.u8()?;
@@ -528,6 +623,12 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
     } else {
         Some(decode_soldier(&mut reader)?)
     };
+    let mut shots = [ShotEvent::NONE; MAX_SHOTS];
+    let shot_count = if flags & FLAG_SHOTS == 0 {
+        0
+    } else {
+        decode_shots(&mut reader, flags, &mut shots)?
+    };
     reader.finish()?;
     Ok(Snapshot {
         server_tick,
@@ -537,6 +638,8 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
         group,
         own,
         soldier,
+        shots,
+        shot_count,
     })
 }
 
@@ -646,11 +749,33 @@ mod tests {
     }
 
     /// A snapshot with the parts `flags` names, each at an extreme.
+    /// A made shot, numbers that differ shot by shot, each finite (a minus zero and the largest finite float among
+    /// them), the four stop kinds in turn.
+    fn shot(at: u8) -> ShotEvent {
+        ShotEvent {
+            slot: u16::from(at),
+            generation: 0x0100 | u16::from(at),
+            gun: at % 3,
+            stop: at % 4,
+            start: [0x3F00_0000 + u32::from(at), 0x8000_0000, 0x7F7F_FFFF],
+            end: [1, 0xFF7F_FFFF, 0xC144_0000],
+        }
+    }
+
+    /// A snapshot holding the parts the flag bits name; bit 5 brings a full list of shots.
     fn snapshot(flags: u8) -> Snapshot {
         let own = OwnState {
             buttons: 0x8421,
             presses: [0xF0; BUTTONS],
         };
+        let mut shots = [ShotEvent::NONE; MAX_SHOTS];
+        let mut shot_count = 0;
+        if flags & 32 != 0 {
+            for (at, place) in (0..).zip(&mut shots) {
+                *place = shot(at);
+                shot_count += 1;
+            }
+        }
         Snapshot {
             server_tick: 70_000,
             baseline_tick: (flags & 1 != 0).then_some(70_000 - 65_535),
@@ -659,6 +784,8 @@ mod tests {
             group: 7,
             own: (flags & 8 != 0).then_some(own),
             soldier: (flags & 16 != 0).then(soldier),
+            shots,
+            shot_count,
         }
     }
 
@@ -773,15 +900,19 @@ mod tests {
     #[test]
     fn the_longest_messages_have_the_lengths_the_constants_give() {
         let longest = (MAX_JOIN_BYTES, MAX_INPUT_BYTES, MAX_SNAPSHOT_BYTES);
-        assert_eq!(longest, (1061, 292, 101));
+        // The longest snapshot holds 48 shots: 1,542 bytes, past the 1,150 of a datagram the network draft plans
+        // (ADR 0001 part 6), and the longest message of all. Local play's loopback takes it whole (its slots take
+        // `MAX_MESSAGE_BYTES`); online play codes the section before then.
+        assert_eq!(longest, (1061, 292, 101 + 1 + 48 * 30));
+        assert_eq!(MAX_MESSAGE_BYTES, MAX_SNAPSHOT_BYTES);
         let join_len = control_bytes(&join(&[1; MAX_TOKEN_BYTES])).len();
         let input_len = input_bytes(&full_input()).len();
         assert_eq!(
-            (join_len, input_len, snapshot_bytes(&snapshot(31)).len()),
+            (join_len, input_len, snapshot_bytes(&snapshot(63)).len()),
             longest
         );
         // One byte more than the longest snapshot is no snapshot.
-        let mut longer = snapshot_bytes(&snapshot(31));
+        let mut longer = snapshot_bytes(&snapshot(63));
         longer.push(0);
         assert_eq!(decode_snapshot(&longer), Err(DecodeError::Trailing));
     }
@@ -964,11 +1095,114 @@ mod tests {
         for input in [&input(0, Vec::new()), &one, &full_input()] {
             only_whole(&input_bytes(input), input, decoded_input);
         }
-        for flags in 0..32 {
+        for flags in 0..64 {
             let bytes = snapshot_bytes(&snapshot(flags));
             assert_eq!(bytes[5], flags);
             only_whole(&bytes, &snapshot(flags), decode_snapshot);
         }
+    }
+
+    /// The tick's shots (the shot's pull request): each travels whole, 30 bytes in the shot's order; every count
+    /// from 1 to 48 comes back with the list's rows past it as none. A shot whose stop kind is past the last, or one
+    /// of whose six floats is no finite number, refuses the whole snapshot, as do more than 48 shots and the flag
+    /// with no shot after it; the encoder writes none of them, and leaves `out` empty.
+    #[test]
+    fn the_tick_s_shots_travel_whole_and_a_shot_that_is_none_is_refused() {
+        let mut one = snapshot(0);
+        (one.shots[0], one.shot_count) = (shot(5), 1);
+        let bytes = snapshot_bytes(&one);
+        let shot_bytes: [&[u8]; 4] = [
+            &[5, 0, 5, 1, 2, 1],
+            &[5, 0, 0, 0x3F, 0, 0, 0, 0x80, 0xFF, 0xFF, 0x7F, 0x7F],
+            &[1, 0, 0, 0, 0xFF, 0xFF, 0x7F, 0xFF, 0, 0, 0x44, 0xC1],
+            &[],
+        ];
+        let expected = [
+            &[0x11, 0x70, 0x11, 1, 0, FLAG_SHOTS, 7, 1][..],
+            &shot_bytes.concat(),
+        ]
+        .concat();
+        assert_eq!(bytes, expected);
+        assert_eq!((bytes.len(), FLAG_SHOTS, SHOT_BYTES), (8 + 30, 32, 30));
+        assert_eq!(decode_snapshot(&bytes), Ok(one.clone()));
+        // Every count, with every other part: what is decoded is what was sent, the rows past the count none.
+        for count in 1..=48 {
+            let mut message = snapshot(31 | 32);
+            message.shot_count = count;
+            for place in message.shots.iter_mut().skip(usize::from(count)) {
+                *place = ShotEvent::NONE;
+            }
+            let bytes = snapshot_bytes(&message);
+            assert_eq!(decode_snapshot(&bytes), Ok(message), "{count}");
+        }
+        // The shots follow the own soldier: the header's 7, three words, the own part's 18, his 70, then the count.
+        let whole = snapshot_bytes(&snapshot(63));
+        let count_at = 7 + 6 + 18 + OWN_SOLDIER_BYTES;
+        assert_eq!((whole[count_at], whole.len()), (48, count_at + 1 + 48 * 30));
+        let row = |shot: usize| count_at + 1 + shot * SHOT_BYTES;
+        // A stop kind past the last, in any shot: refused, named by it; each of the four is taken.
+        for (at, stop) in [(0, 4), (17, 5), (47, 0xFF)] {
+            let mut bytes = whole.clone();
+            bytes[row(at) + 5] = stop;
+            assert_eq!(
+                decode_snapshot(&bytes),
+                Err(DecodeError::Stop(stop)),
+                "{at}"
+            );
+        }
+        for stop in 0..=SHOT_STOP_MOST {
+            let mut bytes = whole.clone();
+            bytes[row(9) + 5] = stop;
+            assert!(decode_snapshot(&bytes).is_ok(), "{stop}");
+        }
+        // A float that is no finite number, in any of the six: refused.
+        for float in 0..6 {
+            for bits in [0x7FC0_0000_u32, 0xFF80_0000, 0x7F80_0000] {
+                let mut bytes = whole.clone();
+                let at = row(30) + 6 + 4 * float;
+                bytes[at..at + 4].copy_from_slice(&bits.to_le_bytes());
+                assert_eq!(
+                    decode_snapshot(&bytes),
+                    Err(DecodeError::NotFinite),
+                    "{float} {bits:#x}"
+                );
+            }
+        }
+        // 49 claimed, with every byte there: refused for the count. The flag with a count of 0: refused by the flag.
+        let mut many = whole.clone();
+        many[count_at] = 49;
+        many.extend_from_within(row(47)..);
+        assert_eq!(decode_snapshot(&many), Err(DecodeError::TooMany));
+        let empty = [0x11, 0x70, 0x11, 1, 0, FLAG_SHOTS, 7, 0];
+        assert_eq!(decode_snapshot(&empty), Err(DecodeError::Flags(FLAG_SHOTS)));
+        // Cut anywhere inside the shots: cut, not taken short.
+        for end in count_at..whole.len() {
+            assert_eq!(
+                decode_snapshot(&whole[..end]),
+                Err(DecodeError::Truncated),
+                "{end}"
+            );
+        }
+        // The encoder writes none of them, and leaves `out` empty.
+        let mut wrong = Vec::new();
+        let mut over = snapshot(32);
+        over.shot_count = 49;
+        wrong.push(over);
+        let mut stop = snapshot(32);
+        stop.shots[3].stop = SHOT_STOP_MOST + 1;
+        wrong.push(stop);
+        let mut nan = snapshot(32);
+        nan.shots[40].end[1] = 0x7FC0_0000;
+        wrong.push(nan);
+        for message in wrong {
+            let mut out = vec![1, 2, 3];
+            assert_eq!(encode_snapshot(&message, &mut out), Err(EncodeError::Shot));
+            assert!(out.is_empty());
+        }
+        // Shots past the count are never read nor written: a made row there changes no byte.
+        let mut hidden = one.clone();
+        hidden.shots[1] = shot(9);
+        assert_eq!(snapshot_bytes(&hidden), snapshot_bytes(&one));
     }
 
     #[test]
@@ -1034,7 +1268,7 @@ mod tests {
         assert_eq!(oldest_tick(4), Err(DecodeError::Gap));
         assert_eq!(oldest_tick(3), Ok(0));
 
-        for flags in 32..=u8::MAX {
+        for flags in 64..=u8::MAX {
             let bytes = [KIND_SNAPSHOT, 0, 0, 0, 0, flags, 0];
             assert_eq!(decode_snapshot(&bytes), Err(DecodeError::Flags(flags)));
         }

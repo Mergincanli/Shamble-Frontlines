@@ -18,6 +18,7 @@ import {
   NOT_THE_CAMERA,
   NOT_THE_MAP,
   NOT_THE_MOVEMENT,
+  NOT_THE_WEAPON,
   OLD_CAMERA,
   type Outcome,
   PageContent,
@@ -27,9 +28,11 @@ import {
   readContent,
   readMap,
   readMovement,
+  readWeapon,
   takeWorkerError,
   takeWorkerMessage,
   WEAPON_FORMAT,
+  WEAPON_NUMBERS,
   WEAPON_VERSION,
 } from "./content.ts";
 import { WorkerLink } from "./worker-link.ts";
@@ -165,8 +168,20 @@ const MOVEMENT_TEXT = `${JSON.stringify(MOVEMENT, null, 2)}\n`;
 const MOVEMENT_FILE = { path: "movement/soldier.json", text: MOVEMENT_TEXT };
 /** The soldier's height in `MOVEMENT`: what the picture is handed. */
 const BODY_HEIGHT_M = 1 + MOVEMENT_NUMBERS.indexOf("body_height_m") / 8;
-/** The gun's height and the close aim in `MOVEMENT`: what the sights' line is handed. */
-const SIGHTS = { gunHeightM: 1 + MOVEMENT_NUMBERS.indexOf("gun_height_m") / 8, closeAimM: 1 + MOVEMENT_NUMBERS.indexOf("aim_dead_zone_m") / 8 };
+/** A whole weapon table with made-up values; its range is no number 32 bits hold exactly. */
+const WEAPON = {
+  format: "shamble-weapon",
+  id: "smg",
+  version: 1,
+  fire_interval_s: 0.09,
+  spread_rest_rad: 0.05,
+  spread_rest_ads_rad: 0.02,
+  range_m: 40.3,
+  sprint_to_fire_delay_s: 0.2,
+  click_kept_within_s: 0.1,
+};
+/** The gun's height and the close aim in `MOVEMENT`, and no gun (no weapon table): what the sights' line is handed. */
+const SIGHTS = { gunHeightM: 1 + MOVEMENT_NUMBERS.indexOf("gun_height_m") / 8, closeAimM: 1 + MOVEMENT_NUMBERS.indexOf("aim_dead_zone_m") / 8, rangeM: null };
 /** A whole bundle the loader would take, from its files in path order. */
 const bundleOf = (files: readonly { path: string; text: string }[]): string =>
   `${JSON.stringify({ files, format: "shamble-content-bundle", version: 1 }, null, 2)}\n`;
@@ -486,16 +501,38 @@ test("the bundle's files: each folder's kind, format and version, and the local 
   const newer = mapText.replace('"version": 1', '"version": 2');
   expect(readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: newer }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   expect(readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: "not json" }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
-  // A weapon table: the page reads no number of it yet and names it among the files, by its kind and its version;
-  // one of another version, and a file of another kind in the weapons' folder, are refused as every file is.
-  const weaponText = `${JSON.stringify({ format: WEAPON_FORMAT, id: "smg", version: WEAPON_VERSION }, null, 2)}\n`;
+  // A weapon table: the page names it among the files, by its kind and its version, and hands the sights' line its
+  // range as the simulation holds it; one of another version, and a file of another kind in the weapons' folder, are
+  // refused as every file is.
+  const weaponText = `${JSON.stringify(WEAPON, null, 2)}\n`;
   const armed = (text: string) =>
     readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, MOVEMENT_FILE, { path: "weapons/smg.json", text }])));
   const withGun = armed(weaponText);
   if (!withGun.ok) throw new Error(withGun.problem);
   expect(withGun.value.files.at(-1)).toEqual({ path: "weapons/smg.json", format: "shamble-weapon", version: 1 });
+  expect(withGun.value.sights.rangeM).toBe(Math.fround(WEAPON.range_m));
+  expect(withGun.value.sights.rangeM).not.toBe(WEAPON.range_m);
   expect(armed(weaponText.replace('"version": 1', '"version": 2'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   expect(armed(MOVEMENT_TEXT)).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+});
+
+test("the match's weapon table is read field by field, as the movement table is; two, or one that does not read, are refused", () => {
+  expect(readWeapon(WEAPON)).toEqual({ ok: true, value: { id: "smg", ...Object.fromEntries(WEAPON_NUMBERS.map((key) => [key, WEAPON[key]])) } });
+  const { range_m: _gone, ...short } = WEAPON;
+  const faults: unknown[] = [short, { ...WEAPON, kick: 2 }, { ...WEAPON, range_m: "55" }, { ...WEAPON, range_m: Number.NaN }, { ...WEAPON, id: 7 }, { ...WEAPON, version: 2 }, [WEAPON], null];
+  for (const fault of faults) expect(readWeapon(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_WEAPON });
+  const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
+  const gun = (id: string, range: number) => ({ path: `weapons/${id}.json`, text: `${JSON.stringify({ ...WEAPON, id, range_m: range }, null, 2)}\n` });
+  // Two tables: the Wasm makes no match on them, and the page refuses them in fixed words; one that does not read, too.
+  expect(readContent(encode(bundleOf([CAMERA_FILE, mapFile, MOVEMENT_FILE, gun("aaa", 30), gun("smg", 55)])))).toEqual({ ok: false, problem: NOT_THE_WEAPON });
+  const broken = { path: "weapons/smg.json", text: `${JSON.stringify({ ...WEAPON, range_m: "<b>far</b>" }, null, 2)}\n` };
+  expect(readContent(encode(bundleOf([CAMERA_FILE, mapFile, MOVEMENT_FILE, broken])))).toEqual({ ok: false, problem: NOT_THE_WEAPON });
+  expect(NOT_THE_WEAPON).not.toMatch(/[<>"{}]/);
+  // One: its range, narrowed to 32 bits; none: no gun, and the line keeps the aim's reach.
+  const one = readContent(encode(bundleOf([CAMERA_FILE, mapFile, MOVEMENT_FILE, gun("smg", 55)])));
+  expect(one.ok && one.value.sights.rangeM).toBe(55);
+  const none = readContent(encode(bundleOf([CAMERA_FILE, mapFile, MOVEMENT_FILE])));
+  expect(none.ok && none.value.sights.rangeM).toBeNull();
 });
 
 test("each kind is read at its newest version only: a movement file at version 1, 2, 3 or 5 is refused", () => {
@@ -653,7 +690,7 @@ test("the match's one movement table is read field by field, and its height is t
   expect(SIGHTS.gunHeightM).not.toBe(SIGHTS.closeAimM);
   const raised = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, gun_height_m: 1.5, aim_dead_zone_m: 0.25 }, null, 2)}\n` };
   const sights = readContent(encode(bundleOf([CAMERA_FILE, mapFile, raised])));
-  expect(sights.ok && sights.value.sights).toStrictEqual({ gunHeightM: 1.5, closeAimM: 0.25 });
+  expect(sights.ok && sights.value.sights).toStrictEqual({ gunHeightM: 1.5, closeAimM: 0.25, rangeM: null });
   // None, two, or one that does not read: the Wasm makes no match on the first two; the page refuses each in fixed words.
   const second = { path: "movement/zzz.json", text: `${JSON.stringify({ ...MOVEMENT, id: "zzz" }, null, 2)}\n` };
   const broken = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, body_height_m: "<b>tall</b>" }, null, 2)}\n` };

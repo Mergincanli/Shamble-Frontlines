@@ -1,0 +1,11 @@
+{
+  "tracer_speed_m_per_s": 250,
+  "tracer_length_m": 4,
+  "flash_time_s": 0.05,
+  "flash_size_m": 0.2,
+  "sound_length_s": 0.09,
+  "sound_decay_s": 0.022,
+  "sound_smoothing": 0.35,
+  "sound_peak": 0.25,
+  "sound_voices_most": 3
+}

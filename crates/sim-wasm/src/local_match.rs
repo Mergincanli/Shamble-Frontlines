@@ -10,7 +10,7 @@
 use client_endpoint::endpoint::{Endpoint, EndpointState};
 use client_endpoint::post::Post;
 use client_endpoint::schedule::LocalSchedule;
-use protocol::codec::MAX_JOIN_BYTES;
+use protocol::codec::MAX_MESSAGE_BYTES;
 use protocol::loopback::Loopback;
 use protocol::transport::{Channel, Delivery, SendError, Side, Transport, TransportPair};
 use room::Room;
@@ -22,13 +22,13 @@ use sim::{MatchSetup, SpawnPoint, TICK_HZ};
 /// (ADR 0005, CD-8). The match itself is made on a bundle from change-set 4b on; this hash does not name it yet.
 pub const NO_CONTENT: [u8; 32] = [0; 32];
 
-/// The loopback of a local match: each slot takes the longest message there is, and one step moves at most two
-/// messages each way.
+/// The loopback of a local match: each slot takes the longest message there is (`MAX_MESSAGE_BYTES`, a snapshot
+/// with every shot), and one step moves at most two messages each way.
 #[must_use]
 pub fn loopback() -> Loopback {
     const SLOT_BYTES: u16 = {
-        assert!(MAX_JOIN_BYTES <= u16::MAX as usize);
-        MAX_JOIN_BYTES as u16
+        assert!(MAX_MESSAGE_BYTES <= u16::MAX as usize);
+        MAX_MESSAGE_BYTES as u16
     };
     Loopback::new(SLOT_BYTES, 8)
 }
@@ -76,8 +76,8 @@ impl<P: TransportPair> LocalMatch<P> {
             room: Room::new(setup, NO_CONTENT, rules, statics, spawns),
             link,
             schedule: LocalSchedule::new(0.0, TICK_HZ),
-            incoming: Vec::with_capacity(MAX_JOIN_BYTES),
-            outgoing: Vec::with_capacity(MAX_JOIN_BYTES),
+            incoming: Vec::with_capacity(MAX_MESSAGE_BYTES),
+            outgoing: Vec::with_capacity(MAX_MESSAGE_BYTES),
             unsent: 0,
         };
         let joined = local.endpoint.join(&mut local.outgoing);
@@ -287,6 +287,45 @@ mod tests {
         assert_eq!(endpoint, [0; 5]);
         assert_eq!(local.endpoint().pacer().refused(), (0, 0));
         assert_eq!(local.unsent(), 0);
+    }
+
+    /// The loopback takes the longest message there is: since the shot a snapshot with every shot, which a slot of
+    /// the join's length refused whole, his soldier and the echo with it (the shot's review, NA-1 and EA-2).
+    #[test]
+    fn the_loopback_carries_a_snapshot_with_every_shot_whole() {
+        use protocol::codec::{MAX_JOIN_BYTES, encode_snapshot};
+        use protocol::messages::{MAX_SHOTS, OwnState, SHOT_STOP_MOST, ShotEvent, Snapshot};
+        let shot = ShotEvent {
+            slot: 3,
+            generation: 1,
+            gun: 0,
+            stop: SHOT_STOP_MOST,
+            start: [0.5_f32.to_bits(); 3],
+            end: [40.25_f32.to_bits(); 3],
+        };
+        let snapshot = Snapshot {
+            server_tick: 7,
+            baseline_tick: Some(6),
+            newest_command_received: Some(3),
+            last_processed_command: Some(3),
+            group: 0,
+            own: Some(OwnState {
+                buttons: 1,
+                presses: [2; BUTTONS],
+            }),
+            soldier: None,
+            shots: [shot; MAX_SHOTS],
+            shot_count: u8::try_from(MAX_SHOTS).expect("48 fit a byte"),
+        };
+        let mut bytes = Vec::new();
+        encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
+        assert!(bytes.len() > MAX_JOIN_BYTES && bytes.len() <= MAX_MESSAGE_BYTES);
+        let mut link = loopback();
+        let sent = link.end(Side::Server).send_unreliable(&bytes);
+        assert_eq!(sent, Ok(()));
+        let mut out = Vec::new();
+        assert!(link.end(Side::Client).receive(&mut out).is_some());
+        assert_eq!(out, bytes);
     }
 
     #[test]

@@ -72,6 +72,23 @@ pub fn first_difference(
         })
 }
 
+/// The first step at which two runs differ in either column: the earlier of the two columns' first differences
+/// (N4). A difference in the authority's part, such as a shot's row, shows in the whole column alone, and sooner
+/// than any shared hash it goes on to change, so a report that looked at the shared column first would name a
+/// later step.
+#[must_use]
+pub fn first_difference_in_either(
+    expected: &[TickHashes],
+    got: &[TickHashes],
+) -> Option<Difference> {
+    let shared = first_difference(expected, got, Column::Shared);
+    let whole = first_difference(expected, got, Column::Whole);
+    match (shared, whole) {
+        (Some(shared), Some(whole)) if whole.step < shared.step => Some(whole),
+        (shared, whole) => shared.or(whole),
+    }
+}
+
 /// The lines of two state dumps (`replay::state_lines`) that differ, each as `name: expected ..., got ...`. Both
 /// dumps come from the one visitor of the state, so their lines are the same fields in the same order; a dump with
 /// more lines than the other shows as lines the other lacks.
@@ -133,6 +150,16 @@ mod tests {
             first_difference(&expected, &whole, Column::Shared),
             at(3, &whole)
         );
+        // Either column: the earlier step, whichever column it is in (N4), and the shared one on a tie.
+        assert_eq!(first_difference_in_either(&expected, &whole), at(2, &whole));
+        let shared_first = [line(1, 11, 100), line(2, 20, 201), line(3, 30, 300)];
+        assert_eq!(
+            first_difference_in_either(&expected, &shared_first),
+            at(1, &shared_first)
+        );
+        let both = [line(1, 10, 100), line(2, 21, 201), line(3, 30, 300)];
+        assert_eq!(first_difference_in_either(&expected, &both), at(2, &both));
+        assert_eq!(first_difference_in_either(&expected, &same), None);
         // A tick that differs counts in either column.
         let tick = [line(1, 10, 100), line(3, 20, 200), line(3, 30, 300)];
         assert_eq!(

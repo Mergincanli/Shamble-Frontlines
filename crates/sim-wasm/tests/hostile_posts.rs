@@ -22,7 +22,7 @@ use sim::aim::AimCm;
 use sim::collision::RAY_REACH;
 use sim::soldiers::{AIMING, SPRINTING};
 use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, Weapon};
-use sim::{BUTTON_AIM, BUTTON_FIRE, PLAYER_SLOT, SEED_BYTES, StateSink, move_in_reach};
+use sim::{BUTTON_AIM, BUTTON_FIRE, PLAYER_SLOT, SEED_BYTES, Secret, StateSink, move_in_reach};
 use sim_wasm::{MODE_LOCAL, Sim};
 
 const POSTS: u32 = if cfg!(debug_assertions) {
@@ -161,7 +161,7 @@ impl StateSink for Finite {
 
     fn authority(&mut self) {}
 
-    fn secret<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+    fn secret(&mut self, _: &'static str, _: Secret<'_>) {}
 }
 
 #[test]

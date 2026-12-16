@@ -48,6 +48,7 @@ const DATA: ReportData = {
   scene: { map: "test-scene", boxes: 17, ramps: 6, regions: 6 },
   soldier: { x: 12.345, y: 0, z: -5.5, facing: 1.5708, speed: 6.3, grounded: true, sprinting: false, aiming: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
   gun: { state: "ready", waits: 2, lastWaitTicks: 5 },
+  shots: { taken: 14, drawn: 13, unplayed: 1, cut: 0, heard: 12, unheard: 1, clickToFlash: 61.25, clickToFlashMedian: 58.5, clickToFlashCount: 9 },
   soldiers: 1,
   blend: 0.42,
   cameraYaw: 1.117,
@@ -58,7 +59,7 @@ const DATA: ReportData = {
 
 test("the replay has a line of its own only once it was asked for, and the report always says where it stands", () => {
   // Not asked for: the readout is as short as it was, and the report says so beside the camera's turn.
-  expect(readoutLines(DATA)).toHaveLength(13);
+  expect(readoutLines(DATA)).toHaveLength(14);
   expect(formatReport(DATA)).toContain("\nblend: 0.420\ncameraYaw: 1.117\ndrawnOwnTurn: 1.571\ndrawnSegments: 2\nreplay: not run\n");
   // What the picture reads back from what it draws is the report's alone too. Where the picture gives none (he has
   // no figure; a picture that reads nothing back), the report says so.
@@ -66,7 +67,7 @@ test("the replay has a line of its own only once it was asked for, and the repor
   expect(formatReport({ ...DATA, drawnOwnTurn: -0.0004, drawnSegments: 0 })).toContain("\ndrawnOwnTurn: 0.000\ndrawnSegments: 0\n");
   const lines = (replay: ReportData["replay"]): [string | undefined, string] => {
     const data = { ...DATA, replay };
-    return [readoutLines(data)[13], formatReport(data).split("\n").find((line) => line.startsWith("replay: ")) ?? ""];
+    return [readoutLines(data)[14], formatReport(data).split("\n").find((line) => line.startsWith("replay: ")) ?? ""];
   };
   expect(lines("running")).toEqual(["replay: running", "replay: running"]);
   // The verdict: every hash was the recording's own, or the first step whose hash was not. Never a hash itself.
@@ -89,6 +90,7 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
     "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · on the ground · stamina 87 %",
     "aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42",
     "gun: ready · waits: 2 · last wait: 5 ticks",
+    "shots: 14 taken · 13 drawn · 1 unplayed · 0 cut · 12 heard · click to flash: 61.25 ms (median 58.50 ms of 9)",
     "presses: 12 made · 12 echoed · 0 lost · 0 doubled",
     "errors: 0",
     "last pause: 61.2 s hidden · ticks while hidden: 0 (a match that ran on: about 1837)",
@@ -104,12 +106,12 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
   expect(readoutLines({ ...fallback, webgpuOffered: true })[0]).toBe(
     "backend: WebGL 2 fallback, because WebGPU did not start (ANGLE (SwiftShader))",
   );
-  expect(webgpu[11]).toBe("last pause: none yet");
-  expect(readoutLines({ ...DATA, errors: 2, lastError: "boom" })[10]).toBe("errors: 2 (last: boom)");
+  expect(webgpu[12]).toBe("last pause: none yet");
+  expect(readoutLines({ ...DATA, errors: 2, lastError: "boom" })[11]).toBe("errors: 2 (last: boom)");
   // A press is not called lost while its echo may still be on its way; afterwards it is, and one that came back
   // unmade is doubled, each with its own number.
   const presses = (echoed: number, lost: number | null, doubled: number | null) =>
-    readoutLines({ ...DATA, presses: { made: 12, echoed, lost, doubled } })[9];
+    readoutLines({ ...DATA, presses: { made: 12, echoed, lost, doubled } })[10];
   expect(presses(11, null, null)).toBe("presses: 12 made · 11 echoed · (counting)");
   expect(presses(10, 2, 0)).toBe("presses: 12 made · 10 echoed · 2 lost · 0 doubled");
   expect(presses(12, 1, 1)).toBe("presses: 12 made · 12 echoed · 1 lost · 1 doubled");
@@ -131,7 +133,8 @@ test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no 
   // A place a hair under zero prints as zero.
   expect(lines({ ...own, x: -0.001, z: -0.004 })[0]).toContain("at 0.00, 0.00, 0.00 ·");
   const report = formatReport({ ...DATA, soldier: null });
-  expect(report).toContain("\nsoldier: (none yet)\ngun.state: ready\ngun.waits: 2\ngun.lastWaitTicks: 5\nsoldiers: 1\nblend: 0.420\n");
+  expect(report).toContain("\nsoldier: (none yet)\ngun.state: ready\ngun.waits: 2\ngun.lastWaitTicks: 5\nshots.taken: 14\n");
+  expect(report).toContain("\nshots.clickToFlashCount: 9\nsoldiers: 1\nblend: 0.420\n");
   expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.facing: 1.571\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.aiming: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\ngun.state: ready\n");
 });
 
@@ -147,6 +150,27 @@ test("the gun's line: its state now, the waits after a sprint the page saw end, 
   const rows = (gun: ReportData["gun"]): string[] => formatReport({ ...DATA, gun }).split("\n").filter((row) => row.startsWith("gun."));
   expect(rows(DATA.gun)).toEqual(["gun.state: ready", "gun.waits: 2", "gun.lastWaitTicks: 5"]);
   expect(rows({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toEqual(["gun.state: waiting", "gun.waits: 0", "gun.lastWaitTicks: (none)"]);
+});
+
+// The shot: what the blocks brought and the page drew and played, and the click-to-flash time (latency.ts).
+test("the shots' line: taken, drawn, unplayed, cut and heard, and the click-to-flash time once there is one", () => {
+  const line = (shots: ReportData["shots"]): string | undefined => readoutLines({ ...DATA, shots })[9];
+  expect(line(DATA.shots)).toBe("shots: 14 taken · 13 drawn · 1 unplayed · 0 cut · 12 heard · click to flash: 61.25 ms (median 58.50 ms of 9)");
+  const none = { taken: 0, drawn: 0, unplayed: 0, cut: 0, heard: 0, unheard: 0, clickToFlash: Number.NaN, clickToFlashMedian: Number.NaN, clickToFlashCount: 0 };
+  expect(line(none)).toBe("shots: 0 taken · 0 drawn · 0 unplayed · 0 cut · 0 heard · click to flash: no reading yet");
+  const rows = (shots: ReportData["shots"]): string[] => formatReport({ ...DATA, shots }).split("\n").filter((row) => row.startsWith("shots."));
+  expect(rows(DATA.shots)).toEqual([
+    "shots.taken: 14",
+    "shots.drawn: 13",
+    "shots.unplayed: 1",
+    "shots.cut: 0",
+    "shots.heard: 12",
+    "shots.unheard: 1",
+    "shots.clickToFlash: 61.25 ms",
+    "shots.clickToFlashMedian: 58.50 ms",
+    "shots.clickToFlashCount: 9",
+  ]);
+  expect(rows(none).slice(-3)).toEqual(["shots.clickToFlash: no reading yet", "shots.clickToFlashMedian: no reading yet", "shots.clickToFlashCount: 0"]);
 });
 
 test("the report is plain text with one named value per line", () => {

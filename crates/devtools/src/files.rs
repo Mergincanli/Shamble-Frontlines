@@ -13,7 +13,7 @@ use std::path::Path;
 
 use sim::state_hash::fnv1a_64;
 
-use crate::compare::{Column, first_difference};
+use crate::compare::first_difference_in_either;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::content_files::{bundle, walk};
 use crate::recording::{Recording, hashes_text, manifest_line, parse_hashes};
@@ -318,14 +318,10 @@ fn where_hashes_differ(name: &str, found: &[u8], files: &[(String, Vec<u8>)]) ->
     };
     let parse = |bytes: &[u8]| parse_hashes(recording, &String::from_utf8_lossy(bytes));
     match (parse(made), parse(found)) {
-        (Ok(made), Ok(found)) => {
-            let shared = first_difference(&found, &made, Column::Shared);
-            let whole = first_difference(&found, &made, Column::Whole);
-            match shared.or(whole) {
-                Some(difference) => format!(": the file against this build, {difference}"),
-                None => String::new(),
-            }
-        }
+        (Ok(made), Ok(found)) => match first_difference_in_either(&found, &made) {
+            Some(difference) => format!(": the file against this build, {difference}"),
+            None => String::new(),
+        },
         (_, Err(why)) => format!(": {why}"),
         (Err(why), _) => format!(": the made text does not read back ({why})"),
     }

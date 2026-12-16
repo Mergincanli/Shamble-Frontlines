@@ -1,0 +1,167 @@
+import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
+import { expect, test } from "vitest";
+import { PLAIN_LINES_MOST, PLAIN_LINE_FLASH, PLAIN_LINE_TRACER } from "../picture.ts";
+import { SOLDIER_ALIVE, SOLDIER_OCCUPIED, UP } from "../soldier/rows.ts";
+import { gunTip } from "../soldier/stand-in.ts";
+import { drawnTip, EFFECTS_MOST, type EffectFeel, ShotEffects } from "./effects.ts";
+import { ShotEvents } from "./events.ts";
+import feel from "./feel.json";
+import type { SoundFeel } from "./sound.ts";
+
+// The shots' effects (effects.ts) on blocks built here: his own shot leaves his gun as drawn and any other's leaves
+// where the server started it; the flash shows for its time and the tracer runs to where the shot stopped; a shot
+// that stopped where it started shows its flash alone; and the frame's one buffer holds the aim line first, then the
+// effects, dropping the oldest effect, and counting it, before it would pass the picture's most.
+
+const HEADER = BLOCK_LAYOUT.header;
+const SHOTS = BLOCK_LAYOUT.shots;
+const SOLDIERS = BLOCK_LAYOUT.soldiers;
+const OWN = BLOCK_LAYOUT.own;
+/** Round numbers, so each place below is worked out by hand: a tracer of 2 m at 100 m a second, a flash of 50 ms. */
+const FEEL: EffectFeel = { tracer_speed_m_per_s: 100, tracer_length_m: 2, flash_time_s: 0.05, flash_size_m: 0.5 };
+const HIM = ((5 << 16) | 1) >>> 0;
+const OTHER = ((9 << 16) | 3) >>> 0;
+
+type Shot = readonly [shooter: number, start: readonly [number, number, number], end: readonly [number, number, number]];
+
+/** A block of tick `tick` with these shots, and his soldier standing in row 5 at `feet`, facing +x. */
+function blockOf(tick: number, shots: readonly Shot[], feet: readonly [number, number, number] = [0, 0, 0], flags = SOLDIER_OCCUPIED | SOLDIER_ALIVE): DataView {
+  const view = new DataView(new ArrayBuffer(BLOCK_BYTES));
+  view.setUint32(HEADER.offset + HEADER.fields.tick.offset, tick, true);
+  view.setUint32(HEADER.offset + HEADER.fields.shot_count.offset, shots.length, true);
+  const shot = SHOTS.fields;
+  shots.forEach(([shooter, start, end], at) => {
+    const place = SHOTS.offset + at * SHOTS.stride;
+    view.setUint32(place + shot.shooter.offset, shooter, true);
+    [shot.start_x, shot.start_y, shot.start_z].forEach((part, n) => view.setFloat32(place + part.offset, start[n] ?? 0, true));
+    [shot.end_x, shot.end_y, shot.end_z].forEach((part, n) => view.setFloat32(place + part.offset, end[n] ?? 0, true));
+  });
+  const row = SOLDIERS.offset + 5 * SOLDIERS.stride;
+  const field = SOLDIERS.fields;
+  view.setUint32(OWN.offset + OWN.fields.soldier.offset, HIM, true);
+  view.setUint32(row + field.id.offset, HIM, true);
+  [field.pos_x, field.pos_y, field.pos_z].forEach((place, n) => view.setFloat32(row + place.offset, feet[n] ?? 0, true));
+  view.setFloat32(row + field.facing_x.offset, 1, true);
+  view.setUint8(row + field.flags.offset, flags);
+  return view;
+}
+
+/** The frame's segments, six numbers each, rounded to the micrometre, and their colours. */
+const segments = (effects: ShotEffects): number[][] =>
+  Array.from({ length: effects.count }, (_, at) => Array.from(effects.points.subarray(at * 6, at * 6 + 6), (n) => Math.round(n * 1e6) / 1e6));
+const colours = (effects: ShotEffects): number[] => Array.from(effects.colours.subarray(0, effects.count));
+const NO_POINTS = new Float32Array(0);
+const NO_COLOURS = new Uint8Array(0);
+
+test("his own shot leaves his gun as drawn and another's leaves where the server started it; the flash shows its time, the tracer runs to the stop", () => {
+  const events = new ShotEvents();
+  events.take(blockOf(5, [[HIM, [0, 1.5, 0], [10, 1.5, 0]], [OTHER, [20, 1, 0], [20, 1, 10]]]));
+  const effects = new ShotEffects(FEEL);
+  const tip = Float32Array.of(0, 1.5, 1);
+  // Nothing is due before its tick.
+  effects.start(events, 4, 1000, HIM, tip);
+  expect([effects.started, effects.ownStarted, effects.alive]).toEqual([0, 0, 0]);
+  effects.start(events, 5, 1000, HIM, tip);
+  expect([effects.started, effects.ownStarted, effects.alive, events.waiting]).toEqual([2, 1, 2, 0]);
+  // The first frame: each tracer's first 2 m from its gun, and each flash's star through that gun. His runs from
+  // the drawn tip (0, 1.5, 1) to the stop (10, 1.5, 0), the other's from the server's start.
+  effects.draw(1000, NO_POINTS, NO_COLOURS, 0);
+  const way = Math.hypot(10, 1);
+  expect(colours(effects)).toEqual([PLAIN_LINE_TRACER, PLAIN_LINE_FLASH, PLAIN_LINE_FLASH, PLAIN_LINE_FLASH, PLAIN_LINE_TRACER, PLAIN_LINE_FLASH, PLAIN_LINE_FLASH, PLAIN_LINE_FLASH]);
+  const round = (n: number): number => Math.round(Math.fround(n) * 1e6) / 1e6;
+  expect(segments(effects)).toEqual([
+    [0, 1.5, 1, round((10 * 2) / way), 1.5, round(1 - 2 / way)],
+    [-0.5, 1.5, 1, 0.5, 1.5, 1],
+    [0, 1, 1, 0, 2, 1],
+    [0, 1.5, 0.5, 0, 1.5, 1.5],
+    [20, 1, 0, 20, 1, 2],
+    [19.5, 1, 0, 20.5, 1, 0],
+    [20, 0.5, 0, 20, 1.5, 0],
+    [20, 1, -0.5, 20, 1, 0.5],
+  ]);
+  // 60 ms on, the flashes are over and each streak has run 6 m: the other's from 6 m to 8 m of its 10.
+  effects.draw(1060, NO_POINTS, NO_COLOURS, 0);
+  expect(colours(effects)).toEqual([PLAIN_LINE_TRACER, PLAIN_LINE_TRACER]);
+  expect(segments(effects)[1]).toEqual([20, 1, 6, 20, 1, 8]);
+  // Its head stops at the shot's stop: at 90 ms the streak is its last metre.
+  effects.draw(1090, NO_POINTS, NO_COLOURS, 0);
+  expect(segments(effects)[1]).toEqual([20, 1, 9, 20, 1, 10]);
+  // At 101 ms both tails have passed their stops: nothing is drawn, and nothing is left alive.
+  effects.draw(1101, NO_POINTS, NO_COLOURS, 0);
+  expect([effects.count, effects.alive, effects.shown, effects.dropped]).toEqual([0, 0, 2, 0]);
+  // With no tip (he is drawn nowhere) his shot leaves where the server started it; with no soldier of his, no shot is his.
+  events.take(blockOf(6, [[HIM, [3, 1, 3], [4, 1, 3]]]));
+  effects.start(events, 6, 2000, HIM, null);
+  effects.draw(2000, NO_POINTS, NO_COLOURS, 0);
+  expect([effects.ownStarted, segments(effects)[0]]).toEqual([1, [3, 1, 3, 4, 1, 3]]);
+});
+
+test("a shot that stopped where it started (a cast with no number) shows its flash and no tracer", () => {
+  const events = new ShotEvents();
+  events.take(blockOf(1, [[OTHER, [2, 1, 2], [2, 1, 2]]]));
+  const effects = new ShotEffects(FEEL);
+  effects.start(events, 1, 0, HIM, null);
+  effects.draw(0, NO_POINTS, NO_COLOURS, 0);
+  expect(colours(effects)).toEqual([PLAIN_LINE_FLASH, PLAIN_LINE_FLASH, PLAIN_LINE_FLASH]);
+  effects.draw(50, NO_POINTS, NO_COLOURS, 0);
+  expect([effects.count, effects.alive]).toEqual([0, 0]);
+});
+
+test("the frame's one buffer: the aim line first, then the effects; the oldest effect is dropped, and counted, before the buffer passes its most", () => {
+  expect(PLAIN_LINES_MOST).toBe(32);
+  expect(EFFECTS_MOST).toBe(PLAIN_LINES_MOST);
+  const tenShots = Array.from({ length: 10 }, (_, at): Shot => [OTHER, [at, 1, 0], [at, 1, 10]]);
+  // The aim line's seven segments, as many as it ever draws, each with its own numbers and colour.
+  const aimPoints = Float32Array.from({ length: 42 }, (_, n) => 100 + n);
+  const aimColours = Uint8Array.of(0, 0, 0, 1, 1, 1, 2);
+  const events = new ShotEvents();
+  events.take(blockOf(1, tenShots));
+  const effects = new ShotEffects(FEEL);
+  effects.start(events, 1, 0, HIM, null);
+  // Seven and ten effects of four segments each would be 47: the four oldest go, and 7 + 6 × 4 = 31 are drawn.
+  effects.draw(0, aimPoints, aimColours, 7);
+  expect([effects.count, effects.alive, effects.dropped]).toEqual([31, 6, 4]);
+  expect(Array.from(effects.points.subarray(0, 42))).toEqual(Array.from(aimPoints));
+  expect(colours(effects).slice(0, 7)).toEqual(Array.from(aimColours));
+  // The effects kept are the newest, oldest first: the first starts at x = 4.
+  expect(segments(effects)[7]?.slice(0, 3)).toEqual([4, 1, 0]);
+  // Without the aim line the six fit: 24 segments, nothing more dropped.
+  effects.draw(0, NO_POINTS, NO_COLOURS, 0);
+  expect([effects.count, effects.dropped]).toEqual([24, 4]);
+  // More shots in one frame than the list holds: the oldest go as they come, and each is counted.
+  const many = new ShotEvents();
+  many.take(blockOf(1, Array.from({ length: 40 }, (_, at): Shot => [OTHER, [at, 1, 0], [at, 1, 10]])));
+  const crowded = new ShotEffects(FEEL);
+  crowded.start(many, 1, 0, HIM, null);
+  expect([crowded.alive, crowded.dropped, crowded.shown]).toEqual([EFFECTS_MOST, 8, 40]);
+  crowded.draw(0, NO_POINTS, NO_COLOURS, 0);
+  expect([crowded.count, crowded.alive, crowded.dropped]).toEqual([32, 8, 32]);
+});
+
+test("his gun's tip as the frame draws it: his blended place, the page's turn, the stand-in's tip; none while he is down", () => {
+  const tip = new Float32Array(3);
+  const older = blockOf(1, [], [0, 0, 0]);
+  const newer = blockOf(2, [], [2, 0, 0]);
+  expect(drawnTip(older, newer, 0.5, Math.PI / 4, 1.8, tip)).toBe(true);
+  const want = new Float32Array(3);
+  expect(gunTip(Float32Array.of(1, 0, 0, Math.PI / 4, UP), 1.8, want)).toBe(true);
+  expect(Array.from(tip)).toEqual(Array.from(want));
+  // No number for the turn: the server's, +x.
+  expect(drawnTip(null, newer, 1, Number.NaN, 1.8, tip)).toBe(true);
+  expect(gunTip(Float32Array.of(2, 0, 0, Math.PI / 2, UP), 1.8, want)).toBe(true);
+  expect(Array.from(tip)).toEqual(Array.from(want));
+  // Down, or no block: no tip.
+  expect(drawnTip(null, blockOf(2, [], [2, 0, 0], SOLDIER_OCCUPIED), 1, 0, 1.8, tip)).toBe(false);
+  expect(drawnTip(null, null, 1, 0, 1.8, tip)).toBe(false);
+});
+
+test("feel.json holds the effects' four numbers and the sound's five, each a positive number", () => {
+  // Typed as each reader takes it: a number missing or misnamed does not compile.
+  const effects: EffectFeel = feel;
+  const sound: SoundFeel = feel;
+  expect([effects.tracer_speed_m_per_s, effects.flash_time_s, sound.sound_peak, sound.sound_voices_most]).toEqual([250, 0.05, 0.25, 3]);
+  expect(Object.keys(feel).sort()).toEqual(
+    ["flash_size_m", "flash_time_s", "sound_decay_s", "sound_length_s", "sound_peak", "sound_smoothing", "sound_voices_most", "tracer_length_m", "tracer_speed_m_per_s"],
+  );
+  expect(Object.values(feel).every((value) => typeof value === "number" && value > 0)).toBe(true);
+});

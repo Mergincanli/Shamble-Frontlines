@@ -112,19 +112,27 @@ fn drops(sub: &[String]) -> bool {
         || sub.windows(2).any(|pair| pair[0] == "." && pair[1] == ".")
 }
 
-/// Every breach of the state rule in this world.rs and this soldiers.rs.
-fn breaches(world_rs: &str, soldiers_rs: &str) -> Vec<String> {
-    let (world, soldiers) = (tokens(world_rs), tokens(soldiers_rs));
+/// Every breach of the state rule in this world.rs, this soldiers.rs and this shot.rs.
+fn breaches(world_rs: &str, soldiers_rs: &str, shot_rs: &str) -> Vec<String> {
+    let (world, soldiers, shots) = (tokens(world_rs), tokens(soldiers_rs), tokens(shot_rs));
     let mut found = Vec::new();
     let state = fields(&world, "World");
-    let (Some(whole), Some(shared), Some(row)) = (
+    let (Some(whole), Some(shared), Some(row), Some(shot)) = (
         pattern(&world, "visit", "Self"),
         pattern(&world, "visit_shared", "Self"),
         pattern(&world, "visit_row", "Soldier"),
+        pattern(&world, "visit_shot", "Shot"),
     ) else {
-        return vec!["a pattern of visit, visit_shared or visit_row is missing".to_owned()];
+        return vec![
+            "a pattern of visit, visit_shared, visit_row or visit_shot is missing".to_owned(),
+        ];
     };
-    let (whole, shared, row) = (bindings(whole), bindings(shared), bindings(row));
+    let (whole, shared, row, shot) = (
+        bindings(whole),
+        bindings(shared),
+        bindings(row),
+        bindings(shot),
+    );
     let bound = |list: &[(String, Vec<String>)], field: &str| {
         list.iter()
             .find(|(name, _)| name == field)
@@ -141,9 +149,11 @@ fn breaches(world_rs: &str, soldiers_rs: &str) -> Vec<String> {
             )),
         }
     }
+    // The shared pattern writes `_` only for a field of the authority's part: one `visit` binds (the seed, the
+    // spread stream's place, the tick's shots).
     for (name, sub) in &shared {
-        let seed = name == "seed" && sub == &["_"];
-        if !seed && drops(sub) {
+        let authority = sub == &["_"] && bound(&whole, name) == Some(true);
+        if !authority && drops(sub) {
             found.push(format!(
                 "visit_shared drops part of World.{name}: {}",
                 sub.join(" ")
@@ -171,26 +181,53 @@ fn breaches(world_rs: &str, soldiers_rs: &str) -> Vec<String> {
             sub.join(" ")
         ));
     }
+    // A shot of the tick's list as `visit_row` is to a soldier (the advisor agent's condition 5 for the shot).
+    let fired = fields(&shots, "Shot");
+    for field in &fired {
+        match shot.iter().find(|(name, _)| name == field) {
+            Some((_, sub)) if !drops(sub) => {}
+            _ => found.push(format!("visit_shot does not bind Shot.{field}")),
+        }
+    }
+    for (name, sub) in shot
+        .iter()
+        .filter(|(name, sub)| !fired.contains(name) || drops(sub))
+    {
+        found.push(format!(
+            "visit_shot's {name} is no bound field of Shot: {}",
+            sub.join(" ")
+        ));
+    }
     found
 }
 
 #[test]
 fn every_field_of_the_state_is_hashed_once_in_its_own_part() {
-    let (world, soldiers) = (read("world.rs"), read("soldiers.rs"));
-    assert_eq!(breaches(&world, &soldiers), Vec::<String>::new());
-    // What the reading itself sees: the world's four fields, the row's eleven.
+    let (world, soldiers, shot) = (read("world.rs"), read("soldiers.rs"), read("shot.rs"));
+    assert_eq!(breaches(&world, &soldiers, &shot), Vec::<String>::new());
+    // What the reading itself sees: the world's seven fields (the authority's new three since the shot), the row's
+    // eleven, a shot's six.
     let world_tokens = tokens(&world);
     assert_eq!(
         fields(&world_tokens, "World"),
-        ["tick", "player", "soldiers", "seed"]
+        [
+            "tick",
+            "player",
+            "soldiers",
+            "seed",
+            "spread",
+            "shots",
+            "shot_count"
+        ]
     );
     assert_eq!(fields(&tokens(&soldiers), "Soldier").len(), 11);
+    assert_eq!(fields(&tokens(&shot), "Shot").len(), 6);
 }
 
 /// Each planted copy breaks the rule, and is named.
 #[test]
 fn each_planted_breach_of_the_state_rule_is_red() {
-    let (world, soldiers) = (read("world.rs"), read("soldiers.rs"));
+    let (world, soldiers, shot) = (read("world.rs"), read("soldiers.rs"), read("shot.rs"));
     let planted = |from: &[(&str, &str)]| {
         let mut text = world.clone();
         for (old, new) in from {
@@ -200,21 +237,21 @@ fn each_planted_breach_of_the_state_rule_is_red() {
             );
             text = text.replacen(old, new, 1);
         }
-        breaches(&text, &soldiers)
+        breaches(&text, &soldiers, &shot)
     };
     // A count of queries joins the world and is left out of both patterns.
     let counts = planted(&[
         (
-            "    seed: [u8; SEED_BYTES],\n}",
-            "    seed: [u8; SEED_BYTES],\n    counts: QueryCounts,\n}",
+            "    shot_count: u8,\n}",
+            "    shot_count: u8,\n    counts: QueryCounts,\n}",
         ),
         (
-            "            seed,\n        } = self;",
-            "            seed,\n            counts: _,\n        } = self;",
+            "            shot_count,\n        } = self;",
+            "            shot_count,\n            counts: _,\n        } = self;",
         ),
         (
-            "            seed: _,\n        } = self;",
-            "            seed: _,\n            counts: _,\n        } = self;",
+            "            shot_count: _,\n        } = self;",
+            "            shot_count: _,\n            counts: _,\n        } = self;",
         ),
     ]);
     assert!(
@@ -251,10 +288,34 @@ fn each_planted_breach_of_the_state_rule_is_red() {
         "{both:?}"
     );
     let rest = planted(&[(
-        "            seed: _,\n        } = self;",
-        "            seed: _,\n            ..\n        } = self;",
+        "            shot_count: _,\n        } = self;",
+        "            shot_count: _,\n            ..\n        } = self;",
     )]);
     assert!(!rest.is_empty(), "{rest:?}");
+    // The authority's part: a field `visit` writes `_` while `visit_shared` writes `_` too is bound in neither.
+    let neither = planted(&[(
+        "            spread,\n            shots,",
+        "            spread: _,\n            shots,",
+    )]);
+    assert!(
+        neither
+            .iter()
+            .any(|line| line.contains("World.spread is bound in both or in neither")),
+        "{neither:?}"
+    );
+    // A shot's field written `_`, and its last two left to `..` (condition 5).
+    for (old, new, field) in [
+        ("        stop,\n", "        stop: _,\n", "stop"),
+        (
+            "        start,\n        end,\n    } = row;",
+            "        ..\n    } = row;",
+            "end",
+        ),
+    ] {
+        let shot = planted(&[(old, new)]);
+        let named = format!("visit_shot does not bind Shot.{field}");
+        assert!(shot.contains(&named), "{shot:?}");
+    }
     // A row's field written `_`, and the row's last fields left to `..`. Then the weapon, whose own pattern sits
     // inside the row's: one of its fields written `_`, and its last two left to `..`.
     let weapon_close =

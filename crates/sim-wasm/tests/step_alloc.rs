@@ -152,11 +152,20 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     // reads it: it takes no memory either, from its first call on (it has no buffer).
     let before = TAKEN.get();
     let (mut hashes, mut shots, mut gap) = (0u64, 0u32, 0u16);
+    // The shots that reached the block: each went through the snapshot's codec and the endpoint (the shot's pull
+    // request, the advisor agent's condition 14), read from the header's count.
+    let count_at = client_endpoint::layout::field("header", "shot_count")
+        .expect("the header counts the shots")
+        .offset as usize;
+    let mut carried = 0u32;
     for number in 3..18_003 {
         step(&mut local, number);
         hashes ^= local.shared_hash();
         let weapon = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)].weapon;
         (shots, gap) = (shots + u32::from(weapon.cooldown > gap), weapon.cooldown);
+        let block = local.block();
+        let word = [0, 1, 2, 3].map(|at| block[count_at + at]);
+        carried += u32::from_le_bytes(word);
     }
     assert_eq!(
         TAKEN.get() - before,
@@ -169,6 +178,7 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     // The run did the work it counts: his gun fired, a fifth of the rays met nothing and a fifth were no ray, his
     // row holds an aim, and he has walked off his spawn.
     assert!(shots > 1_000, "{shots} shots");
+    assert_eq!(carried, shots, "every shot reached the block, once");
     let readout = local.endpoint().readout();
     assert!(readout.rays_missed > 3_500 && readout.rays_refused > 3_500);
     let row = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)];

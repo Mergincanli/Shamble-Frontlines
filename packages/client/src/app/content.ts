@@ -1,5 +1,5 @@
 import { LOCAL_MAP, MAX_BUNDLE_BYTES } from "@shamble/sim-worker";
-import type { Camera, MapDocument, Movement, Preset, Region, Shape, Spawn } from "@shamble/types";
+import type { Camera, MapDocument, Movement, Preset, Region, Shape, Spawn, Weapon } from "@shamble/types";
 import type { PictureContent } from "../picture.ts";
 
 // The page's content (change-set 4b-2, step 9; the map's reading, change-set 4c): one fetch of the bundle the build put
@@ -58,6 +58,9 @@ export const OLD_CAMERA = "the camera file is of an older version than this buil
 /** What the page says when the match's movement table does not read as one on the page: the two are not one build. */
 export const NOT_THE_MOVEMENT = "the movement table the game's loader took does not read as one on the page: the page and the Wasm are from different builds";
 
+/** What the page says when the match's weapon table does not read as one on the page: the two are not one build. */
+export const NOT_THE_WEAPON = "the weapon table the game's loader took does not read as one on the page: the page and the Wasm are from different builds";
+
 /** What the page says of a bundle that holds no camera table for it: the simulation needs none, the picture does. */
 export const NO_CAMERA = "the content holds no camera for the page (camera/follow.json): the picture cannot be drawn without it";
 
@@ -65,7 +68,7 @@ export const NO_CAMERA = "the content holds no camera for the page (camera/follo
  * Each content kind's `format` and newest `version`, as the loader writes and reads them (crates/content/src/camera.rs,
  * map.rs, movement.rs, weapon.rs; tied by `content-ties.test.mjs`), and the bundle's folder for each (bundle.rs, `FOLDERS`). The loader's
  * typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so does the page.
- * The page reads no number of a weapon table yet: it names the file in its readout, by its kind and version.
+ * Of the match's weapon table the page uses one number, its range, which the sights' line reaches to.
  */
 export const CAMERA_FORMAT = "shamble-camera";
 export const CAMERA_VERSION = 3;
@@ -164,6 +167,15 @@ export const MOVEMENT_NUMBERS = [
   "gun_height_m",
   "aim_dead_zone_m",
 ] as const satisfies readonly (keyof Movement)[];
+/** The weapon table's number fields, by the loader's own names in its order (weapon.rs, `FIELDS`; tied as above). */
+export const WEAPON_NUMBERS = [
+  "fire_interval_s",
+  "spread_rest_rad",
+  "spread_rest_ads_rad",
+  "range_m",
+  "sprint_to_fire_delay_s",
+  "click_kept_within_s",
+] as const satisfies readonly (keyof Weapon)[];
 
 /** A file of the bundle as the readout names it: its path, its kind's format and its version. */
 export interface ContentFile {
@@ -174,11 +186,14 @@ export interface ContentFile {
 
 /**
  * What the sights' line takes from the match's movement table (cast/line.ts): the height his shots start at above
- * his feet and the close aim's distance, both in metres, as the table's own numbers.
+ * his feet and the close aim's distance, both in metres, as the table's own numbers; and from the match's weapon
+ * table its gun's range, in metres, as the simulation holds it (`Math.fround(range_m)`, `Gun::take`'s `as f32`), or
+ * `null` for a bundle with no weapon table (the Wasm makes no match on one; the line then keeps the aim's reach).
  */
 export interface SightsContent {
   readonly gunHeightM: number;
   readonly closeAimM: number;
+  readonly rangeM: number | null;
 }
 
 /** What the page's reading gives: the picture's content, the sights' two numbers, and the bundle's files for the readout. */
@@ -475,11 +490,40 @@ export function readMovement(tree: unknown): Outcome<Movement> {
 }
 
 /**
+ * The match's weapon table, read field by field from the parsed tree of its file into the generated `Weapon`, as the
+ * movement table is: its exact key set, every number a finite number, from own properties only.
+ */
+export function readWeapon(tree: unknown): Outcome<Weapon> {
+  const fault = { ok: false, problem: NOT_THE_WEAPON } as const;
+  if (!isObject(tree) || !closed(tree, ["format", "version", "id", ...WEAPON_NUMBERS])) return fault;
+  if (own(tree, "format") !== WEAPON_FORMAT || own(tree, "version") !== WEAPON_VERSION) return fault;
+  const id = text(own(tree, "id"));
+  if (id === null) return fault;
+  /** A field's finite number, or NaN: every field is looked at again below, so no NaN leaves this function. */
+  const number = (key: (typeof WEAPON_NUMBERS)[number]): number => {
+    const value = own(tree, key);
+    return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+  };
+  const weapon: Weapon = {
+    id,
+    fire_interval_s: number("fire_interval_s"),
+    spread_rest_rad: number("spread_rest_rad"),
+    spread_rest_ads_rad: number("spread_rest_ads_rad"),
+    range_m: number("range_m"),
+    sprint_to_fire_delay_s: number("sprint_to_fire_delay_s"),
+    click_kept_within_s: number("click_kept_within_s"),
+  };
+  return WEAPON_NUMBERS.some((key) => Number.isNaN(weapon[key])) ? fault : { ok: true, value: weapon };
+}
+
+/**
  * The page's reading of its copy of the bundle: its files by path (`readBundle`), each file's own `format` and
- * `version` against its folder's kind, and the local match's map, the page's camera table and the match's one
- * movement table read field by field (`readMap`, `readCamera`, `readMovement`), for the picture. Each file is parsed
- * once. The match plays the bundle's one movement table (sim-wasm's `local_constants`), and so does the page: a
- * bundle with none or with two does not reach here, because the Wasm made no match on it.
+ * `version` against its folder's kind, and the local match's map, the page's camera table, the match's one movement
+ * table and its one weapon table read field by field (`readMap`, `readCamera`, `readMovement`, `readWeapon`), for
+ * the picture and the sights' line. Each file is parsed once. The match plays the bundle's one movement table and
+ * its one weapon table (sim-wasm's `local_constants`), and so does the page: a bundle with none or with two of either
+ * does not reach here, because the Wasm made no match on it. The page still refuses two weapon tables, and takes a
+ * bundle with none as a match with no gun.
  */
 export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   const bundle = readBundle(kept);
@@ -490,6 +534,8 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   let camera: Camera | null = null;
   let movement: Movement | null = null;
   let movements = 0;
+  let weapon: Weapon | null = null;
+  let weapons = 0;
   for (const [path, fileText] of bundle.value) {
     const slash = path.indexOf("/");
     const kind = slash > 0 ? CONTENT_KINDS.get(path.slice(0, slash)) : undefined;
@@ -520,11 +566,20 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
       movement = read.value;
       movements += 1;
     }
+    if (kind === CONTENT_KINDS.get("weapons")) {
+      const read = readWeapon(tree);
+      if (!read.ok) return read;
+      weapon = read.value;
+      weapons += 1;
+    }
   }
   if (map === null) return { ok: false, problem: NOT_THE_MAP };
   if (camera === null) return { ok: false, problem: NO_CAMERA };
   if (movement === null || movements !== 1) return { ok: false, problem: NOT_THE_MOVEMENT };
-  const sights = { gunHeightM: movement.gun_height_m, closeAimM: movement.aim_dead_zone_m };
+  if (weapons > 1) return { ok: false, problem: NOT_THE_WEAPON };
+  // The gun's range as the simulation holds it: `Gun::take` narrows the table's number to 32 bits (`as f32`).
+  const rangeM = weapon === null ? null : Math.fround(weapon.range_m);
+  const sights = { gunHeightM: movement.gun_height_m, closeAimM: movement.aim_dead_zone_m, rangeM };
   return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, sights, files } };
 }
 
