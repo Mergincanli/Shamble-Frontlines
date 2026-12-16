@@ -74,7 +74,8 @@ reviewers (step 5) for the change type apply at every tier.
   look docs (`VISION_V2`, `LOOP_V2`, `LOOK_V2`, `EDITOR_V2`, `V2_PHASE0_BRIEF`, `DESIGN_NOTES`, `ART_DIRECTION`,
   `GAME_DESIGN`, `UNITS`): these "decision docs" are risk tier 1, `day-look` when they record only decisions he pasted
   (they merge on his paste after the word-for-word look: "The classes, mapped") and needs-mustafa (his go) when they
-  record a decision of his he has not pasted (his QUOTE-DOC (a), 2026-12-11); and a file renamed
+  record a decision of his he has not pasted (his QUOTE-DOC (a), 2026-12-11); the ADRs and the register stay
+  needs-mustafa (escalation category 3); and a file renamed
   or moved from a path outside tier 0, and any `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` anywhere, any `.claude/`
   folder at any depth, and any path `.gitignore` ignores, agent memory included (risk tier 2).
   Reviews: CI and you. Merge: yours, pinned to the head you approved. That is how his "auto-merge" is read: GitHub
@@ -116,24 +117,26 @@ reviewers (step 5) for the change type apply at every tier.
   Advisor merges after its merge check. At risk tier 0 or 1, and none of the needs-mustafa triggers:
   - escalation category 1 (what it asks in place of his check);
   - a decision doc that records only decisions he pasted (the word-for-word look, below);
-  - escalation category 2 (a new game system or mechanic included), only once the word-for-word look has read his paste
-    at its source: the pull request names the DECISIONS entry that holds it, and anything beyond that entry is not
-    pasted (his DEFAULT-LINE (a));
+  - escalation category 2 (a new game system or mechanic included) when the pull request names the DECISIONS entry
+    that quotes his paste of it: the word-for-word look reads that paste, and anything beyond his words quoted there is
+    not pasted (the entry's question and summary are not his paste; his DEFAULT-LINE (a));
   - step 0: a refusal that blocks a step (a day session finishes it);
   - step 2: a change to `shamble-*.js` or the pages, or a headline claim that needs a sim, render, measurement or
     bug-repro ("verify in a day session");
   - step 4: a new technical system inside the accepted ADRs and the build plan, a large refactor of an engine file, a
-    measured regression that crosses or moves no bar, target or pass mark of his (named in the summary), a doubt your
+    measured regression that crosses or moves no bar, target or pass mark of his, or moves one only as he pasted (named in the summary), a doubt your
     own checks can't settle headless; and when unsure, if no item of his list could apply.
 - `needs-mustafa` = his typed go on the exact head, for his list: rule, CI, gate and kit files (risk tier 2; step 0's
   diff that touches `.claude/`, `CLAUDE.md` or `.github/`, which asks a day-session review); anything that costs money
   or cannot be undone (risk tier 3); his own accounts and machines (risk tier 2's secrets and infrastructure); a change
   under `content/source/` (his SOURCE-GO (a)); a decision of his he has not pasted. At any tier, also:
-  - escalation categories 3 and 4, and escalation category 2 unless the word-for-word look has read his paste of it;
+  - escalation categories 3 and 4, and escalation category 2 when the pull request names no DECISIONS entry that quotes
+    his paste of it, or the word-for-word look could not read that paste;
   - step 2: CI's green does not stand because `.github/` or a gate file changed;
-  - step 4: a security finding left open (at any severity; one not fixed in the PR, a status-file line included,
+  - step 4: a new technical system outside the accepted ADRs and the build plan, a security finding left open (at any
+    severity; one not fixed in the PR, a status-file line included,
     counts as left open; his SECURITY-LOW (a)), a measured regression that crosses or moves a bar, target or pass mark
-    of his he has not pasted; and when unsure, if any item of his list could apply.
+    of his, unless he pasted that change; and when unsure, if any item of his list could apply.
 - Where a default ends (his DEFAULT-LINE (a), 2026-12-13): a choice inside a design he has set is the builder's pick,
   built and listed in the pull request's summary as a default for his veto, never recorded as his decision (BOARD-LOOP
   point 3); it asks no go of its own. A new rule, unit or mechanic, an economy change beyond tuning or a new art
