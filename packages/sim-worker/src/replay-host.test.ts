@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const PERIOD = 1000 / 30;
 const MAP_ID = "test-scene";
-const HEADER_BYTES = 87 + MAP_ID.length;
+const HEADER_BYTES = 88 + MAP_ID.length;
 const BUNDLE = new TextEncoder().encode('{"a made-up bundle": true}');
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 const sha256 = async (bytes: Uint8Array): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)));
@@ -39,12 +39,13 @@ async function recordingOf(steps: number, change: (view: DataView, bytes: Uint8A
   const bytes = new Uint8Array(HEADER_BYTES + steps * STEP_BYTES);
   const view = new DataView(bytes.buffer);
   bytes.set(new TextEncoder().encode("SHMBLREC"), 0);
-  view.setUint16(8, 1, true);
+  view.setUint16(8, 2, true);
   bytes.set(new TextEncoder().encode("TESTSEEDreplay"), 10);
   view.setUint16(48, 30, true);
   bytes.set(await sha256(BUNDLE), 50);
-  view.setUint8(82, MAP_ID.length);
-  bytes.set(new TextEncoder().encode(MAP_ID), 83);
+  // The mode (byte 82) stays 0, a match alone; the map id's length and text follow it.
+  view.setUint8(83, MAP_ID.length);
+  bytes.set(new TextEncoder().encode(MAP_ID), 84);
   view.setUint32(HEADER_BYTES - 4, steps, true);
   const ray = new Float32Array(6);
   const bits = new Uint32Array(ray.buffer);

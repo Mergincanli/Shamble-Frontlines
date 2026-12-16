@@ -2,10 +2,15 @@
 // it (the boundary tests in Node, the browser's replay spec), and a development build's Worker imports it through
 // replay-host.ts, for the paced replay; the page never imports it, and a production build holds none of it (the
 // build's check of the built files looks for its first refusal's words). The format is
-// `crates/devtools/src/recording.rs`'s, version 1, and this reader makes the same checks in the same order: a count
-// is judged against the bytes that are there before anything is read by it.
+// `crates/devtools/src/recording.rs`'s, version 2 (version 1 had no mode, and is refused by name), and this reader
+// makes the same checks in the same order: a count is judged against the bytes that are there before anything is
+// read by it.
 
 import { LOCAL_MAP } from "./local-map.ts";
+import { MODE_LOCAL } from "./messages.ts";
+
+/** The modes a recording may name, as `recording.rs`'s `MODES`: the replay makes its match in the one it names. */
+export const RECORDING_MODES: readonly number[] = [MODE_LOCAL];
 
 /** The map a local match is played on (local-map.ts), named here too for the tests that read a recording. */
 export { LOCAL_MAP };
@@ -33,6 +38,8 @@ export interface Recorded {
   readonly firstSequence: number;
   readonly tickRate: number;
   readonly contentHash: Uint8Array;
+  /** The local match's mode: one of `RECORDING_MODES`. */
+  readonly mode: number;
   readonly mapId: string;
   readonly steps: readonly RecordedStep[];
 }
@@ -70,16 +77,17 @@ const ascii = (bytes: Uint8Array): string => String.fromCharCode(...bytes);
 /** Reads a recording from any bytes; what is no recording of this version is refused in plain words. */
 export function readRecording(bytes: Uint8Array, tickHz: number): Recorded {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const fixed = 8 + 2 + 32 + 4 + 2 + 2 + 32 + 1;
+  const fixed = 8 + 2 + 32 + 4 + 2 + 2 + 32 + 1 + 1;
   const cut = (): Error => new Error("the bytes end inside the recording's header");
   if (bytes.length < 8) throw cut();
   if (ascii(bytes.subarray(0, 8)) !== MAGIC) throw new Error("the bytes do not start with SHMBLREC: this is no recording");
   if (bytes.length < 10) throw cut();
   const version = view.getUint16(8, true);
-  if (version !== 1) throw new Error(`the recording has format version ${version}; this build reads version 1 only`);
+  if (version !== 2) throw new Error(`the recording has format version ${version}; this build reads version 2 only`);
   if (bytes.length < fixed) throw cut();
   const seed = bytes.slice(10, 42);
   const tickRate = view.getUint16(48, true);
+  const mode = view.getUint8(fixed - 2);
   const idLength = view.getUint8(fixed - 1);
   if (idLength > MAX_MAP_ID_BYTES) throw new Error(`the map's id is ${idLength} bytes long; the most is ${MAX_MAP_ID_BYTES}`);
   const stepsAt = fixed + idLength + 4;
@@ -99,6 +107,7 @@ export function readRecording(bytes: Uint8Array, tickHz: number): Recorded {
     throw new Error("the seed does not start with TESTSEED: a recording holds a public test seed and never a match's own");
   }
   if (tickRate !== tickHz) throw new Error(`the recording was made at ${tickRate} ticks a second; this build runs at ${tickHz}`);
+  if (!RECORDING_MODES.includes(mode)) throw new Error(`the recording names mode ${mode}; this build plays the modes [${RECORDING_MODES.join(", ")}] only`);
   const steps: RecordedStep[] = [];
   let before = Number.NEGATIVE_INFINITY;
   for (let index = 0; index < count; index += 1) {
@@ -130,6 +139,7 @@ export function readRecording(bytes: Uint8Array, tickHz: number): Recorded {
     firstSequence: view.getUint16(46, true),
     tickRate,
     contentHash: bytes.slice(50, 82),
+    mode,
     mapId,
     steps,
   };

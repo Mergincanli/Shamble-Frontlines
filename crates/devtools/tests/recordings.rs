@@ -556,7 +556,7 @@ fn the_committed_recordings_are_read_only_through_the_plain_read() {
 /// step that jump is taken (he is rising in X there), and stay apart while he is in the air.
 #[test]
 fn the_bundle_decides_the_jump() {
-    use sim_wasm::{MODE_LOCAL, Sim};
+    use sim_wasm::Sim;
     let name = "first-loop";
     let recording =
         Recording::decode(&read(&format!("{name}.rec"))).expect("a committed recording reads");
@@ -572,8 +572,13 @@ fn the_bundle_decides_the_jump() {
         .replace(reach, "\\\"jump_reach_m\\\": 2.5")
         .into_bytes();
     let run = |bundle: &[u8]| {
-        let mut sim =
-            Sim::create(&recording.header.seed, MODE_LOCAL, 0, bundle).expect("the bundle plays");
+        let mut sim = Sim::create(
+            &recording.header.seed,
+            u32::from(recording.header.mode),
+            0,
+            bundle,
+        )
+        .expect("the bundle plays");
         if let Some(first) = recording.steps.first() {
             sim.rebase(first.host_ms);
         }

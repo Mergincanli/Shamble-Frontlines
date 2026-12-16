@@ -5,7 +5,7 @@
 
 use sim::{SEED_BYTES, TICK_HZ};
 
-use crate::recording::{Header, Recording, Step, TEST_SEED_MARK};
+use crate::recording::{Header, MODE_ALONE, Recording, Step, TEST_SEED_MARK};
 use crate::sha256::sha256;
 
 /// What a recording's header names of the content its match ran on (netcode-architect's route (i), change-set 4b):
@@ -140,6 +140,7 @@ pub fn looped(name: &str, steps: u32, salt: u64, content: &Content) -> Recording
             first_sequence: 0,
             tick_rate: TICK_HZ as u16,
             content_hash: content.sha256,
+            mode: MODE_ALONE,
             map_id: content.map_id.clone(),
         },
         steps: made,
@@ -350,6 +351,7 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
             first_sequence: 0,
             tick_rate: TICK_HZ as u16,
             content_hash: content.sha256,
+            mode: MODE_ALONE,
             map_id: content.map_id.clone(),
         },
         steps: made,

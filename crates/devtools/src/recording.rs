@@ -2,10 +2,11 @@
 //! the same calls can be made again on any target through the players' own entry points, and the hashes each tick
 //! must then give. Two files per recording, both committed under `recordings/`:
 //!
-//! - `<name>.rec`, the inputs, in format version 1 (all integers little-endian): `SHMBLREC`; the version as a
+//! - `<name>.rec`, the inputs, in format version 2 (all integers little-endian): `SHMBLREC`; the version as a
 //!   `u16`; the 32-byte seed; the start tick (`u32`); the first command sequence (`u16`); the tick rate (`u16`);
-//!   the 32-byte hash of the content the match ran on (all zeros: none); the map's id (a length byte, at most 64,
-//!   then UTF-8); the number of steps (`u32`); then 68 bytes per step, mirroring the host's two calls per tick:
+//!   the 32-byte hash of the content the match ran on (all zeros: none); the local match's mode (a byte: one of
+//!   `MODES`, the players' own `sim_wasm` modes, which the replay passes on); the map's id (a length byte, at most
+//!   64, then UTF-8); the number of steps (`u32`); then 68 bytes per step, mirroring the host's two calls per tick:
 //!   the host's time as the bits of an `f64`, the post's number, the held buttons, the four words of press
 //!   counts, the move, the cursor ray's origin and direction as the bits of three `f32` each, and the view time
 //!   as a tick and a fraction. Nothing follows the last step.
@@ -34,7 +35,15 @@ use sim::{SEED_BYTES, TICK_HZ};
 use crate::sha256::{hex, sha256};
 
 pub const MAGIC: [u8; 8] = *b"SHMBLREC";
-pub const VERSION: u16 = 1;
+/// Version 2 added the mode byte (the dummy and the hit): a version-1 file is refused by name, never guessed alone.
+pub const VERSION: u16 = 2;
+/// The modes a recording may name: the local match's own (`sim_wasm`), each played as it is named.
+pub const MODES: [u32; 1] = [sim_wasm::MODE_LOCAL];
+/// The mode byte of a match alone: the players' `MODE_LOCAL`.
+pub const MODE_ALONE: u8 = match sim_wasm::MODE_LOCAL {
+    mode @ 0..=255 => mode as u8,
+    _ => panic!("the local match's mode must fit a recording's mode byte"),
+};
 /// What a recording's seed starts with.
 pub const TEST_SEED_MARK: [u8; 8] = *b"TESTSEED";
 /// One hour at 30 ticks a second.
@@ -53,6 +62,8 @@ pub struct Header {
     pub first_sequence: u16,
     pub tick_rate: u16,
     pub content_hash: [u8; 32],
+    /// The local match's mode, one of `MODES`: the replay makes its match in this mode.
+    pub mode: u8,
     pub map_id: String,
 }
 
@@ -63,6 +74,7 @@ impl fmt::Debug for Header {
         shown.field("first_sequence", &self.first_sequence);
         shown.field("tick_rate", &self.tick_rate);
         shown.field("content_hash", &self.content_hash);
+        shown.field("mode", &self.mode);
         shown.field("map_id", &self.map_id);
         shown.finish_non_exhaustive()
     }
@@ -123,6 +135,8 @@ pub enum RecordingError {
     /// The seed does not start with `TESTSEED`.
     NotATestSeed,
     TickRate(u16),
+    /// The mode is none of `MODES`.
+    Mode(u8),
     MapIdLength(usize),
     MapIdText,
     Steps(u64),
@@ -156,6 +170,10 @@ impl fmt::Display for RecordingError {
             Self::TickRate(found) => write!(
                 f,
                 "the recording was made at {found} ticks a second; this build runs at {TICK_HZ}"
+            ),
+            Self::Mode(found) => write!(
+                f,
+                "the recording names mode {found}; this build plays the modes {MODES:?} only"
             ),
             Self::MapIdLength(found) => write!(
                 f,
@@ -221,6 +239,9 @@ impl Recording {
         if u32::from(header.tick_rate) != TICK_HZ {
             return Err(RecordingError::TickRate(header.tick_rate));
         }
+        if !MODES.contains(&u32::from(header.mode)) {
+            return Err(RecordingError::Mode(header.mode));
+        }
         if header.map_id.len() > MAX_MAP_ID_BYTES {
             return Err(RecordingError::MapIdLength(header.map_id.len()));
         }
@@ -258,10 +279,11 @@ impl Recording {
             first_sequence,
             tick_rate,
             content_hash,
+            mode,
             map_id,
         } = &self.header;
         let steps = self.steps.len().saturating_mul(STEP_BYTES);
-        let mut bytes = Vec::with_capacity(steps.saturating_add(87 + MAX_MAP_ID_BYTES));
+        let mut bytes = Vec::with_capacity(steps.saturating_add(88 + MAX_MAP_ID_BYTES));
         bytes.extend_from_slice(&MAGIC);
         bytes.extend_from_slice(&VERSION.to_le_bytes());
         bytes.extend_from_slice(seed);
@@ -269,6 +291,7 @@ impl Recording {
         bytes.extend_from_slice(&first_sequence.to_le_bytes());
         bytes.extend_from_slice(&tick_rate.to_le_bytes());
         bytes.extend_from_slice(content_hash);
+        bytes.push(*mode);
         // Both lengths were checked against their caps above.
         bytes.push(map_id.len() as u8);
         bytes.extend_from_slice(map_id.as_bytes());
@@ -304,6 +327,7 @@ impl Recording {
         let first_sequence = front.u16().ok_or(cut.clone())?;
         let tick_rate = front.u16().ok_or(cut.clone())?;
         let content_hash = front.take().ok_or(cut.clone())?;
+        let [mode] = front.take().ok_or(cut.clone())?;
         let [id_length] = front.take().ok_or(cut.clone())?;
         if usize::from(id_length) > MAX_MAP_ID_BYTES {
             return Err(RecordingError::MapIdLength(usize::from(id_length)));
@@ -353,6 +377,7 @@ impl Recording {
                 first_sequence,
                 tick_rate,
                 content_hash,
+                mode,
                 map_id,
             },
             steps: read,
@@ -488,6 +513,7 @@ mod tests {
                 first_sequence: 65_534,
                 tick_rate: 30,
                 content_hash: [0xC4; 32],
+                mode: MODE_ALONE,
                 map_id: "test-scene/yard-é".to_owned(),
             },
             steps: (0..5).map(step).collect(),
@@ -498,13 +524,14 @@ mod tests {
     fn a_recording_reads_back_as_it_was_written_byte_for_byte() {
         let recording = full();
         let bytes = recording.encode().expect("it has a file form");
-        // The header's fixed parts, the map's id, the count, then 68 bytes a step, and nothing more.
+        // The header's fixed parts, the mode, the map's id, the count, then 68 bytes a step, and nothing more.
         let id = recording.header.map_id.len();
         assert_eq!(
             bytes.len(),
-            8 + 2 + 32 + 4 + 2 + 2 + 32 + 1 + id + 4 + 5 * STEP_BYTES
+            8 + 2 + 32 + 4 + 2 + 2 + 32 + 1 + 1 + id + 4 + 5 * STEP_BYTES
         );
-        assert_eq!(bytes[..10], *b"SHMBLREC\x01\x00");
+        assert_eq!(bytes[..10], *b"SHMBLREC\x02\x00");
+        assert_eq!(bytes[8 + 2 + 32 + 4 + 2 + 2 + 32], MODE_ALONE);
         let read = Recording::decode(&bytes).expect("what was written reads back");
         // Compared through the bytes, so that a NaN's own bits count.
         assert_eq!(read.encode().as_deref(), Ok(&bytes[..]));
@@ -520,7 +547,7 @@ mod tests {
             steps: Vec::new(),
         };
         let bytes = empty.encode().expect("it has a file form");
-        assert_eq!(bytes.len(), 87);
+        assert_eq!(bytes.len(), 88);
         assert_eq!(Recording::decode(&bytes), Ok(empty));
     }
 
@@ -545,6 +572,11 @@ mod tests {
             refused(&|r| r.header.tick_rate = 60),
             RecordingError::TickRate(60)
         );
+        // A mode the players' build does not have: the writer refuses it, and so does the reader.
+        assert_eq!(refused(&|r| r.header.mode = 7), RecordingError::Mode(7));
+        let mut other_mode = good.encode().expect("it has a file form");
+        other_mode[8 + 2 + 32 + 4 + 2 + 2 + 32] = 7;
+        assert_eq!(Recording::decode(&other_mode), Err(RecordingError::Mode(7)));
         assert_eq!(
             refused(&|r| r.header.map_id = "m".repeat(65)),
             RecordingError::MapIdLength(65)
@@ -592,7 +624,8 @@ mod tests {
         for error in [
             RecordingError::HeaderCut,
             RecordingError::Magic,
-            RecordingError::Version(2),
+            RecordingError::Version(1),
+            RecordingError::Mode(7),
             RecordingError::NotATestSeed,
             RecordingError::MapIdText,
             RecordingError::Length {
@@ -612,7 +645,9 @@ mod tests {
         assert_eq!(decode(b""), Err(RecordingError::HeaderCut));
         assert_eq!(decode(b"SHMBLRE"), Err(RecordingError::HeaderCut));
         assert_eq!(decode(b"SHMBLREX\x01\x00"), Err(RecordingError::Magic));
-        assert_eq!(decode(b"SHMBLREC\x02\x00"), Err(RecordingError::Version(2)));
+        // Version 1, which had no mode, is refused by name and never read as a match alone.
+        assert_eq!(decode(b"SHMBLREC\x01\x00"), Err(RecordingError::Version(1)));
+        assert_eq!(decode(b"SHMBLREC\x03\x00"), Err(RecordingError::Version(3)));
         assert_eq!(decode(b"SHMBLREC\x00\x00"), Err(RecordingError::Version(0)));
         // Cut anywhere inside the header.
         let header = good.len() - 5 * STEP_BYTES;
@@ -651,7 +686,7 @@ mod tests {
             })
         );
         // A map id that says it is longer than the cap, and one that is no text.
-        let id_at = 8 + 2 + 32 + 4 + 2 + 2 + 32;
+        let id_at = 8 + 2 + 32 + 4 + 2 + 2 + 32 + 1;
         let mut long_id = good.clone();
         long_id[id_at] = 65;
         assert_eq!(decode(&long_id), Err(RecordingError::MapIdLength(65)));

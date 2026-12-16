@@ -24,6 +24,7 @@ const ORIGIN = "http://replay.invalid";
 const SPREAD_WORKER = `import init, { Sim } from "/sim_wasm.js";
 onmessage = async ({ data }) => {
   const wasm = await init({ module_or_path: "/sim_wasm_bg.wasm" });
+  // A match alone, as crates/sim-wasm/tests/spread_shots.rs makes the vector (MODE_LOCAL): the vector names no mode.
   const sim = new Sim(Uint8Array.from(data.seed), 0, 0, Uint8Array.from(data.content));
   const bits = new Uint32Array(6);
   const ray = new Float32Array(bits.buffer);
@@ -54,7 +55,7 @@ onmessage = async ({ data }) => {
 const WORKER = `import init, { Sim, tick_hz } from "/sim_wasm.js";
 onmessage = async ({ data }) => {
   await init({ module_or_path: "/sim_wasm_bg.wasm" });
-  const sim = new Sim(Uint8Array.from(data.seed), 0, 0, Uint8Array.from(data.content));
+  const sim = new Sim(Uint8Array.from(data.seed), data.mode, 0, Uint8Array.from(data.content));
   if (data.steps.length > 0) sim.rebase(data.steps[0][0]);
   // A recorded ray is the bits of six f32: one pair of arrays over the same bytes turns them back into numbers.
   const bits = new Uint32Array(6);
@@ -92,7 +93,8 @@ test("every recording replays in the browser's WebAssembly, on the file players 
     return route.fulfill({ status: 404, body: "" });
   });
   await page.goto(`${ORIGIN}/`);
-  const replay = (seed: number[], steps: Step[], content: number[]): Promise<Outcome> =>
+  // The match is made in the mode the recording's header names: a dummy's match is never replayed alone.
+  const replay = (seed: number[], mode: number, steps: Step[], content: number[]): Promise<Outcome> =>
     page.evaluate(
       (data) =>
         new Promise<Outcome>((resolve, reject) => {
@@ -101,7 +103,7 @@ test("every recording replays in the browser's WebAssembly, on the file players 
           worker.onerror = (event): void => reject(new Error(event.message));
           worker.postMessage(data);
         }),
-      { seed, steps, content },
+      { seed, mode, steps, content },
     );
 
   const names = readdirSync(recordings).filter((name) => name.endsWith(".rec"));
@@ -120,13 +122,13 @@ test("every recording replays in the browser's WebAssembly, on the file players 
     expect(hashes.recordingSha256).toBe(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(""));
     const expected = hashes.lines;
     const steps = recording.steps.map((step): Step => [step.hostMs, step.post, step.held, ...step.presses, step.movement, ...step.ray]);
-    const got = await replay([...recording.seed], steps, [...content]);
+    const got = await replay([...recording.seed], recording.mode, steps, [...content]);
     expect(got.tickHz).toBe(recording.tickRate);
     expect(got.hashes).toHaveLength(expected.length);
     expect(firstDifference(expected, got.hashes.map((hash) => BigInt(`0x${hash}`)))).toBeNull();
     // The check can fail, and it names the step: one held button changed in step 46's post is found at step 46.
     const changed = steps.map((step, index): Step => (index === 45 ? step.map((number, at) => (at === 2 ? number ^ 1 : number)) : step));
-    const other = await replay([...recording.seed], changed, [...content]);
+    const other = await replay([...recording.seed], recording.mode, changed, [...content]);
     expect(firstDifference(expected, other.hashes.map((hash) => BigInt(`0x${hash}`)))).toBe(46);
     console.log(`${name}: ${got.hashes.length} steps, every shared hash as in the file, in ${await page.evaluate(() => navigator.userAgent)}`);
   }

@@ -63,7 +63,8 @@ async function startReplay(data: Extract<PageToWorker, { type: "replay" }>, wasm
   const { prepareReplay, ReplayHost } = await import("./replay-host.ts");
   const bundle = new Uint8Array(data.bundle);
   const prepared = await prepareReplay(new Uint8Array(data.recording), bundle, new Uint8Array(data.hashes), data.steps, tick_hz());
-  const sim = new Sim(prepared.recording.seed, MODE_LOCAL, 0, bundle);
+  // The match is made in the mode the recording names: a dummy's match is never replayed alone.
+  const sim = new Sim(prepared.recording.seed, prepared.recording.mode, 0, bundle);
   const replay = new ReplayHost(sim, hostEnv(wasmSide), tick_hz(), prepared);
   host = replay;
   replay.start();

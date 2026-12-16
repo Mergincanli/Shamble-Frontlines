@@ -8,7 +8,7 @@ use std::fmt;
 
 use sim::body::QueryCounts;
 use sim::{Secret, StateSink, World};
-use sim_wasm::{LOCAL_MAP, MODE_LOCAL, Sim};
+use sim_wasm::{LOCAL_MAP, Sim};
 
 use crate::recording::{Recording, Step, TEST_SEED_MARK, TickHashes};
 use crate::sha256::sha256;
@@ -142,7 +142,9 @@ impl<'a> Replay<'a> {
     pub fn new(recording: &'a Recording, bundle: &[u8]) -> Result<Self, ReplayError> {
         check(recording)?;
         check_content(recording, bundle)?;
-        let mut sim = Sim::create(&recording.header.seed, MODE_LOCAL, 0, bundle)
+        // The match is made in the mode the recording names: a dummy's match is never replayed alone.
+        let mode = u32::from(recording.header.mode);
+        let mut sim = Sim::create(&recording.header.seed, mode, 0, bundle)
             .map_err(|error| ReplayError::Create(error.message()))?;
         if let Some(first) = recording.steps.first() {
             sim.rebase(first.host_ms);
@@ -413,6 +415,7 @@ mod tests {
                 first_sequence: 0,
                 tick_rate: 30,
                 content_hash: sha256(&bundle()),
+                mode: crate::recording::MODE_ALONE,
                 map_id: "test-scene".to_owned(),
             },
             steps: (0..12).map(step).collect(),
