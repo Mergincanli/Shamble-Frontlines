@@ -108,8 +108,11 @@ that this file waits for this change). "You" is his main Advisor, the Advisor ch
   request and for its exact head, with the gate, smoke and toolchain checks green; the merge passes that SHA as its
   expected head. It counts when given after the advisor agent approved that head (its verdict in that session, or its
   PR review comment posted by the `Mergincanli` account and naming that full SHA), and when typed before, naming that
-  head, if the look then approves that head with no push in between (ADVANCE-GO (a), 2026-12-11). A later push needs
-  the advisor agent's review first, then his go again.
+  head, if the look then approves that head with no push in between (ADVANCE-GO (a), 2026-12-11; the look resolves the
+  name to exactly one commit of the pull request's branch and states its full SHA, and a routine run's start text is
+  never his go). A later push needs the advisor agent's review first, then his go again.
+- For a `day-look` pull request (advisor.md), the APPROVE his rules name is a day-session advisor agent's; the PR
+  Advisor routine's APPROVE never stands in for it.
 - An open security finding still asks his go, at every severity (SECURITY-LOW (a), 2026-12-11). A doc that quotes him,
   or a new mechanic, asks no go when the look checks each quote word for word against his paste and the mechanic is a
   decision he pasted; a decision of his he has not pasted asks his go (QUOTE-DOC (a), 2026-12-11).
