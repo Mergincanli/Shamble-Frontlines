@@ -451,8 +451,8 @@ impl Room {
             // NC-6: an aim inside the bounds lies on something a cursor's ray meets, as the newest world holds it (the
             // floor, a shape's face, a living body but his own); else it is taken as no aim, and the rest runs.
             let bodies = Bodies::aimed_at(self.world.soldiers().rows(), PLAYER_SLOT, &self.rules);
-            if aim != AimCm::NONE && !aim::lies_on(&self.statics, &bodies, aim) {
-                count(&mut self.counters.aims_dropped);
+            let blanked = aim != AimCm::NONE && !aim::lies_on(&self.statics, &bodies, aim);
+            if blanked {
                 aim = AimCm::NONE;
             }
             let queued = Queued {
@@ -467,6 +467,9 @@ impl Room {
                 },
             };
             match self.queue.insert(queued) {
+                // Counted for the copy the queue takes, the one that runs: a repeat it already holds, or a command
+                // it ran already, blanks nothing (the review's SA-1, NC-2 and RR-2).
+                Inserted::Queued if blanked => count(&mut self.counters.aims_dropped),
                 Inserted::Queued => {}
                 Inserted::Duplicate => count(&mut self.counters.duplicates),
                 Inserted::Stale => count(&mut self.counters.stale),
@@ -1681,7 +1684,7 @@ mod tests {
             buttons: 0,
             ..wishing(command(0, 2, 0), 0, 0, body.clone())
         };
-        offer(&mut room, &[fire], None);
+        offer(&mut room, std::slice::from_ref(&fire), None);
         assert_eq!(room.counters().aims_dropped, 0);
         // The tick of the hit: its snapshot carries the shot stopped by the dummy, the dummy's slot and generation and
         // the damage, and the dummy itself, felled.
@@ -1706,8 +1709,18 @@ mod tests {
             buttons: 0,
             ..wishing(command(1, 3, 0), 127, 0, body)
         };
-        offer(&mut room, &[late], None);
+        offer(&mut room, std::slice::from_ref(&late), None);
         assert_eq!(room.counters().aims_dropped, 1);
+        // Online the endpoint sends every unconfirmed command again with the next (the review's SA-1, NC-2 and RR-2):
+        // the late one again, and the fire command after the fall, are copies the queue drops. They blank nothing, so
+        // the count stays at the one command that runs without its aim; the copies are counted as copies.
+        offer(&mut room, &[late.clone(), fire.clone()], None);
+        offer(&mut room, &[late, fire], None);
+        let copies = *room.counters();
+        assert_eq!(
+            (copies.aims_dropped, copies.duplicates, copies.stale),
+            (1, 2, 2)
+        );
         assert_eq!(step(&mut room).last_processed_command, Some(1));
         assert_eq!(row(&room).held_move, [127, 0]);
         assert_eq!(

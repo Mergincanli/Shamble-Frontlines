@@ -472,11 +472,10 @@ fn the_shoot_recording_fires_where_its_route_says() {
     let on: Vec<usize> = (0..listed.len()).filter(|at| listed[*at] == 1).collect();
     assert_eq!(on, all);
     // The tie held on all 364: 321 fired standing (the first shot at the dummy left on the last tick of his easing to
-    // a stop), the rest walking, in the air or after a sprint. Every shot runs on past the point its line ends at:
-    // the 345 before the dummy, whose aims are spots on the floor (the street, the grass), and the six that pass
-    // where it lies, to their reach; and the thirteen hits by a hair, stopping on its round, which in 32 bits lies
-    // five micrometres past the centimetre his aim on it holds (t 1.0000006).
-    assert_eq!((standing, ran_on), (321, 364));
+    // a stop), the rest walking, in the air or after a sprint. The 345 before the dummy run on past the point their
+    // line ends at (their aims are spots on the floor: the street, the grass), and so do the six that pass where it
+    // lies, to their reach; the thirteen hits stop on its round, at the point his aim on it holds or before it.
+    assert_eq!((standing, ran_on), (321, 351));
 
     // The same route alone (mode 0): his row is the same on every step before he turns to the dummy, bit for bit, so
     // the dummy changed nothing for him there; the shared hashes part from the first step, its row being in them.

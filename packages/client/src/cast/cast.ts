@@ -316,10 +316,12 @@ function cylinderMet(bodies: CastBodies, index: number, ray: Float32Array, grace
   const a = Math.fround(Math.fround(dx * dx) + Math.fround(dz * dz));
   const b = Math.fround(Math.fround(ox * dx) + Math.fround(oz * dz));
   if (!inRound && a > 0 && b < 0) {
-    const c = Math.fround(off - r2);
-    const rest = Math.fround(Math.fround(b * b) - Math.fround(a * c));
+    // The root term as a r² - cross², `cylinder_t`'s, op for op; the entry held at the start.
+    const cross = Math.fround(Math.fround(ox * dz) - Math.fround(oz * dx));
+    const rest = Math.fround(Math.fround(a * r2) - Math.fround(cross * cross));
     if (rest >= 0) {
-      const t = Math.fround(Math.fround(-b - Math.fround(Math.sqrt(rest))) / a);
+      const entry = Math.fround(Math.fround(-b - Math.fround(Math.sqrt(rest))) / a);
+      const t = entry > 0 ? entry : 0;
       const y = Math.fround(sy + Math.fround(dy * t));
       if (t <= limit && y >= low && y <= high) {
         found = true;

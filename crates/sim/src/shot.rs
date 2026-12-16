@@ -176,10 +176,14 @@ pub fn cylinder_t(
     let a = direction.x * direction.x + direction.z * direction.z;
     let b = ox * direction.x + oz * direction.z;
     if !in_round && a > 0.0 && b < 0.0 {
-        let c = off - r2;
-        let rest = b * b - a * c;
+        // The root term as `a r² - cross²`, which is `b² - a (off - r²)` (Lagrange's identity) without its
+        // cancellation for a far start (the review's RR-3); the entry held at the start, which this form can put an
+        // ulp behind a start just outside the round.
+        let cross = ox * direction.z - oz * direction.x;
+        let rest = a * r2 - cross * cross;
         if rest >= 0.0 {
-            let t = (-b - rest.sqrt()) / a;
+            let entry = (-b - rest.sqrt()) / a;
+            let t = if entry > 0.0 { entry } else { 0.0 };
             let y = start.y + direction.y * t;
             if t <= limit && y >= low && y <= high {
                 met = Some(t);
@@ -433,8 +437,11 @@ pub fn on_face(shape: &Solid, point: V3) -> bool {
 /// condition 20: its own hold, not [`HOLD`]). An aim is whole centimetres, each part rounded by up to half a
 /// centimetre, x and z together, so a point on the round may move up to half a centimetre's diagonal (7.07 mm) off it;
 /// a point on the top or the bottom moves up to half a centimetre in height, which [`HOLD`] holds. 7.5 mm holds every
-/// such point with the f32 arithmetic's millionths of a metre to spare: over the aim's grid of rays on the test scene's
-/// and the platform's bodies, the farthest honest aim lay 5.94 mm off a round (`aim`'s tests).
+/// such point with 0.43 mm for the cast's own f32 error, which [`cylinder_t`]'s root term keeps to hundredths of a
+/// millimetre from any camera the camera table allows (0.04 mm from 150 m back; the review's RR-3 measured the form
+/// before it, `b * b - a * c`, 14 mm off there). Over the aim's grid of rays on the test scene's and the platform's
+/// bodies the farthest honest aim lay 5.94 mm off a round, and from cameras up to 150 m back under the hold (`aim`'s
+/// tests).
 pub const BODY_HOLD: f32 = 0.0075;
 
 /// Whether a point lies on the upright cylinder standing on `feet`, of `[radius, height]`: on its round within
