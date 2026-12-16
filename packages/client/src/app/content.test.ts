@@ -188,7 +188,7 @@ const WEAPON = {
  * The gun's height, the close aim and the hit cylinder (its radius, height and a level shot's grace) in `MOVEMENT`,
  * and no gun (no weapon table): what the sights' line is handed.
  */
-const made = (name: string): number => 1 + MOVEMENT_NUMBERS.indexOf(name) / 8;
+const made = (name: (typeof MOVEMENT_NUMBERS)[number]): number => 1 + MOVEMENT_NUMBERS.indexOf(name) / 8;
 const SIGHTS = {
   gunHeightM: made("gun_height_m"),
   closeAimM: made("aim_dead_zone_m"),
