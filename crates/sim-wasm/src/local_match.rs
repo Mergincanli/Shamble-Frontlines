@@ -610,7 +610,9 @@ mod tests {
     }
 
     /// A row from a soldier's record as the wire carries it: each float from its bits. Both patterns name every
-    /// field, so a field added to the row or to the record does not compile until it is handed over here.
+    /// field, so a field added to the row or to the record does not compile until it is handed over here. The wire
+    /// carries no health until protocol 4 (the dummy and the hit, step 4): the row's is 0 here, and `row_bits` sets
+    /// it aside in plain sight until then.
     fn as_row(sent: &OwnSoldier) -> Soldier {
         let OwnSoldier {
             generation,
@@ -660,10 +662,12 @@ mod tests {
                 ammo,
                 reload,
             },
+            health: 0,
         }
     }
 
-    /// A row's every field as whole numbers, each float as its bits (a minus zero and a zero differ).
+    /// A row's every field as whole numbers, each float as its bits (a minus zero and a zero differ), but his health,
+    /// which the wire carries from protocol 4 on (`as_row`).
     fn row_bits(row: &Soldier) -> Vec<u64> {
         let Soldier {
             generation,
@@ -677,6 +681,7 @@ mod tests {
             aim_cm,
             pull,
             weapon,
+            health: _,
         } = *row;
         let Weapon {
             gun,

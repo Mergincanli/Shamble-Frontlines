@@ -1,16 +1,22 @@
 //! The world: the whole state of one match, and the step that advances it (ADR 0004 parts 1, 3, 4, 8, 9 and 19). It
-//! holds the tick counter, the one player's record, the soldier table, the match seed, the spread stream's place and
-//! the tick's shots. The step reads no clock and takes no time: one call is one tick.
+//! holds the tick counter, the one player's record, the soldier table, the match seed, the spread stream's place, the
+//! tick's shots and the felled soldiers' counts down to their return. The step reads no clock and takes no time: one
+//! call is one tick.
 
 use crate::aim::AimCm;
 use crate::body::QueryCounts;
 use crate::collision::{MAX_SHAPES, StaticWorld};
+use crate::come_back::{ComeBack, come_back};
+use crate::ids::SoldierId;
 use crate::movement::{Intent, push_pass, step_soldier};
 use crate::rng::{ChaCha8, SPREAD_STREAM};
 use crate::rules::Rules;
-use crate::shot::{self, Shot};
-use crate::soldiers::{AIMING, GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint};
+use crate::shot::{self, Bodies, Shot};
+use crate::soldiers::{
+    AIMING, ALIVE, GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint, TARGET_TEAM,
+};
 use crate::state_hash::Fnv1a64;
+use crate::time::UNITS_PER_TICK;
 use crate::vec::V3;
 use crate::weapon::{self, Fire, Weapon};
 
@@ -85,20 +91,26 @@ fn wish_of([x, y]: [i8; 2]) -> (f32, f32) {
     }
 }
 
-/// The length of one soldier's row in the canonical bytes (rust-reviewer's block 11.2, then his weapon's ten).
-pub const ROW_BYTES: usize = 70;
+/// The length of one soldier's row in the canonical bytes (rust-reviewer's block 11.2, then his weapon's ten, then his
+/// health's two).
+pub const ROW_BYTES: usize = 72;
 
 /// The length of the shared state's canonical bytes: the tick (4), the player's record (2 and 16), then the 48 rows
 /// of the soldier table. It is the part a client holds too; what follows it is the authority's alone.
 pub const SHARED_STATE_BYTES: usize = 4 + 2 + BUTTONS + MAX_SOLDIERS * ROW_BYTES;
 
 /// The length of one shot of the tick's list in the canonical bytes (`visit_shot`).
-pub const SHOT_BYTES: usize = 2 + 2 + 1 + 1 + 12 + 12;
+pub const SHOT_BYTES: usize = 2 + 2 + 1 + 1 + 12 + 12 + 2 + 2 + 2;
+
+/// The length of one slot's count down to his return in the canonical bytes (`visit_down`): the units, the point
+/// and the facing.
+pub const DOWN_BYTES: usize = 2 + 12 + 8;
 
 /// The length of the whole state's canonical bytes in a tick with no shot: the shared state, then the authority's
-/// part: the seed, the spread stream's place (8) and the count of the tick's shots (1). Each shot adds `SHOT_BYTES`.
+/// part: the seed, the spread stream's place (8), the 48 slots' counts down (`DOWN_BYTES` each) and the count of the
+/// tick's shots (1). Each shot adds `SHOT_BYTES`.
 #[cfg(test)]
-const STATE_BYTES: usize = SHARED_STATE_BYTES + SEED_BYTES + 8 + 1;
+const STATE_BYTES: usize = SHARED_STATE_BYTES + SEED_BYTES + 8 + MAX_SOLDIERS * DOWN_BYTES + 1;
 
 /// What the authority starts a match from. There is no `Debug`: the seed is never printed or logged (ADR 0004 part
 /// 8).
@@ -248,9 +260,9 @@ impl<B: Bytes> StateSink for Canonical<'_, B> {
     }
 }
 
-/// One row of the soldier table to `sink`, every field in rust-reviewer's 11.2 order, then his weapon's six, 70 bytes:
-/// the pattern names each field, so one added to `Soldier` or to `Weapon` later does not compile until it is handed
-/// over here.
+/// One row of the soldier table to `sink`, every field in rust-reviewer's 11.2 order, then his weapon's six, then his
+/// health, 72 bytes: the pattern names each field, so one added to `Soldier` or to `Weapon` later does not compile
+/// until it is handed over here.
 fn visit_row(row: &Soldier, sink: &mut impl StateSink) {
     let Soldier {
         generation,
@@ -272,6 +284,7 @@ fn visit_row(row: &Soldier, sink: &mut impl StateSink) {
                 ammo,
                 reload,
             },
+        health,
     } = row;
     let point = |sink: &mut _, names: [&'static str; 3], value: &V3| {
         let [x, y, z] = value.to_array();
@@ -317,9 +330,29 @@ fn visit_row(row: &Soldier, sink: &mut impl StateSink) {
     sink.u16("soldier.weapon.raise", *raise);
     sink.u16("soldier.weapon.ammo", *ammo);
     sink.u16("soldier.weapon.reload", *reload);
+    sink.u16("soldier.health", *health);
 }
 
-/// One shot of the tick's list to `sink`, every field, 30 bytes (`SHOT_BYTES`): the pattern names each field, so one
+/// One slot's count down to his return to `sink`, 22 bytes (`DOWN_BYTES`): the units left, the point and the facing
+/// he stands again at (`ComeBack`; all zeros while he stands). The pattern names each field.
+fn visit_down(down: &ComeBack, sink: &mut impl StateSink) {
+    let ComeBack {
+        down: units,
+        at,
+        facing: [facing_x, facing_z],
+    } = *down;
+    sink.u16("down.units", units);
+    for (name, value) in ["down.at.x", "down.at.y", "down.at.z"]
+        .into_iter()
+        .zip(at.to_array())
+    {
+        sink.f32(name, value);
+    }
+    sink.f32("down.facing.x", facing_x);
+    sink.f32("down.facing.z", facing_z);
+}
+
+/// One shot of the tick's list to `sink`, every field, 36 bytes (`SHOT_BYTES`): the pattern names each field, so one
 /// added to `Shot` later does not compile until it is handed over here (`tests/state_rule.rs` holds that too).
 fn visit_shot(row: &Shot, sink: &mut impl StateSink) {
     let Shot {
@@ -329,6 +362,8 @@ fn visit_shot(row: &Shot, sink: &mut impl StateSink) {
         stop,
         start,
         end,
+        hit,
+        damage,
     } = row;
     sink.u16("shot.slot", *slot);
     sink.u16("shot.generation", *generation);
@@ -342,6 +377,9 @@ fn visit_shot(row: &Shot, sink: &mut impl StateSink) {
             sink.f32(name, value);
         }
     }
+    sink.u16("shot.hit.slot", hit.slot);
+    sink.u16("shot.hit.generation", hit.generation);
+    sink.u16("shot.damage", *damage);
 }
 
 /// The whole state of one match. There is no `Debug`: the seed is never printed or logged (ADR 0004 part 8). The
@@ -360,24 +398,55 @@ pub struct World {
     /// part): emptied when a tick starts. At most one a soldier, so 48 rows hold any tick's.
     shots: [Shot; MAX_SOLDIERS],
     shot_count: u8,
+    /// Each slot's count down to his return, by slot: `come_back`'s answer, kept from the tick he falls in and counted
+    /// down from the next (`count_down`); `ComeBack::NONE` while he stands. The authority's alone (the advisor agent's
+    /// condition 11): a client sees a felled soldier by his row's flags, never his count.
+    down: [ComeBack; MAX_SOLDIERS],
+}
+
+/// A tick's units, as a felled soldier's count holds them.
+const TICK: u16 = {
+    assert!(UNITS_PER_TICK <= u16::MAX as u32);
+    UNITS_PER_TICK as u16
+};
+
+/// Stands a soldier in `slot` at `spawn`, as a match's start does and a return does alike, so a returned row is a
+/// fresh one in every field but its generation (the advisor agent's condition 10): the slot's next generation, alive
+/// and standing (the spawn is the point on the ground between his feet; the tick's standing corrects a mismatch),
+/// facing as the spawn says, on `team`, his stamina full and his health whole. Whole is a dummy's full health, his
+/// own row's too: a stand-in that nothing lowers here, as no dummy shoots (condition 3). Nothing where a soldier
+/// holds the slot or the slot is past the table.
+fn stand(
+    soldiers: &mut Soldiers<MAX_SOLDIERS>,
+    slot: u16,
+    spawn: &SpawnPoint,
+    rules: &Rules,
+    team: u8,
+) {
+    if let Some(id) = soldiers.spawn(slot, spawn.at, spawn.facing)
+        && let Some(row) = soldiers.resolve_mut(id)
+    {
+        row.flags |= GROUNDED;
+        row.team = team;
+        row.stamina = rules.stamina_full;
+        row.health = rules.dummy_health;
+    }
 }
 
 impl World {
     /// A new match at the setup's start tick, with nothing held, and the player's soldier in his slot at the spawn
     /// table's first point (the table ranked by id; a build default until the barracks: netcode-architect's block 9.2,
-    /// B4 (a)): facing as the spawn says, stamina full, no move held, no aim yet, and standing (the map's spawn is
-    /// the point on the ground between his feet; tick 1's standing corrects a mismatch). A table with no point makes
-    /// no soldier.
+    /// B4 (a)): facing as the spawn says, stamina full, health whole, no move held, no aim yet, and standing (`stand`).
+    /// A table with no point makes no soldier of his. Then a dummy at each of the rules' targets, in their order, each
+    /// in the next slot after his and on the dummies' own team (`soldiers::target_spawns`; none in a match alone).
     #[must_use]
     pub fn new(setup: &MatchSetup, rules: &Rules, spawns: &[SpawnPoint]) -> Self {
         let mut soldiers = Soldiers::new();
-        if let Some(first) = spawns.first()
-            && let Some(id) = soldiers.spawn(PLAYER_SLOT, first.at, first.facing)
-            && let Some(row) = soldiers.resolve_mut(id)
-        {
-            row.flags |= GROUNDED;
-            row.team = PLAYER_TEAM;
-            row.stamina = rules.stamina_full;
+        if let Some(first) = spawns.first() {
+            stand(&mut soldiers, PLAYER_SLOT, first, rules, PLAYER_TEAM);
+        }
+        for (slot, spawn) in (PLAYER_SLOT + 1..=u16::MAX).zip(rules.targets.spawns()) {
+            stand(&mut soldiers, slot, spawn, rules, TARGET_TEAM);
         }
         Self {
             tick: setup.start_tick,
@@ -387,6 +456,7 @@ impl World {
             spread: 0,
             shots: [Shot::NONE; MAX_SOLDIERS],
             shot_count: 0,
+            down: [ComeBack::NONE; MAX_SOLDIERS],
         }
     }
 
@@ -472,15 +542,16 @@ impl World {
     }
 
     /// Runs one tick of the authority's phases with the player's commands for it, the oldest first, on the match's
-    /// constants the room lends (rust-reviewer's 11.1; engine-architect's block 7): (1) the fold (`fold`); (2) each
+    /// constants the room lends (rust-reviewer's 11.1; engine-architect's block 7): (1) the fold (`fold`); (2) the
+    /// felled soldiers' counts down, each standing again on the tick that empties it (`count_down`); (3) each living
     /// soldier's own step in slot order: his movement's, the player's with his record's intent (the sprint held,
     /// unless he fires: in a match with a gun the fire button held, a press of it or a click his gun keeps ends the
     /// sprint; the aiming held, with no press count read: a tap that begins and ends between two commands never
     /// aims; a jump held, or pressed since the record before this tick's fold), then, in a match with a gun, his
     /// weapon's (`weapon::step`: the owner's part, handed this tick's sprint flag and, for the player, the fold's
-    /// fire value), whose answer is kept by slot; (3) the push between soldiers; (4) the shots (`shoot`: the
-    /// authority's part, each from where the push left its shooter); (5) the tick counter. `counts` tallies the
-    /// queries, only rising.
+    /// fire value), whose answer is kept by slot; a felled soldier neither moves nor his weapon counts; (4) the push
+    /// between the living; (5) the shots (`shoot`: the authority's part, each from where the push left its shooter,
+    /// each hit taken from its soldier's health); (6) the tick counter. `counts` tallies the queries, only rising.
     ///
     /// # Panics
     /// When the counter is at `u32::MAX`, which is 4.5 years at 30 Hz: it stops loudly and never wraps (ADR 0004 part
@@ -494,6 +565,7 @@ impl World {
     ) {
         self.shot_count = 0;
         let (jump_pressed, fire) = self.fold(commands);
+        self.count_down(rules);
         let record = self.player;
         let held = |button: usize| record.buttons & (1 << button) != 0;
         let mut found = [0; MAX_SHAPES];
@@ -503,6 +575,9 @@ impl World {
             let Some(row) = self.soldiers.occupied_mut(slot) else {
                 continue;
             };
+            if row.flags & ALIVE == 0 {
+                continue;
+            }
             let player = slot == PLAYER_SLOT;
             let fire = if player { fire } else { Fire::NONE };
             let fires = rules.gun.is_some() && weapon::ends_sprint(&row.weapon, fire);
@@ -525,12 +600,74 @@ impl World {
             .expect("the tick counter is at u32::MAX and cannot advance");
     }
 
+    /// The felled soldiers' counts, one tick on (the advisor agent's condition 11): each count goes down by a tick's
+    /// units, as the weapon's timers do, so the tick a soldier falls in never counts; the soldier whose count this tick
+    /// empties stands again where `come_back` said, as a fresh row on his own team (`stand`), and his count is
+    /// `ComeBack::NONE` again. A down time of 4 s (12,000 units) stands him on the 120th tick after the one he fell
+    /// in; one of 150 units, a tick and a half, on the second.
+    fn count_down(&mut self, rules: &Rules) {
+        for (slot, down) in (0..=u16::MAX).zip(&mut self.down) {
+            if down.down == 0 {
+                continue;
+            }
+            down.down = down.down.saturating_sub(TICK);
+            if down.down > 0 {
+                continue;
+            }
+            let back = SpawnPoint {
+                at: down.at,
+                facing: down.facing,
+            };
+            *down = ComeBack::NONE;
+            if let Some(row) = self.soldiers.occupied_mut(slot) {
+                let (team, felled) = (
+                    row.team,
+                    SoldierId {
+                        slot,
+                        generation: row.generation,
+                    },
+                );
+                self.soldiers.despawn(felled);
+                stand(&mut self.soldiers, slot, &back, rules, team);
+            }
+        }
+    }
+
+    /// A hit of `damage` hundredths on the soldier in `slot`: his health less the damage, never below 0. At 0 he falls,
+    /// in this tick: no longer alive (so no shot meets him, he does not move and he pushes nothing), his speed 0, and
+    /// his count down is `come_back`'s answer at his own spawn among the rules' targets (a soldier with none stays
+    /// down: none can fall in this pull request but a dummy, as no dummy shoots). Gives the id the hit names.
+    fn hurt(&mut self, slot: u16, damage: u16, rules: &Rules) -> SoldierId {
+        let Some(row) = self.soldiers.occupied_mut(slot) else {
+            return SoldierId::NONE;
+        };
+        let id = SoldierId {
+            slot,
+            generation: row.generation,
+        };
+        row.health = row.health.saturating_sub(damage);
+        if row.health == 0 {
+            row.flags &= !ALIVE;
+            row.velocity = V3::new(0.0, 0.0, 0.0);
+            if let (Some(spawn), Some(down)) = (
+                rules.targets.of_slot(slot),
+                self.down.get_mut(usize::from(slot)),
+            ) {
+                *down = come_back(slot, spawn, self.tick, rules);
+            }
+        }
+        id
+    }
+
     /// The shots' phase, after the push (the authority's part; ADR 0004 part 8): in slot order, each soldier whose
     /// weapon answered a shot this tick fires it from where the tick leaves him, his feet and his facing after the
-    /// push, with the aim the answer carries and the spread of the sights while his row aims down them
-    /// (`shot::fire`). Every shot draws exactly one word of the spread's stream, before its row is written, a shot the
-    /// cast refuses too, so the stream's place counts the shots. The stream is made on the stack from the seed and its
-    /// place, and only the place is kept (C2). Each shot is a row of the tick's list.
+    /// push, with the aim the answer carries and the spread of the sights while his row aims down them, among the
+    /// bodies the one rule counts (`shot::fire`, `shot::Bodies`: every living soldier but him, read in place). Every
+    /// shot draws exactly one word of the spread's stream, before its row is written, a shot the cast refuses too, so
+    /// the stream's place counts the shots. The stream is made on the stack from the seed and its place, and only the
+    /// place is kept (C2). A shot a body stops takes its damage from that soldier's health at once (`hurt`), at the
+    /// distance from its start to the point it hit (`shot::damage_at`), so a later shot of the tick meets him as the
+    /// earlier left him. Each shot is a row of the tick's list.
     fn shoot(
         &mut self,
         rules: &Rules,
@@ -541,8 +678,11 @@ impl World {
             return;
         };
         let mut stream: Option<ChaCha8> = None;
-        for ((slot, aim), row) in (0..=u16::MAX).zip(fired).zip(self.soldiers.rows()) {
+        for (slot, aim) in (0..=u16::MAX).zip(fired) {
             let Some(aim) = *aim else {
+                continue;
+            };
+            let Some(row) = self.soldiers.rows().get(usize::from(slot)).copied() else {
                 continue;
             };
             let random = stream.get_or_insert_with(|| {
@@ -551,8 +691,9 @@ impl World {
                 made
             });
             let word = random.next_u32();
-            let (start, end, stop) = shot::fire(
+            let (start, end, stop, met) = shot::fire(
                 statics,
+                &Bodies::of(self.soldiers.rows(), slot, rules),
                 rules,
                 gun,
                 row.position,
@@ -561,6 +702,13 @@ impl World {
                 row.flags & AIMING != 0,
                 word,
             );
+            let (hit, damage) = match met {
+                Some(target) => {
+                    let damage = shot::damage_at(gun, (end - start).length_sq().sqrt());
+                    (self.hurt(target, damage, rules), damage)
+                }
+                None => (SoldierId::NONE, 0),
+            };
             if let Some(place) = self.shots.get_mut(usize::from(self.shot_count)) {
                 *place = Shot {
                     slot,
@@ -569,6 +717,8 @@ impl World {
                     stop,
                     start,
                     end,
+                    hit,
+                    damage,
                 };
                 self.shot_count = self.shot_count.saturating_add(1);
             }
@@ -581,9 +731,10 @@ impl World {
     /// Hands the whole state to `sink`, field by field in its one fixed order (ADR 0004 part 9). The shared state
     /// comes first (the tick, then the player's buttons and the 16 press counters, then the soldier table's 48 rows),
     /// then `authority()`, then the authority's own part: the seed, as a secret; the spread stream's place, 8 bytes
-    /// little-endian; the count of the tick's shots, one byte, then that many shots (`visit_shot`), a run that varies
-    /// handed over as a count and rows of a fixed width. Each field that joins the state joins here or in
-    /// `visit_shared`, in the same change (`tests/state_rule.rs` holds that from the source).
+    /// little-endian; each slot's count down to his return, in slot order (`visit_down`); the count of the tick's
+    /// shots, one byte, then that many shots (`visit_shot`), a run that varies handed over as a count and rows of a
+    /// fixed width. Each field that joins the state joins here or in `visit_shared`, in the same change
+    /// (`tests/state_rule.rs` holds that from the source).
     pub fn visit(&self, sink: &mut impl StateSink) {
         // Every field is named here too: one added to the struct later does not compile until it is handed over
         // here, or left to `visit_shared` in plain sight.
@@ -595,11 +746,15 @@ impl World {
             spread,
             shots,
             shot_count,
+            down,
         } = self;
         self.visit_shared(sink);
         sink.authority();
         sink.secret("seed", Secret(seed));
         sink.bytes("spread.position", &u64::to_le_bytes(*spread));
+        for slot in down {
+            visit_down(slot, sink);
+        }
         sink.bytes("shots.count", &[*shot_count]);
         for row in shots.iter().take(usize::from(*shot_count)) {
             visit_shot(row, sink);
@@ -620,6 +775,7 @@ impl World {
             spread: _,
             shots: _,
             shot_count: _,
+            down: _,
         } = self;
         sink.u32("tick", *tick);
         sink.u16("player.buttons", *buttons);
@@ -998,17 +1154,18 @@ mod tests {
         let mut bytes = vec![0xEE; 100];
         world.write_state(&mut bytes);
         assert_eq!(bytes.len(), STATE_BYTES);
-        assert_eq!((SHARED_STATE_BYTES, bytes.len()), (3_382, 3_423));
+        assert_eq!((SHARED_STATE_BYTES, bytes.len()), (3_478, 4_575));
         // The tick 0x0000_0102, little-endian; the buttons 0x8001; the counters.
         assert_eq!(bytes[..4], [0x02, 0x01, 0x00, 0x00]);
         assert_eq!(bytes[4..6], [0x01, 0x80]);
         assert_eq!(bytes[6..22], pressed().presses);
-        // Row 0, 70 bytes, the first 60 in 11.2's order: generation 1; flags 3, occupied and alive but in the air (the
+        // Row 0, 72 bytes, the first 60 in 11.2's order: generation 1; flags 3, occupied and alive but in the air (the
         // command's press counter of button 4 went 0 to 5: a jump); team 0; his feet, his speed and his facing toward
         // the aim after the tick, by the bits the second implementation gives (`world-known-answers-c5.py`'s
         // "moving": the same tick, 257 ticks later); stamina full; the move (127, -3); the aim (100, 50, -200); no
-        // pull. Then his weapon's ten, at rest: this match has no gun (`the_weapon_s_ten_bytes_close_the_row`).
-        let row = &bytes[22..92];
+        // pull. Then his weapon's ten, at rest: this match has no gun (`the_weapon_s_ten_bytes_follow_the_pull`). Then
+        // his health, whole: the test table's dummy's 150 points as 15,000 hundredths, his stand-in.
+        let row = &bytes[22..94];
         assert_eq!(row[..4], [0x01, 0x00, 0x03, 0x00]);
         let feet = [0x3d58_8061_u32, 0x3ea4_fa50, 0xc0a0_0a3a];
         assert_eq!(row[4..16], *feet.map(u32::to_le_bytes).as_flattened());
@@ -1021,11 +1178,18 @@ mod tests {
         assert_eq!(row[46..52], [100, 0, 50, 0, 0x38, 0xFF]);
         assert_eq!(row[52..60], [0; 8]);
         assert_eq!(row[60..70], [0; 10]);
+        assert_eq!(row[70..72], u16::to_le_bytes(15_000));
         // The other 47 rows are zeros; then the seed as it was given, the spread stream's place (no shot has drawn:
-        // this match has no gun) and the tick's count of shots, none.
-        assert!(bytes[92..SHARED_STATE_BYTES].iter().all(|byte| *byte == 0));
+        // this match has no gun), the 48 slots' counts down (no one has fallen) and the tick's count of shots, none.
+        assert!(bytes[94..SHARED_STATE_BYTES].iter().all(|byte| *byte == 0));
         let (seed, rest) = bytes[SHARED_STATE_BYTES..].split_at(SEED_BYTES);
-        assert_eq!((seed, rest), (&counting_seed(0)[..], &[0; 9][..]));
+        assert_eq!(
+            (seed, rest),
+            (
+                &counting_seed(0)[..],
+                &[0; 8 + MAX_SOLDIERS * DOWN_BYTES + 1][..]
+            )
+        );
     }
 
     /// A reader that notes each field's name and width, each row's mark, and where the authority's part begins.
@@ -1062,9 +1226,9 @@ mod tests {
         }
     }
 
-    /// One row's fields, in 11.2's order and then his weapon's six, with their widths: 70 bytes.
+    /// One row's fields, in 11.2's order, then his weapon's six, then his health, with their widths: 72 bytes.
     #[rustfmt::skip]
-    const ROW: [(&str, usize); 25] = [
+    const ROW: [(&str, usize); 26] = [
         ("row", 0), ("soldier.generation", 2), ("soldier.flags", 1), ("soldier.team", 1),
         ("soldier.position.x", 4), ("soldier.position.y", 4), ("soldier.position.z", 4),
         ("soldier.velocity.x", 4), ("soldier.velocity.y", 4), ("soldier.velocity.z", 4), ("soldier.stamina", 8),
@@ -1072,19 +1236,28 @@ mod tests {
         ("soldier.aim_cm.y", 2), ("soldier.aim_cm.z", 2), ("soldier.pull.x", 4), ("soldier.pull.z", 4),
         ("soldier.weapon.gun", 1), ("soldier.weapon.flags", 1), ("soldier.weapon.cooldown", 2),
         ("soldier.weapon.raise", 2), ("soldier.weapon.ammo", 2), ("soldier.weapon.reload", 2),
+        ("soldier.health", 2),
     ];
 
-    /// One shot's fields, with their widths: 30 bytes.
+    /// One shot's fields, with their widths: 36 bytes.
     #[rustfmt::skip]
-    const SHOT: [(&str, usize); 10] = [
+    const SHOT: [(&str, usize); 13] = [
         ("shot.slot", 2), ("shot.generation", 2), ("shot.gun", 1), ("shot.stop", 1),
         ("shot.start.x", 4), ("shot.start.y", 4), ("shot.start.z", 4), ("shot.end.x", 4), ("shot.end.y", 4),
-        ("shot.end.z", 4),
+        ("shot.end.z", 4), ("shot.hit.slot", 2), ("shot.hit.generation", 2), ("shot.damage", 2),
     ];
 
-    /// Row 25 (rust-reviewer's 11.7): every reader gets the same fields in the same order, each row's in 11.2's and
-    /// then his weapon's, and the widths are the canonical lengths: 3,382 shared bytes, then the seed, the spread
-    /// stream's place and the count of the tick's shots, then each shot's 30 (condition 11 of the shot's plan).
+    /// One slot's count down to his return, with its widths: 22 bytes.
+    #[rustfmt::skip]
+    const DOWN: [(&str, usize); 6] = [
+        ("down.units", 2), ("down.at.x", 4), ("down.at.y", 4), ("down.at.z", 4), ("down.facing.x", 4),
+        ("down.facing.z", 4),
+    ];
+
+    /// Row 25 (rust-reviewer's 11.7): every reader gets the same fields in the same order, each row's in 11.2's, then
+    /// his weapon's, then his health, and the widths are the canonical lengths: 3,478 shared bytes, then the seed, the
+    /// spread stream's place, the 48 slots' counts down and the count of the tick's shots, then each shot's 36
+    /// (condition 11 of the shot's plan; the dummy's health, counts down and hit since).
     #[test]
     fn every_reader_of_the_state_gets_the_same_fields_in_the_same_order() {
         let mut world = world(0, 0);
@@ -1096,12 +1269,11 @@ mod tests {
                 fields.extend(ROW);
             }
             let shared = fields.len();
-            fields.extend([
-                ("authority", 0),
-                ("seed", 32),
-                ("spread.position", 8),
-                ("shots.count", 1),
-            ]);
+            fields.extend([("authority", 0), ("seed", 32), ("spread.position", 8)]);
+            for _ in 0..MAX_SOLDIERS {
+                fields.extend(DOWN);
+            }
+            fields.push(("shots.count", 1));
             for _ in 0..shots {
                 fields.extend(SHOT);
             }
@@ -1110,6 +1282,7 @@ mod tests {
                 |fields: &[(&str, usize)]| fields.iter().map(|field| field.1).sum::<usize>();
             assert_eq!(width(&ROW), ROW_BYTES);
             assert_eq!(width(&SHOT), SHOT_BYTES);
+            assert_eq!(width(&DOWN), DOWN_BYTES);
             assert_eq!(width(&fields[..shared]), SHARED_STATE_BYTES);
             assert_eq!(width(&fields), STATE_BYTES + shots * SHOT_BYTES);
             let mut only_shared = Names::default();
@@ -1186,66 +1359,67 @@ mod tests {
     /// they hold the byte order, the hash and the tick's arithmetic, on every target the tests run on.
     ///
     /// The script wrote rows of 60 bytes, as the row was before his weapon joined it. Its answers are held on the
-    /// canonical bytes with each row's ten weapon bytes taken out (`before_the_weapon`, which also holds those ten
-    /// to zeros: these matches have no gun). Today's hashes, pinned beside them, are of the same bytes with the ten
-    /// zeros in.
+    /// canonical bytes with each row's ten weapon bytes and its health taken out (`before_the_weapon`, which also holds
+    /// those ten to zeros: these matches have no gun). Today's hashes, pinned beside them, are of the same bytes with
+    /// the ten zeros and his health in.
     #[test]
     fn state_hash_matches_known_answers() {
         // The whole state's hash: the second implementation's answer, then today's (since the shot, with the spread
-        // stream's place and the tick's count of shots after the seed).
+        // stream's place and the tick's count of shots after the seed; since the dummy, the counts down too).
         let whole = |world: &World| (before_the_weapon(world).1, world.state_hash());
         let mut stepped = world(0, 0);
         assert_eq!(
             whole(&stepped),
-            (0xfe5c_1b37_2be6_b04f, 0xc6a2_f1ff_4e51_f95d)
+            (0xfe5c_1b37_2be6_b04f, 0xce26_8cbe_abfd_d23f)
         );
         for _ in 0..3 {
             stepped.step(&[]);
         }
         assert_eq!(
             whole(&stepped),
-            (0xed75_6338_8a8f_e700, 0x14fd_91bc_5173_2500)
+            (0xed75_6338_8a8f_e700, 0x6fb5_5fc5_2485_4bc2)
         );
         assert_eq!(
             whole(&world(1, 0)),
-            (0x5e87_f5ee_6b99_ae0f, 0x74e6_ffee_adf1_4e9d)
+            (0x5e87_f5ee_6b99_ae0f, 0xed27_e292_8844_79ff)
         );
         assert_eq!(
             whole(&world(0, 131_069)),
-            (0x356d_7029_9b57_4922, 0x8ed1_bb6a_f212_e686)
+            (0x356d_7029_9b57_4922, 0xf464_8855_a822_b564)
         );
         assert_eq!(
             whole(&world(0, u32::MAX)),
-            (0x7514_161d_05d9_e31b, 0xe170_b4d0_6866_d481)
+            (0x7514_161d_05d9_e31b, 0xd62e_b1aa_8385_f3b3)
         );
         let mut played = world(0, 0);
         played.step(&[]);
         played.step(&[pressed()]);
         assert_eq!(
             whole(&played),
-            (0x4ccc_3aae_48f2_dc64, 0x0e75_1109_3ed3_7d6c)
+            (0x4ccc_3aae_48f2_dc64, 0x268b_6b64_0100_3fde)
         );
         assert_eq!(
             (before_the_weapon(&played).0, played.shared_hash()),
-            (0x168a_ff85_2b1d_6024, 0xe97f_be78_130e_6e24)
+            (0x168a_ff85_2b1d_6024, 0x9eda_4660_b372_f9ea)
         );
         let mut moving = world(0, 0);
         moving.step(&[moved()]);
         assert_eq!(
             whole(&moving),
-            (0x1faa_3230_2bd7_b681, 0x3ba9_57c4_3097_a013)
+            (0x1faa_3230_2bd7_b681, 0x7adb_3482_e615_1531)
         );
         assert_eq!(
             whole(&empty_world(0, 0)),
-            (0x4492_32b7_23f1_4ddd, 0xeb44_4288_52dc_79e7)
+            (0x4492_32b7_23f1_4ddd, 0xdf02_7d06_beb8_c7e7)
         );
     }
 
     /// The shared state's hash and the whole state's as they were before his weapon joined the row: over the
-    /// canonical bytes with each row's ten weapon bytes taken out, and of the authority's part the seed alone. It
-    /// holds those ten to zeros, and the spread stream's place and the tick's count of shots after the seed to zeros,
-    /// as in every match without a gun: then today's bytes are the bytes of before with ten zeros closing each row and
-    /// nine after the seed, and nothing else.
+    /// canonical bytes with each row's ten weapon bytes and its two of health taken out (health since the dummy), and
+    /// of the authority's part the seed alone. It holds the weapon's ten to zeros, and the spread stream's place, the
+    /// counts down and the tick's count of shots after the seed to zeros, as in every match without a gun and without
+    /// a fall: then today's bytes are the bytes of before with ten zeros and his health closing each row and zeros
+    /// after the seed, and nothing else.
     fn before_the_weapon(world: &World) -> (u64, u64) {
         let mut bytes = Vec::new();
         world.write_state(&mut bytes);
@@ -1253,13 +1427,13 @@ mod tests {
         let (rows, rest) = bytes[22..SHARED_STATE_BYTES].as_chunks::<ROW_BYTES>();
         assert_eq!((rows.len(), rest.len()), (MAX_SOLDIERS, 0));
         for row in rows {
-            let (before, weapon) = row.split_at(60);
-            assert_eq!(weapon, [0; 10]);
+            let (before, after) = row.split_at(60);
+            assert_eq!(after[..10], [0; 10]);
             old.extend_from_slice(before);
         }
         let shared = crate::state_hash::fnv1a_64(&old);
-        let (seed, shots) = bytes[SHARED_STATE_BYTES..].split_at(SEED_BYTES);
-        assert_eq!(shots, [0; 9]);
+        let (seed, rest) = bytes[SHARED_STATE_BYTES..].split_at(SEED_BYTES);
+        assert!(rest.iter().all(|byte| *byte == 0));
         old.extend_from_slice(seed);
         (shared, crate::state_hash::fnv1a_64(&old))
     }
@@ -1272,7 +1446,7 @@ mod tests {
         // The answer of before his weapon joined the row (`before_the_weapon`), then today's.
         assert_eq!(
             (before_the_weapon(&a).0, a.shared_hash()),
-            (0xfe9a_6ff7_b575_8ccf, 0xdc54_d019_a9ed_9d4f)
+            (0xfe9a_6ff7_b575_8ccf, 0x4a33_52ce_844c_2e85)
         );
         for step in 0..50 {
             let commands = [moved()];
@@ -1392,6 +1566,7 @@ mod tests {
                     ammo: u16_at(at + 66),
                     reload: u16_at(at + 68),
                 },
+                health: u16_at(at + 70),
             };
         }
         World {
@@ -1402,10 +1577,11 @@ mod tests {
             },
             soldiers: Soldiers::from_rows(rows),
             seed: setup.seed,
-            // The authority's part is not in the shared bytes: the stream at its start and no shot.
+            // The authority's part is not in the shared bytes: the stream at its start, no shot and no count down.
             spread: 0,
             shots: [Shot::NONE; MAX_SOLDIERS],
             shot_count: 0,
+            down: [ComeBack::NONE; MAX_SOLDIERS],
         }
     }
 
@@ -1911,11 +2087,11 @@ mod tests {
         assert_eq!((shots, sprinted, kept), (490, 813, 161));
     }
 
-    /// The weapon's ten bytes close the row, in their order: the gun (1), the flags (1), the gap (2), the wait (2),
-    /// the rounds (2), the reload (2). A tap on tick 0 starts a gap of 216; a sprinting tick takes 100 of it and
-    /// sets the wait to 550; a second tap, in the wait, is kept: flags 1, the gap at 16, the wait at 450.
+    /// The weapon's ten bytes follow the pull, before his health, in their order: the gun (1), the flags (1), the gap
+    /// (2), the wait (2), the rounds (2), the reload (2). A tap on tick 0 starts a gap of 216; a sprinting tick takes
+    /// 100 of it and sets the wait to 550; a second tap, in the wait, is kept: flags 1, the gap at 16, the wait at 450.
     #[test]
-    fn the_weapon_s_ten_bytes_close_the_row() {
+    fn the_weapon_s_ten_bytes_follow_the_pull() {
         let sprint = 1 << BUTTON_SPRINT;
         let run = |count: u8| PlayerCommand {
             move_x: 127,
@@ -1925,7 +2101,7 @@ mod tests {
         let mut bytes = Vec::new();
         let mut weapon_bytes = |world: &World| {
             world.write_shared_state(&mut bytes);
-            <[u8; 10]>::try_from(&bytes[22 + 60..22 + ROW_BYTES]).expect("ten bytes")
+            <[u8; 10]>::try_from(&bytes[22 + 60..22 + 70]).expect("ten bytes")
         };
         armed_step(&mut world, &[run(1)]);
         assert_eq!(weapon_bytes(&world), [0, 0, 216, 0, 0, 0, 0, 0, 0, 0]);
@@ -2063,6 +2239,7 @@ mod tests {
             assert_eq!(*place, count);
             let unturned = shot::fire(
                 &lent().1,
+                &Bodies::NONE,
                 armed(),
                 &weapon::SMG,
                 his.position,
@@ -2071,7 +2248,11 @@ mod tests {
                 false,
                 0,
             );
-            assert_eq!((shot.start, shot.end, shot.stop), unturned, "shot {count}");
+            assert_eq!(
+                (shot.start, shot.end, shot.stop, None),
+                unturned,
+                "shot {count}"
+            );
         }
         let mut world = world(0, 0);
         armed_step(&mut world, &[buttons(1 << BUTTON_FIRE, [0; BUTTONS])]);
@@ -2098,6 +2279,7 @@ mod tests {
                 let word = words.next_u32();
                 let expected = shot::fire(
                     &lent().1,
+                    &Bodies::NONE,
                     made(),
                     &gun,
                     his.position,
@@ -2106,9 +2288,10 @@ mod tests {
                     aim,
                     word,
                 );
-                assert_eq!((shot.start, shot.end, shot.stop), expected);
+                assert_eq!((shot.start, shot.end, shot.stop, None), expected);
                 let straight = shot::fire(
                     &lent().1,
+                    &Bodies::NONE,
                     made(),
                     &gun,
                     his.position,
@@ -2481,6 +2664,231 @@ mod tests {
         assert!(
             toward > 0 && kept_past > 0 && back > 0,
             "{toward} {kept_past} {back}"
+        );
+    }
+
+    /// His yard for the dummy's tests (made up: no value of the game rests on it): open ground, his spawn `a` at the
+    /// origin facing east; `target_near` 10 m east of it and `target_far` 25 m east and 3 m north, both facing west;
+    /// and `zz`, which holds no dummy. His SMG, and his dummy's numbers (100 points, 4 s down) on the test table.
+    fn yard() -> &'static (Rules, StaticWorld, Vec<SpawnPoint>) {
+        static YARD: std::sync::OnceLock<(Rules, StaticWorld, Vec<SpawnPoint>)> =
+            std::sync::OnceLock::new();
+        YARD.get_or_init(|| {
+            let text = r#"{"bounds": {"max": [60, 20, 60], "min": [-60, 0, -60]}, "format": "shamble-map", "id": "yard", "regions": [], "shapes": [], "spawns": [{"at": [0, 0, 0], "facing_deg": 90, "id": "a"}, {"at": [10, 0, 0], "facing_deg": 270, "id": "target_near"}, {"at": [25, 0, 3], "facing_deg": 270, "id": "target_far"}, {"at": [-20, 0, -20], "facing_deg": 0, "id": "zz"}], "version": 1}"#;
+            let tree = content::json::parse(text.as_bytes()).expect("a map's text");
+            let map = content::map::read(&tree).expect("a map");
+            let rules = Rules {
+                gun: Some(weapon::SMG),
+                targets: crate::soldiers::target_spawns(&map),
+                dummy_health: 10_000,
+                dummy_down: 12_000,
+                ..lent().0.clone()
+            };
+            let statics = StaticWorld::build(&map).expect("the yard builds");
+            (rules, statics, spawn_points(&map))
+        })
+    }
+
+    /// A match in the yard on `rules`, and one tick of it.
+    fn yard_world(rules: &Rules) -> World {
+        World::new(&setup(9, 0), rules, &yard().2)
+    }
+
+    fn yard_step(world: &mut World, rules: &Rules, commands: &[PlayerCommand]) {
+        world.authority_step(rules, &yard().1, &mut QueryCounts::default(), commands);
+    }
+
+    /// The fire button held, along his facing (no aim): every shot goes east at the gun's height.
+    fn held_fire() -> PlayerCommand {
+        buttons(1 << BUTTON_FIRE, [0; BUTTONS])
+    }
+
+    /// Fires along his facing until `count` shots met a body, and gives each one's damage and the health it left.
+    fn hits(world: &mut World, rules: &Rules, count: usize) -> Vec<(Shot, u16)> {
+        let mut seen = Vec::new();
+        while seen.len() < count {
+            assert!(world.tick() < 200, "{count} hits within 200 ticks");
+            yard_step(world, rules, &[held_fire()]);
+            for shot in world.shots() {
+                if let Some(target) = world.soldiers().resolve(shot.hit) {
+                    seen.push((*shot, target.health));
+                }
+            }
+        }
+        seen
+    }
+
+    /// DUMMY-SPAWN (c) at a match's start (the advisor agent's condition 26): his soldier at the first spawn, then a
+    /// dummy at each target spawn in their order, in the slots after his, alive and standing, on their own team, with
+    /// full health and stamina; a match alone on the same map has his soldier only.
+    #[test]
+    fn a_match_with_dummies_stands_one_at_each_target_spawn_on_their_own_team() {
+        let rules = &yard().0;
+        let world = yard_world(rules);
+        let his = row(&world, 0);
+        assert_eq!(
+            (his.team, his.health, his.position.to_array()),
+            (PLAYER_TEAM, 10_000, [0.0; 3])
+        );
+        for (slot, at) in [(1, [25.0, 0.0, 3.0]), (2, [10.0, 0.0, 0.0])] {
+            let dummy = row(&world, slot);
+            assert_eq!(
+                (dummy.generation, dummy.flags, dummy.team, dummy.health),
+                (1, OCCUPIED | ALIVE | GROUNDED, TARGET_TEAM, 10_000),
+                "slot {slot}"
+            );
+            assert_eq!(dummy.position.to_array(), at, "slot {slot}");
+            assert_eq!(dummy.facing, crate::fmath::facing_of(270.0), "slot {slot}");
+            assert_eq!(dummy.stamina, rules.stamina_full, "slot {slot}");
+        }
+        assert_eq!(row(&world, 3), Soldier::EMPTY);
+        let alone = Rules {
+            targets: crate::soldiers::Targets::NONE,
+            ..rules.clone()
+        };
+        assert_eq!(row(&yard_world(&alone), 1), Soldier::EMPTY);
+    }
+
+    /// The hit and the fall (the advisor agent's conditions 11 and 12): his shots along his facing meet the near
+    /// dummy's side 9.65 m off, each doing 800 hundredths (the 3D distance from its start to the point it hit, under
+    /// the falloff's start); twelve leave 400 and the thirteenth fells it: no longer alive, its speed 0, its count down
+    /// `come_back`'s at its spawn. From then on his shots pass where it lies. It stands again on the 120th tick after
+    /// the one it fell in, not before (4 s, 12,000 units, exactly 120 ticks), as a new generation with full health.
+    #[test]
+    fn thirteen_hits_fell_a_dummy_which_stands_again_on_the_120th_tick_after() {
+        let rules = &yard().0;
+        let mut world = yard_world(rules);
+        let seen = hits(&mut world, rules, 13);
+        for (shot, _) in &seen {
+            let near = SoldierId {
+                slot: 2,
+                generation: 1,
+            };
+            assert_eq!(
+                (shot.stop, shot.hit, shot.damage),
+                (shot::STOP_SOLDIER, near, 800)
+            );
+            let distance = (shot.end - shot.start).length_sq().sqrt();
+            assert_eq!(shot.damage, shot::damage_at(&weapon::SMG, distance));
+            // On the near side of its 0.35 m round, to the f32 arithmetic's few millionths of a metre.
+            assert!((shot.end.to_array()[0] - 9.65).abs() < 1e-5, "{shot:?}");
+        }
+        let left: Vec<u16> = seen.iter().map(|(_, health)| *health).collect();
+        assert_eq!(left[11], 400);
+        assert_eq!(left[12], 0);
+        let felled = row(&world, 2);
+        assert_eq!(
+            (felled.flags & ALIVE, felled.velocity.to_array()),
+            (0, [0.0; 3])
+        );
+        assert_eq!(
+            world.down[2],
+            ComeBack {
+                down: 12_000,
+                at: V3::new(10.0, 0.0, 0.0),
+                facing: crate::fmath::facing_of(270.0),
+            }
+        );
+        // The felled are not hit: his next shot runs on to his gun's reach.
+        let mut passed = None;
+        while passed.is_none() {
+            yard_step(&mut world, rules, &[held_fire()]);
+            passed = world.shots().first().copied();
+        }
+        let passed = passed.expect("a shot");
+        assert_eq!(
+            (passed.stop, passed.hit, passed.damage),
+            (shot::STOP_REACH, SoldierId::NONE, 0)
+        );
+        // Counted from the tick it fell in: the shot after the fall took some ticks, so start the count again from
+        // a fall with nothing held after it.
+        let mut world = yard_world(rules);
+        let _ = hits(&mut world, rules, 13);
+        for after in 1..=120 {
+            yard_step(&mut world, rules, &[]);
+            let up = row(&world, 2).flags & ALIVE != 0;
+            assert_eq!(up, after == 120, "tick {after} after the fall");
+            if !up {
+                assert_eq!(world.down[2].down, 12_000 - 100 * after, "tick {after}");
+            }
+        }
+        let back = row(&world, 2);
+        assert_eq!(
+            (back.generation, back.health, back.team),
+            (2, 10_000, TARGET_TEAM)
+        );
+        assert_eq!(back.position.to_array(), [10.0, 0.0, 0.0]);
+        assert_eq!(world.down[2], ComeBack::NONE);
+    }
+
+    /// The seam's promise (the advisor agent's condition 10): the row a return stands is a fresh one at that spawn in
+    /// every field but its generation: the slot's next. And a down time that is no whole number of ticks (150 units,
+    /// a tick and a half) stands it on the second tick after the fall.
+    #[test]
+    fn a_returned_dummy_is_a_fresh_row_but_its_generation_and_a_tick_and_a_half_down_is_two_ticks()
+    {
+        let rules = &yard().0;
+        let mut world = yard_world(rules);
+        let _ = hits(&mut world, rules, 13);
+        assert_eq!(row(&world, 2).flags & ALIVE, 0);
+        world.down[2].down = 100;
+        world.count_down(rules);
+        let fresh = row(&yard_world(rules), 2);
+        let returned = row(&world, 2);
+        assert_eq!(returned.generation, fresh.generation + 1);
+        assert_eq!(
+            Soldier {
+                generation: fresh.generation,
+                ..returned
+            },
+            fresh
+        );
+        let quick = Rules {
+            dummy_down: 150,
+            ..rules.clone()
+        };
+        let mut world = yard_world(&quick);
+        let _ = hits(&mut world, &quick, 13);
+        yard_step(&mut world, &quick, &[]);
+        assert_eq!((row(&world, 2).flags & ALIVE, world.down[2].down), (0, 50));
+        yard_step(&mut world, &quick, &[]);
+        assert_ne!(row(&world, 2).flags & ALIVE, 0);
+    }
+
+    /// The push and the felled (the advisor agent's condition 15): a felled dummy neither pushes nor is pushed, so his
+    /// soldier stood on the spot where it lies stays there, and so does it; when it stands again there, on his very
+    /// feet, the push between two soldiers on one spot parts them along x, the lower slot to -x, every number finite.
+    #[test]
+    fn the_felled_neither_push_nor_are_pushed_and_a_return_on_his_feet_parts_them_finitely() {
+        let quick = Rules {
+            dummy_down: 150,
+            ..yard().0.clone()
+        };
+        let mut world = yard_world(&quick);
+        let _ = hits(&mut world, &quick, 13);
+        let spot = V3::new(10.0, 0.0, 0.0);
+        if let Some(his) = world.soldiers.occupied_mut(PLAYER_SLOT) {
+            his.position = spot;
+            his.velocity = V3::new(0.0, 0.0, 0.0);
+        }
+        yard_step(&mut world, &quick, &[]);
+        assert_eq!(row(&world, 2).flags & ALIVE, 0);
+        assert_eq!(row(&world, 0).position, spot);
+        assert_eq!(row(&world, 2).position, spot);
+        yard_step(&mut world, &quick, &[]);
+        let (his, it) = (row(&world, 0), row(&world, 2));
+        assert_ne!(it.flags & ALIVE, 0);
+        for part in his
+            .position
+            .to_array()
+            .into_iter()
+            .chain(it.position.to_array())
+        {
+            assert!(part.is_finite(), "{his:?} {it:?}");
+        }
+        assert!(
+            his.position.x < 10.0 && it.position.x > 10.0,
+            "{his:?} {it:?}"
         );
     }
 }

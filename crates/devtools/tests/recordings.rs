@@ -149,14 +149,25 @@ const BEFORE_THE_SHOT: [(&str, &str); 4] = [
     ),
 ];
 
-/// The shot's fields of the state: the spread stream's place, the tick's count of shots and each shot's fields.
+/// The shot's fields of the state: the spread stream's place, the tick's count of shots and each shot's fields (its
+/// hit and its damage since the dummy).
 fn the_shot(name: &str) -> bool {
     name == "spread.position" || name == "shots.count" || name.starts_with("shot.")
 }
 
-/// The weapon's fields of the soldier's row, and the shot's.
-fn the_weapon_or_the_shot(name: &str) -> bool {
-    name.starts_with("soldier.weapon.") || the_shot(name)
+/// The dummy's fields of the state: each row's health, and each slot's count down to a return.
+fn the_dummy(name: &str) -> bool {
+    name == "soldier.health" || name.starts_with("down.")
+}
+
+/// The shot's fields and the dummy's.
+fn the_shot_or_the_dummy(name: &str) -> bool {
+    the_shot(name) || the_dummy(name)
+}
+
+/// The weapon's fields of the soldier's row, the shot's and the dummy's.
+fn the_weapon_the_shot_or_the_dummy(name: &str) -> bool {
+    name.starts_with("soldier.weapon.") || the_shot_or_the_dummy(name)
 }
 
 /// A reader of the state that hashes its canonical bytes less the fields `leave` names, counting those it leaves
@@ -224,9 +235,10 @@ impl StateSink for Less {
 
 /// The trigger made the soldier's row ten bytes longer and changed nothing a recording of before can see: no
 /// script of theirs touches the fire button. So with the weapon's six fields left out of the canonical bytes (and,
-/// since the shot, the shot's fields of the authority's part, which no shot of theirs fills), every tick's two hashes
-/// are those of before, for all three recordings. And the fields left out did not stay zero: where a script
-/// sprints, the gun's wait runs.
+/// since the shot, the shot's fields of the authority's part, which no shot of theirs fills; since the dummy, each
+/// row's health and each slot's count down, which a match alone never counts), every tick's two hashes are those of
+/// before, for all three recordings. And the fields left out did not stay zero: where a script sprints, the gun's
+/// wait runs.
 #[test]
 fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
     let mut waits = Vec::new();
@@ -238,14 +250,15 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
         let (mut lines, mut waiting) = (Vec::new(), 0_usize);
         while let Some(with) = replay.next() {
             let world = replay.sim().local().room().world();
-            let mut less = Less::new(the_weapon_or_the_shot);
+            let mut less = Less::new(the_weapon_the_shot_or_the_dummy);
             world.visit(&mut less);
-            // The weapon's six fields a row, and the stream's place and the count of shots: no shot is listed.
-            assert_eq!(less.left_out, 6 * sim::soldiers::MAX_SOLDIERS + 2);
-            // What is kept is the state of before, byte for byte in length: ten bytes less a row.
+            // The weapon's six fields a row and its health, each slot's six of its count down, and the stream's
+            // place and the count of shots: no shot is listed.
+            assert_eq!(less.left_out, 13 * sim::soldiers::MAX_SOLDIERS + 2);
+            // What is kept is the state of before, byte for byte in length: twelve bytes less a row.
             assert_eq!(
                 less.bytes,
-                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 10 * sim::soldiers::MAX_SOLDIERS
+                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 12 * sim::soldiers::MAX_SOLDIERS
             );
             lines.push(TickHashes {
                 tick: with.tick,
@@ -267,9 +280,10 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
 
 /// The shot joined the authority's part of the state (the spread stream's place, the tick's count of shots and its
 /// shots) and changed nothing else a recording can see (the advisor agent's condition 6 for the shot): with those
-/// fields left out, every tick's two hashes are main's of before (4ba45194), for all four recordings, so every
-/// shared column is main's byte for byte. And in `shoot` the fields left out did not stay zero: its 345 shots are
-/// the tick's lists' 345 rows, one a tick at most, and the stream's place counts them.
+/// fields left out, and the dummy's (each row's health and each slot's count down, which no recording alone
+/// counts), every tick's two hashes are main's of before (4ba45194), for all four recordings, so every shared column
+/// is main's byte for byte. And in `shoot` the shot's fields left out did not stay zero: its 345 shots are the
+/// tick's lists' 345 rows, one a tick at most, and the stream's place counts them.
 #[test]
 fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
     let mut fired = Vec::new();
@@ -281,14 +295,19 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
         let (mut lines, mut not_zero, mut rows) = (Vec::new(), 0_usize, 0_usize);
         while let Some(with) = replay.next() {
             let world = replay.sim().local().room().world();
-            let mut less = Less::new(the_shot);
+            let mut less = Less::new(the_shot_or_the_dummy);
             world.visit(&mut less);
             let listed = world.shots().len();
             assert!(listed <= 1, "{name}: {listed} shots in one tick");
-            assert_eq!(less.left_out, 2 + 10 * listed);
+            // The shot's: the stream's place, the count and each shot's 13 fields; the dummy's: each row's health
+            // and each slot's six of its count down.
+            assert_eq!(
+                less.left_out,
+                2 + 13 * listed + 7 * sim::soldiers::MAX_SOLDIERS
+            );
             assert_eq!(
                 less.bytes,
-                sim::SHARED_STATE_BYTES + sim::SEED_BYTES,
+                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 2 * sim::soldiers::MAX_SOLDIERS,
                 "{name}: the state of before, byte for byte in length"
             );
             lines.push(TickHashes {
@@ -296,7 +315,10 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
                 shared: less.shared,
                 whole: less.hash.finish(),
             });
-            not_zero += usize::from(less.left_not_zero);
+            // Whether the shot's fields held more than zeros (his health, the dummy's, always does: read apart).
+            let mut shot_only = Less::new(the_shot);
+            world.visit(&mut shot_only);
+            not_zero += usize::from(shot_only.left_not_zero);
             rows += listed;
         }
         assert_eq!(lines.len(), recording.steps.len());

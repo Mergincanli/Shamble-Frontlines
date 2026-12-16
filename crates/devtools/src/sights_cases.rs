@@ -785,6 +785,9 @@ impl<'v, A: Answers> Vector<'v, A> {
             }
             ShotStop::Floor => ("floor -".to_owned(), "floor", "stop-floor"),
             ShotStop::Reach => ("reach -".to_owned(), "reach", "stop-reach"),
+            // The sights' cases cast the static world alone: no body stands in them yet (the aim meets bodies in the
+            // dummy's third step, with cases of its own).
+            ShotStop::Soldier(slot) => (format!("soldier {slot}"), "soldier", "stop-soldier"),
         };
         let (short, short_class) = if path.short {
             ("short", "short")

@@ -6,8 +6,43 @@
 //!
 //! The down time is converted here once, when a match starts (`Rules::take`): the movement table's seconds as the
 //! units a felled soldier's count holds, a 3,000th of a second (100 a tick), counted down as the weapon's timers are.
+//! The world calls `come_back` once, in the tick a soldier falls, keeps its answer in the authority's part of the
+//! state (`World::down`), counts it down from the next tick on, and stands him again on the first tick that leaves
+//! none.
 
-use crate::rules::{RulesError, units};
+use crate::rules::{Rules, RulesError, units};
+use crate::soldiers::SpawnPoint;
+use crate::vec::V3;
+
+/// When and where a felled soldier stands again: the units he stays down, and the point and the facing he stands at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ComeBack {
+    /// The units left before he stands: 0 while he stands, or once he stood again.
+    pub down: u16,
+    pub at: V3,
+    pub facing: [f32; 2],
+}
+
+impl ComeBack {
+    /// Standing: nothing to wait for, and nowhere to go.
+    pub const NONE: Self = Self {
+        down: 0,
+        at: V3::new(0.0, 0.0, 0.0),
+        facing: [0.0; 2],
+    };
+}
+
+/// When and where the soldier in `slot`, felled in `tick`, stands again; `spawn` is his own, the one he stood at when
+/// the match began. This pull request's rule, his COME-BACK (a): at that spawn and facing as it says, after the
+/// table's down time, whatever the slot and the tick (the Rules Builder's rules will read both).
+#[must_use]
+pub fn come_back(_slot: u16, spawn: &SpawnPoint, _tick: u32, rules: &Rules) -> ComeBack {
+    ComeBack {
+        down: rules.dummy_down,
+        at: spawn.at,
+        facing: spawn.facing,
+    }
+}
 
 /// The movement table's down time (`dummy_down_time_s`) as the units a felled soldier's count starts from: whole
 /// units above zero, the nearest to the table's seconds, and at most what the count holds (a `u16`: 65,535 units,

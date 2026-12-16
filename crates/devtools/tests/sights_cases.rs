@@ -547,6 +547,7 @@ impl Answers for Model {
         self.tag(match stop {
             ShotStop::Shape(_) if short => "stop: a shape, short",
             ShotStop::Shape(_) => "stop: a shape",
+            ShotStop::Soldier(_) => "stop: a body",
             ShotStop::Floor => "stop: the floor",
             ShotStop::Reach => "stop: the reach",
         });

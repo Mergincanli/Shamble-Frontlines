@@ -58,6 +58,8 @@ pub struct Soldier {
     pub pull: [f32; 2],
     /// His weapon: the gun he holds, its timers and its kept click.
     pub weapon: Weapon,
+    /// His health, in hundredths of a point (`health::hundredths`): a hit takes its damage from it, and at 0 he falls.
+    pub health: u16,
 }
 
 impl Soldier {
@@ -74,6 +76,7 @@ impl Soldier {
         aim_cm: AimCm { x: 0, y: 0, z: 0 },
         pull: [0.0; 2],
         weapon: Weapon::NONE,
+        health: 0,
     };
 }
 
@@ -205,23 +208,92 @@ pub struct SpawnPoint {
     pub facing: [f32; 2],
 }
 
-/// A map's spawns as the match's spawn table, built once when a match starts (allocating, never in a tick): ranked by
-/// id in byte order, as the shapes are (`collision.rs`), so "street_10" comes before "street_2". The first is where
-/// the first soldier stands: a build default until the barracks, not a rule of his (game-designer's N37).
-#[must_use]
-pub fn spawn_points(map: &MapDocument) -> Vec<SpawnPoint> {
+impl SpawnPoint {
+    /// No point: the origin, facing nowhere.
+    pub const NONE: Self = Self {
+        at: V3::new(0.0, 0.0, 0.0),
+        facing: [0.0; 2],
+    };
+}
+
+/// A spawn whose id begins with this holds a dummy in a match made with dummies, unless it is his own, the first of
+/// the map's spawns by id (DUMMY-SPAWN (c), a default for his veto).
+pub const TARGET_PREFIX: &str = "target_";
+/// The dummies' team: one of their own, apart from his (`PLAYER_TEAM`, 0).
+pub const TARGET_TEAM: u8 = 1;
+/// The most dummies a match holds: one at each of a map's spawns but his own (`content::map::MAX_SPAWNS`, 16).
+pub const MAX_TARGETS: usize = 15;
+
+/// The spawns a match's dummies stand at, in byte order of their ids, held in place so that a tick reads them with no
+/// list: the dummy at the `k`-th stands in slot `k + 1`, after his. A match's constant, lent with its rules
+/// (`Rules::targets`): a felled dummy comes back at its own (`come_back`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Targets {
+    spawns: [SpawnPoint; MAX_TARGETS],
+    count: u8,
+}
+
+impl Targets {
+    /// No dummy: a match alone.
+    pub const NONE: Self = Self {
+        spawns: [SpawnPoint::NONE; MAX_TARGETS],
+        count: 0,
+    };
+
+    /// The dummies' spawns, the first `count` of the table.
+    #[must_use]
+    pub fn spawns(&self) -> &[SpawnPoint] {
+        self.spawns.get(..usize::from(self.count)).unwrap_or(&[])
+    }
+
+    /// The spawn of the dummy in `slot`, or none: the slot of no dummy.
+    #[must_use]
+    pub fn of_slot(&self, slot: u16) -> Option<&SpawnPoint> {
+        usize::from(slot)
+            .checked_sub(1)
+            .and_then(|index| self.spawns().get(index))
+    }
+}
+
+/// A map's spawns ranked by id in byte order, as the shapes are (`collision.rs`), so "street_10" comes before
+/// "street_2".
+fn ranked(map: &MapDocument) -> Vec<&Spawn> {
     let mut spawns: Vec<&Spawn> = map.spawns.iter().collect();
     spawns.sort_by(|a, b| a.id.as_bytes().cmp(b.id.as_bytes()));
     spawns
-        .into_iter()
-        .map(|spawn| {
-            let [x, y, z] = narrow(spawn.at);
-            SpawnPoint {
-                at: V3::new(x, y, z),
-                facing: facing_of(spawn.facing_deg),
-            }
-        })
-        .collect()
+}
+
+/// A map's spawn as the simulation holds it.
+fn point(spawn: &Spawn) -> SpawnPoint {
+    let [x, y, z] = narrow(spawn.at);
+    SpawnPoint {
+        at: V3::new(x, y, z),
+        facing: facing_of(spawn.facing_deg),
+    }
+}
+
+/// A map's spawns as the match's spawn table, built once when a match starts (allocating, never in a tick): ranked by
+/// id in byte order. The first is where the first soldier stands: a build default until the barracks, not a rule of
+/// his (game-designer's N37).
+#[must_use]
+pub fn spawn_points(map: &MapDocument) -> Vec<SpawnPoint> {
+    ranked(map).into_iter().map(point).collect()
+}
+
+/// A map's dummies' spawns, built once when a match with dummies starts (the advisor agent's condition 26): every
+/// spawn whose id begins with `TARGET_PREFIX`, ranked as the spawn table is, but the table's first, which is his
+/// whatever its id. A map holds at most 16 spawns, so at most 15 are a dummy's.
+#[must_use]
+pub fn target_spawns(map: &MapDocument) -> Targets {
+    let mut targets = Targets::NONE;
+    let others = ranked(map).into_iter().skip(1);
+    for spawn in others.filter(|spawn| spawn.id.starts_with(TARGET_PREFIX)) {
+        if let Some(place) = targets.spawns.get_mut(usize::from(targets.count)) {
+            *place = point(spawn);
+            targets.count += 1;
+        }
+    }
+    targets
 }
 
 #[cfg(test)]
@@ -416,5 +488,64 @@ mod tests {
         let signed = map_with(&[("z", [-0.0, 0.1, -0.0], 0.0)]);
         assert_eq!(ids(&signed), [[0, 0.1_f32.to_bits(), 0]]);
         assert!(spawn_points(&map_with(&[])).is_empty());
+    }
+
+    /// DUMMY-SPAWN (c) (the advisor agent's condition 26): the dummies stand at the spawns whose ids begin
+    /// `target_`, ranked as the spawn table is, but the table's first, which is his whatever its id; a spawn whose id
+    /// only holds `target_` further in, or spells it in capitals, is no dummy's; the dummy at the `k`-th stands in
+    /// slot `k + 1`. A map whose only spawn begins `target_` has no dummy, and 16 target spawns give 15.
+    #[test]
+    fn the_dummies_stand_at_the_target_spawns_but_his_own() {
+        let map = map_with(&[
+            ("street_1", [1.0, 0.0, 0.0], 90.0),
+            ("target_yard", [30.0, 0.0, 2.0], 270.0),
+            ("a_target_not", [5.0, 0.0, 0.0], 0.0),
+            ("TARGET_caps", [6.0, 0.0, 0.0], 0.0),
+            ("target_b", [20.0, 0.0, -2.0], 180.0),
+        ]);
+        let targets = target_spawns(&map);
+        let at: Vec<[f32; 3]> = targets
+            .spawns()
+            .iter()
+            .map(|point| point.at.to_array())
+            .collect();
+        assert_eq!(at, [[20.0, 0.0, -2.0], [30.0, 0.0, 2.0]]);
+        assert_eq!(
+            targets
+                .spawns()
+                .iter()
+                .map(|point| point.facing)
+                .collect::<Vec<_>>(),
+            [facing_of(180.0), facing_of(270.0)]
+        );
+        assert_eq!(
+            [targets.of_slot(1), targets.of_slot(2)]
+                .map(|spawn| spawn.map(|point| point.at.to_array()[0])),
+            [Some(20.0), Some(30.0)]
+        );
+        assert_eq!([targets.of_slot(0), targets.of_slot(3)], [None, None]);
+        // His own first by byte order, even when it begins target_.
+        let only = map_with(&[("target_alone", [1.0, 0.0, 0.0], 0.0)]);
+        assert_eq!(target_spawns(&only), Targets::NONE);
+        let first_is_a_target = map_with(&[
+            ("target_a", [1.0, 0.0, 0.0], 0.0),
+            ("target_b", [2.0, 0.0, 0.0], 0.0),
+        ]);
+        let one: Vec<f32> = target_spawns(&first_is_a_target)
+            .spawns()
+            .iter()
+            .map(|point| point.at.to_array()[0])
+            .collect();
+        assert_eq!(one, [2.0]);
+        // A map's most spawns (16), all of them targets: his own and 15 dummies.
+        let names: Vec<String> = (0..16).map(|at| format!("target_{at:02}")).collect();
+        let full: Vec<(&str, [f64; 3], f64)> = (0_u32..)
+            .zip(&names)
+            .map(|(at, name)| (name.as_str(), [f64::from(at), 0.0, 0.0], 0.0))
+            .collect();
+        let most = target_spawns(&map_with(&full));
+        assert_eq!(most.spawns().len(), MAX_TARGETS);
+        assert_eq!(most.spawns()[0].at.to_array()[0], 1.0);
+        assert!(target_spawns(&map_with(&[])).spawns().is_empty());
     }
 }

@@ -167,10 +167,9 @@ fn the_search_for_a_key_that_is_there_twice_does_not_walk_every_pair() {
 /// long, and the caps are held by the classes of broken files and by the test above. The map's own rules are a
 /// stage of their own (test-engineer): counted with a file's name against its id, which a fixed rename gives, a
 /// run with no map in it passed. The bundle's form is set again by the same rule since the movement kind's version
-/// 5 (the dummy and the hit): five fields more in every valid movement file put more of a mutated bundle's bytes
-/// inside a file's text, so fewer of its changes break the bundle's own form. With version 5 the full run (a million
-/// inputs) gave it 600, 6 in 10,000, so its share is 3; the debug run's 50,000 gave it 21, 4 in 10,000 (28 on main at
-/// 22c5609b, 5 in 10,000).
+/// 5 (the dummy and the hit), which gives every valid movement file five fields more: with it the full run (a million
+/// inputs) gave that stage 600, 6 in 10,000, so its share is 3; the debug run's 50,000 gave it 21, 4 in 10,000 (28 on
+/// main at 22c5609b, 5 in 10,000).
 const SHARES: [u64; STAGES.len()] = [900, 0, 1_000, 3, 700, 1_600, 150, 300, 80, 10];
 
 /// The worlds built in 10,000 inputs, at the least: about half of what the run gave when the worlds joined it (its

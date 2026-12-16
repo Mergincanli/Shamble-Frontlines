@@ -12,8 +12,11 @@ use content::map::{Form, Toward};
 
 use crate::aim::{self, AimCm};
 use crate::collision::{RAY_REACH, Solid, StaticWorld};
+use crate::health::hundredths;
+use crate::ids::SoldierId;
 use crate::rng::signed_unit;
 use crate::rules::Rules;
+use crate::soldiers::{ALIVE, OCCUPIED, Soldier};
 use crate::vec::V3;
 use crate::weapon::Gun;
 
@@ -28,10 +31,140 @@ pub const HOLD: f32 = 0.0055;
 pub enum ShotStop {
     /// A shape of the static world, by its index (its rank by id).
     Shape(u32),
+    /// A soldier's body, by his slot (`Bodies`).
+    Soldier(u16),
     /// The map's floor.
     Floor,
     /// Nothing within the reach: the shot ends at the reach's end.
     Reach,
+}
+
+/// Whether the soldier in `slot` is a body a shot of `shooter`'s can meet: the one rule for which cylinders count (the
+/// advisor agent's condition 14), for the shot, the aim and the room's check alike. Not the shooter's own, a soldier
+/// there, and alive: a felled soldier has no cylinder.
+#[must_use]
+pub const fn counts(row: &Soldier, slot: u16, shooter: u16) -> bool {
+    slot != shooter && row.flags & (OCCUPIED | ALIVE) == (OCCUPIED | ALIVE)
+}
+
+/// The bodies a shot of `shooter`'s can meet (`counts`): each an upright cylinder from his feet, the rules' hit radius
+/// wide and hit height tall, met in slot order. The rows are read where they lie: nothing is listed.
+#[derive(Debug, Clone, Copy)]
+pub struct Bodies<'a> {
+    rows: &'a [Soldier],
+    shooter: u16,
+    radius: f32,
+    height: f32,
+    grace: f32,
+}
+
+impl<'a> Bodies<'a> {
+    /// No body: a cast of the static world alone.
+    pub const NONE: Bodies<'static> = Bodies {
+        rows: &[],
+        shooter: 0,
+        radius: 0.0,
+        height: 0.0,
+        grace: 0.0,
+    };
+
+    /// The bodies among `rows` (the soldier table's, the row at index `i` being slot `i`) for a shot of `shooter`'s,
+    /// with the rules' cylinder and level shot's grace.
+    #[must_use]
+    pub const fn of(rows: &'a [Soldier], shooter: u16, rules: &Rules) -> Self {
+        Self {
+            rows,
+            shooter,
+            radius: rules.hit_radius,
+            height: rules.hit_height,
+            grace: rules.level_grace,
+        }
+    }
+
+    /// The first body a ray meets within `limit`, as `t` and its slot: the least `t`, and at one `t` the lower slot.
+    fn first(&self, start: V3, direction: V3, limit: f32) -> Option<(f32, u16)> {
+        let mut first: Option<(f32, u16)> = None;
+        for (slot, row) in (0..=u16::MAX).zip(self.rows) {
+            if !counts(row, slot, self.shooter) {
+                continue;
+            }
+            let met = cylinder_t(
+                start,
+                direction,
+                row.position,
+                [self.radius, self.height, self.grace],
+                limit,
+            );
+            if let Some(t) = met
+                && first.is_none_or(|(best, _)| t < best)
+            {
+                first = Some((t, slot));
+            }
+        }
+        first
+    }
+}
+
+/// Where a ray from `start` along `direction` first meets an upright cylinder standing on `feet`, of `[radius, height,
+/// grace]`, as `t` in multiples of `direction` from 0 to `limit`; none where it does not. A level ray (its y exactly 0:
+/// a shot aimed at the floor or along his facing, which the spread keeps level) meets it `grace` higher above its top
+/// and lower below its feet too; a slanted one meets it as it stands. A start inside it meets it at once, at 0. The
+/// round is met where the ray enters it (a ray that grazes it meets it at the graze), the top from above and the
+/// bottom from below. Its arithmetic is `f32`, one operation at a time in this order, as the page repeats it.
+#[must_use]
+pub fn cylinder_t(
+    start: V3,
+    direction: V3,
+    feet: V3,
+    [radius, height, grace]: [f32; 3],
+    limit: f32,
+) -> Option<f32> {
+    let level = direction.y == 0.0;
+    let (low, high) = if level {
+        (feet.y - grace, feet.y + height + grace)
+    } else {
+        (feet.y, feet.y + height)
+    };
+    let ox = start.x - feet.x;
+    let oz = start.z - feet.z;
+    let r2 = radius * radius;
+    let off = ox * ox + oz * oz;
+    let in_round = off <= r2;
+    if in_round && start.y >= low && start.y <= high {
+        return Some(0.0);
+    }
+    let mut met: Option<f32> = None;
+    // The round: where the ray enters it, heading toward its axis from outside.
+    let a = direction.x * direction.x + direction.z * direction.z;
+    let b = ox * direction.x + oz * direction.z;
+    if !in_round && a > 0.0 && b < 0.0 {
+        let c = off - r2;
+        let rest = b * b - a * c;
+        if rest >= 0.0 {
+            let t = (-b - rest.sqrt()) / a;
+            let y = start.y + direction.y * t;
+            if t <= limit && y >= low && y <= high {
+                met = Some(t);
+            }
+        }
+    }
+    // The top from above or the bottom from below, by a slanted ray only.
+    if !level {
+        let (plane, beyond) = if direction.y < 0.0 {
+            (high, start.y > high)
+        } else {
+            (low, start.y < low)
+        };
+        if beyond {
+            let t = (plane - start.y) / direction.y;
+            let px = ox + direction.x * t;
+            let pz = oz + direction.z * t;
+            if t <= limit && px * px + pz * pz <= r2 && met.is_none_or(|side| t < side) {
+                met = Some(t);
+            }
+        }
+    }
+    met
 }
 
 /// What a shot aims at.
@@ -107,11 +240,12 @@ pub fn shot_direction(
 }
 
 /// Where a shot stops, as `t` in multiples of `direction`, and on what: the first of a shape of the static world
-/// ([`StaticWorld::cast_ray`]: ties to the lower index), the map's floor where the shot comes down through it, and
-/// the end of its reach, `reach_m` metres along it. At one `t` a shape comes before the floor, and the floor before
-/// the reach. A reach that is not above 0, or is no number, is 0; a reach longer than the cast looks ([`RAY_REACH`]
-/// in `t`, an endless one included) ends where the cast stops looking. The map's sides stop nothing, and the shot
-/// runs on past the point it aims at.
+/// ([`StaticWorld::cast_ray`]: ties to the lower index), a soldier's body among `bodies` ([`cylinder_t`]: ties to the
+/// lower slot), the map's floor where the shot comes down through it, and the end of its reach, `reach_m` metres along
+/// it. At one `t` a shape comes before a body, a body before the floor, and the floor before the reach (the advisor
+/// agent's condition 14). A reach that is not above 0, or is no number, is 0; a reach longer than the cast looks
+/// ([`RAY_REACH`] in `t`, an endless one included) ends where the cast stops looking. The map's sides stop nothing,
+/// and the shot runs on past the point it aims at.
 ///
 /// Nothing comes back for a ray the cast would not look along (a number of the start or the direction beyond
 /// [`RAY_REACH`], or none at all: no shape would be found on it) or for a direction whose length, as it is computed
@@ -119,6 +253,7 @@ pub fn shot_direction(
 #[must_use]
 pub fn shot_stop(
     world: &StaticWorld,
+    bodies: &Bodies<'_>,
     start: V3,
     direction: V3,
     reach_m: f32,
@@ -146,6 +281,11 @@ pub fn shot_stop(
         if crossing <= stop.0 {
             stop = (crossing, ShotStop::Floor);
         }
+    }
+    if let Some((t, slot)) = bodies.first(start, direction, limit)
+        && t <= stop.0
+    {
+        stop = (t, ShotStop::Soldier(slot));
     }
     if let Some(hit) = world.cast_ray(start, direction, limit)
         && hit.t <= stop.0
@@ -243,7 +383,7 @@ pub fn shot_path(
     let start = shot_start(rules, feet);
     let aimed = aimed(world, rules, start, aim);
     let direction = toward(start, facing, aimed);
-    let (t, stop) = shot_stop(world, start, direction, reach_m)?;
+    let (t, stop) = shot_stop(world, &Bodies::NONE, start, direction, reach_m)?;
     let stop_m = start + direction.scale(t);
     let aim_case = match aimed {
         None => AimCase::Keep,
@@ -270,15 +410,17 @@ pub fn shot_path(
 }
 
 /// What stopped a shot, as one byte of the state, the wire and the block: nothing (a cast `shot_stop` refuses: the
-/// shot ends where it starts), the end of its reach, the map's floor, or a shape of the static world.
+/// shot ends where it starts), the end of its reach, the map's floor, a shape of the static world, or a soldier's body.
 pub const STOP_NONE: u8 = 0;
 pub const STOP_REACH: u8 = 1;
 pub const STOP_FLOOR: u8 = 2;
 pub const STOP_SHAPE: u8 = 3;
+pub const STOP_SOLDIER: u8 = 4;
 
 /// One shot of a tick, as the authority's part of the state holds it (ADR 0004 part 19's event list, the shots'
 /// part): who fired it (his slot and its generation), the gun, what stopped it (`STOP_*`), where it started and where
-/// it stopped. 30 bytes in the canonical state (`world::visit_shot`).
+/// it stopped, and the soldier it hit with the damage it did (`SoldierId::NONE` and 0 unless a body stopped it). 36
+/// bytes in the canonical state (`world::visit_shot`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shot {
     pub slot: u16,
@@ -287,6 +429,9 @@ pub struct Shot {
     pub stop: u8,
     pub start: V3,
     pub end: V3,
+    pub hit: SoldierId,
+    /// In hundredths of a point (`damage_at`).
+    pub damage: u16,
 }
 
 impl Shot {
@@ -298,7 +443,28 @@ impl Shot {
         stop: STOP_NONE,
         start: V3::new(0.0, 0.0, 0.0),
         end: V3::new(0.0, 0.0, 0.0),
+        hit: SoldierId::NONE,
+        damage: 0,
     };
+}
+
+/// One hit's damage, in hundredths of a point, from a shot that met a body `distance` metres from where it started
+/// (the 3D distance from its start to the point it hit): the gun's damage times its falloff's share, by the old
+/// game's curve in its own order (`falloffMult`, legacy/shamble-game.js:1484): the whole at or under the falloff's
+/// start, its least share at or past its end, and in between a straight line down. Worked out once in `f32` and made
+/// a count by the one rule (`health::hundredths`; the advisor agent's condition 12). A distance that is no number
+/// does none.
+#[must_use]
+pub fn damage_at(gun: &Gun, distance: f32) -> u16 {
+    let share = if distance <= gun.falloff_start {
+        1.0
+    } else if distance >= gun.falloff_end {
+        gun.falloff_min
+    } else {
+        let along = (distance - gun.falloff_start) / (gun.falloff_end - gun.falloff_start);
+        1.0 - (1.0 - gun.falloff_min) * along
+    };
+    hundredths(gun.damage * share).unwrap_or(0)
 }
 
 /// A shot's way turned sideways by `k` times its own way across the map turned a quarter (`(-z, 0, x)`): across only,
@@ -317,13 +483,15 @@ pub fn spread_turn(direction: V3, k: f32) -> V3 {
 /// One shot of the gun `gun` from a soldier with his feet at `feet`, this facing and this aim, as the authority fires
 /// it (ADR 0004 part 8): `word` is the shot's one draw from the spread's stream, taken whatever the spread. The spread
 /// is the sights' while he aims down them (`aiming`), else the one from the hip; it turns `shot_direction`'s way by
-/// `signed_unit(word)` times its tangent (`spread_turn`), and the shot stops where `shot_stop` says at the gun's range.
-/// So with no spread the shot is `shot_path`'s at that reach, start and stop by their bits (the aim line's tie). Gives
-/// the start, the stop and what stopped it; a cast `shot_stop` refuses ends at its start, stopped by nothing.
+/// `signed_unit(word)` times its tangent (`spread_turn`), and the shot stops where `shot_stop` says at the gun's range,
+/// among `bodies`. So with no spread and no body the shot is `shot_path`'s at that reach, start and stop by their bits
+/// (the aim line's tie). Gives the start, the stop, what stopped it, and the slot of the body it met; a cast
+/// `shot_stop` refuses ends at its start, stopped by nothing.
 #[must_use]
 #[allow(clippy::too_many_arguments)]
 pub fn fire(
     world: &StaticWorld,
+    bodies: &Bodies<'_>,
     rules: &Rules,
     gun: &Gun,
     feet: V3,
@@ -331,7 +499,7 @@ pub fn fire(
     aim: AimCm,
     aiming: bool,
     word: u32,
-) -> (V3, V3, u8) {
+) -> (V3, V3, u8, Option<u16>) {
     let start = shot_start(rules, feet);
     let tangent = if aiming {
         gun.spread_tan_sights
@@ -342,16 +510,17 @@ pub fn fire(
         shot_direction(world, rules, start, facing, aim),
         signed_unit(word) * tangent,
     );
-    match shot_stop(world, start, turned, gun.range_m) {
+    match shot_stop(world, bodies, start, turned, gun.range_m) {
         Some((t, stop)) => {
-            let kind = match stop {
-                ShotStop::Reach => STOP_REACH,
-                ShotStop::Floor => STOP_FLOOR,
-                ShotStop::Shape(_) => STOP_SHAPE,
+            let (kind, hit) = match stop {
+                ShotStop::Reach => (STOP_REACH, None),
+                ShotStop::Floor => (STOP_FLOOR, None),
+                ShotStop::Shape(_) => (STOP_SHAPE, None),
+                ShotStop::Soldier(slot) => (STOP_SOLDIER, Some(slot)),
             };
-            (start, start + turned.scale(t), kind)
+            (start, start + turned.scale(t), kind, hit)
         }
-        None => (start, start, STOP_NONE),
+        None => (start, start, STOP_NONE, None),
     }
 }
 
@@ -444,7 +613,7 @@ mod tests {
     fn a_shot_stops_at_the_first_of_a_shape_the_floor_and_its_reach() {
         let world = lane();
         let start = v(0.0, 1.36, 0.0);
-        let stop = |from, way, reach| shot_stop(&world, from, way, reach);
+        let stop = |from, way, reach| shot_stop(&world, &Bodies::NONE, from, way, reach);
         let east = v(1.0, 0.0, 0.0);
         // Level east: over the 1 m wall and into the 3 m one at x 30; with 20 m of reach it ends in the air.
         assert_eq!(stop(start, east, 400.0), Some((30.0, ShotStop::Shape(1))));
@@ -911,8 +1080,9 @@ mod tests {
             let path =
                 shot_path(&world, &rules, v(0.0, 0.0, 0.0), EAST, aim, 400.0).expect("a path");
             for word in [0, 1 << 31, u32::MAX] {
-                let (start, end, stop) = fire(
+                let (start, end, stop, hit) = fire(
                     &world,
+                    &Bodies::NONE,
                     &rules,
                     &gun,
                     v(0.0, 0.0, 0.0),
@@ -922,8 +1092,8 @@ mod tests {
                     word,
                 );
                 assert_eq!(
-                    (bits(start), bits(end), stop),
-                    (bits(path.start), bits(path.stop_m), kind),
+                    (bits(start), bits(end), stop, hit),
+                    (bits(path.start), bits(path.stop_m), kind, None),
                     "{what}"
                 );
             }
@@ -943,8 +1113,9 @@ mod tests {
             range_m: 20.0,
             ..crate::weapon::SMG
         };
-        let (start, end, stop) = fire(
+        let (start, end, stop, _) = fire(
             &world,
+            &Bodies::NONE,
             &rules,
             &short_gun,
             v(0.0, 0.0, 0.0),
@@ -955,8 +1126,9 @@ mod tests {
         );
         assert_eq!((stop, end), (STOP_REACH, start + v(20.0, 0.0, 0.0)));
         // A cast refused (no facing and no aim: a way of length 0) ends where it starts.
-        let (start, end, stop) = fire(
+        let (start, end, stop, _) = fire(
             &world,
+            &Bodies::NONE,
             &rules,
             &gun,
             v(0.0, 0.0, 0.0),
@@ -985,7 +1157,7 @@ mod tests {
     fn stopper(ids: &[String], stop: ShotStop) -> &str {
         match stop {
             ShotStop::Shape(index) => ids[index as usize].as_str(),
-            ShotStop::Floor | ShotStop::Reach => "no shape",
+            ShotStop::Soldier(_) | ShotStop::Floor | ShotStop::Reach => "no shape",
         }
     }
 
@@ -1208,7 +1380,14 @@ mod tests {
         // His picture, which the level rule settles: a shot that went to that floor spot itself would dip and stop
         // on the wall under the sill, 0.23 m up.
         let start = shot_start(&rules, v(66.0, 0.0, 18.03));
-        let dip = shot_stop(&world, start, v(0.0, -start.y, 12.2 - start.z), 60.0).expect("a stop");
+        let dip = shot_stop(
+            &world,
+            &Bodies::NONE,
+            start,
+            v(0.0, -start.y, 12.2 - start.z),
+            60.0,
+        )
+        .expect("a stop");
         assert_eq!(
             (dip.0.to_bits(), stopper(&ids, dip.1)),
             (0x3f54_16d6, "yard_window_sill")
@@ -1292,6 +1471,215 @@ mod tests {
                 over.short
             ),
             (AimCase::Floor, "street_house_b", 0x3fc9_999a, false)
+        );
+    }
+
+    /// A cylinder of numbers binary floats hold exactly, standing at x 10.5: radius 0.5, 1.5 m tall, a grace of 0.5.
+    const ROUND: [f32; 3] = [0.5, 1.5, 0.5];
+    const FEET: V3 = V3::new(10.5, 0.0, 0.0);
+
+    /// The next float away from zero and the next toward it, stepped by the bits (part 7's list of float methods
+    /// holds no stepping method; `rules_scan`).
+    fn away(x: f32) -> f32 {
+        f32::from_bits(x.to_bits() + 1)
+    }
+
+    fn toward_zero(x: f32) -> f32 {
+        f32::from_bits(x.to_bits() - 1)
+    }
+
+    /// The round, its edge and the graze (the advisor agent's pins for the page's copy): a level ray at the cylinder's
+    /// axis meets its near side; one that passes at the radius exactly grazes it and meets it there, one a tenth of a
+    /// millimetre wider misses; a ray that heads away from it, or that would meet it past the limit, meets nothing; a
+    /// start inside it meets it at once; a straight-down ray meets its top inside the round and nothing outside it.
+    #[test]
+    fn a_ray_meets_the_round_at_its_entry_grazes_its_edge_and_a_start_inside_meets_it_at_once() {
+        let met = |start: V3, way: V3, limit: f32| cylinder_t(start, way, FEET, ROUND, limit);
+        let east = v(1.0, 0.0, 0.0);
+        assert_eq!(met(v(0.0, 1.0, 0.0), east, 400.0), Some(10.0));
+        assert_eq!(met(v(0.0, 1.0, 0.5), east, 400.0), Some(10.5));
+        assert_eq!(met(v(0.0, 1.0, 0.5001), east, 400.0), None);
+        assert_eq!(met(v(0.0, 1.0, 0.0), v(-1.0, 0.0, 0.0), 400.0), None);
+        assert_eq!(met(v(0.0, 1.0, 0.0), east, 9.999_999), None);
+        assert_eq!(met(v(0.0, 1.0, 0.0), east, 10.0), Some(10.0));
+        // Inside: at its axis and at its rim, at its feet and its top.
+        for inside in [v(10.5, 1.0, 0.0), v(11.0, 0.0, 0.0), v(10.5, 1.5, 0.0)] {
+            assert_eq!(met(inside, east, 400.0), Some(0.0), "{inside:?}");
+            assert_eq!(
+                met(inside, v(0.0, -1.0, 0.0), 400.0),
+                Some(0.0),
+                "{inside:?}"
+            );
+        }
+        // Straight down from 5 m: the top at 1.5 m, 3.5 m below, inside the round; nothing beside it.
+        let down = v(0.0, -1.0, 0.0);
+        assert_eq!(met(v(10.5, 5.0, 0.25), down, 400.0), Some(3.5));
+        assert_eq!(met(v(10.5, 5.0, 0.6), down, 400.0), None);
+        // Up from below the feet: the bottom, from below.
+        assert_eq!(met(v(10.5, -2.0, 0.0), v(0.0, 1.0, 0.0), 400.0), Some(2.0));
+    }
+
+    /// The grace (the advisor agent's condition 13): a level ray, its y exactly 0, meets the cylinder up to the grace
+    /// above its top and below its feet, and a float past either misses; a slanted ray meets it as it stands, so one
+    /// that crosses its round a little above the top misses whatever the grace, as does a shot aimed at a shape's
+    /// point that is not at the gun's height.
+    #[test]
+    fn only_a_level_ray_meets_the_cylinder_within_the_grace_above_and_below_it() {
+        let met = |start: V3, way: V3| cylinder_t(start, way, FEET, ROUND, 400.0);
+        let east = v(1.0, 0.0, 0.0);
+        assert_eq!(met(v(0.0, 2.0, 0.0), east), Some(10.0));
+        assert_eq!(met(v(0.0, away(2.0), 0.0), east), None);
+        assert_eq!(met(v(0.0, -0.5, 0.0), east), Some(10.0));
+        assert_eq!(met(v(0.0, away(-0.5), 0.0), east), None);
+        // Slanted: down 2.5 cm a metre, crossing the round at 10 m 1.75 m up (over the top, under the grace), and
+        // meeting the top's plane only past its far side: nothing. The same ray lower meets the side.
+        let slant = v(1.0, -0.025, 0.0);
+        assert_eq!(met(v(0.0, 2.0, 0.0), slant), None);
+        let side = met(v(0.0, 1.0, 0.0), slant).expect("the side, lower");
+        assert_eq!(side, 10.0);
+        // Up a little, crossing the round 0.25 m under the feet: no grace for a slanted ray.
+        assert_eq!(met(v(0.0, -0.5, 0.0), v(1.0, 0.025, 0.0)), None);
+    }
+
+    /// One soldier row standing at `feet`: occupied, alive, standing.
+    fn standing(feet: V3) -> Soldier {
+        Soldier {
+            flags: OCCUPIED | ALIVE,
+            position: feet,
+            ..Soldier::EMPTY
+        }
+    }
+
+    /// The one rule for which bodies count (the advisor agent's condition 14): not the shooter's own, a soldier
+    /// there, and alive.
+    #[test]
+    fn a_body_counts_unless_it_is_the_shooter_s_own_empty_or_felled() {
+        let alive = standing(FEET);
+        assert!(counts(&alive, 1, 0));
+        assert!(!counts(&alive, 0, 0));
+        assert!(!counts(&Soldier::EMPTY, 1, 0));
+        let felled = Soldier {
+            flags: OCCUPIED,
+            ..alive
+        };
+        assert!(!counts(&felled, 1, 0));
+        // A shot from inside his own cylinder meets nobody; the same from another's meets him at once.
+        let rows = [standing(FEET), Soldier::EMPTY];
+        let bodies = |shooter| Bodies {
+            rows: &rows,
+            shooter,
+            radius: 0.5,
+            height: 1.5,
+            grace: 0.5,
+        };
+        let from_inside = (v(10.5, 1.0, 0.0), v(1.0, 0.0, 0.0), 400.0);
+        assert_eq!(
+            bodies(0).first(from_inside.0, from_inside.1, from_inside.2),
+            None
+        );
+        assert_eq!(
+            bodies(1).first(from_inside.0, from_inside.1, from_inside.2),
+            Some((0.0, 0))
+        );
+    }
+
+    /// The order at one `t` (the advisor agent's condition 14): a shape before a body, a body before the floor and
+    /// before the reach, and of two bodies the lower slot. Each case is built so the two meet at exactly `t` 10.
+    #[test]
+    fn at_one_t_a_shape_comes_before_a_body_a_body_before_the_floor_and_the_reach_and_the_lower_slot_first()
+     {
+        let world = bounded_world(
+            [-20.0, 0.0, -20.0],
+            [50.0, 20.0, 20.0],
+            &[block([10.0, 0.0, -2.0], [10.25, 3.0, -1.0])],
+        );
+        let rows = [
+            Soldier::EMPTY,
+            standing(FEET),
+            standing(FEET),
+            standing(v(10.5, 0.0, -1.5)),
+        ];
+        let bodies = Bodies {
+            rows: &rows,
+            shooter: 0,
+            radius: 0.5,
+            height: 1.5,
+            grace: 0.5,
+        };
+        let east = v(1.0, 0.0, 0.0);
+        // Two bodies at one spot: the lower slot.
+        assert_eq!(
+            shot_stop(&world, &bodies, v(0.0, 1.0, 0.0), east, 400.0),
+            Some((10.0, ShotStop::Soldier(1)))
+        );
+        // A body and the wall's face at x 10, met at one t: the wall.
+        assert_eq!(
+            shot_stop(&world, &bodies, v(0.0, 1.0, -1.5), east, 400.0),
+            Some((10.0, ShotStop::Shape(0)))
+        );
+        // A body and the end of the reach at one t: the body.
+        assert_eq!(
+            shot_stop(&world, &bodies, v(0.0, 1.0, 0.0), east, 10.0),
+            Some((10.0, ShotStop::Soldier(1)))
+        );
+        // Down a tenth a metre from 1 m: the floor at t 10 and the body's side at its feet at t 10: the body.
+        let down = v(1.0, -0.1, 0.0);
+        assert_eq!(
+            shot_stop(&world, &Bodies::NONE, v(0.0, 1.0, 0.0), down, 400.0),
+            Some((10.0, ShotStop::Floor))
+        );
+        assert_eq!(
+            shot_stop(&world, &bodies, v(0.0, 1.0, 0.0), down, 400.0),
+            Some((10.0, ShotStop::Soldier(1)))
+        );
+        // A felled body is no body: the shot runs on to the reach.
+        let felled = [
+            Soldier::EMPTY,
+            Soldier {
+                flags: OCCUPIED,
+                ..standing(FEET)
+            },
+        ];
+        let gone = Bodies {
+            rows: &felled,
+            ..bodies
+        };
+        assert_eq!(
+            shot_stop(&world, &gone, v(0.0, 1.0, 0.0), east, 400.0),
+            Some((400.0, ShotStop::Reach))
+        );
+    }
+
+    /// The falloff by the old game's curve (the advisor agent's condition 12), on his SMG (8 points, full to 15 m,
+    /// a fifth at 35 m): 800 hundredths at 15 m and under, 480 at 25 m, 160 at 35 m and past it, each edge from both
+    /// sides; a distance that is no number does none. Twelve full hits leave 400 of his dummy's 10,000 and the
+    /// thirteenth fells it. A falloff that starts where it ends drops at once.
+    #[test]
+    fn a_hit_does_the_gun_s_damage_times_the_falloff_s_share_in_whole_hundredths() {
+        let smg = crate::weapon::SMG;
+        let at = |distance: f32| damage_at(&smg, distance);
+        assert_eq!([at(0.0), at(10.0), at(15.0)], [800; 3]);
+        assert_eq!(at(away(15.0)), 800);
+        assert_eq!([at(20.0), at(25.0), at(30.0)], [640, 480, 320]);
+        assert_eq!(at(toward_zero(35.0)), 160);
+        assert_eq!([at(35.0), at(55.0), at(1000.0)], [160; 3]);
+        assert_eq!(at(f32::NAN), 0);
+        let mut health: u16 = 10_000;
+        for hit in 1..=13 {
+            health = health.saturating_sub(at(10.0));
+            assert_eq!(health == 0, hit == 13, "hit {hit}");
+            if hit == 12 {
+                assert_eq!(health, 400);
+            }
+        }
+        let cliff = crate::weapon::Gun {
+            falloff_start: 20.0,
+            falloff_end: 20.0,
+            ..smg
+        };
+        assert_eq!(
+            [damage_at(&cliff, 20.0), damage_at(&cliff, away(20.0))],
+            [800, 160]
         );
     }
 }

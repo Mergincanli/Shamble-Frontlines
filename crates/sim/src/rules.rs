@@ -10,6 +10,7 @@ use crate::TICK_HZ;
 use crate::come_back::down_units;
 use crate::fmath::share_per_tick;
 use crate::health::hundredths;
+use crate::soldiers::Targets;
 use crate::time::UNITS_PER_TICK;
 use crate::weapon::Gun;
 
@@ -95,6 +96,9 @@ pub struct Rules {
     pub hit_height: f32,
     /// How far above a head or below feet a level shot still hits.
     pub level_grace: f32,
+    /// The match's dummies' spawns: `take` gives none, and whoever makes a match with dummies sets them
+    /// (`soldiers::target_spawns`). Its start stands a dummy at each, and a felled one comes back at its own.
+    pub targets: Targets,
     /// Where the headroom test stands his feet.
     pub headroom_feet: HeadroomFeet,
     /// The match's gun, when it has one: `take` gives none, and whoever makes a match on a weapon document sets it
@@ -339,6 +343,7 @@ impl Rules {
             hit_radius: m.hit_cylinder_radius_m as f32,
             hit_height: m.hit_cylinder_height_m as f32,
             level_grace: m.level_shot_height_grace_m as f32,
+            targets: Targets::NONE,
             headroom_feet: HEADROOM_FEET,
             gun: None,
         };
@@ -372,7 +377,7 @@ impl Rules {
             push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
             push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
             gun_height, aim_dead_zone, dummy_health: _, dummy_down: _, hit_radius, hit_height, level_grace,
-            headroom_feet: _, gun: _,
+            targets: _, headroom_feet: _, gun: _,
         } = *self;
         #[rustfmt::skip]
         let floats = [
@@ -459,6 +464,7 @@ mod tests {
             hit_radius,
             hit_height,
             level_grace,
+            targets,
             headroom_feet,
             gun,
         } = rules;
@@ -515,6 +521,8 @@ mod tests {
             ),
             // No movement table gives a gun: a match's weapon document does (`Gun::take`).
             ("gun", f64::from(u8::from(gun.is_some()))),
+            // Nor a dummy: a match made with dummies takes them from its map (`soldiers::target_spawns`).
+            ("targets", f64::from(u8::from(*targets != Targets::NONE))),
         ]
     }
 

@@ -75,7 +75,8 @@ const _: () = {
 };
 
 /// A shot of the tick as a snapshot carries it: field for field, each `f32` as its bits (unquantised). The pattern
-/// names every field of the shot, so one added later does not compile until it is handed over here.
+/// names every field of the shot, so one added later does not compile until it is handed over here. The hit and its
+/// damage join the wire with protocol 4 (the dummy and the hit, step 4): set aside here in plain sight until then.
 fn shot_event(row: &Shot) -> ShotEvent {
     let Shot {
         slot,
@@ -84,6 +85,8 @@ fn shot_event(row: &Shot) -> ShotEvent {
         stop,
         start,
         end,
+        hit: _,
+        damage: _,
     } = *row;
     ShotEvent {
         slot,
@@ -97,7 +100,8 @@ fn shot_event(row: &Shot) -> ShotEvent {
 
 /// A soldier's row as a snapshot carries it: field for field, each `f32` as its bits (ADR 0001 part 4: "sent
 /// unquantised"). Both patterns name every field, the row's and his weapon's, so one added to either later does not
-/// compile until it is handed over here.
+/// compile until it is handed over here. His health joins the wire with protocol 4 (the dummy and the hit, step 4):
+/// set aside here in plain sight until then.
 fn own_soldier(row: &Soldier) -> OwnSoldier {
     let Soldier {
         generation,
@@ -119,6 +123,7 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
                 ammo,
                 reload,
             },
+        health: _,
     } = *row;
     OwnSoldier {
         generation,
