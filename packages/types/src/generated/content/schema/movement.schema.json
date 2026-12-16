@@ -45,6 +45,18 @@
       "minimum": 0.1,
       "type": "number"
     },
+    "dummy_down_time_s": {
+      "description": "How long a felled dummy stays down before it stands again, in seconds.",
+      "exclusiveMinimum": 0,
+      "maximum": 60,
+      "type": "number"
+    },
+    "dummy_health": {
+      "description": "A dummy's full health: what it stands with and comes back with, in points of health.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
     "foot_radius_m": {
       "description": "The small circle round his centre that he stands on, so he holds a little past an edge: its radius, in metres.",
       "maximum": 2,
@@ -67,6 +79,18 @@
       "minimum": 0.1,
       "type": "number"
     },
+    "hit_cylinder_height_m": {
+      "description": "That cylinder's height, from its feet, in metres.",
+      "maximum": 4,
+      "minimum": 0.1,
+      "type": "number"
+    },
+    "hit_cylinder_radius_m": {
+      "description": "A dummy is hit inside an upright cylinder from its feet: its radius, in metres.",
+      "maximum": 2,
+      "minimum": 0.01,
+      "type": "number"
+    },
     "id": {
       "$ref": "#/$defs/id",
       "description": "The table's id, which is its file's name."
@@ -74,6 +98,12 @@
     "jump_reach_m": {
       "description": "The highest ledge a jump reaches, in metres.",
       "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "level_shot_height_grace_m": {
+      "description": "A level shot still hits a dummy this far above its head or below its feet, in metres.",
+      "maximum": 2,
       "minimum": 0,
       "type": "number"
     },
@@ -198,7 +228,7 @@
       "type": "number"
     },
     "version": {
-      "const": 4,
+      "const": 5,
       "description": "The version of the movement format the file is written in."
     },
     "walk_speed_m_per_s": {
@@ -214,12 +244,17 @@
     "air_control_pct",
     "body_height_m",
     "body_radius_m",
+    "dummy_down_time_s",
+    "dummy_health",
     "foot_radius_m",
     "format",
     "gravity_m_per_s2",
     "gun_height_m",
+    "hit_cylinder_height_m",
+    "hit_cylinder_radius_m",
     "id",
     "jump_reach_m",
+    "level_shot_height_grace_m",
     "pull_done_under_m",
     "pull_share_per_step",
     "pull_to_foot_pct",

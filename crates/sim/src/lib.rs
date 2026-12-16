@@ -1,8 +1,8 @@
 //! The simulation: state, phases, tick and the navigation runtime (ADR 0002 part 3; ADR 0004). It depends on
 //! `content`, on the collision library and on the pinned maths routines only, with no transport, no async runtime and
 //! no clock. So far it holds the world (a tick counter, the one player's record, the soldier table and the match
-//! seed), its step, its state hash, the match's movement rules, its gun's rules and trigger, and the generator of
-//! its random streams.
+//! seed), its step, its state hash, the match's movement rules with a dummy's numbers, its gun's rules and trigger,
+//! the counts of health and the down time a felled soldier comes back after, and the generator of its random streams.
 
 // The simulation's native build runs on the instructions every x86-64 processor has. With the fused multiply-add or
 // the wide vector set switched on for a whole build, code in the collision library's tree would compile to other
@@ -19,7 +19,9 @@ compile_error!(
 pub mod aim;
 pub mod body;
 pub mod collision;
+pub mod come_back;
 pub mod fmath;
+pub mod health;
 pub mod ids;
 pub mod movement;
 #[cfg(test)]

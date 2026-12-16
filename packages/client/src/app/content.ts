@@ -75,9 +75,9 @@ export const CAMERA_VERSION = 3;
 export const MAP_FORMAT = "shamble-map";
 export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
-export const MOVEMENT_VERSION = 4;
+export const MOVEMENT_VERSION = 5;
 export const WEAPON_FORMAT = "shamble-weapon";
-export const WEAPON_VERSION = 1;
+export const WEAPON_VERSION = 2;
 export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; readonly newest: number }> = new Map([
   ["camera", { format: CAMERA_FORMAT, newest: CAMERA_VERSION }],
   ["maps", { format: MAP_FORMAT, newest: MAP_VERSION }],
@@ -166,6 +166,11 @@ export const MOVEMENT_NUMBERS = [
   "push_keep_going_gate_m_per_s",
   "gun_height_m",
   "aim_dead_zone_m",
+  "dummy_health",
+  "dummy_down_time_s",
+  "hit_cylinder_radius_m",
+  "hit_cylinder_height_m",
+  "level_shot_height_grace_m",
 ] as const satisfies readonly (keyof Movement)[];
 /** The weapon table's number fields, by the loader's own names in its order (weapon.rs, `FIELDS`; tied as above). */
 export const WEAPON_NUMBERS = [
@@ -175,6 +180,10 @@ export const WEAPON_NUMBERS = [
   "range_m",
   "sprint_to_fire_delay_s",
   "click_kept_within_s",
+  "damage",
+  "falloff_start_m",
+  "falloff_end_m",
+  "falloff_min_share",
 ] as const satisfies readonly (keyof Weapon)[];
 
 /** A file of the bundle as the readout names it: its path, its kind's format and its version. */
@@ -485,6 +494,11 @@ export function readMovement(tree: unknown): Outcome<Movement> {
     push_keep_going_gate_m_per_s: number("push_keep_going_gate_m_per_s"),
     gun_height_m: number("gun_height_m"),
     aim_dead_zone_m: number("aim_dead_zone_m"),
+    dummy_health: number("dummy_health"),
+    dummy_down_time_s: number("dummy_down_time_s"),
+    hit_cylinder_radius_m: number("hit_cylinder_radius_m"),
+    hit_cylinder_height_m: number("hit_cylinder_height_m"),
+    level_shot_height_grace_m: number("level_shot_height_grace_m"),
   };
   return MOVEMENT_NUMBERS.some((key) => Number.isNaN(movement[key])) ? fault : { ok: true, value: movement };
 }
@@ -512,6 +526,10 @@ export function readWeapon(tree: unknown): Outcome<Weapon> {
     range_m: number("range_m"),
     sprint_to_fire_delay_s: number("sprint_to_fire_delay_s"),
     click_kept_within_s: number("click_kept_within_s"),
+    damage: number("damage"),
+    falloff_start_m: number("falloff_start_m"),
+    falloff_end_m: number("falloff_end_m"),
+    falloff_min_share: number("falloff_min_share"),
   };
   return WEAPON_NUMBERS.some((key) => Number.isNaN(weapon[key])) ? fault : { ok: true, value: weapon };
 }

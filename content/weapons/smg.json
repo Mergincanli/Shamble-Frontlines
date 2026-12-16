@@ -1,5 +1,9 @@
 {
   "click_kept_within_s": 0.15,
+  "damage": 8,
+  "falloff_end_m": 35,
+  "falloff_min_share": 0.2,
+  "falloff_start_m": 15,
   "fire_interval_s": 0.072,
   "format": "shamble-weapon",
   "id": "smg",
@@ -7,5 +11,5 @@
   "spread_rest_ads_rad": 0,
   "spread_rest_rad": 0,
   "sprint_to_fire_delay_s": 0.15,
-  "version": 1
+  "version": 2
 }

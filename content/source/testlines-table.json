@@ -106,6 +106,20 @@
       "what": "body size for pushing"
     },
     {
+      "export": "pushing.dummy_health",
+      "field": "dummy_health",
+      "old_game": "none in his Export's old-game list",
+      "unit": "health",
+      "what": "a dummy's full health: what it stands with and comes back with"
+    },
+    {
+      "export": "pushing.dummy_down_time_s",
+      "field": "dummy_down_time_s",
+      "old_game": "none in his Export's old-game list",
+      "unit": "s",
+      "what": "how long a felled dummy stays down before it stands again"
+    },
+    {
       "export": "aim_down_sights.ads_speed_multiplier",
       "field": "ads_speed_multiplier",
       "old_game": "T.adsMoveMult",
@@ -132,6 +146,27 @@
       "old_game": "none in his Export's old-game list",
       "unit": "m",
       "what": "an aim nearer his centre than this, across the ground, turns neither him nor his shot"
+    },
+    {
+      "export": "constants.shot_geometry.hit_cylinder_radius_m",
+      "field": "hit_cylinder_radius_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "a dummy is hit inside an upright cylinder from its feet: its radius"
+    },
+    {
+      "export": "constants.shot_geometry.hit_cylinder_height_m",
+      "field": "hit_cylinder_height_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "that cylinder's height, from its feet"
+    },
+    {
+      "export": "constants.shot_geometry.level_shot_height_grace_m",
+      "field": "level_shot_height_grace_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "a level shot still hits a dummy this far above its head or below its feet"
     },
     {
       "field": "foot_radius_m",
@@ -263,6 +298,34 @@
       "old_game": "WEAPONS.shabzon.spreadADS",
       "unit": "rad",
       "what": "how far a shot may scatter to either side while he aims down the sights (the gun's file holds his word's value in its place: SPREAD-SIGHTS)"
+    },
+    {
+      "export": "smg.damage",
+      "field": "damage",
+      "old_game": "WEAPONS.shabzon.damage",
+      "unit": "health",
+      "what": "the health one shot takes from a soldier it hits, before the falloff"
+    },
+    {
+      "export": "smg.falloff_start_m",
+      "field": "falloff_start_m",
+      "old_game": "WEAPONS.shabzon.falloffStart",
+      "unit": "m",
+      "what": "the distance up to which a shot does its full damage"
+    },
+    {
+      "export": "smg.falloff_end_m",
+      "field": "falloff_end_m",
+      "old_game": "WEAPONS.shabzon.falloffEnd",
+      "unit": "m",
+      "what": "the distance from which a shot does only its least share of damage: from the start to here the share falls in a straight line"
+    },
+    {
+      "export": "smg.falloff_min_share",
+      "field": "falloff_min_share",
+      "old_game": "WEAPONS.shabzon.falloffMin",
+      "unit": "share",
+      "what": "the least share of its damage a shot does, at and beyond the falloff's end"
     },
     {
       "export": "smg.spread_per_shot_rad",

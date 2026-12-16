@@ -21,6 +21,30 @@
       "minimum": 0,
       "type": "number"
     },
+    "damage": {
+      "description": "The health one shot takes from a soldier it hits, before the falloff, in points of health.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
+    "falloff_end_m": {
+      "description": "The distance from which a shot does only its least share of damage, in metres: from the start to here the share falls in a straight line.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
+    "falloff_min_share": {
+      "description": "The least share of its damage a shot does, at and beyond the falloff's end, from 0 to 1.",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "type": "number"
+    },
+    "falloff_start_m": {
+      "description": "The distance up to which a shot does its full damage, in metres.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
     "fire_interval_s": {
       "description": "The time between two shots while the trigger is held, in seconds.",
       "exclusiveMinimum": 0,
@@ -60,12 +84,16 @@
       "type": "number"
     },
     "version": {
-      "const": 1,
+      "const": 2,
       "description": "The version of the weapon format the file is written in."
     }
   },
   "required": [
     "click_kept_within_s",
+    "damage",
+    "falloff_end_m",
+    "falloff_min_share",
+    "falloff_start_m",
     "fire_interval_s",
     "format",
     "id",

@@ -145,10 +145,15 @@ test("values of the eight content types build as a content file writes them (the
     push_keep_going_gate_m_per_s: 0.15,
     gun_height_m: 0.9,
     aim_dead_zone_m: 0.3,
+    dummy_health: 150,
+    dummy_down_time_s: 2.5,
+    hit_cylinder_radius_m: 0.35,
+    hit_cylinder_height_m: 1.7,
+    level_shot_height_grace_m: 0.45,
   };
   expect(map.shapes.map((shape) => shape.type)).toEqual(["box", "ramp"]);
   expect([flat.type, wedge.id, thin.min.length]).toEqual(["ramp", "roof", 2]);
-  expect(Object.keys(movement)).toHaveLength(31);
+  expect(Object.keys(movement)).toHaveLength(36);
 });
 
 // The camera table (change-set 4c, step 4; the two turn numbers with the turn by the mouse; the sights camera's five
@@ -208,13 +213,26 @@ test("a camera table builds as its file writes it, its angle override is the wor
   expect(Object.keys(camera)).toHaveLength(31);
 });
 
-// The weapon table (Shoot's first half, "the trigger"): the six numbers that have a reader so far, by the file's
-// own key names. A number of his Export that no code reads yet is no member.
-test("a weapon table builds as its file writes it, with six numbers and no more", () => {
-  const weapon: Weapon = { id: "test-smg", fire_interval_s: 0.09, spread_rest_rad: 0.05, spread_rest_ads_rad: 0.02, range_m: 40, sprint_to_fire_delay_s: 0.2, click_kept_within_s: 0.1 };
-  // @ts-expect-error the damage has no reader yet, so it is no field of the table
-  const more: Weapon = { ...weapon, damage: 8 };
+// The weapon table (Shoot's first half, "the trigger"; the damage and the falloff since the dummy and the hit): the
+// ten numbers that have a reader so far, by the file's own key names. A number of his Export that no code reads yet
+// is no member.
+test("a weapon table builds as its file writes it, with ten numbers and no more", () => {
+  const weapon: Weapon = {
+    id: "test-smg",
+    fire_interval_s: 0.09,
+    spread_rest_rad: 0.05,
+    spread_rest_ads_rad: 0.02,
+    range_m: 40,
+    sprint_to_fire_delay_s: 0.2,
+    click_kept_within_s: 0.1,
+    damage: 12,
+    falloff_start_m: 10,
+    falloff_end_m: 30,
+    falloff_min_share: 0.3,
+  };
+  // @ts-expect-error the magazine has no reader yet, so it is no field of the table
+  const more: Weapon = { ...weapon, magazine: 36 };
   // @ts-expect-error every number is a number
   const worded: Weapon = { ...weapon, range_m: "far" };
-  expect([Object.keys(weapon).length, Object.keys(more).length, worded.id]).toEqual([7, 8, "test-smg"]);
+  expect([Object.keys(weapon).length, Object.keys(more).length, worded.id]).toEqual([11, 12, "test-smg"]);
 });

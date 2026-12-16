@@ -161,7 +161,7 @@ const tree = (): Record<string, unknown> => JSON.parse(JSON.stringify(MAP)) as R
 const MOVEMENT: Record<string, unknown> = {
   format: "shamble-movement",
   id: "soldier",
-  version: 4,
+  version: 5,
   ...Object.fromEntries(MOVEMENT_NUMBERS.map((key, at) => [key, 1 + at / 8])),
 };
 const MOVEMENT_TEXT = `${JSON.stringify(MOVEMENT, null, 2)}\n`;
@@ -172,13 +172,17 @@ const BODY_HEIGHT_M = 1 + MOVEMENT_NUMBERS.indexOf("body_height_m") / 8;
 const WEAPON = {
   format: "shamble-weapon",
   id: "smg",
-  version: 1,
+  version: 2,
   fire_interval_s: 0.09,
   spread_rest_rad: 0.05,
   spread_rest_ads_rad: 0.02,
   range_m: 40.3,
   sprint_to_fire_delay_s: 0.2,
   click_kept_within_s: 0.1,
+  damage: 12,
+  falloff_start_m: 10,
+  falloff_end_m: 30,
+  falloff_min_share: 0.3,
 };
 /** The gun's height and the close aim in `MOVEMENT`, and no gun (no weapon table): what the sights' line is handed. */
 const SIGHTS = { gunHeightM: 1 + MOVEMENT_NUMBERS.indexOf("gun_height_m") / 8, closeAimM: 1 + MOVEMENT_NUMBERS.indexOf("aim_dead_zone_m") / 8, rangeM: null };
@@ -307,7 +311,7 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
     files: [
       { path: "camera/follow.json", format: "shamble-camera", version: 3 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
-      { path: "movement/soldier.json", format: "shamble-movement", version: 4 },
+      { path: "movement/soldier.json", format: "shamble-movement", version: 5 },
     ],
   });
 });
@@ -509,17 +513,21 @@ test("the bundle's files: each folder's kind, format and version, and the local 
     readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, MOVEMENT_FILE, { path: "weapons/smg.json", text }])));
   const withGun = armed(weaponText);
   if (!withGun.ok) throw new Error(withGun.problem);
-  expect(withGun.value.files.at(-1)).toEqual({ path: "weapons/smg.json", format: "shamble-weapon", version: 1 });
+  expect(withGun.value.files.at(-1)).toEqual({ path: "weapons/smg.json", format: "shamble-weapon", version: 2 });
   expect(withGun.value.sights.rangeM).toBe(Math.fround(WEAPON.range_m));
   expect(withGun.value.sights.rangeM).not.toBe(WEAPON.range_m);
-  expect(armed(weaponText.replace('"version": 1', '"version": 2'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(armed(weaponText.replace('"version": 2', '"version": 1'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(armed(weaponText.replace('"version": 2', '"version": 3'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   expect(armed(MOVEMENT_TEXT)).toEqual({ ok: false, problem: NOT_A_BUNDLE });
 });
 
 test("the match's weapon table is read field by field, as the movement table is; two, or one that does not read, are refused", () => {
   expect(readWeapon(WEAPON)).toEqual({ ok: true, value: { id: "smg", ...Object.fromEntries(WEAPON_NUMBERS.map((key) => [key, WEAPON[key]])) } });
+  expect(WEAPON_NUMBERS).toHaveLength(10);
   const { range_m: _gone, ...short } = WEAPON;
-  const faults: unknown[] = [short, { ...WEAPON, kick: 2 }, { ...WEAPON, range_m: "55" }, { ...WEAPON, range_m: Number.NaN }, { ...WEAPON, id: 7 }, { ...WEAPON, version: 2 }, [WEAPON], null];
+  // A table of version 1 as it was: without the damage and the falloff, under its own version.
+  const { damage: _damage, falloff_start_m: _start, falloff_end_m: _end, falloff_min_share: _least, ...first } = WEAPON;
+  const faults: unknown[] = [short, first, { ...first, version: 1 }, { ...WEAPON, kick: 2 }, { ...WEAPON, range_m: "55" }, { ...WEAPON, damage: Number.NaN }, { ...WEAPON, id: 7 }, { ...WEAPON, version: 1 }, { ...WEAPON, version: 3 }, [WEAPON], null];
   for (const fault of faults) expect(readWeapon(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_WEAPON });
   const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
   const gun = (id: string, range: number) => ({ path: `weapons/${id}.json`, text: `${JSON.stringify({ ...WEAPON, id, range_m: range }, null, 2)}\n` });
@@ -669,16 +677,18 @@ test("the match's one movement table is read field by field, and its height is t
   if (!read.ok) throw new Error(read.problem);
   const { format: _format, version: _version, ...table } = MOVEMENT;
   expect(read.value).toStrictEqual(table);
-  // Thirty numbers, each its own: a value changed in one field reads back in that member alone.
-  expect(MOVEMENT_NUMBERS).toHaveLength(30);
+  // Thirty-five numbers, each its own: a value changed in one field reads back in that member alone.
+  expect(MOVEMENT_NUMBERS).toHaveLength(35);
   for (const key of MOVEMENT_NUMBERS) {
     const changed = readMovement({ ...MOVEMENT, [key]: 99.5 });
     expect(changed.ok && changed.value, key).toStrictEqual({ ...table, [key]: 99.5 });
   }
   const { body_height_m: _gone, ...short } = MOVEMENT;
-  // A table of version 3 as it was: without the close aim, under its own version.
-  const { aim_dead_zone_m: _zone, ...older } = MOVEMENT;
-  const faults: unknown[] = [short, older, { ...older, version: 3 }, { ...MOVEMENT, vigour: 2 }, { ...MOVEMENT, body_height_m: "1.8" }, { ...MOVEMENT, walk_speed_m_per_s: Number.NaN }, { ...MOVEMENT, id: 7 }, { ...MOVEMENT, version: 3 }, { ...MOVEMENT, version: 5 }, [MOVEMENT], null];
+  // A table of version 4 as it was: without a dummy's five, under its own version; and one of version 3, without the
+  // close aim as well.
+  const { dummy_health: _health, dummy_down_time_s: _down, hit_cylinder_radius_m: _radius, hit_cylinder_height_m: _tall, level_shot_height_grace_m: _grace, ...fourth } = MOVEMENT;
+  const { aim_dead_zone_m: _zone, ...older } = fourth;
+  const faults: unknown[] = [short, fourth, { ...fourth, version: 4 }, older, { ...older, version: 3 }, { ...MOVEMENT, vigour: 2 }, { ...MOVEMENT, body_height_m: "1.8" }, { ...MOVEMENT, walk_speed_m_per_s: Number.NaN }, { ...MOVEMENT, dummy_health: Number.NaN }, { ...MOVEMENT, id: 7 }, { ...MOVEMENT, version: 4 }, { ...MOVEMENT, version: 6 }, [MOVEMENT], null];
   for (const fault of faults) expect(readMovement(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_MOVEMENT });
   // In a bundle: the match plays its one movement table, and the picture is handed that table's height.
   const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
