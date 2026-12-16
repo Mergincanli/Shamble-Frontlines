@@ -8,8 +8,8 @@ use protocol::codec::{
     Control, KIND_INPUT, decode_control, decode_snapshot, encode_control, encode_input,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, SOLDIER_AIMING,
-    SOLDIER_SPRINTING, Snapshot, SnapshotAck, ViewTime,
+    AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, SHOT_STOP_SOLDIER,
+    SOLDIER_AIMING, SOLDIER_ALIVE, SOLDIER_SPRINTING, Snapshot, SnapshotAck, ViewTime,
 };
 use protocol::wrap::press_edges;
 use room::{CATCH_UP_CAP, Room};
@@ -24,6 +24,9 @@ const HASH: [u8; 32] = [0xC4; 32];
 /// spoilt (a sequence far ahead that ran, a rejected join) ends with its match, and the next one starts clean.
 const MATCHES: u32 = 100;
 const CALLS: u32 = 3_000;
+/// The dummies of the test's match (the dummy and the hit; the review's SA-2 and NC-4), each on a target spawn added
+/// to the test map: their feet, in whole metres across the map.
+const TARGETS: [[i32; 2]; 4] = [[4, -5], [-4, -5], [0, -9], [6, -2]];
 
 /// splitmix64: a fixed stream, so a failure names its call and comes again.
 struct Random(u64);
@@ -100,11 +103,20 @@ impl Random {
         }
     }
 
-    /// An aim an honest client sends: one time in four "no aim yet", else a point in `held`, the map's bounds in
-    /// whole centimetres, the faces included.
+    /// An aim an honest client sends: one time in four "no aim yet", else mostly a point on a dummy's side toward
+    /// -x (the test table's 0.35 m round, 1 to 1.6 m up), else a point in `held`, the map's bounds in whole
+    /// centimetres, the faces included.
     fn honest_aim(&mut self, [low, high]: [[i32; 3]; 2]) -> AimPoint {
         if self.chance(25) {
             return AimPoint::NONE;
+        }
+        if self.chance(60) {
+            let [x, z] = TARGETS[self.below(4) as usize];
+            return AimPoint {
+                x: (x * 100 - 35) as i16,
+                y: 100 + self.below(60) as u16,
+                z: (z * 100) as i16,
+            };
         }
         let mut within = |axis: usize| {
             let span = (high[axis] - low[axis]) as u64 + 1;
@@ -144,18 +156,30 @@ fn control_bytes(control: &Control) -> Vec<u8> {
 /// The test bundle's rules, static world and spawn table, built once for every match of the run.
 /// The test bundle's match, armed with its made gun (the shot's pull request), so the random presses of the fire
 /// button fire, and every snapshot the room writes carries the tick's shots through the encoder and the decoder.
+/// Its map gains a target spawn at each of `TARGETS`, and the match holds a dummy on each that one of the gun's
+/// 12-point hits fells (the dummy and the hit): hits, falls, returns and the other soldiers' records go through the
+/// room's checks, the encoder and the decoder too.
 fn constants() -> (Rules, StaticWorld, Vec<SpawnPoint>) {
     let set =
         content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
-    let map = set.map("test-scene").expect("its map");
+    let mut map = set.map("test-scene").expect("its map").clone();
+    for (n, [x, z]) in TARGETS.iter().enumerate() {
+        map.spawns.push(content::map::Spawn {
+            id: format!("target_{n}"),
+            at: [f64::from(*x), 0.0, f64::from(*z)],
+            facing_deg: 0.0,
+        });
+    }
     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
     let gun = Gun::take(&set.weapons()[0]).expect("its weapon plays");
     let rules = Rules {
         gun: Some(gun),
+        targets: sim::soldiers::target_spawns(&map),
+        dummy_health: 1_200,
         ..rules
     };
-    let statics = StaticWorld::build(map).expect("it builds");
-    (rules, statics, spawn_points(map))
+    let statics = StaticWorld::build(&map).expect("it builds");
+    (rules, statics, spawn_points(&map))
 }
 
 /// The lie a message carries, if it is one the room's move and aim checks see.
@@ -192,7 +216,13 @@ fn the_room_keeps_its_rules_whatever_arrives() {
     let (mut totals, mut pressed) = ([0u64; 15], 0u64);
     // The snapshots whose soldier aimed down the sights, and the shots the snapshots carried.
     let (mut aimed, mut shots) = (0u64, 0u64);
+    // The dummies: the hits the shots named, the felled rows and the returns the snapshots showed, the other
+    // soldiers' records written, and the aims the room took as none.
+    let (mut hits, mut felled, mut returns, mut records, mut blanked) =
+        (0u64, 0u64, 0u64, 0u64, 0u64);
     for life in 0..MATCHES {
+        // Each other soldier's generation as the snapshots showed it last: a new one is a return.
+        let mut generations = [0u16; 48];
         // The first match crosses a multiple of 65,536 ticks, and the sequences start somewhere else each time.
         let (seed, start_tick) = ([3; SEED_BYTES], 65_000 + 100_000 * life);
         let setup = MatchSetup { seed, start_tick };
@@ -342,6 +372,17 @@ fn the_room_keeps_its_rules_whatever_arrives() {
                         "{at}"
                     );
                     shots += u64::from(now.shot_count);
+                    hits += listed
+                        .iter()
+                        .filter(|shot| shot.stop == SHOT_STOP_SOLDIER)
+                        .count() as u64;
+                    for other in &now.others[..usize::from(now.other_count)] {
+                        records += 1;
+                        felled += u64::from(other.flags & SOLDIER_ALIVE == 0);
+                        let seen = &mut generations[usize::from(other.slot)];
+                        returns += u64::from(*seen != 0 && *seen != other.generation);
+                        *seen = other.generation;
+                    }
                     let before = last.as_ref();
                     let processed = before.and_then(|before| before.last_processed_command);
                     if let (Some(old), Some(new)) = (processed, now.last_processed_command) {
@@ -402,6 +443,7 @@ fn the_room_keeps_its_rules_whatever_arrives() {
             *total += u64::from(count);
         }
         pressed += granted.iter().sum::<u64>();
+        blanked += u64::from(counters.aims_dropped);
     }
     // The run reached both sides of every check: commands ran in number, on time and late, presses were
     // granted, every match was joined once, and every other count came up: commands missing, a full queue, and
@@ -416,4 +458,13 @@ fn the_room_keeps_its_rules_whatever_arrives() {
     );
     assert_eq!(joins, u64::from(MATCHES));
     assert!(others.iter().all(|count| *count > 100), "{totals:?}");
+    // The dummies were hit and felled, and stood again, many times, among the lies: every snapshot carrying them
+    // was written and decoded above.
+    println!(
+        "the dummies: {hits} hits, {felled} felled rows, {returns} returns, {records} records written, {blanked} aims taken as none"
+    );
+    assert!(
+        hits > 100 && felled > 100 && returns > 10 && records > 100_000,
+        "{hits} {felled} {returns} {records}"
+    );
 }

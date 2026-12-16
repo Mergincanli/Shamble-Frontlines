@@ -1,8 +1,9 @@
 //! Coming back after a death: when a felled soldier stands again, and where (the Rules Builder's seam: the advisor
 //! agent's condition 10 for the dummy and the hit). Its rule in this pull request is his COME-BACK (a) of 2026-11-30:
 //! at his own spawn, after the down time, with full health, as a new generation of his row. Once they are wired, the
-//! match's own rules of coming back (`loop_rules::respawn`: his RESPAWN-TIME (a), a fixed 10 s, and the barracks)
-//! take its body over; nothing else in the simulation reads the down time.
+//! match's own rules of coming back take its body over: `loop_rules::tuning::RespawnTuning::respawn_wait` (his
+//! RESPAWN-TIME (a), a fixed 10 s) answers when, and `loop_rules::respawn`'s `place` (the barracks, then the
+//! buildings after it) where; nothing else in the simulation reads the down time.
 //!
 //! The down time is converted here once, when a match starts (`Rules::take`): the movement table's seconds as the
 //! units a felled soldier's count holds, a 3,000th of a second (100 a tick), counted down as the weapon's timers are.

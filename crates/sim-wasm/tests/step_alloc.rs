@@ -18,7 +18,7 @@ use client_endpoint::post::{Post, PostRay};
 use sim::aim::AimCm;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
-use sim::soldiers::spawn_points;
+use sim::soldiers::{ALIVE, spawn_points, target_spawns};
 use sim::weapon::Gun;
 use sim::{BUTTONS, MatchSetup, PLAYER_SLOT, SEED_BYTES};
 use sim_wasm::local_match::{LocalMatch, loopback};
@@ -185,4 +185,94 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     assert_ne!(row.aim_cm, AimCm::NONE);
     let spawn = spawn_points(map)[0].at;
     assert_ne!((row.position.x, row.position.z), (spawn.x, spawn.z));
+}
+
+/// The same count with a dummy (the dummy and the hit; the rust-reviewer's Low): the game's own content in the mode
+/// with the map's targets, so the yard's dummy stands at target_yard (22, 0, 1), and the fire button held with a
+/// cursor ray onto its chest. Its hits, falls and returns, the other soldiers' records through the codec, the
+/// endpoint and the block, and NC-6's check of every command run in every tick; after the warm-up, ten minutes of
+/// ticks take no memory.
+#[test]
+fn a_tick_with_the_yard_s_dummy_falling_and_standing_again_takes_no_memory() {
+    let file = |path: &str, text: &[u8]| content::load_file(path, text).expect("it loads");
+    let content::Document::Map(map) = file(
+        "maps/test-scene.json",
+        include_bytes!("../../../content/maps/test-scene.json"),
+    ) else {
+        panic!("the test scene is a map");
+    };
+    let content::Document::Movement(movement) = file(
+        "movement/soldier.json",
+        include_bytes!("../../../content/movement/soldier.json"),
+    ) else {
+        panic!("his movement table");
+    };
+    let content::Document::Weapon(weapon) = file(
+        "weapons/smg.json",
+        include_bytes!("../../../content/weapons/smg.json"),
+    ) else {
+        panic!("his SMG's table");
+    };
+    let rules = Rules {
+        gun: Some(Gun::take(&weapon).expect("his SMG plays")),
+        targets: target_spawns(&map),
+        ..Rules::take(&movement).expect("his movement table plays")
+    };
+    let statics = StaticWorld::build(&map).expect("it builds");
+    let setup = MatchSetup {
+        seed: [7; SEED_BYTES],
+        start_tick: 0,
+    };
+    let mut local = LocalMatch::new(
+        &setup,
+        0,
+        0,
+        loopback(),
+        rules,
+        statics,
+        &spawn_points(&map),
+    )
+    .expect("no padding is allowed");
+    let mut presses = [0u8; BUTTONS];
+    let mut step = |local: &mut LocalMatch, number: u32| {
+        // From above and behind him onto the dummy's chest, 1.2 m up; fire held, pressed once.
+        if number == 3 {
+            presses[sim::BUTTON_FIRE] = presses[sim::BUTTON_FIRE].wrapping_add(1);
+        }
+        local.set_post(Post {
+            number,
+            buttons: 1 << sim::BUTTON_FIRE,
+            presses,
+            move_x: 0,
+            move_y: 0,
+            ray: PostRay::from_numbers([22.0, 20.0, -14.0, 0.0, -18.8, 15.0]),
+        });
+        local.step(f64::from(number));
+    };
+    for number in 0..30 {
+        step(&mut local, number);
+    }
+    let before = TAKEN.get();
+    let (mut hits, mut falls, mut returns) = (0u32, 0u32, 0u32);
+    for number in 30..18_030 {
+        let was = local.room().world().soldiers().rows()[1];
+        step(&mut local, number);
+        let now = local.room().world().soldiers().rows()[1];
+        falls += u32::from(was.flags & ALIVE != 0 && now.flags & ALIVE == 0);
+        returns += u32::from(now.generation != was.generation);
+        let shots = local.room().world().shots().iter();
+        hits += shots.filter(|shot| shot.damage > 0).count() as u32;
+        std::hint::black_box(local.shared_hash());
+    }
+    assert_eq!(TAKEN.get() - before, 0, "a tick with the dummy took memory");
+    // The run did the work it counts: many hits, many falls, as many returns but the one still lying down, and no
+    // aim refused or taken as none.
+    println!("with the yard's dummy: {hits} hits, {falls} falls, {returns} returns");
+    assert!(hits > 1_000 && falls > 50, "{hits} hits, {falls} falls");
+    assert!(
+        returns + 1 >= falls && returns <= falls,
+        "{falls} falls, {returns} returns"
+    );
+    let counters = local.room().counters();
+    assert_eq!((counters.refused(), counters.aims_dropped), (0, 0));
 }
