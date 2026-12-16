@@ -1,6 +1,6 @@
 shamble-sights 2
 constants aim-reach-m 43c80000 ray-reach 49800000 facing-near 3ca3d70a hold 3bb43958 body-hold 3bf5c28f aim-reach-cm 32767 aim-height-max-cm 65535
-world scene document 551
+world scene document 560
 {
   "bounds": {
     "max": [
@@ -512,6 +512,15 @@ world scene document 551
       ],
       "facing_deg": 90,
       "id": "street_4"
+    },
+    {
+      "at": [
+        22,
+        0,
+        1
+      ],
+      "facing_deg": 270,
+      "id": "target_yard"
     },
     {
       "at": [
