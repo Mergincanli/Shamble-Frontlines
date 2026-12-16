@@ -9,13 +9,14 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `.claude/` | Claude Code's kit: agents, skills, path rules, hooks, scripts and settings; edited only as CLAUDE.md's loop allows |
 | `.claude/CHECKPOINTS.md` | Handoff card rules: the card and its push, the dependency hold, agents at a time, resuming, finishing, disk hygiene, logs |
 | `.claude/NIGHT_SHIFT.md` | The night shift's rules and steps; read before a night run |
-| `.claude/agents/` | The crew: one file per reviewer or process agent, with its model, effort and scope |
+| `.claude/agents/` | The crew: one file per reviewer, process agent or helper, with its model, effort and scope |
 | `.claude/agents/advisor.md` | Plan and pull request reviews, risk tiers and checklists, revert steps, the PR Advisor's merges, escalations |
 | `.claude/agents/art-director.md` | Visuals, UI, animation: the legacy look, and v2 work against LOOK_V2.md without choosing the look |
 | `.claude/agents/docs-keeper.md` | Docs upkeep: STATUS, DECISIONS, ROADMAP, this map, doc drift |
 | `.claude/agents/engine-architect.md` | Module boundaries and the Rust and TypeScript boundary |
 | `.claude/agents/game-designer.md` | Rules and balance against LOOP_V2.md and VISION_V2.md; tuning tables |
 | `.claude/agents/graphics-engineer.md` | WebGPU and TSL, the render pipeline, the GPU budget, techniques toward LOOK_V2.md |
+| `.claude/agents/helper.md` | Clerk work for a calling model (MODEL-MAP point 4): search, CI log summaries, drafts of status and map lines |
 | `.claude/agents/infra-engineer.md` | CI, preview links, hosting, monitoring, telemetry, costs |
 | `.claude/agents/netcode-architect.md` | Authority, tick, prediction, lag compensation, the protocol |
 | `.claude/agents/perf-auditor.md` | Hot paths and rendering cost: frame time, allocation, draw calls, budgets |

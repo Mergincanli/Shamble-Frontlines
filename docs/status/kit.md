@@ -15,9 +15,12 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - R4-1 (Critical, security): Guard reading gap: one command form can hide a program from the day guard. old 9
 - FU-P4b (decision): Guard: the cost of asks on every day line it cannot fully read; a change is his call. old 44
-- kit-v2-2 finding 4 (Medium, security): Advisor approval read from a PR comment by the account every session posts as. old 44
+- kit-v2-2 finding 4 (Medium, security): Advisor approval read from a PR comment by the account every session posts as. Day-look lets it carry a merge. old 44
 - ROUTINE-MERGE (decision): Change-set to narrow the PR Advisor routine's merge list to his item 11: his to name. old 45
 - PX-1 (Medium, security): Merge check trusts the gate and smoke runs by name alone. old 52
+- GUARD-LINES (security): Guard merge check reads gate and smoke only (routine-guard.mjs:6, :1073, :1569; main also requires toolchain). Guard change-set.
+- DAY-LOOK-TEXT: Guard refusal at routine-guard.mjs:1590 says "on Mustafa's go"; a day-look PR merges on none (his rules of 11 December). Guard change-set.
+- LOOK-RECORD (Low, security): The word-for-word look reads a chat record the builder's own session can write.
 - W1 (Medium, security): Guard write-side gap, the first of two. old 52
 - W2 (Medium, security): Guard write-side gap, the second of two. old 52
 - W3 (Low, security): Guard folder-check gap. old 52
@@ -69,10 +72,9 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - 4B-CHROMIUM-TIME: Watch at 16 of Chromium's 20 minutes: the CI Builder's suggestion, not his decision (the 20 is his CHROME-ROOM (a)). old 60
 - 4B-CI-CONTENT (security): CI: no clippy step in toolchain; the content crate is not in CI's release test line. old 60
 - SD-N1 (Low, security): advisor.md and ACCOUNTS disagree on whether a pasted block is his word. old 63
-- SD-N2 (Low, security): 'The advisor' in the merge rule can be read as the advisor tool's verdict. old 63
 - SD-N3 (Low, security): The lanes rule is enforced by nothing (both accounts push as one GitHub user). old 63
 - SD-N6 (decision, security): Archive copies of his words can merge by path; his call: the decision-doc list or moved. old 63
-- STATUS citations left in advisor.md (:17, :286) and netcode-architect.md (:24). old 63
+- STATUS citations left in netcode-architect.md (:24); advisor.md's are fixed (L4's) or still true (:17). old 63
 - A-1 (Low): Move check against an old-folder base looks only in that folder (old bases only). old 64
 - IE-1 (Low): Smoke tool comment on split files reads as a copy (tools/smoke.mjs:31). old 64
 - IE-5 (Medium): Every CI run depends on live mirrors (apt, npm, Playwright); a failure costs 10-15 min. old 64
