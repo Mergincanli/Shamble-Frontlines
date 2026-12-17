@@ -10,12 +10,14 @@ use client_endpoint::layout::{LAYOUT_HASH, Section, field, section, section_offs
 use client_endpoint::post::{Post, PostRay, clamp_move};
 use content::map::{Bounds, Form, MapDocument, Shape};
 use protocol::codec::{
-    Control, KIND_SNAPSHOT, OWN_WEAPON_BYTES, decode_input, encode_control, encode_snapshot,
+    Control, KIND_SNAPSHOT, OWN_WEAPON_BYTES, decode_control, decode_input, encode_control,
+    encode_snapshot,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, JoinAccepted, JoinRejected, MAX_SHOTS, OwnSoldier, OwnState,
-    OwnWeapon, REDUNDANCY_CAP, RejectReason, SHOT_STOP_MOST, SOLDIER_FLAGS, SOLDIER_OCCUPIED,
-    ShotEvent, Snapshot, WEAPON_FLAGS,
+    AimPoint, Command, Input, JoinAccepted, JoinRejected, MAX_OTHERS, MAX_SHOTS, NO_HIT,
+    OtherSoldier, OwnSoldier, OwnState, OwnWeapon, REDUNDANCY_CAP, RejectReason, SHOT_STOP_MOST,
+    SHOT_STOP_SOLDIER, SOLDIER_FLAGS, SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, ShotEvent, Snapshot,
+    WEAPON_FLAGS,
 };
 use protocol::wrap::press_edges;
 use sim::aim::AimCm;
@@ -38,6 +40,19 @@ const SHOTS_AT: usize = section_offset("shots").expect("the block has its shots"
 const SHOT_STOP: usize = field("shots", "stop").expect("a shot has its stop").offset as usize;
 const SHOT_FLOATS: usize = field("shots", "start_x")
     .expect("a shot has its start")
+    .offset as usize;
+/// The block's soldiers (the dummy and the hit): the header's count, the section and its start, and in a row the
+/// flags and the first of its eight floats (the feet's three, the speed's three, the facing's two, four bytes apart).
+const SOLDIER_COUNT: usize = field("header", "soldier_count")
+    .expect("the header counts the soldiers")
+    .offset as usize;
+const SOLDIERS: Section = section("soldiers").expect("the block has its soldiers");
+const SOLDIERS_AT: usize = section_offset("soldiers").expect("the block has its soldiers") as usize;
+const SOLDIER_FLAGS_AT: usize = field("soldiers", "flags")
+    .expect("a soldier has his flags")
+    .offset as usize;
+const SOLDIER_FLOATS: usize = field("soldiers", "pos_x")
+    .expect("a soldier has his feet")
     .offset as usize;
 
 /// splitmix64: a fixed stream, so a failure names its call and comes again.
@@ -132,7 +147,8 @@ impl Random {
         }
     }
 
-    /// A shot a decoder takes: any slot, generation and gun, a stop kind among the four, six finite floats.
+    /// A shot a decoder takes: any slot, generation and gun, a stop kind among the five, six finite floats, and the
+    /// stop's hit: a soldier's names a slot of the match with any generation and damage, any other none.
     fn shot(&mut self) -> ShotEvent {
         let finite = |random: &mut Self| loop {
             let bits = random.next() as u32;
@@ -140,14 +156,65 @@ impl Random {
                 return bits;
             }
         };
+        let stop = self.below(5) as u8;
+        let (hit_slot, hit_generation, damage) = if stop == SHOT_STOP_SOLDIER {
+            (
+                self.below(48) as u16,
+                self.next() as u16,
+                self.next() as u16,
+            )
+        } else {
+            (NO_HIT, NO_HIT, 0)
+        };
         ShotEvent {
             slot: self.next() as u16,
             generation: self.next() as u16,
             gun: self.next() as u8,
-            stop: self.below(4) as u8,
+            stop,
             start: [(); 3].map(|()| finite(self)),
             end: [(); 3].map(|()| finite(self)),
+            hit_slot,
+            hit_generation,
+            damage,
         }
+    }
+
+    /// Other soldiers as a room sends them (the dummy and the hit), each a record a decoder takes: up to 47, slots
+    /// rising below 48, occupied with flags among the six but the sprint lock, feet and facing finite (most near the
+    /// map, some anywhere an f32 reaches), any generation, team and health. The slot `own` is left out but in one
+    /// list in twenty, where it is put in as the lie the endpoint must refuse. Gives the list, its count and whether
+    /// it names `own`.
+    fn others(&mut self, own: u16) -> ([OtherSoldier; MAX_OTHERS], u8, bool) {
+        let finite = |random: &mut Self| loop {
+            let bits = if random.chance(50) {
+                random.float_bits()
+            } else {
+                random.next() as u32
+            };
+            if f32::from_bits(bits).is_finite() {
+                return bits;
+            }
+        };
+        let lie = self.chance(5);
+        let (mut others, mut count, mut named) = ([OtherSoldier::NONE; MAX_OTHERS], 0_u8, false);
+        for slot in 0..48_u16 {
+            let wanted = if slot == own { lie } else { self.chance(40) };
+            if !wanted || usize::from(count) == MAX_OTHERS {
+                continue;
+            }
+            others[usize::from(count)] = OtherSoldier {
+                slot,
+                generation: self.next() as u16,
+                flags: (self.next() as u8 & SOLDIER_FLAGS & !SOLDIER_SPRINT_LOCKED)
+                    | SOLDIER_OCCUPIED,
+                team: self.next() as u8,
+                position: [(); 3].map(|()| finite(self)),
+                facing: [(); 2].map(|()| finite(self)),
+                health: self.next() as u16,
+            };
+            (count, named) = (count + 1, named || slot == own);
+        }
+        (others, count, named)
     }
 
     /// A soldier's record: mostly one a decoder takes, now and then with a flag bit that means nothing (his or his
@@ -188,6 +255,7 @@ impl Random {
             },
             pull: [(); 2].map(|()| self.float_bits()),
             weapon,
+            health: self.next() as u16,
         }
     }
 
@@ -251,6 +319,9 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     let (mut soldiers, mut weapon_lies) = (0u32, 0u32);
     // Shots the room put in its snapshots, and shots the blocks showed.
     let (mut shots_sent, mut shots_shown) = (0u64, 0u64);
+    // Other soldiers the room put in its snapshots, rows the blocks showed, and snapshots refused for naming his own
+    // slot among the others (the dummy and the hit; the review's SA-2, NC-4 and RR-4).
+    let (mut others_sent, mut rows_shown, mut own_refused) = (0u64, 0u64, 0u32);
     let answers = [
         control_bytes(&Control::JoinAccepted(JoinAccepted {
             slot: 0,
@@ -275,12 +346,21 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     let mut rays = [0u64; 2];
     for life in 0..MATCHES {
         let first_sequence = (life * 7919) as u16;
-        let mut endpoint = Endpoint::new(HASH, first_sequence, 0, world.clone(), random.next())
-            .expect("no padding is allowed");
+        let mut endpoint = Endpoint::new(
+            HASH,
+            first_sequence,
+            0,
+            world.clone(),
+            random.next(),
+            [0.35, 1.7],
+        )
+        .expect("no padding is allowed");
         let (mut post, mut server_tick) = (Post::NONE, 1_000_000 * life);
         // The newest command of the input built last, and how many datagrams the endpoint was handed.
         let mut last: Option<Command> = None;
         let mut handed = 0u32;
+        // His slot, from the join answer that seated the endpoint (a changed answer can seat it elsewhere).
+        let mut seat: Option<u16> = None;
         for call in 0..CALLS {
             if matches!(endpoint.state(), EndpointState::Rejected(_)) {
                 rejected += 1;
@@ -345,6 +425,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                         soldier: random.chance(90).then(|| random.soldier()),
                         shots: [ShotEvent::NONE; MAX_SHOTS],
                         shot_count: 0,
+                        others: [OtherSoldier::NONE; MAX_OTHERS],
+                        other_count: 0,
                     };
                     match random.below(25) {
                         0 => snapshot.server_tick = random.near(server_tick, 3),
@@ -361,8 +443,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     }
                     // A weapon flag bit that means nothing has no wire form, so the encoder would refuse the record
                     // and the endpoint would never meet it: the record is written without the bit, and the byte is
-                    // put back in its place (the record closes the snapshot, the weapon's ten bytes close the
-                    // record, and its flags are the second of them).
+                    // put back in its place (the record closes the snapshot, the weapon's ten bytes and his health's
+                    // two close the record, and the weapon's flags are the second of its ten).
                     let lie = snapshot.soldier.as_mut().and_then(|soldier| {
                         let flags = soldier.weapon.flags;
                         soldier.weapon.flags &= WEAPON_FLAGS;
@@ -379,18 +461,27 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                         snapshot.shot_count = count;
                         shots_sent += u64::from(count);
                     }
+                    // The other soldiers, one snapshot in five where no weapon lie is put back: a list a decoder
+                    // takes, which names his own slot one time in twenty.
+                    let mut names_him = false;
+                    if lie.is_none() && random.chance(20) {
+                        let (others, count, named) = random.others(seat.unwrap_or(u16::MAX));
+                        (snapshot.others, snapshot.other_count, names_him) = (others, count, named);
+                        others_sent += u64::from(count);
+                    }
                     let mut lied = false;
                     if encode_snapshot(&snapshot, &mut bytes).is_err() {
                         random.fill(&mut bytes, KIND_SNAPSHOT);
+                        names_him = false;
                     } else if let Some(flags) = lie {
-                        let at = bytes.len() - OWN_WEAPON_BYTES + 1;
+                        let at = bytes.len() - 2 - OWN_WEAPON_BYTES + 1;
                         (bytes[at], lied) = (flags, true);
                     }
                     // Seldom: one changed bit in the tick can put it far ahead, and every snapshot after that
                     // one is late for the rest of the match.
                     if random.chance(3) {
                         random.change(&mut bytes);
-                        lied = false;
+                        (lied, names_him) = (false, false);
                     }
                     let (held, taken) = (endpoint.soldier().cloned(), endpoint.readout().received);
                     let refused = endpoint.readout().refused;
@@ -400,6 +491,11 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     if lied {
                         assert_eq!(endpoint.readout().refused, refused + 1, "{at}");
                         weapon_lies += 1;
+                    }
+                    // So is one that names his own slot among the others, once he has a seat.
+                    if names_him {
+                        assert_eq!(endpoint.readout().refused, refused + 1, "{at}");
+                        own_refused += 1;
                     }
                     // The soldier the endpoint holds is one a decoder takes (his flags among the six and occupied,
                     // his weapon's among its one, every float finite), and he changes only with a snapshot that
@@ -431,7 +527,14 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     if random.chance(60) {
                         random.change(&mut bytes);
                     }
+                    let joined = endpoint.state() == EndpointState::Joined;
                     let _ = endpoint.on_control(&bytes);
+                    if !joined
+                        && endpoint.state() == EndpointState::Joined
+                        && let Ok(Control::JoinAccepted(answer)) = decode_control(&bytes)
+                    {
+                        seat = Some(u16::from(answer.slot));
+                    }
                 }
                 _ => {
                     endpoint.write_block(random.next() as u32);
@@ -454,6 +557,26 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     let past = &block[SHOTS_AT + stride * count..SHOTS_AT + stride * rows];
                     assert!(past.iter().all(|byte| *byte == 0), "{at}");
                     shots_shown += count as u64;
+                    // The block's soldiers: the header counts its occupied rows, each with flags among the six and
+                    // eight finite floats; a row not occupied is all zero.
+                    let (rows, stride) = (SOLDIERS.rows as usize, SOLDIERS.stride as usize);
+                    let mut occupied = 0_u32;
+                    for (slot, row) in (SOLDIERS_AT..).step_by(stride).take(rows).enumerate() {
+                        let flags = block[row + SOLDIER_FLAGS_AT];
+                        if flags & SOLDIER_OCCUPIED == 0 {
+                            assert!(
+                                block[row..row + stride].iter().all(|byte| *byte == 0),
+                                "{at}"
+                            );
+                            continue;
+                        }
+                        assert_eq!(flags & !SOLDIER_FLAGS, 0, "{at}");
+                        let floats = (0..8).map(|k| word(row + SOLDIER_FLOATS + 4 * k));
+                        assert!(floats.map(f32::from_bits).all(f32::is_finite), "{at}");
+                        occupied += 1;
+                        rows_shown += u64::from(seat != Some(slot as u16));
+                    }
+                    assert_eq!(word(SOLDIER_COUNT), occupied, "{at}");
                 }
             }
         }
@@ -493,6 +616,15 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     assert!(
         shots_sent > 10_000 && shots_shown > 1_000,
         "{shots_sent} {shots_shown}"
+    );
+    // Other soldiers came by many times, blocks showed many rows of them, and snapshots that named his own slot
+    // among them were refused, each one.
+    println!(
+        "{others_sent} other soldiers sent, {rows_shown} rows of theirs shown, {own_refused} refused for his slot"
+    );
+    assert!(
+        others_sent > 100_000 && rows_shown > 10_000 && own_refused > 100,
+        "{others_sent} {rows_shown} {own_refused}"
     );
     assert!(
         built > 30_000 && rejected > 10,

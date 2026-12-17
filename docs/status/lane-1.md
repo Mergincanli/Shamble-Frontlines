@@ -15,12 +15,12 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
   as ahead.
 - Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries: AMMO-HALF, SHOOT and Shoot's seven, SHOOT-CUT to VISION-USE)
   stand in `docs/archive/DECISIONS-to-2026-12-02.md`, not in `docs/DECISIONS.md` (lane 1's main-in of 2026-12-10).
-- Shoot's first half, built so far: the trigger (#123). Fire is the left mouse button; the gun's state runs in the
-  simulation (the gap between two shots, the wait after a sprint, the kept click) and fire ends a sprint. The shot
-  (#130, open): each shot leaves in the simulation with its spread, reaches the page and is drawn and heard.
-- Closed by the shot: N4 (the replay names the first step either column differs at); E2-3 (`Secret`: a reader only counts
-  or hashes the seed); C2 at spread 0 (two seeds' state_lines are equal at tick 0 and after equal draws). Its limit: with a
-  hip spread the two differ in the shot rows' end and stop alone.
+- Shoot's first half, built so far: the trigger (#123: fire on the left button, the gun's state in the simulation, fire
+  ends a sprint); the shot (#130, merged 16 December: each shot leaves in the simulation with its spread and is drawn and
+  heard). The dummy and the hit (#131, open): a dummy on each target_ spawn loses 8 of 100 a hit (less from far off),
+  falls at 0 and stands 4 s later; aim and shot meet standing bodies. It closes NC-6 for standing bodies (an aim on no
+  floor, face or standing body is blanked) and D2 (the block writes every row a snapshot brings).
+- Closed by the shot: N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
   tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
 
@@ -37,6 +37,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Aim line's allocation held in Node only; no Chromium check. old 21
 - (decision) Aim line (#114): his Brave list and the art-director's six checks. old 21
 - (decision) The trigger (#123): his Brave list; defaults for his veto (fire on the left button, fire ends a sprint, fire in the air).
+- (decision) The dummy and the hit (#131): his Brave list; defaults for his veto (in its pull request's text).
 - S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: no rule reads what it names. old 22
 - #104 engine-architect Low 4 (Low): Optional run members for a page without a Worker. old 23
 - SA-E2-1 (Low, security): the door's finish ends the Worker before it resolves. old 25
@@ -116,7 +117,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - (Low) follow.ts stores a few numbers each frame for the camera panel alone. old 80
 - CLOCK-OFFSET (Low): No blend test shifts the page's clock against the Worker's (an offset over half a tick). old 81
 - D1 (Low): Remote soldiers and death: no wire form for a soldier who is gone. old 81
-- D2 (Low): Remote soldiers: the block writer tracks one row, with a count of 0 or 1. old 81
 - D3 (Low): layout.rs promises rows bit for bit, which quantised remote rows cannot keep. old 81
 - D5 (Low): MAX_SOLDIERS sits in every shared hash: raising it makes every recording's hashes anew. old 81
 - F-c (Low): camera/panel.ts:2 imports the camera schema by a path past @shamble/types' one export. old 81
@@ -130,16 +130,22 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - RR-AL-5: Shot aimed from near a ramp's plane can meet it before the aim, no red. old 84
 - NC-5: While he moves, the line stands up to 0.35 m from the server's place. old 85
 - NC-3: No Safari runs the sights' cases; ADR 0004 part 7 says every target. old 86
-- EA-H1: 34 of the copy's 78 narrowings removable unseen by the committed text. old 87
+- EA-H1: 34 of the copy's 78 narrowings removable unseen by the committed text; the bodies' cast adds 49, 31 of them unseen
+  (30 feed only a comparison or an f32 store; 1, the squared radius, only at the round's edge). old 87
 - postUsed: a snapshot without his soldier keeps his row. old 88
 - Heap test: one run had two windows with bytes; cause not shown. old 89
-- NC-6 (security): Server must check a command's shape aim lies on a shape or a body. Today a forged aim steers only a
-  tracer (nothing can be hit); it closes in the dummy and the hit, before a shot can hurt. old 90
+- NC-6-WALK (security): Moving bodies (walkers, a pushed dummy): the walkers' plan settles the aim check and puts AIM-REFERENCE's moving-target point
+  to him with options (view time pulled forward, or a hold grown by a body's move over the blend delay), not Lag.
+- NC-6-SEEN (security): No check that the camera could see the aim's point (any face, floor point or body side passes).
+  Once bodies are filtered, NC-6 must judge only those he is shown, or a kept or blanked aim tells where one stands.
+- (Low, security) NC-6 costs the room 9 µs a datagram of 8 aims on nothing, 19 µs lifted 1 cm (512 boxes, 15 dummies;
+  0.23 µs with no aim): Slice 3's message rate limit must budget it.
 - M1: The double-click rule's two limits: a gun with no wait after a sprint, sprinted into a double click; a gap between
   keep + 1 and keep + 2 ticks. The pull request that brings such a gun picks, with netcode-architect, a refusal or a rule.
 - LAG-OWN: Until Lag every snapshot carries his own shots too (his item 9), against ADR 0001 part 6; room marks the place.
 - SHOT-DEPTH: Tracers and flashes draw over walls; before another soldier's shots are drawn they need a depth-tested object.
-- SHOT-VIS (security): The room sends every shot to every client; ADR 0001's visibility filter comes before a second shooter.
+- SHOT-VIS (security): The room sends every shot, soldier and hit to every client, unfiltered (VISION-USE (a)); ADR 0001's
+  visibility filter comes before a second shooter.
 - AD-M1 (Medium): Stand-in aim line has no lightness contrast on light tops. old 91
 - BR-GAP: Brave's first run drew nothing for about 150 s while the simulation ran: not explained (with BR-LATE). old 92
 - EA-F13 (Low): Its one-writer item (the anchor), left for 3b, not shown done. old 92

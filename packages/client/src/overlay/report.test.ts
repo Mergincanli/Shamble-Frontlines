@@ -49,6 +49,7 @@ const DATA: ReportData = {
   soldier: { x: 12.345, y: 0, z: -5.5, facing: 1.5708, speed: 6.3, grounded: true, sprinting: false, aiming: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
   gun: { state: "ready", waits: 2, lastWaitTicks: 5 },
   shots: { taken: 14, drawn: 13, unplayed: 1, cut: 0, heard: 12, unheard: 1, clickToFlash: 61.25, clickToFlashMedian: 58.5, clickToFlashCount: 9 },
+  dummies: { count: 0, down: 0, firstHealth: null, falls: 0, returns: 0 },
   soldiers: 1,
   blend: 0.42,
   cameraYaw: 1.117,
@@ -171,6 +172,28 @@ test("the shots' line: taken, drawn, unplayed, cut and heard, and the click-to-f
     "shots.clickToFlashCount: 9",
   ]);
   expect(rows(none).slice(-3)).toEqual(["shots.clickToFlash: no reading yet", "shots.clickToFlashMedian: no reading yet", "shots.clickToFlashCount: 0"]);
+});
+
+// The dummy and the hit: the dummies stand at the end of the soldiers' line once a match holds one, and the readout
+// has as many lines as without (a line more would cover the picture's places below it); the report names each number
+// in every match.
+test("the dummies at the end of the soldiers' line: how many and how many down, the first one's health, and the falls and returns", () => {
+  const dummies = { count: 1, down: 0, firstHealth: 64, falls: 2, returns: 2 };
+  const lines = readoutLines({ ...DATA, dummies });
+  expect(lines).toHaveLength(readoutLines(DATA).length);
+  expect(lines[7]).toBe("aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42 · dummies: 1 (0 down) · first's health: 64.00 · falls: 2 · returns: 2");
+  expect(readoutLines({ ...DATA, dummies: { ...dummies, down: 1, firstHealth: 0, returns: 1 } })[7]).toBe(
+    "aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42 · dummies: 1 (1 down) · first's health: 0.00 · falls: 2 · returns: 1",
+  );
+  // A match that held one and holds none now still says what fell and came back; one that never held one says nothing.
+  expect(readoutLines({ ...DATA, dummies: { count: 0, down: 0, firstHealth: null, falls: 1, returns: 0 } })[7]).toBe(
+    "aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42 · dummies: 0 (0 down) · first's health: none · falls: 1 · returns: 0",
+  );
+  expect(readoutLines(DATA)[7]).toBe("aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42");
+  expect(readoutLines(DATA).some((line) => line.includes("dummies"))).toBe(false);
+  const rows = (data: ReportData): string[] => formatReport(data).split("\n").filter((row) => row.startsWith("dummies."));
+  expect(rows({ ...DATA, dummies })).toEqual(["dummies.count: 1", "dummies.down: 0", "dummies.firstHealth: 64.00", "dummies.falls: 2", "dummies.returns: 2"]);
+  expect(rows(DATA)).toEqual(["dummies.count: 0", "dummies.down: 0", "dummies.firstHealth: (none)", "dummies.falls: 0", "dummies.returns: 0"]);
 });
 
 test("the report is plain text with one named value per line", () => {

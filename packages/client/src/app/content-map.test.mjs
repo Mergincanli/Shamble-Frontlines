@@ -12,6 +12,7 @@ test("the committed test scene reads field by field as the file itself, less its
   const { format, version, ...rest } = tree;
   expect([format, version]).toEqual(["shamble-map", 1]);
   expect(read.value).toStrictEqual(rest);
-  // Every list is read whole: the test scene's 8 spawns, 27 shapes and 6 patches of ground.
-  expect([read.value.spawns.length, read.value.shapes.length, read.value.regions.length]).toEqual([8, 27, 6]);
+  // Every list is read whole: the test scene's 9 spawns (the yard's dummy, target_yard, since the dummy and the hit),
+  // 27 shapes and 6 patches of ground.
+  expect([read.value.spawns.length, read.value.shapes.length, read.value.regions.length]).toEqual([9, 27, 6]);
 });

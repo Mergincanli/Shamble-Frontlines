@@ -31,21 +31,24 @@ export const RANGE_WINDOW = { fromZ: 26.4, toZ: 27.6, sill: 1, top: 2 } as const
 /** His start: the first spawn by the game's byte order, at the lanes' head, facing along them. */
 export const RANGE_START: Spawn = { id: "range_00_start", at: [14, 0, 0], facing_deg: 270 };
 
-/** The targets, in the order their ids give: the high ground's first, the spawn a lone dummy takes if lane 1 picks by order. */
+/**
+ * The targets, in the order their ids give, the high ground's first: in a match with the map's targets each holds a
+ * dummy (lane 1's DUMMY-SPAWN (c): every spawn whose id begins `target_` but his own, which stays the first by bytes).
+ */
 export const RANGE_TARGETS: readonly Spawn[] = [
-  { id: "range_01_high_open", at: [-6, 4, -21], facing_deg: 90 },
-  { id: "range_02_high_parapet", at: [-6, 4, -28.5], facing_deg: 90 },
-  { id: "range_03_ledge_1m", at: [-9.4, 1, 15.75], facing_deg: 90 },
-  { id: "range_04_ledge_2m", at: [-9.4, 2, 19.25], facing_deg: 90 },
-  { id: "range_05_ledge_3m", at: [-9.4, 3, 22.75], facing_deg: 90 },
-  { id: "range_06_ledge_4_5m", at: [-9.4, 4.5, 26.25], facing_deg: 90 },
-  { id: "range_07_lane_10m", at: [4, 0, 0], facing_deg: 90 },
-  { id: "range_08_lane_20m", at: [-6, 0, 0], facing_deg: 90 },
-  { id: "range_09_lane_30m", at: [-16, 0, 0], facing_deg: 90 },
-  { id: "range_10_lane_45m", at: [-31, 0, 0], facing_deg: 90 },
-  { id: "range_11_cover_low", at: [-1.5, 0, 13], facing_deg: 90 },
-  { id: "range_12_cover_tall", at: [-1.5, 0, 19], facing_deg: 90 },
-  { id: "range_13_window", at: [-4.5, 0, 27], facing_deg: 90 },
+  { id: "target_01_high_open", at: [-6, 4, -21], facing_deg: 90 },
+  { id: "target_02_high_parapet", at: [-6, 4, -28.5], facing_deg: 90 },
+  { id: "target_03_ledge_1m", at: [-9.4, 1, 15.75], facing_deg: 90 },
+  { id: "target_04_ledge_2m", at: [-9.4, 2, 19.25], facing_deg: 90 },
+  { id: "target_05_ledge_3m", at: [-9.4, 3, 22.75], facing_deg: 90 },
+  { id: "target_06_ledge_4_5m", at: [-9.4, 4.5, 26.25], facing_deg: 90 },
+  { id: "target_07_lane_10m", at: [4, 0, 0], facing_deg: 90 },
+  { id: "target_08_lane_20m", at: [-6, 0, 0], facing_deg: 90 },
+  { id: "target_09_lane_30m", at: [-16, 0, 0], facing_deg: 90 },
+  { id: "target_10_lane_45m", at: [-31, 0, 0], facing_deg: 90 },
+  { id: "target_11_cover_low", at: [-1.5, 0, 13], facing_deg: 90 },
+  { id: "target_12_cover_tall", at: [-1.5, 0, 19], facing_deg: 90 },
+  { id: "target_13_window", at: [-4.5, 0, 27], facing_deg: 90 },
 ];
 
 const box = (id: string, min: readonly [number, number, number], max: readonly [number, number, number]): Shape => ({ id, type: "box", min: [...min], max: [...max] });

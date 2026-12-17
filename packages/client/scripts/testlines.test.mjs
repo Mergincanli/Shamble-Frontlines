@@ -42,7 +42,7 @@ const CONTENT = `{
   "id": "soldier",
   "sprint_multiplier": 1.5,
   "stamina_refill_time_s": 4,
-  "version": 4,
+  "version": 5,
   "walk_speed_m_per_s": 5.25
 }
 `;
@@ -57,7 +57,7 @@ describe("the hand-over's rules", () => {
     expect(fills().map(({ field }) => field)).toEqual(["walk_speed_m_per_s", "sprint_multiplier", "body_radius_m", "stamina_refill_time_s"]);
     expect(contentText(fills())).toBe(CONTENT);
     expect(checkProblems(EXPORT, TABLE, CONTENT)).toEqual([]);
-    expect(HEADER).toEqual({ format: "shamble-movement", id: "soldier", version: 4 });
+    expect(HEADER).toEqual({ format: "shamble-movement", id: "soldier", version: 5 });
   });
 
   // The converter writes the movement kind's newest version, the one the loader's typed read takes (the advisor
@@ -392,8 +392,8 @@ describe("his Export and the game's first movement table, the repository's own f
     // The camera file is left out of the check, and the check says so (his TUNE-HOME (b)): its home is the game.
     // The gun's file is held the same way, with his word since in its line (the gun's own tests are further down).
     expect(run("--check")).toBe(
-      `${PATHS.target}: 30 values, 18 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, each as the table names it\n` +
-        `${PATHS.weapon}: 6 values, 5 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
+      `${PATHS.target}: 35 values, 23 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, each as the table names it\n` +
+        `${PATHS.weapon}: 10 values, 9 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
         "content/camera/follow.json: left out of this check: its values started from his Export once and are tuned in the game from then on",
     );
   });
@@ -404,36 +404,42 @@ describe("his Export and the game's first movement table, the repository's own f
   // its group is one of the soldier's, so no row reads another unit's entry of the same name (his Export also holds
   // the hornet's body radius and step: test-engineer's round 2). A place in the constants block is held by its own
   // group the same way: the soldier's gun height is the shot geometry's, 1.36 m, and never the Hornet's 1.25 m; the
-  // close aim (0.3 m) is the shot geometry's too.
+  // close aim (0.3 m) is the shot geometry's too, and so are a dummy's hit cylinder (0.3 m wide, 1.8 m tall) and the
+  // grace of a level shot (0.6 m); a dummy's health (100) and its time down (4 s) are his pushing group's.
   test("every row of the table sends its Export value to the field of the same name, but for two named renames", () => {
     const RENAMED = { "stamina.refill_time_from_empty_s": "stamina_refill_time_s", "measured.soldier_height_m": "body_height_m" };
     const GROUPS = ["movement", "jump", "stamina", "pushing", "aim_down_sights", "measured", "constants.shot_geometry"];
     const { rows } = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../..", PATHS.table), "utf8"));
     // The gun's rows are held by the same rule, with no rename, in the gun's own tests: the rest are the soldier's.
     const ofGun = ({ export: name }) => name?.split(".")[0] === WEAPON.group;
-    expect(rows.filter(ofGun).filter((row) => row.field !== undefined).map(({ export: name, field }) => [name.split(".")[0], name.split(".").at(-1) === field])).toEqual(Array(5).fill([WEAPON.group, true]));
+    expect(rows.filter(ofGun).filter((row) => row.field !== undefined).map(({ export: name, field }) => [name.split(".")[0], name.split(".").at(-1) === field])).toEqual(Array(9).fill([WEAPON.group, true]));
     const filled = rows.filter((row) => row.field !== undefined && row.export !== undefined && !ofGun(row));
-    expect(filled).toHaveLength(18);
+    expect(filled).toHaveLength(23);
     for (const { export: name, field } of filled) {
       expect(field, name).toBe(RENAMED[name] ?? name.split(".").at(-1));
       expect(GROUPS, name).toContain(name.split(".").slice(0, name.startsWith("constants.") ? 2 : 1).join("."));
     }
     // Each rename stands in the table once, and every field once: the rule above leaves no row out.
     expect(filled.filter(({ export: name }) => name in RENAMED)).toHaveLength(2);
-    expect(new Set(filled.map(({ field }) => field)).size).toBe(18);
-    // The two rows from the constants block, by their whole places, and the values they hand over to the game's table
-    // (the sights' plan, point 4: the gun's row is held to 1.36; the aim line's close aim to 0.3).
+    expect(new Set(filled.map(({ field }) => field)).size).toBe(23);
+    // The five rows from the constants block, by their whole places, and the values they hand over to the game's table
+    // (the sights' plan, point 4: the gun's row is held to 1.36; the aim line's close aim to 0.3; a dummy's cylinder
+    // and the level shot's grace to 0.3, 1.8 and 0.6), and a dummy's two from his pushing group (100 and 4 s).
     expect(filled.filter(({ export: name }) => name.startsWith("constants.")).map(({ export: name, field }) => [name, field])).toEqual([
       ["constants.shot_geometry.gun_height_m", "gun_height_m"],
       ["constants.shot_geometry.aim_dead_zone_m", "aim_dead_zone_m"],
+      ["constants.shot_geometry.hit_cylinder_radius_m", "hit_cylinder_radius_m"],
+      ["constants.shot_geometry.hit_cylinder_height_m", "hit_cylinder_height_m"],
+      ["constants.shot_geometry.level_shot_height_grace_m", "level_shot_height_grace_m"],
     ]);
     const game = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../..", PATHS.target), "utf8"));
     expect([game.gun_height_m, game.aim_dead_zone_m, game.body_height_m, game.version]).toEqual([1.36, 0.3, 1.8, HEADER.version]);
+    expect([game.hit_cylinder_radius_m, game.hit_cylinder_height_m, game.level_shot_height_grace_m, game.dummy_health, game.dummy_down_time_s]).toEqual([0.3, 1.8, 0.6, 100, 4]);
   });
 
   // His NO-SOURCE (b) of 2026-11-28: the numbers his sandbox keeps in its code fill the twelve fields named here, each
-  // with its place in his sandbox, and no other; together with the eighteen Export rows they are the movement kind's
-  // 30 fields, each filled once.
+  // with its place in his sandbox, and no other; together with the twenty-three Export rows they are the movement
+  // kind's 35 fields, each filled once.
   test("the twelve sandbox rows fill the twelve fields his sandbox keeps in its code, each with its place there", () => {
     const SANDBOX_FIELDS = [
       "foot_radius_m", "pull_share_per_step", "pull_done_under_m", "pull_to_foot_pct", "step_allowance_m", "snap_down_m",
@@ -447,7 +453,7 @@ describe("his Export and the game's first movement table, the repository's own f
       expect(Number.isFinite(row.value), row.field).toBe(true);
       expect(row.sandbox, row.field).toMatch(/^src\/[a-z]+\.ts:\d+/);
     }
-    expect(new Set(rows.filter(({ export: name }) => name?.split(".")[0] !== WEAPON.group).map(({ field }) => field).filter(Boolean)).size).toBe(30);
+    expect(new Set(rows.filter(({ export: name }) => name?.split(".")[0] !== WEAPON.group).map(({ field }) => field).filter(Boolean)).size).toBe(35);
   });
 });
 
@@ -702,7 +708,7 @@ describe("the gun's hand-over", () => {
       expect(/^pub const FORMAT: &str = "([^"]+)";$/m.exec(kind)?.[1]).toBe(WEAPON_HEADER.format);
       expect(Number(/^pub const VERSION: u32 = (\d+);$/m.exec(kind)?.[1])).toBe(WEAPON_HEADER.version);
       const fields = [...kind.matchAll(/^ {4}Field \{ name: "([a-z_0-9]+)",/gm)].map((found) => found[1]);
-      expect(fields).toHaveLength(6);
+      expect(fields).toHaveLength(10);
       expect(Object.keys(JSON.parse(read("weapon"))).sort()).toEqual([...fields, ...Object.keys(WEAPON_HEADER)].sort());
       expect(WEAPON).toEqual({ header: WEAPON_HEADER, group: "smg", later: WEAPON_LATER, hisWord: WEAPON_HIS_WORD });
     });
@@ -715,7 +721,10 @@ describe("the gun's hand-over", () => {
       const ofGun = table.rows.filter((row) => row.export?.split(".")[0] === WEAPON.group);
       const filled = ofGun.filter((row) => row.field !== undefined);
       const held = ofGun.filter((row) => row.must_be !== undefined);
-      expect(filled.map((row) => row.export)).toEqual(["smg.fire_interval_s", "smg.range_m", "smg.sprint_to_fire_delay_s", "smg.spread_rest_rad", "smg.spread_rest_ads_rad"]);
+      expect(filled.map((row) => row.export)).toEqual([
+        "smg.fire_interval_s", "smg.range_m", "smg.sprint_to_fire_delay_s", "smg.spread_rest_rad", "smg.spread_rest_ads_rad",
+        "smg.damage", "smg.falloff_start_m", "smg.falloff_end_m", "smg.falloff_min_share",
+      ]);
       for (const { export: name, field } of filled) expect(field, name).toBe(name.split(".").at(-1));
       // The three ways a shot's spread grows and settles: the game is built without them, so his Export holds each at 0.
       expect(held.map((row) => [row.export, row.must_be])).toEqual([["smg.spread_per_shot_rad", 0], ["smg.spread_max_rad", 0], ["smg.spread_recovery_rad_per_s", 0]]);
@@ -739,7 +748,7 @@ describe("the gun's hand-over", () => {
     // His word since (docs/DECISIONS.md, SPREAD-SIGHTS and SANDBOX-RULES): no number is typed here. The spread at the
     // sights stands in the gun's file as his word's value, in the place of exactly the number his Export holds today;
     // the kept click has no name in his Export at all, and his word is its one source.
-    test("the gun's file holds his word's two numbers, the first in the place of his Export's own, and his Export's four others bit for bit", () => {
+    test("the gun's file holds his word's two numbers, the first in the place of his Export's own, and his Export's eight others bit for bit", () => {
       const { exp } = source();
       const gun = JSON.parse(read("weapon"));
       expect(WEAPON_HIS_WORD.map(({ field }) => field)).toEqual(["spread_rest_ads_rad", "click_kept_within_s"]);
@@ -752,7 +761,10 @@ describe("the gun's hand-over", () => {
       expect(Object.is(gun.click_kept_within_s, kept.value)).toBe(true);
       expect(sights.word).toMatch(/^SPREAD-SIGHTS \([a-z]\), taken as recommended by his answer of \d{4}-\d{2}-\d{2}$/);
       expect(kept.word).toMatch(/^SANDBOX-RULES \([a-z]\), taken as recommended by his answer of \d{4}-\d{2}-\d{2}$/);
-      for (const name of ["fire_interval_s", "range_m", "sprint_to_fire_delay_s", "spread_rest_rad"]) expect(Object.is(gun[name], exp.values.smg[name]), name).toBe(true);
+      const others = ["fire_interval_s", "range_m", "sprint_to_fire_delay_s", "spread_rest_rad", "damage", "falloff_start_m", "falloff_end_m", "falloff_min_share"];
+      for (const name of others) expect(Object.is(gun[name], exp.values.smg[name]), name).toBe(true);
+      // His damage and falloff, as his Export holds them: 8 points, full to 15 m, down to a fifth at 35 m.
+      expect(others.slice(4).map((name) => gun[name])).toEqual([8, 15, 35, 0.2]);
     });
   });
 });

@@ -19,16 +19,17 @@ pub mod queue;
 
 use protocol::codec::{Control, decode_control, decode_input, encode_control, encode_snapshot};
 use protocol::messages::{
-    AimPoint, Input, JoinAccepted, JoinRejected, MAX_SHOTS, OwnSoldier, OwnState, OwnWeapon,
-    PROTOCOL_VERSION, RejectReason, ShotEvent, Snapshot,
+    AimPoint, Input, JoinAccepted, JoinRejected, MAX_OTHERS, MAX_SHOTS, OtherSoldier, OwnSoldier,
+    OwnState, OwnWeapon, PROTOCOL_VERSION, RejectReason, ShotEvent, Snapshot,
 };
 use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
 use queue::{CommandQueue, Inserted, Queued};
-use sim::aim::AimCm;
+use sim::aim::{self, AimCm};
 use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
+use sim::ids::SoldierId;
 use sim::rules::Rules;
-use sim::shot::{self, Shot};
+use sim::shot::{self, Bodies, Shot};
 use sim::soldiers::{self, Soldier};
 use sim::weapon::{self, Weapon};
 use sim::{
@@ -69,9 +70,15 @@ const _: () = {
             && wire::SHOT_STOP_REACH == shot::STOP_REACH
             && wire::SHOT_STOP_FLOOR == shot::STOP_FLOOR
             && wire::SHOT_STOP_SHAPE == shot::STOP_SHAPE
-            && wire::SHOT_STOP_MOST == shot::STOP_SHAPE
+            && wire::SHOT_STOP_SOLDIER == shot::STOP_SOLDIER
+            && wire::SHOT_STOP_MOST == shot::STOP_SOLDIER
     );
+    // The wire's match is the simulation's: every slot of its table is one the wire names, so each shot, each hit
+    // and every soldier but the receiver fits its list; and "no hit" is the simulation's id that names no soldier.
+    assert!(wire::MAX_SOLDIERS == soldiers::MAX_SOLDIERS);
     assert!(wire::MAX_SHOTS >= soldiers::MAX_SOLDIERS);
+    assert!(wire::MAX_OTHERS + 1 >= soldiers::MAX_SOLDIERS);
+    assert!(wire::NO_HIT == SoldierId::NONE.slot && wire::NO_HIT == SoldierId::NONE.generation);
 };
 
 /// A shot of the tick as a snapshot carries it: field for field, each `f32` as its bits (unquantised). The pattern
@@ -84,6 +91,8 @@ fn shot_event(row: &Shot) -> ShotEvent {
         stop,
         start,
         end,
+        hit,
+        damage,
     } = *row;
     ShotEvent {
         slot,
@@ -92,6 +101,40 @@ fn shot_event(row: &Shot) -> ShotEvent {
         stop,
         start: start.to_array().map(f32::to_bits),
         end: end.to_array().map(f32::to_bits),
+        hit_slot: hit.slot,
+        hit_generation: hit.generation,
+        damage,
+    }
+}
+
+/// Another soldier's row as a snapshot carries it to the player in `PLAYER_SLOT`: what a client draws him from, each
+/// `f32` as its bits (unquantised), his flags with the sprint lock taken out (his own to know: the advisor agent's
+/// condition 21; the encoder refuses a record that holds it, so one sprinting soldier would leave no snapshot). The
+/// pattern names every field of the row, so one added later does not compile until it is decided here whether it is
+/// sent; those set aside are his own to know, or the room's.
+fn other_soldier(slot: u16, row: &Soldier) -> OtherSoldier {
+    let Soldier {
+        generation,
+        flags,
+        team,
+        position,
+        velocity: _,
+        stamina: _,
+        facing,
+        held_move: _,
+        aim_cm: _,
+        pull: _,
+        weapon: _,
+        health,
+    } = *row;
+    OtherSoldier {
+        slot,
+        generation,
+        flags: flags & !soldiers::SPRINT_LOCKED,
+        team,
+        position: position.to_array().map(f32::to_bits),
+        facing: facing.map(f32::to_bits),
+        health,
     }
 }
 
@@ -119,6 +162,7 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
                 ammo,
                 reload,
             },
+        health,
     } = *row;
     OwnSoldier {
         generation,
@@ -143,6 +187,7 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
             ammo,
             reload,
         },
+        health,
     }
 }
 
@@ -185,6 +230,12 @@ pub struct RoomCounters {
     pub refused_presses: u32,
     pub refused_move: u32,
     pub refused_aim: u32,
+    /// Aims taken as no aim (NC-6: the advisor agent's condition 20 for the dummy and the hit): inside the map's bounds
+    /// but on no floor, no face of a shape and no body that counts, as the room's newest world holds them. The command
+    /// still runs, its move and presses with it, and his row keeps the aim accepted before. Honest play meets this
+    /// only in a race (a body that fell between the snapshot the aim was made on and the command's arrival), so it
+    /// stands apart from `refused` and from the hostile counters.
+    pub aims_dropped: u32,
     /// Commands that came again, came after a newer one had run, or found the queue full: dropped, not refused.
     pub duplicates: u32,
     pub stale: u32,
@@ -387,7 +438,7 @@ impl Room {
                 count(&mut self.counters.refused_move);
                 continue;
             }
-            let aim = AimCm {
+            let mut aim = AimCm {
                 x: command.aim.x,
                 y: command.aim.y,
                 z: command.aim.z,
@@ -396,6 +447,13 @@ impl Room {
             if aim != AimCm::NONE && !self.statics.holds_cm(aim) {
                 count(&mut self.counters.refused_aim);
                 continue;
+            }
+            // NC-6: an aim inside the bounds lies on something a cursor's ray meets, as the newest world holds it (the
+            // floor, a shape's face, a living body but his own); else it is taken as no aim, and the rest runs.
+            let bodies = Bodies::aimed_at(self.world.soldiers().rows(), PLAYER_SLOT, &self.rules);
+            let blanked = aim != AimCm::NONE && !aim::lies_on(&self.statics, &bodies, aim);
+            if blanked {
+                aim = AimCm::NONE;
             }
             let queued = Queued {
                 sequence,
@@ -409,6 +467,9 @@ impl Room {
                 },
             };
             match self.queue.insert(queued) {
+                // Counted for the copy the queue takes, the one that runs: a repeat it already holds, or a command
+                // it ran already, blanks nothing (the review's SA-1, NC-2 and RR-2).
+                Inserted::Queued if blanked => count(&mut self.counters.aims_dropped),
                 Inserted::Queued => {}
                 Inserted::Duplicate => count(&mut self.counters.duplicates),
                 Inserted::Stale => count(&mut self.counters.stale),
@@ -497,6 +558,21 @@ impl Room {
             *place = shot_event(row);
             shot_count = shot_count.saturating_add(1);
         }
+        // The other soldiers: every row that holds one but his own, their slots rising, the felled among them (their
+        // flags say so). Every soldier goes to the player as the room holds him, unfiltered: what a client may be
+        // shown of whom is a later change-set's (lane-1.md's line on unfiltered data).
+        let mut others = [OtherSoldier::NONE; MAX_OTHERS];
+        let mut other_count = 0_u8;
+        let mut places = others.iter_mut();
+        for (slot, row) in (0..=u16::MAX).zip(rows) {
+            if slot == PLAYER_SLOT || row.flags & soldiers::OCCUPIED == 0 {
+                continue;
+            }
+            if let Some(place) = places.next() {
+                *place = other_soldier(slot, row);
+                other_count = other_count.saturating_add(1);
+            }
+        }
         let message = Snapshot {
             server_tick: self.world.tick(),
             baseline_tick: None,
@@ -510,6 +586,8 @@ impl Room {
             soldier,
             shots,
             shot_count,
+            others,
+            other_count,
         };
         // A snapshot counts as sent only once it is written: an ack names a tick the player could have decoded, and a
         // state with no wire form is counted, never passed over in silence (RULES-FINITE, its room half).
@@ -690,9 +768,10 @@ mod tests {
             "no snapshot while nobody has joined"
         );
         let rejected = |reason| Some(Control::JoinRejected(JoinRejected { reason }));
-        // The version before this one (a snapshot with no shots) and the one after are both refused, and the first.
-        assert_eq!(PROTOCOL_VERSION, 3);
-        for other in [1, 2, 4] {
+        // The version before this one (a shot with no hit, a snapshot with no others) and the one after are both
+        // refused, and the first.
+        assert_eq!(PROTOCOL_VERSION, 4);
+        for other in [1, 3, 5] {
             assert_eq!(
                 answer(&mut room, &join(other, HASH)),
                 rejected(RejectReason::ProtocolVersion)
@@ -1027,7 +1106,7 @@ mod tests {
             (0, 0, aim(0, 0, -5_000), true), (0, 0, aim(0, 0, -5_001), false), (0, 0, aim(0, 0, 5_001), false),
             (0, 0, aim(i16::MIN, 1, 0), false), (0, 0, none, true),
         ];
-        let (mut moves, mut aims, mut held) = (0, 0, AimCm::NONE);
+        let (mut moves, mut aims, mut held, mut dropped) = (0, 0, AimCm::NONE, 0);
         for (at, (move_x, move_y, aim, taken)) in cases.into_iter().enumerate() {
             let (sequence, tick) = (at as u16, 2 + at as u32);
             let sent = wishing(command(sequence, tick, 0), move_x, move_y, aim.clone());
@@ -1045,8 +1124,11 @@ mod tests {
                 moves += 1;
             } else {
                 assert_eq!(row(&room).held_move, [move_x, move_y]);
-                if real != AimCm::NONE {
+                // NC-6: an aim inside the bounds on nothing a ray meets (the box's top corner) runs as no aim.
+                if real != AimCm::NONE && aim::lies_on(room.statics(), &Bodies::NONE, real) {
                     held = real;
+                } else if real != AimCm::NONE {
+                    dropped += 1;
                 }
             }
             assert_eq!(row(&room).aim_cm, held);
@@ -1054,6 +1136,7 @@ mod tests {
         let counters = *room.counters();
         assert_eq!((counters.refused_move, counters.refused_aim), (3, 6));
         assert_eq!((moves, aims), (3, 6));
+        assert_eq!((counters.aims_dropped, dropped), (1, 1));
         assert_eq!(counters.refused(), 9);
         // Each refused command's sequence was skipped by the next one that ran.
         assert_eq!((counters.missing, counters.commands_run), (9, 8));
@@ -1071,16 +1154,16 @@ mod tests {
         for _ in 0..4 {
             step(&mut room);
         }
-        // Tick 5 runs two commands: 0 (late, for tick 4) aims at A, then 1 carries no aim.
+        // Tick 5 runs two commands: 0 (late, for tick 4) aims at A, a spot on the floor, then 1 carries no aim.
         let (a, held) = (
             AimPoint {
                 x: 1_500,
-                y: 100,
+                y: 0,
                 z: 1_600,
             },
             AimCm {
                 x: 1_500,
-                y: 100,
+                y: 0,
                 z: 1_600,
             },
         );
@@ -1542,5 +1625,137 @@ mod tests {
         assert_eq!(step(&mut room).last_processed_command, Some(3));
         let counters = *room.counters();
         assert_eq!((counters.refused_aim, counters.commands_run), (3, 1));
+    }
+
+    /// NC-6 at the room (the advisor agent's condition 20), the race: his aim on a dummy's body is taken while it
+    /// stands, and his shot at it fells it (a dummy of 8 points, his SMG's one hit). One more command, made on the
+    /// snapshot from before the fall and aimed at the same point, arrives after it: the room takes that aim as none
+    /// and counts it on its own counter, refuses nothing, runs the command's move, and his row keeps the aim taken
+    /// before.
+    #[test]
+    fn an_aim_on_a_body_that_fell_before_it_arrived_runs_as_no_aim_and_is_counted() {
+        let spawn = |id: &str, at, facing_deg| Spawn {
+            id: id.to_owned(),
+            at,
+            facing_deg,
+        };
+        let map = MapDocument {
+            id: "yard".to_owned(),
+            bounds: Bounds {
+                min: [-50.0, 0.0, -50.0],
+                max: [50.0, 20.0, 50.0],
+            },
+            spawns: vec![
+                spawn("a", [0.0, 0.0, 0.0], 90.0),
+                spawn("target_one", [5.0, 0.0, 0.0], 270.0),
+            ],
+            shapes: Vec::new(),
+            regions: Vec::new(),
+        };
+        let table = include_bytes!("../../../content/weapons/smg.json");
+        let Ok(content::Document::Weapon(table)) = content::load_file("weapons/smg.json", table)
+        else {
+            panic!("his SMG's table loads");
+        };
+        let (rules, _) = test_bundle();
+        let rules = Rules {
+            gun: Some(sim::weapon::Gun::take(&table).expect("his SMG plays")),
+            targets: soldiers::target_spawns(&map),
+            dummy_health: 800,
+            ..rules
+        };
+        let statics = StaticWorld::build(&map).expect("the yard builds");
+        let setup = MatchSetup {
+            seed: [7; sim::SEED_BYTES],
+            start_tick: 0,
+        };
+        let mut room = with_player(Room::new(&setup, HASH, rules, statics, &spawn_points(&map)));
+        step(&mut room);
+        // The test table's dummy: a 0.35 m round, so its near side is at x 4.65; 1 m up.
+        let body = AimPoint {
+            x: 465,
+            y: 100,
+            z: 0,
+        };
+        let mut presses = [0; BUTTONS];
+        presses[sim::BUTTON_FIRE] = 1;
+        let fire = Command {
+            presses,
+            buttons: 0,
+            ..wishing(command(0, 2, 0), 0, 0, body.clone())
+        };
+        offer(&mut room, std::slice::from_ref(&fire), None);
+        assert_eq!(room.counters().aims_dropped, 0);
+        // The tick of the hit: its snapshot carries the shot stopped by the dummy, the dummy's slot and generation and
+        // the damage, and the dummy itself, felled.
+        let hit = step(&mut room);
+        assert_eq!(room.counters().snapshots_unwritten, 0);
+        let dummy = room.world().soldiers().rows()[1];
+        assert_eq!(dummy.flags & soldiers::ALIVE, 0, "one hit fells it");
+        assert_eq!(hit.shot_count, 1);
+        let shot = hit.shots[0];
+        assert_eq!(shot.stop, protocol::messages::SHOT_STOP_SOLDIER);
+        assert_eq!((shot.hit_slot, shot.hit_generation), (1, dummy.generation));
+        assert!(shot.damage >= 800, "{}", shot.damage);
+        assert_eq!(hit.other_count, 1);
+        let other = hit.others[0];
+        assert_eq!(
+            (other.slot, other.generation, other.health),
+            (1, dummy.generation, 0)
+        );
+        assert_eq!(other.flags & protocol::messages::SOLDIER_ALIVE, 0);
+        let late = Command {
+            presses,
+            buttons: 0,
+            ..wishing(command(1, 3, 0), 127, 0, body)
+        };
+        offer(&mut room, std::slice::from_ref(&late), None);
+        assert_eq!(room.counters().aims_dropped, 1);
+        // Online the endpoint sends every unconfirmed command again with the next (the review's SA-1, NC-2 and RR-2):
+        // the late one again, and the fire command after the fall, are copies the queue drops. They blank nothing, so
+        // the count stays at the one command that runs without its aim; the copies are counted as copies.
+        offer(&mut room, &[late.clone(), fire.clone()], None);
+        offer(&mut room, &[late, fire], None);
+        let copies = *room.counters();
+        assert_eq!(
+            (copies.aims_dropped, copies.duplicates, copies.stale),
+            (1, 2, 2)
+        );
+        assert_eq!(step(&mut room).last_processed_command, Some(1));
+        assert_eq!(row(&room).held_move, [127, 0]);
+        assert_eq!(
+            row(&room).aim_cm,
+            AimCm {
+                x: 465,
+                y: 100,
+                z: 0
+            }
+        );
+        assert_eq!(room.counters().refused(), 0);
+    }
+
+    /// Another soldier's sprint lock is his own to know (the advisor agent's condition 21): his record leaves it out,
+    /// so a sprinting soldier's snapshot is written, with every other flag of his as the row holds it.
+    #[test]
+    fn another_soldier_s_record_leaves_his_sprint_lock_out_and_is_written() {
+        let all = soldiers::ALL_FLAGS;
+        let row = Soldier {
+            flags: all,
+            position: sim::vec::V3::new(1.5, 0.25, -3.0),
+            facing: [0.6, 0.8],
+            health: 4_000,
+            ..Soldier::EMPTY
+        };
+        let other = other_soldier(9, &row);
+        assert_eq!(other.flags, all & !soldiers::SPRINT_LOCKED);
+        assert_eq!((other.slot, other.health), (9, 4_000));
+        let mut message = step(&mut with_player(room(40)));
+        (message.others[0], message.other_count) = (other, 1);
+        let mut bytes = Vec::new();
+        assert_eq!(encode_snapshot(&message, &mut bytes), Ok(()));
+        assert_eq!(
+            decode_snapshot(&bytes).map(|taken| taken.others[0]),
+            Ok(other)
+        );
     }
 }

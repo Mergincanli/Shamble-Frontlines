@@ -6,7 +6,8 @@
 //! its list run in the count (the shot's pull request); and the totality case
 //! (the advisor agent's ruling 2, condition 5): a fed row whose speed is (f32::MAX, NaN) and whose pull is
 //! (infinity, 0) steps 30 ticks with no panic and nothing taken. NaN's bits are not claimed equal across targets:
-//! honest play never makes one.
+//! honest play never makes one. And since the dummy and the hit, a match with a dummy: his shots meet its body,
+//! fell it, and it stands again, over and over, with nothing taken.
 //!
 //! It is a test binary of its own because a program has one global allocator, and the count is kept per thread
 //! because the test harness allocates on its own threads while a test runs.
@@ -24,7 +25,7 @@ use sim::body::QueryCounts;
 use sim::collision::{MAX_SHAPES, StaticWorld};
 use sim::movement::{Intent, push_pass, step_soldier};
 use sim::rules::Rules;
-use sim::soldiers::{GROUNDED, Soldiers, spawn_points};
+use sim::soldiers::{ALIVE, GROUNDED, Soldiers, spawn_points, target_spawns};
 use sim::vec::V3;
 use sim::weapon::Gun;
 use sim::{
@@ -268,4 +269,58 @@ fn the_movement_takes_no_memory() {
         push_pass(&rules, &statics, &mut counts, &mut found, &mut soldiers);
     }
     assert_eq!(taken() - before, 0, "a fed row took memory");
+}
+
+/// The dummy and the hit (the advisor agent's condition 8 for its step 2): his yard with a dummy's spawn 5 m ahead of
+/// his, his SMG and his tables (100 points, 4 s down): fire held for 600 ticks fells the dummy again and again, and
+/// it stands again each time, with the cast against the rows in place, the hits, the falls and the returns all in
+/// the count, and no memory taken.
+#[test]
+fn a_hit_a_fall_and_a_return_take_no_memory() {
+    let mut map = yard();
+    map.spawns.push(content::map::Spawn {
+        id: "target_lane".to_owned(),
+        at: [25.0, 0.0, 0.0],
+        facing_deg: 270.0,
+    });
+    let statics = StaticWorld::build(&map).expect("the yard builds");
+    let gun = match content::bundle::load_file(
+        "weapons/smg.json",
+        include_str!("../../../content/weapons/smg.json").as_bytes(),
+    ) {
+        Ok(content::bundle::Document::Weapon(weapon)) => Gun::take(&weapon).expect("his SMG plays"),
+        other => panic!("his SMG's table: {other:?}"),
+    };
+    let rules = Rules {
+        gun: Some(gun),
+        targets: target_spawns(&map),
+        ..his()
+    };
+    let setup = MatchSetup {
+        seed: [3; SEED_BYTES],
+        start_tick: 0,
+    };
+    let mut world = World::new(&setup, &rules, &spawn_points(&map));
+    let mut counts = QueryCounts::default();
+    let fire = PlayerCommand {
+        buttons: 1 << BUTTON_FIRE,
+        ..PlayerCommand::NONE
+    };
+    let (mut hits, mut falls, mut returns) = (0_usize, 0_usize, 0_usize);
+    let before = taken();
+    for _ in 0..600 {
+        let was = world.soldiers().rows()[1];
+        world.authority_step(&rules, &statics, &mut counts, &[fire]);
+        let now = world.soldiers().rows()[1];
+        hits += world.shots().iter().filter(|shot| shot.damage > 0).count();
+        falls += usize::from(was.flags & ALIVE != 0 && now.flags & ALIVE == 0);
+        returns += usize::from(now.generation != was.generation);
+        black_box(world.state_hash());
+    }
+    assert_eq!(taken() - before, 0, "a hit, a fall or a return took memory");
+    assert!(
+        falls >= 3 && returns >= 3,
+        "{falls} falls, {returns} returns"
+    );
+    assert!(hits >= 13 * falls, "{hits} hits");
 }

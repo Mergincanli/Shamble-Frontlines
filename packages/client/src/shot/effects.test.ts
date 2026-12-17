@@ -1,10 +1,11 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { PLAIN_LINES_MOST, PLAIN_LINE_FLASH, PLAIN_LINE_TRACER } from "../picture.ts";
+import { PLAIN_LINES_MOST, PLAIN_LINE_FLASH, PLAIN_LINE_HIT, PLAIN_LINE_TRACER } from "../picture.ts";
 import { SOLDIER_ALIVE, SOLDIER_OCCUPIED, UP } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
 import { drawnTip, EFFECTS_MOST, type EffectFeel, ShotEffects } from "./effects.ts";
 import { ShotEvents } from "./events.ts";
+import smgText from "../../../../content/weapons/smg.json?raw";
 import feel from "./feel.json";
 import type { SoundFeel } from "./sound.ts";
 
@@ -17,12 +18,17 @@ const HEADER = BLOCK_LAYOUT.header;
 const SHOTS = BLOCK_LAYOUT.shots;
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const OWN = BLOCK_LAYOUT.own;
-/** Round numbers, so each place below is worked out by hand: a tracer of 2 m at 100 m a second, a flash of 50 ms. */
-const FEEL: EffectFeel = { tracer_speed_m_per_s: 100, tracer_length_m: 2, flash_time_s: 0.05, flash_size_m: 0.5 };
+/**
+ * Round numbers, so each place below is worked out by hand: a tracer of 2 m at 100 m a second, a flash of 50 ms, a
+ * hit cross of 200 ms whose strokes reach 0.5 m from its middle.
+ */
+const FEEL: EffectFeel = { tracer_speed_m_per_s: 100, tracer_length_m: 2, flash_time_s: 0.05, flash_size_m: 0.5, hit_cross_time_s: 0.2, hit_cross_size_m: 0.5 };
 const HIM = ((5 << 16) | 1) >>> 0;
 const OTHER = ((9 << 16) | 3) >>> 0;
+/** A shot's stop when a soldier's body stopped it (the block's layout). */
+const BODY = 4;
 
-type Shot = readonly [shooter: number, start: readonly [number, number, number], end: readonly [number, number, number]];
+type Shot = readonly [shooter: number, start: readonly [number, number, number], end: readonly [number, number, number], stop?: number];
 
 /** A block of tick `tick` with these shots, and his soldier standing in row 5 at `feet`, facing +x. */
 function blockOf(tick: number, shots: readonly Shot[], feet: readonly [number, number, number] = [0, 0, 0], flags = SOLDIER_OCCUPIED | SOLDIER_ALIVE): DataView {
@@ -30,11 +36,12 @@ function blockOf(tick: number, shots: readonly Shot[], feet: readonly [number, n
   view.setUint32(HEADER.offset + HEADER.fields.tick.offset, tick, true);
   view.setUint32(HEADER.offset + HEADER.fields.shot_count.offset, shots.length, true);
   const shot = SHOTS.fields;
-  shots.forEach(([shooter, start, end], at) => {
+  shots.forEach(([shooter, start, end, stop = 1], at) => {
     const place = SHOTS.offset + at * SHOTS.stride;
     view.setUint32(place + shot.shooter.offset, shooter, true);
     [shot.start_x, shot.start_y, shot.start_z].forEach((part, n) => view.setFloat32(place + part.offset, start[n] ?? 0, true));
     [shot.end_x, shot.end_y, shot.end_z].forEach((part, n) => view.setFloat32(place + part.offset, end[n] ?? 0, true));
+    view.setUint8(place + shot.stop.offset, stop);
   });
   const row = SOLDIERS.offset + 5 * SOLDIERS.stride;
   const field = SOLDIERS.fields;
@@ -155,13 +162,82 @@ test("his gun's tip as the frame draws it: his blended place, the page's turn, t
   expect(drawnTip(null, null, 1, 0, 1.8, tip)).toBe(false);
 });
 
-test("feel.json holds the effects' four numbers and the sound's five, each a positive number", () => {
+test("a shot that hit a soldier marks where it stopped with a cross for its time: across the shot's way and upright", () => {
+  const events = new ShotEvents();
+  // His shot along +x into a body at x 10, and another's straight down onto one: a hit each, and a third that missed.
+  events.take(blockOf(1, [[HIM, [0, 1.5, 0], [10, 1.5, 0], BODY], [OTHER, [20, 5, 0], [20, 1, 0], BODY], [OTHER, [30, 1, 0], [40, 1, 0]]]));
+  const effects = new ShotEffects(FEEL);
+  effects.start(events, 1, 0, HIM, null);
+  expect([effects.started, effects.crosses]).toEqual([3, 2]);
+  // At 60 ms the flashes are over and the tracers still run; each hit shows its two strokes, the miss none.
+  effects.draw(60, NO_POINTS, NO_COLOURS, 0);
+  expect(colours(effects)).toEqual([PLAIN_LINE_TRACER, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_TRACER]);
+  // Each end lies half the stroke's reach (0.5 m over the square root of 2) off the middle on both axes it leans along,
+  // held as the buffer holds it.
+  const s = 0.5 * Math.SQRT1_2;
+  const at = (n: number): number => Math.round(Math.fround(n) * 1e6) / 1e6;
+  const strokes = segments(effects).filter((_, place) => colours(effects)[place] === PLAIN_LINE_HIT);
+  expect(strokes).toEqual([
+    // His shot ran along +x: the strokes lean across it along z, one up and one down, through (10, 1.5, 0).
+    [10, at(1.5 - s), at(-s), 10, at(1.5 + s), at(s)],
+    [10, at(1.5 + s), at(-s), 10, at(1.5 - s), at(s)],
+    // Straight down has no way across the ground: the strokes lean along x, through (20, 1, 0).
+    [at(20 - s), at(1 - s), 0, at(20 + s), at(1 + s), 0],
+    [at(20 - s), at(1 + s), 0, at(20 + s), at(1 - s), 0],
+  ]);
+  // At 200 ms the crosses are over: only what is left of the miss's streak, then nothing alive.
+  effects.draw(200, NO_POINTS, NO_COLOURS, 0);
+  expect(colours(effects)).toEqual([]);
+  expect(effects.alive).toBe(0);
+});
+
+test("held fire at a dummy at his gun's rate, with the aim line, the tracers, the flashes and the crosses, fits the buffer: none dropped", () => {
+  // His SMG fires at its table's interval (content/weapons/smg.json: 0.072 s); the page draws at 60 frames a second;
+  // each shot hits the dummy 12 m off and shows its tracer, its flash and its cross with feel.json's own numbers. The
+  // aim line draws its most, seven segments, every frame.
+  const smg = JSON.parse(smgText) as { fire_interval_s: number };
+  expect(smg.fire_interval_s).toBe(0.072);
+  const effects = new ShotEffects(feel);
+  const events = new ShotEvents();
+  const aimPoints = new Float32Array(42);
+  const aimColours = new Uint8Array(7);
+  let most = 0;
+  let tick = 0;
+  for (let frame = 0; frame < 120; frame += 1) {
+    const timeMs = (frame * 1000) / 60;
+    // A shot in each tick its interval comes due: tick by tick at 30 a second, one block a tick.
+    while ((tick * 1000) / 30 <= timeMs) {
+      const fires = Math.floor((tick * 1000) / 30 / (smg.fire_interval_s * 1000)) !== Math.floor(((tick - 1) * 1000) / 30 / (smg.fire_interval_s * 1000));
+      events.take(blockOf(tick, fires ? [[HIM, [0, 1.36, 0], [12, 1.36, 0], BODY]] : []));
+      tick += 1;
+    }
+    effects.start(events, tick - 1, timeMs, HIM, null);
+    effects.draw(timeMs, aimPoints, aimColours, 7);
+    most = Math.max(most, effects.count);
+  }
+  expect(effects.crosses).toBeGreaterThan(20);
+  expect([effects.dropped, events.dropped, events.stale]).toEqual([0, 0, 0]);
+  expect(most).toBeLessThanOrEqual(PLAIN_LINES_MOST);
+});
+
+test("feel.json holds the effects' six numbers and the sound's five, each a positive number", () => {
   // Typed as each reader takes it: a number missing or misnamed does not compile.
   const effects: EffectFeel = feel;
   const sound: SoundFeel = feel;
   expect([effects.tracer_speed_m_per_s, effects.flash_time_s, sound.sound_peak, sound.sound_voices_most]).toEqual([250, 0.05, 0.25, 3]);
-  expect(Object.keys(feel).sort()).toEqual(
-    ["flash_size_m", "flash_time_s", "sound_decay_s", "sound_length_s", "sound_peak", "sound_smoothing", "sound_voices_most", "tracer_length_m", "tracer_speed_m_per_s"],
-  );
+  expect([effects.hit_cross_time_s, effects.hit_cross_size_m]).toEqual([0.2, 0.15]);
+  expect(Object.keys(feel).sort()).toEqual([
+    "flash_size_m",
+    "flash_time_s",
+    "hit_cross_size_m",
+    "hit_cross_time_s",
+    "sound_decay_s",
+    "sound_length_s",
+    "sound_peak",
+    "sound_smoothing",
+    "sound_voices_most",
+    "tracer_length_m",
+    "tracer_speed_m_per_s",
+  ]);
   expect(Object.values(feel).every((value) => typeof value === "number" && value > 0)).toBe(true);
 });

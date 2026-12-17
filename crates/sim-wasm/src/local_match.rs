@@ -72,6 +72,7 @@ impl<P: TransportPair> LocalMatch<P> {
                 pad_bytes,
                 statics.clone(),
                 rules.stamina_full,
+                [rules.hit_radius, rules.hit_height],
             )?,
             room: Room::new(setup, NO_CONTENT, rules, statics, spawns),
             link,
@@ -290,19 +291,35 @@ mod tests {
     }
 
     /// The loopback takes the longest message there is: since the shot a snapshot with every shot, which a slot of
-    /// the join's length refused whole, his soldier and the echo with it (the shot's review, NA-1 and EA-2).
+    /// the join's length refused whole, his soldier and the echo with it (the shot's review, NA-1 and EA-2); since
+    /// protocol 4 with every other soldier too.
     #[test]
     fn the_loopback_carries_a_snapshot_with_every_shot_whole() {
         use protocol::codec::{MAX_JOIN_BYTES, encode_snapshot};
-        use protocol::messages::{MAX_SHOTS, OwnState, SHOT_STOP_MOST, ShotEvent, Snapshot};
+        use protocol::messages::{
+            MAX_OTHERS, MAX_SHOTS, OtherSoldier, OwnState, SHOT_STOP_MOST, SHOT_STOP_SOLDIER,
+            SOLDIER_OCCUPIED, ShotEvent, Snapshot,
+        };
+        assert_eq!(SHOT_STOP_MOST, SHOT_STOP_SOLDIER);
         let shot = ShotEvent {
             slot: 3,
             generation: 1,
             gun: 0,
-            stop: SHOT_STOP_MOST,
+            stop: SHOT_STOP_SOLDIER,
             start: [0.5_f32.to_bits(); 3],
             end: [40.25_f32.to_bits(); 3],
+            hit_slot: 5,
+            hit_generation: 2,
+            damage: 800,
         };
+        let mut others = [OtherSoldier::NONE; MAX_OTHERS];
+        for (slot, place) in (1..).zip(&mut others) {
+            *place = OtherSoldier {
+                slot,
+                flags: SOLDIER_OCCUPIED,
+                ..OtherSoldier::NONE
+            };
+        }
         let snapshot = Snapshot {
             server_tick: 7,
             baseline_tick: Some(6),
@@ -316,6 +333,8 @@ mod tests {
             soldier: None,
             shots: [shot; MAX_SHOTS],
             shot_count: u8::try_from(MAX_SHOTS).expect("48 fit a byte"),
+            others,
+            other_count: u8::try_from(MAX_OTHERS).expect("47 fit a byte"),
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -624,6 +643,7 @@ mod tests {
             aim,
             pull,
             weapon,
+            health,
         } = sent;
         let OwnWeapon {
             gun,
@@ -660,6 +680,7 @@ mod tests {
                 ammo,
                 reload,
             },
+            health: *health,
         }
     }
 
@@ -677,6 +698,7 @@ mod tests {
             aim_cm,
             pull,
             weapon,
+            health,
         } = *row;
         let Weapon {
             gun,
@@ -690,6 +712,7 @@ mod tests {
             .chain(facing)
             .chain(pull);
         let whole = [
+            u64::from(health),
             u64::from(generation),
             u64::from(flags),
             u64::from(team),

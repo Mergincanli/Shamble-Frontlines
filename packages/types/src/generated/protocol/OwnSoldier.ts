@@ -7,7 +7,8 @@ import type { OwnWeapon } from "./OwnWeapon.ts";
  * every field of the row, in the row's own order, so that a client starts from exactly the server's state. A number
  * the simulation holds as an `f32` travels as that number's bits, which keeps this crate to whole numbers. A record
  * has a wire form only when each of those is finite, no flag bit beyond `SOLDIER_FLAGS` is set, the occupied bit is
- * (a soldier that is sent holds a slot) and his weapon has one; the decoder takes no other.
+ * (a soldier that is sent holds a slot) and his weapon has one; the decoder takes no other. When he is down and comes
+ * back is the room's alone, and not sent.
  */
 export type OwnSoldier = { 
 /**
@@ -49,4 +50,9 @@ pull: [number, number],
 /**
  * His weapon's state.
  */
-weapon: OwnWeapon, };
+weapon: OwnWeapon, 
+/**
+ * In hundredths of a point (the simulation's `health::hundredths`): a hit takes its damage from it, and at 0 he
+ * falls.
+ */
+health: number, };

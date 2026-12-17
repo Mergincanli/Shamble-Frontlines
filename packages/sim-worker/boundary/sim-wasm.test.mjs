@@ -51,9 +51,9 @@ test("a block written by Rust passes the page's layout check, from tick 0 on", (
   // The host's cap is a quarter of a second of the simulation's own tick rate (ADR 0004 part 5).
   expect(Math.floor(0.25 * tick_hz())).toBe(MAX_TICKS_PER_WAKE);
   // The generated layout and the Rust writer agree on the block's length: the last section's end, the shots'.
-  expect(sim.block_len()).toBe(3528);
+  expect(sim.block_len()).toBe(4104);
   const { shots } = BLOCK_LAYOUT;
-  expect([BLOCK_BYTES, shots.offset + shots.rows * shots.stride]).toEqual([3528, 3528]);
+  expect([BLOCK_BYTES, shots.offset + shots.rows * shots.stride]).toEqual([4104, 4104]);
   expect(checkLayoutHash(blockOf(sim))).toEqual({ ok: true });
   expect(tickOf(blockOf(sim))).toBe(0);
   sim.step(0);
@@ -222,7 +222,8 @@ test("each class of refusal is an Error with a plain reason, never a trap, and t
   expect(elsewhere).not.toBe(frozen);
   const classes = [
     [() => new Sim(new Uint8Array(31), 0, 0, BUNDLE), "the match seed must be 32 bytes and is 31"],
-    [() => new Sim(SEED, 1, 0, BUNDLE), "only local play (0)"],
+    // Local play (0) and local play with the map's targets (1) are the two modes (the dummy and the hit): 2 is none.
+    [() => new Sim(SEED, 2, 0, BUNDLE), "mode 2 does not exist: only local play (0) and local play with the map's targets (1)"],
     // The whole number counts: 256 must not be cut down to 0, which is local play.
     [() => new Sim(SEED, 256, 0, BUNDLE), "mode 256 does not exist"],
     [() => new Sim(SEED, 0, 0xffff_ffff, BUNDLE), "above the writer's cap"],

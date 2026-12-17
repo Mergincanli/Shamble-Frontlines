@@ -9,9 +9,9 @@ use devtools::compare::{Column, first_difference};
 use devtools::files::{
     MANIFEST, check, counts_line, frozen, frozen_name, made, read_plain, vector_text, write,
 };
-use devtools::recording::{Recording, TickHashes, hashes_text, parse_hashes};
+use devtools::recording::{MODE_ALONE, Recording, TickHashes, hashes_text, parse_hashes};
 use devtools::replay::{Replay, counts_text};
-use devtools::scripts::{RECORDINGS, VECTOR_TICK};
+use devtools::scripts::{RECORDINGS, SHOOT_ROUTE, VECTOR_TICK};
 use devtools::sha256::{hex, sha256};
 use sim::state_hash::Fnv1a64;
 use sim::weapon::Weapon;
@@ -69,8 +69,9 @@ fn every_recording_replays_to_its_hashes() {
             let difference = first_difference(&expected, &got, column);
             assert_eq!(difference, None, "{name}, {column:?}");
         }
-        // The loop stayed clean to its end: nothing refused, late or missing, and a command ran in every step
-        // after the one that carried the join.
+        // The loop stayed clean to its end: nothing refused, late or missing, no aim taken as none (NC-6: every aim
+        // the scripts' rays gave lies on a floor, a face or a body), and a command ran in every step after the one
+        // that carried the join.
         let counters = *replay.sim().local().room().counters();
         let unwritten = counters.snapshots_unwritten;
         let unclean = [
@@ -78,8 +79,9 @@ fn every_recording_replays_to_its_hashes() {
             counters.late,
             counters.missing,
             unwritten,
+            counters.aims_dropped,
         ];
-        assert_eq!(unclean, [0; 4], "{name}: {counters:?}");
+        assert_eq!(unclean, [0; 5], "{name}: {counters:?}");
         assert_eq!(counters.commands_run as usize, recording.steps.len() - 1);
         assert_eq!(
             counters.duplicates + counters.stale + counters.queue_full,
@@ -149,14 +151,25 @@ const BEFORE_THE_SHOT: [(&str, &str); 4] = [
     ),
 ];
 
-/// The shot's fields of the state: the spread stream's place, the tick's count of shots and each shot's fields.
+/// The shot's fields of the state: the spread stream's place, the tick's count of shots and each shot's fields (its
+/// hit and its damage since the dummy).
 fn the_shot(name: &str) -> bool {
     name == "spread.position" || name == "shots.count" || name.starts_with("shot.")
 }
 
-/// The weapon's fields of the soldier's row, and the shot's.
-fn the_weapon_or_the_shot(name: &str) -> bool {
-    name.starts_with("soldier.weapon.") || the_shot(name)
+/// The dummy's fields of the state: each row's health, and each slot's count down to a return.
+fn the_dummy(name: &str) -> bool {
+    name == "soldier.health" || name.starts_with("down.")
+}
+
+/// The shot's fields and the dummy's.
+fn the_shot_or_the_dummy(name: &str) -> bool {
+    the_shot(name) || the_dummy(name)
+}
+
+/// The weapon's fields of the soldier's row, the shot's and the dummy's.
+fn the_weapon_the_shot_or_the_dummy(name: &str) -> bool {
+    name.starts_with("soldier.weapon.") || the_shot_or_the_dummy(name)
 }
 
 /// A reader of the state that hashes its canonical bytes less the fields `leave` names, counting those it leaves
@@ -224,9 +237,10 @@ impl StateSink for Less {
 
 /// The trigger made the soldier's row ten bytes longer and changed nothing a recording of before can see: no
 /// script of theirs touches the fire button. So with the weapon's six fields left out of the canonical bytes (and,
-/// since the shot, the shot's fields of the authority's part, which no shot of theirs fills), every tick's two hashes
-/// are those of before, for all three recordings. And the fields left out did not stay zero: where a script
-/// sprints, the gun's wait runs.
+/// since the shot, the shot's fields of the authority's part, which no shot of theirs fills; since the dummy, each
+/// row's health and each slot's count down, which a match alone never counts), every tick's two hashes are those of
+/// before, for all three recordings. And the fields left out did not stay zero: where a script sprints, the gun's
+/// wait runs.
 #[test]
 fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
     let mut waits = Vec::new();
@@ -238,14 +252,15 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
         let (mut lines, mut waiting) = (Vec::new(), 0_usize);
         while let Some(with) = replay.next() {
             let world = replay.sim().local().room().world();
-            let mut less = Less::new(the_weapon_or_the_shot);
+            let mut less = Less::new(the_weapon_the_shot_or_the_dummy);
             world.visit(&mut less);
-            // The weapon's six fields a row, and the stream's place and the count of shots: no shot is listed.
-            assert_eq!(less.left_out, 6 * sim::soldiers::MAX_SOLDIERS + 2);
-            // What is kept is the state of before, byte for byte in length: ten bytes less a row.
+            // The weapon's six fields a row and its health, each slot's six of its count down, and the stream's
+            // place and the count of shots: no shot is listed.
+            assert_eq!(less.left_out, 13 * sim::soldiers::MAX_SOLDIERS + 2);
+            // What is kept is the state of before, byte for byte in length: twelve bytes less a row.
             assert_eq!(
                 less.bytes,
-                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 10 * sim::soldiers::MAX_SOLDIERS
+                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 12 * sim::soldiers::MAX_SOLDIERS
             );
             lines.push(TickHashes {
                 tick: with.tick,
@@ -267,28 +282,49 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
 
 /// The shot joined the authority's part of the state (the spread stream's place, the tick's count of shots and its
 /// shots) and changed nothing else a recording can see (the advisor agent's condition 6 for the shot): with those
-/// fields left out, every tick's two hashes are main's of before (4ba45194), for all four recordings, so every
-/// shared column is main's byte for byte. And in `shoot` the fields left out did not stay zero: its 345 shots are
-/// the tick's lists' 345 rows, one a tick at most, and the stream's place counts them.
+/// fields left out, and the dummy's (each row's health and each slot's count down, which no recording alone
+/// counts), every tick's two hashes are main's of before (4ba45194), for all four recordings, so every shared column
+/// is main's byte for byte; `shoot` by its route of before played alone, as it now plays on with the yard's dummy
+/// (read part by part in `shoot_fires.rs`). And in `shoot` the shot's fields left out did not stay zero: its 345
+/// shots are the tick's lists' 345 rows, one a tick at most, and the stream's place counts them.
 #[test]
 fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
+    // Since the dummy and the hit `shoot` plays with the map's targets and goes on to the yard's dummy: its route up
+    // to "at rest again", played alone, is the trigger's recording of before, step for step.
+    let mut old_route = 0;
+    for stretch in SHOOT_ROUTE {
+        old_route += stretch.steps as usize;
+        if stretch.name == "at rest again" {
+            break;
+        }
+    }
+    assert_eq!(old_route, 983);
     let mut fired = Vec::new();
     for (name, before) in BEFORE_THE_SHOT {
         let bytes = read(&format!("{name}.rec"));
-        let recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        if name == "shoot" {
+            recording.header.mode = MODE_ALONE;
+            recording.steps.truncate(old_route);
+        }
         let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
         let mut replay = Replay::new(&recording, &content).expect("this build replays it");
         let (mut lines, mut not_zero, mut rows) = (Vec::new(), 0_usize, 0_usize);
         while let Some(with) = replay.next() {
             let world = replay.sim().local().room().world();
-            let mut less = Less::new(the_shot);
+            let mut less = Less::new(the_shot_or_the_dummy);
             world.visit(&mut less);
             let listed = world.shots().len();
             assert!(listed <= 1, "{name}: {listed} shots in one tick");
-            assert_eq!(less.left_out, 2 + 10 * listed);
+            // The shot's: the stream's place, the count and each shot's 13 fields; the dummy's: each row's health
+            // and each slot's six of its count down.
+            assert_eq!(
+                less.left_out,
+                2 + 13 * listed + 7 * sim::soldiers::MAX_SOLDIERS
+            );
             assert_eq!(
                 less.bytes,
-                sim::SHARED_STATE_BYTES + sim::SEED_BYTES,
+                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 2 * sim::soldiers::MAX_SOLDIERS,
                 "{name}: the state of before, byte for byte in length"
             );
             lines.push(TickHashes {
@@ -296,7 +332,10 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
                 shared: less.shared,
                 whole: less.hash.finish(),
             });
-            not_zero += usize::from(less.left_not_zero);
+            // Whether the shot's fields held more than zeros (his health, the dummy's, always does: read apart).
+            let mut shot_only = Less::new(the_shot);
+            world.visit(&mut shot_only);
+            not_zero += usize::from(shot_only.left_not_zero);
             rows += listed;
         }
         assert_eq!(lines.len(), recording.steps.len());
@@ -556,7 +595,7 @@ fn the_committed_recordings_are_read_only_through_the_plain_read() {
 /// step that jump is taken (he is rising in X there), and stay apart while he is in the air.
 #[test]
 fn the_bundle_decides_the_jump() {
-    use sim_wasm::{MODE_LOCAL, Sim};
+    use sim_wasm::Sim;
     let name = "first-loop";
     let recording =
         Recording::decode(&read(&format!("{name}.rec"))).expect("a committed recording reads");
@@ -572,8 +611,13 @@ fn the_bundle_decides_the_jump() {
         .replace(reach, "\\\"jump_reach_m\\\": 2.5")
         .into_bytes();
     let run = |bundle: &[u8]| {
-        let mut sim =
-            Sim::create(&recording.header.seed, MODE_LOCAL, 0, bundle).expect("the bundle plays");
+        let mut sim = Sim::create(
+            &recording.header.seed,
+            u32::from(recording.header.mode),
+            0,
+            bundle,
+        )
+        .expect("the bundle plays");
         if let Some(first) = recording.steps.first() {
             sim.rebase(first.host_ms);
         }

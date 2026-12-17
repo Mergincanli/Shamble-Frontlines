@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
-import type { LayoutCheck, OwnSoldier, OwnState, OwnWeapon, ShotEvent, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
+import type { LayoutCheck, OtherSoldier, OwnSoldier, OwnState, OwnWeapon, ShotEvent, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
 import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward, Weapon } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
@@ -16,23 +16,26 @@ test("the package exports the layout, its hash and the check", () => {
     expect(section.offset).toBe(at);
     at += section.rows * section.stride;
   }
-  expect([at, types.BLOCK_BYTES]).toEqual([3528, 3528]);
-  // The soldiers' rows: one per slot of a match, 48 of 40 bytes; a float is a field type of its own. The shots'
-  // rows (the shot's pull request): the most a snapshot carries, 48 of 32 bytes, counted in the header.
-  expect([soldiers.rows, soldiers.stride, own.rows, shots.rows, shots.stride]).toEqual([48, 40, 1, 48, 32]);
+  expect([at, types.BLOCK_BYTES]).toEqual([4104, 4104]);
+  // The soldiers' rows: one per slot of a match, 48 of 44 bytes (his health at 40 since the dummy and the hit); a
+  // float is a field type of its own. The shots' rows (the shot's pull request): the most a snapshot carries, 48 of
+  // 40 bytes (the soldier hit and the damage at 32 and 36), counted in the header.
+  expect([soldiers.rows, soldiers.stride, own.rows, shots.rows, shots.stride]).toEqual([48, 44, 1, 48, 40]);
   expect(soldiers.fields.facing_x).toEqual({ offset: 28, type: "f32" });
+  expect(soldiers.fields.health).toEqual({ offset: 40, type: "u32" });
   expect(header.fields.soldier_count).toEqual({ offset: 8, type: "u32" });
   expect(header.fields.shot_count).toEqual({ offset: 12, type: "u32" });
   expect(shots.fields.end_z).toEqual({ offset: 24, type: "f32" });
+  expect([shots.fields.hit, shots.fields.damage]).toEqual([{ offset: 32, type: "u32" }, { offset: 36, type: "u32" }]);
   const check: LayoutCheck = types.checkLayoutHash(new ArrayBuffer(0));
   expect(check.ok).toBe(false);
 });
 
 // Only the type check (tsc) proves what this test is for: that each message type is exported and has the shape its
 // Rust type gives. Vitest strips types, so here it can only fail on the three values checked at the end.
-test("values of the fourteen message types build (their shapes are proven by tsc, not by this run)", () => {
+test("values of the fifteen message types build (their shapes are proven by tsc, not by this run)", () => {
   const hash = Array.from({ length: 32 }, () => 0) as Join["content_hash"];
-  const join: Join = { token: [1, 2, 3], protocol_version: 3, content_hash: hash };
+  const join: Join = { token: [1, 2, 3], protocol_version: 4, content_hash: hash };
   const accepted: JoinAccepted = {
     slot: 0,
     team: 1,
@@ -68,11 +71,27 @@ test("values of the fourteen message types build (their shapes are proven by tsc
     aim,
     pull: [0, 0],
     weapon,
+    health: 10_000,
   };
-  // One shot of the tick: who fired, the gun, what stopped it (1, its reach), where it started and stopped as bits.
-  const shot: ShotEvent = { slot: 0, generation: 1, gun: 0, stop: 1, start: [0x4148_0000, 0x3fae_147b, 0], end: [0x4260_0000, 0x3fae_147b, 0] };
+  // One shot of the tick: who fired, the gun, what stopped it (4, a soldier's body), where it started and stopped as
+  // bits, and the soldier it hit (his slot and its generation) with the damage, in hundredths of a point.
+  const shot: ShotEvent = {
+    slot: 0,
+    generation: 1,
+    gun: 0,
+    stop: 4,
+    start: [0x4148_0000, 0x3fae_147b, 0],
+    end: [0x4260_0000, 0x3fae_147b, 0],
+    hit_slot: 1,
+    hit_generation: 3,
+    damage: 800,
+  };
   // @ts-expect-error a shot's point has three numbers
   const flat: ShotEvent = { ...shot, end: [0, 0] };
+  // Another soldier: what a client draws him from, his feet and facing as bits, and his health.
+  const other: OtherSoldier = { slot: 1, generation: 3, flags: 1, team: 1, position: [0x4120_0000, 0, 0], facing: [0xbf80_0000, 0], health: 9_200 };
+  // @ts-expect-error his facing has two numbers
+  const leaning: OtherSoldier = { ...other, facing: [0, 0, 0] };
   const snapshot: Snapshot = {
     server_tick: 92,
     baseline_tick: null,
@@ -83,8 +102,10 @@ test("values of the fourteen message types build (their shapes are proven by tsc
     soldier,
     shots: [shot],
     shot_count: 1,
+    others: [other],
+    other_count: 1,
   };
-  expect([snapshot.shots[0]?.stop, flat.slot]).toEqual([1, 0]);
+  expect([snapshot.shots[0]?.stop, flat.slot, snapshot.others[0]?.health, leaning.slot]).toEqual([4, 0, 9_200, 1]);
   const reason: RejectReason = "RoomFull";
   const rejected: JoinRejected = { reason };
   expect(rejected.reason).toBe("RoomFull");
@@ -145,10 +166,15 @@ test("values of the eight content types build as a content file writes them (the
     push_keep_going_gate_m_per_s: 0.15,
     gun_height_m: 0.9,
     aim_dead_zone_m: 0.3,
+    dummy_health: 150,
+    dummy_down_time_s: 2.5,
+    hit_cylinder_radius_m: 0.35,
+    hit_cylinder_height_m: 1.7,
+    level_shot_height_grace_m: 0.45,
   };
   expect(map.shapes.map((shape) => shape.type)).toEqual(["box", "ramp"]);
   expect([flat.type, wedge.id, thin.min.length]).toEqual(["ramp", "roof", 2]);
-  expect(Object.keys(movement)).toHaveLength(31);
+  expect(Object.keys(movement)).toHaveLength(36);
 });
 
 // The camera table (change-set 4c, step 4; the two turn numbers with the turn by the mouse; the sights camera's five
@@ -208,13 +234,26 @@ test("a camera table builds as its file writes it, its angle override is the wor
   expect(Object.keys(camera)).toHaveLength(31);
 });
 
-// The weapon table (Shoot's first half, "the trigger"): the six numbers that have a reader so far, by the file's
-// own key names. A number of his Export that no code reads yet is no member.
-test("a weapon table builds as its file writes it, with six numbers and no more", () => {
-  const weapon: Weapon = { id: "test-smg", fire_interval_s: 0.09, spread_rest_rad: 0.05, spread_rest_ads_rad: 0.02, range_m: 40, sprint_to_fire_delay_s: 0.2, click_kept_within_s: 0.1 };
-  // @ts-expect-error the damage has no reader yet, so it is no field of the table
-  const more: Weapon = { ...weapon, damage: 8 };
+// The weapon table (Shoot's first half, "the trigger"; the damage and the falloff since the dummy and the hit): the
+// ten numbers that have a reader so far, by the file's own key names. A number of his Export that no code reads yet
+// is no member.
+test("a weapon table builds as its file writes it, with ten numbers and no more", () => {
+  const weapon: Weapon = {
+    id: "test-smg",
+    fire_interval_s: 0.09,
+    spread_rest_rad: 0.05,
+    spread_rest_ads_rad: 0.02,
+    range_m: 40,
+    sprint_to_fire_delay_s: 0.2,
+    click_kept_within_s: 0.1,
+    damage: 12,
+    falloff_start_m: 10,
+    falloff_end_m: 30,
+    falloff_min_share: 0.3,
+  };
+  // @ts-expect-error the magazine has no reader yet, so it is no field of the table
+  const more: Weapon = { ...weapon, magazine: 36 };
   // @ts-expect-error every number is a number
   const worded: Weapon = { ...weapon, range_m: "far" };
-  expect([Object.keys(weapon).length, Object.keys(more).length, worded.id]).toEqual([7, 8, "test-smg"]);
+  expect([Object.keys(weapon).length, Object.keys(more).length, worded.id]).toEqual([11, 12, "test-smg"]);
 });

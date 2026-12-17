@@ -5,7 +5,7 @@
 
 use sim::{SEED_BYTES, TICK_HZ};
 
-use crate::recording::{Header, Recording, Step, TEST_SEED_MARK};
+use crate::recording::{Header, MODE_ALONE, MODE_TARGETS, Recording, Step, TEST_SEED_MARK};
 use crate::sha256::sha256;
 
 /// What a recording's header names of the content its match ran on (netcode-architect's route (i), change-set 4b):
@@ -140,6 +140,7 @@ pub fn looped(name: &str, steps: u32, salt: u64, content: &Content) -> Recording
             first_sequence: 0,
             tick_rate: TICK_HZ as u16,
             content_hash: content.sha256,
+            mode: MODE_ALONE,
             map_id: content.map_id.clone(),
         },
         steps: made,
@@ -350,6 +351,7 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
             first_sequence: 0,
             tick_rate: TICK_HZ as u16,
             content_hash: content.sha256,
+            mode: MODE_ALONE,
             map_id: content.map_id.clone(),
         },
         steps: made,
@@ -579,10 +581,11 @@ pub fn walk(content: &Content) -> Recording {
 }
 
 /// The trigger's recording's route: the fire button, from the match's spawn on the street (street_1: x -20, z -0.9)
-/// and on the grass south of it, where nothing stands in his way. No shot leaves a trace of its own yet, so what
-/// the route does is read in his weapon's ten bytes and his flags: `tests/shoot_fires.rs` reads him after every
-/// step and holds what the comments here say. His SMG fires every 0.072 s, 2.16 ticks: held, its shots leave on the
-/// ticks 0, 3, 5, 7, 9, 11, 13, 16 and so on.
+/// and on the grass south of it, where nothing stands in his way; then (the dummy and the hit) east across the grass
+/// to the yard's dummy, which he fires at until it falls and stays by while it stands again. What the route does is
+/// read in his row, his weapon's ten bytes, the tick's shots and the dummy's row: `tests/shoot_fires.rs` reads them
+/// after every step and holds what the comments here say. His SMG fires every 0.072 s, 2.16 ticks: held, its shots
+/// leave on the ticks 0, 3, 5, 7, 9, 11, 13, 16 and so on.
 pub const SHOOT_ROUTE: &[Stretch] = &[
     // He stands where he spawned, his gun at rest.
     stand(20).named("at rest"),
@@ -647,12 +650,37 @@ pub const SHOOT_ROUTE: &[Stretch] = &[
     // The button held for twenty seconds: 278 shots, what is left of a tick carried from each gap into the next.
     stand(600).held(FIRE).named("held for twenty seconds"),
     stand(30).named("at rest again"),
+    // The dummy and the hit. The match holds the map's targets (the recording's mode), so the yard's dummy has stood
+    // at its spawn, target_yard (x 22, z 1), since the first tick, off the line of every shot above. He walks south to
+    // z 9 and east along it to x 22, eight metres south of the dummy, keeping the aim he held.
+    go(15, 0, 127),
+    stand(8),
+    go(200, 127, 0),
+    stand(20).named("eight metres south of the dummy"),
+    // The ray on the dummy's middle, a metre up, and the button held: the aim on its body, on its side toward the
+    // ray, and a shot every 2.16 ticks, each a hit of 8 points (he stands inside the falloff's start). The thirteenth,
+    // on the stretch's step 26 (counted from 0), fells it; the six after it pass where it lies, the aim on the floor
+    // behind it.
+    stand(40)
+        .held(FIRE)
+        .at([22.0, 1.0, 1.0])
+        .named("firing at the dummy"),
+    // The button let go, the ray where it was: the dummy lies there.
+    stand(100).at([22.0, 1.0, 1.0]).named("the dummy down"),
+    // On the 120th tick after its fall it stands again at its spawn, a new generation with its full health, and the
+    // aim is on its body again.
+    stand(30)
+        .at([22.0, 1.0, 1.0])
+        .named("the dummy stands again"),
 ];
 
-/// The trigger's recording: 33 seconds of the fire button, on an uneven page.
+/// The trigger's recording: 46 seconds of the fire button on an uneven page, in a match with the map's targets
+/// (`MODE_TARGETS`): its last part fells the yard's dummy and sees it stand again.
 #[must_use]
 pub fn shoot(content: &Content) -> Recording {
-    routed("shoot", SHOOT_ROUTE, true, content)
+    let mut recording = routed("shoot", SHOOT_ROUTE, true, content);
+    recording.header.mode = MODE_TARGETS;
+    recording
 }
 
 /// Sixteen directions round the compass, each a move of full length or nearly, and standing still.
@@ -1006,28 +1034,30 @@ mod tests {
     fn the_shoot_recording_holds_what_its_description_says() {
         let recording = shoot(&test_content());
         let steps = &recording.steps;
-        assert_eq!(steps.len(), 983);
+        assert_eq!(steps.len(), 1_396);
         assert_eq!(
             SHOOT_ROUTE.iter().map(|stretch| stretch.steps).sum::<u32>(),
-            983
+            1_396
         );
         assert_eq!(recording.header.seed[..13], *b"TESTSEEDshoot");
+        // A match with the map's targets, so the yard's dummy stands in it.
+        assert_eq!(recording.header.mode, MODE_TARGETS);
         assert!(recording.encode().is_ok());
-        // The fire button is held on 730 steps (30, 30, 20, 20, 30 and 600), on 20 of them with Shift and on 20
-        // with the aiming button; Shift alone is held too.
+        // The fire button is held on 770 steps (30, 30, 20, 20, 30, 600 and the dummy's 40), on 20 of them with Shift
+        // and on 20 with the aiming button; Shift alone is held too.
         let holds = |buttons: u32| {
             let all = steps.iter().filter(|step| step.held & buttons == buttons);
             all.count()
         };
         assert_eq!(
             [holds(FIRE), holds(FIRE | SHIFT), holds(FIRE | AIM)],
-            [730, 20, 20]
+            [770, 20, 20]
         );
         assert!(steps.iter().any(|step| step.held == SHIFT));
         // The page's count of the button moves where the button goes down and where a stretch clicks, in the
         // route's order: one click; the held second; two, ten, 200 and the 56 that bring it back; the walk; the
         // hold and the click in a sprint; the sights (the jump's hold is the same hold: no new press); the three
-        // clicks with a ray that is none; the long hold.
+        // clicks with a ray that is none; the long hold; the hold on the dummy.
         let count =
             |step: &Step| step.presses[sim::BUTTON_FIRE / 4].to_le_bytes()[sim::BUTTON_FIRE % 4];
         let moved: Vec<u8> = steps
@@ -1035,11 +1065,11 @@ mod tests {
             .map(|pair| count(&pair[1]).wrapping_sub(count(&pair[0])))
             .filter(|by| *by != 0)
             .collect();
-        assert_eq!(moved, [1, 1, 2, 10, 200, 56, 1, 1, 1, 1, 1, 1, 1, 1]);
-        // He stands, or walks south or north at full length; Space is pressed once.
+        assert_eq!(moved, [1, 1, 2, 10, 200, 56, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+        // He stands, or walks south, north or (to the dummy) east at full length; Space is pressed once.
         let moves: std::collections::BTreeSet<u32> =
             steps.iter().map(|step| step.movement).collect();
-        let straight = [0, move_word(0, 127), move_word(0, -127)];
+        let straight = [0, move_word(0, 127), move_word(0, -127), move_word(127, 0)];
         assert_eq!(moves, straight.into_iter().collect());
         assert_eq!(
             steps.last().map(|step| step.presses[1].to_le_bytes()[0]),
@@ -1060,6 +1090,11 @@ mod tests {
         assert_eq!(
             rays(|origin, direction| origin[1] == 50.0 && direction == [0.0; 3]),
             6
+        );
+        // The ray onto the dummy's middle, a metre up, on the 170 steps of its three last stretches.
+        assert_eq!(
+            rays(|origin, direction| origin == [22.0, 51.0, 31.0] && direction == RAY_DOWN),
+            170
         );
         // An uneven page, as the movement recording's: post numbers repeat and skip and never go back, and a
         // stretch's first step always brings a new post.

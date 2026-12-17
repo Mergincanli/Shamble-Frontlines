@@ -18,12 +18,15 @@ use protocol::codec::{
     Control, DecodeError, decode_control, decode_snapshot, encode_control, encode_input,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, Join, MAX_SHOTS, OwnSoldier, PROTOCOL_VERSION, REDUNDANCY_CAP,
-    RejectReason, ShotEvent, SnapshotAck, ViewTime,
+    AimPoint, Command, Input, Join, MAX_OTHERS, MAX_SHOTS, OtherSoldier, OwnSoldier,
+    PROTOCOL_VERSION, REDUNDANCY_CAP, RejectReason, ShotEvent, Snapshot, SnapshotAck, ViewTime,
 };
 use protocol::wrap::{press_edges, seq_newer, ticks_after};
 use sim::aim::{AimCm, aim_point};
 use sim::collision::StaticWorld;
+use sim::shot::Bodies;
+use sim::soldiers::{MAX_SOLDIERS, Soldier};
+use sim::vec::V3;
 use sim::{BUTTONS, TICK_HZ};
 
 use crate::block::{BlockWriter, Own};
@@ -131,15 +134,24 @@ pub struct Endpoint {
     shots: [ShotEvent; MAX_SHOTS],
     shot_count: usize,
     shots_dropped: u32,
+    /// The other soldiers the newest snapshot taken brought, the first `other_count`: the block's rows show them.
+    others: [OtherSoldier; MAX_OTHERS],
+    other_count: usize,
+    /// The same soldiers as rows of a soldier table, each at his slot, for the aim's cast among their bodies (the
+    /// advisor agent's condition 18: the newest snapshot's soldiers as the block shows them, never blended poses).
+    bodies: [Soldier; MAX_SOLDIERS],
+    /// The match's hit cylinder, its radius and height (the rules' `hit_radius` and `hit_height`).
+    hit_size: [f32; 2],
 }
 
 impl Endpoint {
     /// An endpoint for the content with this hash, whose first command has this sequence (0 in play; near the
     /// 16-bit wrap in the tests of the wraps), with a block padded by `pad_bytes` (0 in play), on the map whose
-    /// static world this is, for a soldier whose full stamina bar is `stamina_full` units (the match's rules give
-    /// it: a client takes it from the same content as its world). The block is whole from the start. It holds no
-    /// aim of its own: until a post brings a ray that meets the world, every command carries "no aim". `None` when
-    /// `pad_bytes` is more padding than the block writer takes.
+    /// static world this is, for a soldier whose full stamina bar is `stamina_full` units, in a match whose hit
+    /// cylinder is `hit_size` (its radius and height: the match's rules give both, and a client takes them from the
+    /// same content as its world). The block is whole from the start. It holds no aim of its own: until a post brings
+    /// a ray that meets the world or a body, every command carries "no aim". `None` when `pad_bytes` is more padding
+    /// than the block writer takes.
     #[must_use]
     pub fn new(
         content_hash: [u8; 32],
@@ -147,10 +159,11 @@ impl Endpoint {
         pad_bytes: u32,
         world: StaticWorld,
         stamina_full: u64,
+        hit_size: [f32; 2],
     ) -> Option<Self> {
         let readout = Readout::default();
         let mut writer = BlockWriter::new(pad_bytes)?;
-        writer.write(&readout, 0, None, stamina_full, &[]);
+        writer.write(&readout, 0, None, &[], stamina_full, &[]);
         Some(Self {
             content_hash,
             state: EndpointState::Joining,
@@ -175,6 +188,10 @@ impl Endpoint {
             shots: [ShotEvent::NONE; MAX_SHOTS],
             shot_count: 0,
             shots_dropped: 0,
+            others: [OtherSoldier::NONE; MAX_OTHERS],
+            other_count: 0,
+            bodies: [Soldier::EMPTY; MAX_SOLDIERS],
+            hit_size,
         })
     }
 
@@ -226,9 +243,10 @@ impl Endpoint {
     }
 
     /// Writes the block for the page from what the endpoint knows now: the readout, the player's own soldier once a
-    /// snapshot has carried him, in the row of the slot the join gave, and the shots of the snapshots taken since
-    /// the last block, which leave with it. `refused_elsewhere` is added to the block's count of refused messages:
-    /// in local play, what the local server and the link refused.
+    /// snapshot has carried him, in the row of the slot the join gave, the other soldiers of the newest snapshot
+    /// taken, each in the row of his slot, and the shots of the snapshots taken since the last block, which leave
+    /// with it. `refused_elsewhere` is added to the block's count of refused messages: in local play, what the local
+    /// server and the link refused.
     pub fn write_block(&mut self, refused_elsewhere: u32) {
         let refused = self.readout.refused.wrapping_add(refused_elsewhere);
         let own = self.soldier.as_ref().zip(self.seat);
@@ -237,9 +255,16 @@ impl Endpoint {
             slot,
             team,
         });
+        let others = self.others.get(..self.other_count).unwrap_or(&[]);
         let shots = self.shots.get(..self.shot_count).unwrap_or(&[]);
-        self.writer
-            .write(&self.readout, refused, own, self.stamina_full, shots);
+        self.writer.write(
+            &self.readout,
+            refused,
+            own,
+            others,
+            self.stamina_full,
+            shots,
+        );
         self.shot_count = 0;
     }
 
@@ -280,19 +305,47 @@ impl Endpoint {
         Ok(())
     }
 
+    /// Keeps the other soldiers `snapshot` brought, in place of those before: their records for the block, and each
+    /// as a row of the aim's soldier table at his slot (his generation, flags, team, feet, facing and health; the rest
+    /// of the row empty). Every other row of the table is empty again.
+    fn take_others(&mut self, snapshot: &Snapshot) {
+        let listed = snapshot.others.get(..usize::from(snapshot.other_count));
+        let listed = listed.unwrap_or(&[]);
+        self.others = snapshot.others;
+        self.other_count = listed.len();
+        self.bodies = [Soldier::EMPTY; MAX_SOLDIERS];
+        for other in listed {
+            if let Some(row) = self.bodies.get_mut(usize::from(other.slot)) {
+                let [x, y, z] = other.position.map(f32::from_bits);
+                *row = Soldier {
+                    generation: other.generation,
+                    flags: other.flags,
+                    team: other.team,
+                    position: V3::new(x, y, z),
+                    facing: other.facing.map(f32::from_bits),
+                    health: other.health,
+                    ..Soldier::EMPTY
+                };
+            }
+        }
+    }
+
     fn sent(&self, sequence: u16) -> Option<&Sent> {
         let place = self.sent.get(usize::from(sequence & RING_MASK))?;
         place.as_ref().filter(|sent| sent.sequence == sequence)
     }
 
-    /// The aim of a command built from the post held now: the post's ray cast against the endpoint's world
-    /// (`sim::aim::aim_point`: the first shape within the aim's reach, else the map's floor), and "no aim" for a post
-    /// with no ray, for six numbers that are no ray, and for a ray that meets nothing; the last two are counted.
+    /// The aim of a command built from the post held now: the post's ray cast against the endpoint's world and the
+    /// other soldiers' bodies as the newest snapshot taken brought them (`sim::aim::aim_point`: the first shape or
+    /// body within the aim's reach, else the map's floor), and "no aim" for a post with no ray, for six numbers that
+    /// are no ray, and for a ray that meets nothing; the last two are counted.
     fn cast_aim(&mut self) -> AimCm {
+        let aimer = self.seat.map_or(u16::MAX, |(slot, _)| u16::from(slot));
+        let bodies = Bodies::standing(&self.bodies, aimer, self.hit_size);
         let count = match self.post.ray {
             PostRay::None => return AimCm::NONE,
             PostRay::Refused => &mut self.readout.rays_refused,
-            PostRay::Ray(ray) => match aim_point(&self.world, ray.origin, ray.direction) {
+            PostRay::Ray(ray) => match aim_point(&self.world, &bodies, ray.origin, ray.direction) {
                 Some((aim, _)) => return aim,
                 None => &mut self.readout.rays_missed,
             },
@@ -374,11 +427,21 @@ impl Endpoint {
         written
     }
 
-    /// Takes a datagram from the room: a snapshot. Bytes that are no snapshot are refused and counted. A snapshot
-    /// that is not newer than the newest taken, or that comes before the join is accepted, is dropped and counted
-    /// apart, as late: a link that delivers late or twice causes it, and nobody did wrong.
+    /// Takes a datagram from the room: a snapshot. Bytes that are no snapshot are refused and counted, and so is a
+    /// snapshot that names the player's own slot among the other soldiers (the codec cannot ask it: a snapshot does
+    /// not name its receiver). A snapshot that is not newer than the newest taken, or that comes before the join is
+    /// accepted, is dropped and counted apart, as late: a link that delivers late or twice causes it, and nobody did
+    /// wrong.
     pub fn on_datagram(&mut self, bytes: &[u8]) {
-        let Ok(snapshot) = decode_snapshot(bytes) else {
+        let own_slot = self.seat.map(|(slot, _)| u16::from(slot));
+        let snapshot = decode_snapshot(bytes).ok().filter(|snapshot| {
+            let others = snapshot.others.get(..usize::from(snapshot.other_count));
+            !others
+                .unwrap_or(&[])
+                .iter()
+                .any(|other| Some(other.slot) == own_slot)
+        });
+        let Some(snapshot) = snapshot else {
             self.readout.refused = self.readout.refused.wrapping_add(1);
             return;
         };
@@ -398,6 +461,8 @@ impl Endpoint {
         {
             self.confirmed = Some(received);
         }
+        // The other soldiers are the newest snapshot's, every one: for the block's rows and the aim's bodies.
+        self.take_others(&snapshot);
         if snapshot.soldier.is_some() {
             self.soldier = snapshot.soldier;
         }
@@ -452,7 +517,8 @@ mod tests {
     use content::map::{Bounds, Form, MapDocument, Shape};
     use protocol::codec::{decode_input, encode_snapshot};
     use protocol::messages::{
-        JoinAccepted, JoinRejected, MAX_SHOTS, OwnState, OwnWeapon, ShotEvent, Snapshot,
+        JoinAccepted, JoinRejected, MAX_OTHERS, MAX_SHOTS, NO_HIT, OtherSoldier, OwnState,
+        OwnWeapon, SOLDIER_ALIVE, SOLDIER_OCCUPIED, ShotEvent, Snapshot,
     };
     use sim::vec::V3;
 
@@ -537,6 +603,8 @@ mod tests {
             soldier: None,
             shots: [ShotEvent::NONE; MAX_SHOTS],
             shot_count: 0,
+            others: [OtherSoldier::NONE; MAX_OTHERS],
+            other_count: 0,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -564,6 +632,7 @@ mod tests {
                 ammo: 0,
                 reload: 0,
             },
+            health: 10_000,
         }
     }
 
@@ -579,6 +648,8 @@ mod tests {
             soldier,
             shots: [ShotEvent::NONE; MAX_SHOTS],
             shot_count: 0,
+            others: [OtherSoldier::NONE; MAX_OTHERS],
+            other_count: 0,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -610,9 +681,11 @@ mod tests {
 
     /// A full stamina bar in the tests here: the game's own today (288,000,000 units).
     const FULL: u64 = 288_000_000;
+    /// The hit cylinder in the tests here: the test table's (a 0.35 m round, 1.7 m tall).
+    const HIT: [f32; 2] = [0.35, 1.7];
 
     fn endpoint(first_sequence: u16) -> Endpoint {
-        Endpoint::new(HASH, first_sequence, 0, world(), FULL).expect("no padding is allowed")
+        Endpoint::new(HASH, first_sequence, 0, world(), FULL, HIT).expect("no padding is allowed")
     }
 
     /// An endpoint that has joined and taken the snapshot of tick 100.
@@ -863,6 +936,98 @@ mod tests {
         assert_eq!(shown(&endpoint), (1, 1, 13.0));
     }
 
+    /// A snapshot at `tick` that carries these other soldiers, and nothing else.
+    fn snapshot_among(tick: u32, others: &[OtherSoldier]) -> Vec<u8> {
+        let mut listed = [OtherSoldier::NONE; MAX_OTHERS];
+        for (place, other) in listed.iter_mut().zip(others) {
+            *place = *other;
+        }
+        let snapshot = Snapshot {
+            server_tick: tick,
+            baseline_tick: None,
+            newest_command_received: None,
+            last_processed_command: None,
+            group: 0,
+            own: None,
+            soldier: None,
+            shots: [ShotEvent::NONE; MAX_SHOTS],
+            shot_count: 0,
+            others: listed,
+            other_count: u8::try_from(others.len()).expect("at most 47"),
+        };
+        let mut bytes = Vec::new();
+        encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
+        bytes
+    }
+
+    /// The advisor agent's conditions 18 and 21, the endpoint's half: the other soldiers of the newest snapshot taken
+    /// are the block's rows and the aim's bodies. A ray straight down onto a standing dummy aims at his top (1.7 m up,
+    /// the test table's cylinder), not at the floor; once he is felled it aims through him at the floor, and once a
+    /// snapshot brings him no more his row is zero again. A snapshot that names the player's own slot among the
+    /// others is refused and counted, and changes nothing.
+    #[test]
+    fn the_newest_snapshot_s_others_are_the_block_s_rows_and_the_aim_s_bodies() {
+        use crate::layout::{section, section_offset};
+        let row = |endpoint: &Endpoint, slot: usize, at: usize| {
+            let start = section_offset("soldiers").expect("the soldiers' section") as usize;
+            let stride = section("soldiers").expect("the soldiers' section").stride as usize;
+            let place = start + slot * stride + at;
+            let bytes: [u8; 4] = endpoint.block()[place..place + 4]
+                .try_into()
+                .expect("four bytes");
+            u32::from_le_bytes(bytes)
+        };
+        let dummy = |flags: u8| OtherSoldier {
+            slot: 1,
+            generation: 4,
+            flags,
+            team: 1,
+            position: [15.0_f32, 0.0, 0.0].map(f32::to_bits),
+            facing: [-1.0_f32, 0.0].map(f32::to_bits),
+            health: 10_000,
+        };
+        let standing = dummy(SOLDIER_OCCUPIED | SOLDIER_ALIVE);
+        let newest =
+            |endpoint: &mut Endpoint, post: &Post| input(endpoint, post).commands[0].aim.clone();
+        let mut endpoint = joined(0);
+        let floor = AimPoint {
+            x: 1_500,
+            y: 0,
+            z: 0,
+        };
+        assert_eq!(newest(&mut endpoint, &down_at(1, 15.0)), floor);
+        endpoint.on_datagram(&snapshot_among(101, &[standing]));
+        endpoint.write_block(0);
+        let top = AimPoint {
+            x: 1_500,
+            y: 170,
+            z: 0,
+        };
+        assert_eq!(newest(&mut endpoint, &down_at(2, 15.0)), top);
+        assert_eq!(row(&endpoint, 1, 0), 1 << 16 | 4);
+        assert_eq!(row(&endpoint, 1, 4), 15.0_f32.to_bits());
+        assert_eq!(row(&endpoint, 1, 40), 10_000);
+        // A snapshot with a record in his own slot: refused, counted, and the dummy stays as he was.
+        let refused = endpoint.readout().refused;
+        let own_slot = OtherSoldier {
+            slot: 0,
+            ..standing
+        };
+        endpoint.on_datagram(&snapshot_among(102, &[own_slot, standing]));
+        assert_eq!(endpoint.readout().refused, refused + 1);
+        assert_eq!(newest(&mut endpoint, &down_at(3, 15.0)), top);
+        // Felled: no body to meet, the floor under him again; his row shows him down.
+        endpoint.on_datagram(&snapshot_among(102, &[dummy(SOLDIER_OCCUPIED)]));
+        endpoint.write_block(0);
+        assert_eq!(newest(&mut endpoint, &down_at(4, 15.0)), floor);
+        assert_eq!(row(&endpoint, 1, 36) & 0xFF, u32::from(SOLDIER_OCCUPIED));
+        // Gone from the snapshot: his row is zero again, and nothing stands there.
+        endpoint.on_datagram(&snapshot_among(103, &[]));
+        endpoint.write_block(0);
+        assert_eq!((row(&endpoint, 1, 0), row(&endpoint, 1, 4)), (0, 0));
+        assert_eq!(newest(&mut endpoint, &down_at(5, 15.0)), floor);
+    }
+
     /// A snapshot at `tick` that carries these shots, and nothing else.
     fn snapshot_with(tick: u32, shots: &[ShotEvent]) -> Vec<u8> {
         let mut listed = [ShotEvent::NONE; MAX_SHOTS];
@@ -879,6 +1044,8 @@ mod tests {
             soldier: None,
             shots: listed,
             shot_count: u8::try_from(shots.len()).expect("at most 48"),
+            others: [OtherSoldier::NONE; MAX_OTHERS],
+            other_count: 0,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -898,14 +1065,20 @@ mod tests {
             stop: 1,
             start: [0; 3],
             end: [0x3F80_0000; 3],
+            hit_slot: NO_HIT,
+            hit_generation: NO_HIT,
+            damage: 0,
         };
         let block = |endpoint: &Endpoint| {
             let bytes = endpoint.block();
             let word =
                 |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().expect("four bytes"));
             let rows = section_offset("shots").expect("the shots' section") as usize;
+            let stride = crate::layout::section("shots")
+                .expect("the shots' section")
+                .stride as usize;
             let count = word(12) as usize;
-            let slots: Vec<u32> = (0..count).map(|n| word(rows + 32 * n) >> 16).collect();
+            let slots: Vec<u32> = (0..count).map(|n| word(rows + stride * n) >> 16).collect();
             slots
         };
         let mut endpoint = joined(0);
@@ -1091,7 +1264,8 @@ mod tests {
         let boxes = [[[440.0, 0.0, 2.0], [460.0, 5.0, 8.0]]];
         let past = world_of([400.0, 0.0, 0.0], [500.0, 10.0, 10.0], &boxes);
         assert_eq!(past.bounds_cm(), None);
-        let mut endpoint = Endpoint::new(HASH, 0, 0, past, FULL).expect("no padding is allowed");
+        let mut endpoint =
+            Endpoint::new(HASH, 0, 0, past, FULL, HIT).expect("no padding is allowed");
         endpoint.on_control(&accepted(30, HASH)).expect("accepted");
         endpoint.on_datagram(&snapshot(100, None, [0; BUTTONS]));
         for (number, x) in [(1, 450.0), (2, 420.0)] {
@@ -1130,7 +1304,7 @@ mod tests {
             crate::layout::LAYOUT_HASH
         );
         assert_eq!(read(&endpoint, "header", "tick"), 0);
-        assert!(Endpoint::new(HASH, 0, u32::MAX, world(), FULL).is_none());
+        assert!(Endpoint::new(HASH, 0, u32::MAX, world(), FULL, HIT).is_none());
 
         endpoint.on_control(&accepted(30, HASH)).expect("accepted");
         endpoint.on_datagram(&snapshot(100, None, [0; BUTTONS]));

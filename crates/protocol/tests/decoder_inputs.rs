@@ -192,7 +192,7 @@ impl Kind {
             Self::Snapshot => {
                 let tick = rng.edgy(u32::MAX as usize) as u32;
                 // No baseline at tick 0: there is no earlier tick to name.
-                let flags = rng.below(64) as u8 & if tick == 0 { 62 } else { 63 };
+                let flags = rng.below(128) as u8 & if tick == 0 { 126 } else { 127 };
                 out.extend_from_slice(&tick.to_le_bytes());
                 out.push(flags);
                 rng.bytes(1, out);
@@ -203,12 +203,12 @@ impl Kind {
                 rng.bytes(2 * (flags & 6).count_ones() as usize, out);
                 rng.bytes(18 * usize::from(flags >> 3 & 1), out);
                 if flags & 16 != 0 {
-                    // The own soldier's 70 bytes: random, with his flags among the six and occupied, his weapon's
-                    // flags (the second of his record's last ten bytes) among its one, and each of his ten floats
+                    // The own soldier's 72 bytes: random, with his flags among the six and occupied, his weapon's
+                    // flags (the second of the ten bytes before his health) among its one, and each of his ten floats
                     // (at these places in the record) a finite number: any bits, a zero of either sign and the
                     // ends of the finite range among them, but never an exponent of all ones.
                     let record = out.len();
-                    rng.bytes(70, out);
+                    rng.bytes(72, out);
                     out[record + 2] = out[record + 2] & 63 | 1;
                     out[record + 61] &= 1;
                     for float in [4, 8, 12, 16, 20, 24, 36, 40, 52, 56] {
@@ -216,16 +216,44 @@ impl Kind {
                     }
                 }
                 if flags & 32 != 0 {
-                    // The tick's shots (the shot's pull request): 1 to 48, often at the ends, 30 bytes each,
-                    // random, with each stop kind among the four and each of the six floats a finite number.
+                    // The tick's shots (the shot's pull request): 1 to 48, often at the ends, 36 bytes each,
+                    // random, with each stop kind among the five, each of the six floats a finite number, and the
+                    // hit the stop's: a soldier's stop names a slot below 48, any other `NO_HIT` twice and no damage.
                     let count = 1 + rng.edgy(47);
                     out.push(count as u8);
                     for _ in 0..count {
                         let shot = out.len();
-                        rng.bytes(30, out);
-                        out[shot + 5] &= 3;
+                        rng.bytes(36, out);
+                        out[shot + 5] %= 5;
                         for float in [6, 10, 14, 18, 22, 26] {
                             finite(rng, out, shot + float);
+                        }
+                        if out[shot + 5] == 4 {
+                            (out[shot + 30], out[shot + 31]) = (out[shot + 30] % 48, 0);
+                        } else {
+                            out[shot + 30..shot + 36]
+                                .copy_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF, 0, 0]);
+                        }
+                    }
+                }
+                if flags & 64 != 0 {
+                    // The other soldiers (protocol 4): 1 to 47, often at the ends, 28 bytes each, random, with
+                    // slots rising below 48 (each slot taken with the chance that leaves room for the rest), flags
+                    // among the six, occupied and with no sprint lock, and each of the five floats a finite number.
+                    let count = 1 + rng.edgy(46);
+                    out.push(count as u8);
+                    let mut chosen = 0;
+                    for slot in 0..48_usize {
+                        if chosen == count || rng.below(48 - slot) >= count - chosen {
+                            continue;
+                        }
+                        chosen += 1;
+                        let other = out.len();
+                        rng.bytes(28, out);
+                        (out[other], out[other + 1]) = (slot as u8, 0);
+                        out[other + 4] = out[other + 4] & 47 | 1;
+                        for float in [6, 10, 14, 18, 22] {
+                            finite(rng, out, other + float);
                         }
                     }
                 }

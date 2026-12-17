@@ -14,6 +14,7 @@ use content::weapon::Weapon as Table;
 
 use crate::aim::AimCm;
 use crate::fmath::tangent_of;
+use crate::health::hundredths;
 use crate::time::UNITS_PER_TICK;
 
 /// A tick, as the weapon's timers count it.
@@ -58,8 +59,8 @@ impl Weapon {
 }
 
 /// A gun's rules, worked out once when a match starts (`Gun::take`): its three timers in whole units, which the
-/// owner's step reads, and its range and the tangents of its two spreads, which only the authority's shot reads.
-/// No `Eq`: the three floats are compared bit for bit by the tests that need it.
+/// owner's step reads, and its range, the tangents of its two spreads, its damage and its falloff, which only the
+/// authority's shot reads. No `Eq`: the floats are compared bit for bit by the tests that need it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Gun {
     /// The time between two shots: a tick or more, so at most one shot leaves in a tick.
@@ -74,11 +75,20 @@ pub struct Gun {
     /// table's two spreads (`fmath::tangent_of`), so a shot turns at most the table's angle.
     pub spread_tan: f32,
     pub spread_tan_sights: f32,
+    /// One hit's full damage, in points, as the `f32` a hit's falloff multiplies (`health::hundredths` makes the
+    /// hit's count of it): a whole count of 0.01 to 655.35 points, held so at the match's start.
+    pub damage: f32,
+    /// The falloff, by the old game's curve (`falloffMult`, legacy/shamble-game.js:1484): the full damage up to
+    /// `falloff_start` metres, then less in a straight line down to `falloff_min` of it at `falloff_end`, and that
+    /// share beyond. The end is never before the start.
+    pub falloff_start: f32,
+    pub falloff_end: f32,
+    pub falloff_min: f32,
 }
 
-/// His SMG as his table stood on 9 December 2026 (0.072 s; 0.15 s and the tick that sets it; 0.15 s; 55 m; no
-/// spread from the hip, and none at the sights by his SPREAD-SIGHTS (b)): the gun the simulation's own tests fire.
-/// `Gun::take`'s test holds its numbers.
+/// His SMG as his table stands since the dummy and the hit (0.072 s; 0.15 s and the tick that sets it; 0.15 s; 55 m;
+/// no spread from the hip, and none at the sights by his SPREAD-SIGHTS (b); 8 points a hit, full to 15 m, down to a
+/// fifth at 35 m): the gun the simulation's own tests fire. `Gun::take`'s test holds its numbers.
 #[cfg(test)]
 pub(crate) const SMG: Gun = Gun {
     interval: 216,
@@ -87,6 +97,10 @@ pub(crate) const SMG: Gun = Gun {
     range_m: 55.0,
     spread_tan: 0.0,
     spread_tan_sights: 0.0,
+    damage: 8.0,
+    falloff_start: 15.0,
+    falloff_end: 35.0,
+    falloff_min: 0.2,
 };
 
 /// A weapon table that no match can be played on, though every value is inside its range.
@@ -102,6 +116,10 @@ pub enum GunError {
     IntervalUnderATick(u32),
     /// A duration of this many units, more than the weapon's timers hold, by its field.
     TooLong { field: &'static str, units: u32 },
+    /// A damage that is no count of hundredths from 1 to what a hit's count holds (655.35 points).
+    Damage,
+    /// A falloff that ends before it starts.
+    FalloffEndsBeforeStart,
 }
 
 impl GunError {
@@ -120,6 +138,13 @@ impl GunError {
             Self::TooLong { field, units } => {
                 format!("the weapon's {field} is {units} units, more than its timer holds")
             }
+            Self::Damage => {
+                "the weapon's damage is not 0.01 to 655.35 points: no count of hundredths holds it"
+                    .to_owned()
+            }
+            Self::FalloffEndsBeforeStart => {
+                "the weapon's falloff_end_m is before its falloff_start_m".to_owned()
+            }
         }
     }
 }
@@ -128,7 +153,8 @@ impl Gun {
     /// The rules of a match's gun on this weapon table.
     ///
     /// # Errors
-    /// A table whose durations no tick can count, by name ([`GunError`]).
+    /// A table whose durations no tick can count, whose damage no count holds, or whose falloff ends before it
+    /// starts, by name ([`GunError`]).
     pub fn take(table: &Table) -> Result<Self, GunError> {
         let units = |field: &'static str, seconds: f64| {
             units_from_seconds(seconds).map_err(|why| GunError::Duration { field, why })
@@ -145,6 +171,16 @@ impl Gun {
         }
         let wait = units("sprint_to_fire_delay_s", table.sprint_to_fire_delay_s)?;
         let keep = units("click_kept_within_s", table.click_kept_within_s)?;
+        // A hit's damage is a count of hundredths: its full damage must be one, and more than nothing.
+        let damage = table.damage as f32;
+        if !hundredths(damage).is_some_and(|count| count > 0) {
+            return Err(GunError::Damage);
+        }
+        let (falloff_start, falloff_end) =
+            (table.falloff_start_m as f32, table.falloff_end_m as f32);
+        if falloff_end < falloff_start {
+            return Err(GunError::FalloffEndsBeforeStart);
+        }
         Ok(Self {
             interval: held("fire_interval_s", interval, u16::MAX)?,
             raise: held("sprint_to_fire_delay_s", wait, u16::MAX - TICK)? + TICK,
@@ -154,6 +190,12 @@ impl Gun {
             range_m: table.range_m as f32,
             spread_tan: tangent_of(table.spread_rest_rad),
             spread_tan_sights: tangent_of(table.spread_rest_ads_rad),
+            // The content holds the falloff's three above 0 (the start and the end at most 1,000 m, the share at most
+            // 1): none is refused but an end before the start, in the `f32` the hit reads.
+            damage,
+            falloff_start,
+            falloff_end,
+            falloff_min: table.falloff_min_share as f32,
         })
     }
 }
@@ -528,6 +570,7 @@ mod tests {
         assert!(state.cooldown > 0 && ready(&state, false));
     }
 
+    /// A made weapon table with these three durations, and his SMG's range, spread, damage and falloff.
     fn table(interval: f64, wait: f64, keep: f64) -> Table {
         Table {
             id: "made".to_owned(),
@@ -537,6 +580,10 @@ mod tests {
             range_m: 55.0,
             sprint_to_fire_delay_s: wait,
             click_kept_within_s: keep,
+            damage: 8.0,
+            falloff_start_m: 15.0,
+            falloff_end_m: 35.0,
+            falloff_min_share: 0.2,
         }
     }
 
@@ -547,7 +594,8 @@ mod tests {
         assert_eq!(Gun::take(&table(0.072, 0.15, 0.15)), Ok(SMG));
         assert_eq!(SMG, gun(216, 450, 450));
         // The test bundle's made gun: 0.09 s, 0.2 s and 0.1 s; 40 m; the tangents of 0.05 rad from the hip and 0.02
-        // at the sights, by their bits (`fmath`'s test holds them against a second implementation).
+        // at the sights, by their bits (`fmath`'s test holds them against a second implementation); 12 points a hit,
+        // full to 10 m, down to 0.3 of it at 30 m.
         let set = content::load(content::bundle::test_bundle().as_bytes())
             .expect("the test bundle loads");
         let made = Gun::take(&set.weapons()[0]).expect("the made gun plays");
@@ -557,6 +605,10 @@ mod tests {
                 range_m: 40.0,
                 spread_tan: made.spread_tan,
                 spread_tan_sights: made.spread_tan_sights,
+                damage: 12.0,
+                falloff_start: 10.0,
+                falloff_end: 30.0,
+                falloff_min: 0.3,
                 ..gun(270, 600, 300)
             }
         );
@@ -636,6 +688,67 @@ mod tests {
             not_finite.message(),
             "the weapon's fire_interval_s is no duration the game counts"
         );
+    }
+
+    /// The damage and the falloff (the advisor agent's condition 12): his SMG's 8 points, 15 m, 35 m and a fifth are
+    /// the `f32`s a hit reads; a damage is a count of hundredths, taken at both ends (0.01 and 655.35 points) and
+    /// refused past them and where it rounds to none; a falloff may end where it starts (it then drops at once) and
+    /// is refused when it ends before; each refusal says its field.
+    #[test]
+    fn the_damage_is_a_count_and_the_falloff_never_ends_before_it_starts() {
+        let take = |change: fn(&mut Table)| {
+            let mut made = table(0.072, 0.15, 0.15);
+            change(&mut made);
+            Gun::take(&made)
+        };
+        let smg = take(|_| ()).expect("his SMG plays");
+        assert_eq!(
+            [
+                smg.damage,
+                smg.falloff_start,
+                smg.falloff_end,
+                smg.falloff_min
+            ]
+            .map(f32::to_bits),
+            [8.0_f32, 15.0, 35.0, 0.2].map(f32::to_bits)
+        );
+        assert_eq!(take(|t| t.damage = 0.01).map(|gun| gun.damage), Ok(0.01));
+        assert_eq!(
+            take(|t| t.damage = 655.35).map(|gun| gun.damage),
+            Ok(655.35)
+        );
+        for no in [655.36, 1000.0, 0.004] {
+            let mut made = table(0.072, 0.15, 0.15);
+            made.damage = no;
+            assert_eq!(Gun::take(&made), Err(GunError::Damage), "{no}");
+        }
+        let equal = take(|t| t.falloff_end_m = t.falloff_start_m).expect("a falloff with no slope");
+        assert_eq!(equal.falloff_start.to_bits(), equal.falloff_end.to_bits());
+        assert_eq!(
+            take(|t| t.falloff_end_m = 14.999),
+            Err(GunError::FalloffEndsBeforeStart)
+        );
+        assert!(take(|t| t.falloff_end_m = 1000.0).is_ok());
+        assert_eq!(
+            GunError::Damage.message(),
+            "the weapon's damage is not 0.01 to 655.35 points: no count of hundredths holds it"
+        );
+        assert_eq!(
+            GunError::FalloffEndsBeforeStart.message(),
+            "the weapon's falloff_end_m is before its falloff_start_m"
+        );
+        for field in [
+            "damage",
+            "falloff_start_m",
+            "falloff_end_m",
+            "falloff_min_share",
+        ] {
+            assert!(
+                content::weapon::FIELDS
+                    .iter()
+                    .any(|known| known.name == field)
+            );
+        }
     }
 
     /// 2,500,000 random ticks on each of four made guns, 10,000,000 in all: he sprints, holds and presses (once or

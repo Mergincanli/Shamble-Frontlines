@@ -75,6 +75,18 @@ export interface ShotRows {
 }
 
 /**
+ * The other soldiers, the dummies (the dummy and the hit): how many the newest block holds and how many of them are
+ * down, the first one's health in points (`null` with none), and how many falls and returns the blocks showed.
+ */
+export interface DummyRows {
+  readonly count: number;
+  readonly down: number;
+  readonly firstHealth: number | null;
+  readonly falls: number;
+  readonly returns: number;
+}
+
+/**
  * The paced replay of a recording (the readout's "Replay lane-walk" button): not asked for, running, or its verdict:
  * how many steps ran, the first step (from 1) whose shared hash was not its hashes file's (`null`: every one was), and
  * how many of the page's input posts the Worker ignored meanwhile. Never a hash.
@@ -136,6 +148,7 @@ export interface ReportData {
   readonly soldier: SoldierRows | null;
   readonly gun: GunRows;
   readonly shots: ShotRows;
+  readonly dummies: DummyRows;
   /** How many soldiers the newest block says the match holds. */
   readonly soldiers: number;
   /** How far between the two blocks the last frame was drawn: 0 is the older, 1 the newer. */
@@ -182,6 +195,17 @@ function shotWords(shots: ShotRows): string {
       ? "no reading yet"
       : `${ms(shots.clickToFlash)} (median ${ms(shots.clickToFlashMedian)} of ${shots.clickToFlashCount})`;
   return `${shots.taken} taken · ${shots.drawn} drawn · ${shots.unplayed} unplayed · ${shots.cut} cut · ${shots.heard} heard · click to flash: ${timed}`;
+}
+
+/**
+ * The dummies in words, for the end of the soldiers' line: how many, how many down, the first one's health, and the
+ * falls and returns; nothing in a match that never held one. Not a line of their own: the readout lies over the
+ * picture's whole width, and a line more would cover the places just below it that the browser tests put the cursor on.
+ */
+function dummyWords(dummies: DummyRows): string {
+  if (dummies.count === 0 && dummies.falls === 0) return "";
+  const health = dummies.firstHealth === null ? "none" : fixed(dummies.firstHealth, 2);
+  return ` · dummies: ${dummies.count} (${dummies.down} down) · first's health: ${health} · falls: ${dummies.falls} · returns: ${dummies.returns}`;
 }
 
 /** A point in metres, to the centimetre. */
@@ -239,7 +263,7 @@ export function readoutLines(data: ReportData): string[] {
       ? "scene: empty"
       : `scene: ${data.scene.map} · ${data.scene.boxes} boxes · ${data.scene.ramps} ramps · ${data.scene.regions} regions`,
     `soldier: ${soldierWords(data.soldier)}`,
-    `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}`,
+    `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}${dummyWords(data.dummies)}`,
     `gun: ${gunWords(data.gun)}`,
     `shots: ${shotWords(data.shots)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
@@ -346,6 +370,11 @@ export function formatReport(data: ReportData): string {
     ["drawnOwnTurn", data.drawnOwnTurn === null ? "(none)" : fixed(data.drawnOwnTurn, 3)],
     ["drawnSegments", data.drawnSegments ?? "(none)"],
     ["replay", replayWords(data.replay)],
+    ["dummies.count", data.dummies.count],
+    ["dummies.down", data.dummies.down],
+    ["dummies.firstHealth", data.dummies.firstHealth === null ? "(none)" : fixed(data.dummies.firstHealth, 2)],
+    ["dummies.falls", data.dummies.falls],
+    ["dummies.returns", data.dummies.returns],
     ...(data.worker === null
       ? [["worker", "(no report yet)"] as [string, string]]
       : Object.entries(data.worker).map(([name, value]): [string, string | number | boolean] => [

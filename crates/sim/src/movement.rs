@@ -9,7 +9,9 @@ use crate::body::{self, CROSSING, Near, QueryCounts};
 use crate::collision::{MAX_SHAPES, StaticWorld};
 use crate::fmath::max_f32;
 use crate::rules::Rules;
-use crate::soldiers::{AIMING, GROUNDED, OCCUPIED, SPRINT_LOCKED, SPRINTING, Soldier, Soldiers};
+use crate::soldiers::{
+    AIMING, ALIVE, GROUNDED, OCCUPIED, SPRINT_LOCKED, SPRINTING, Soldier, Soldiers,
+};
 use crate::vec::V3;
 use crate::world::TICK_HZ;
 
@@ -328,7 +330,8 @@ pub(crate) fn step_soldier_by(
 }
 
 /// The soft push between soldiers (11.1 item 3; game-designer's block 3; the prototype's `push`), after every
-/// soldier's own step, on each one's speed after his slide (G10). Each pair in slot order, the lower first, is skipped
+/// soldier's own step, on each one's speed after his slide (G10). Only the living push and are pushed: a felled soldier
+/// makes no pair. Each pair in slot order, the lower first, is skipped
 /// when their feet are the push's height gap apart or more, or they are its reach apart or more across the map; else
 /// the pair is pushed apart along the line between them (along +x from the lower slot when they stand on one spot),
 /// turned sideways by its share when they meet head on faster than its gate, by the share of the overlap a tick, half
@@ -357,14 +360,14 @@ pub(crate) fn push_pass_by<const N: usize>(
 ) {
     let mut sums = [(0.0_f32, 0.0_f32); N];
     let rows = soldiers.rows();
+    // A felled soldier neither pushes nor is pushed: only the living make a pair, so his sum stays 0.
+    let living = |row: &Soldier| row.flags & (OCCUPIED | ALIVE) == (OCCUPIED | ALIVE);
     for (i, a) in rows.iter().enumerate() {
-        if a.flags & OCCUPIED == 0 {
+        if !living(a) {
             continue;
         }
         for (j, b) in rows.iter().enumerate().skip(i + 1) {
-            if b.flags & OCCUPIED == 0
-                || (a.position.y - b.position.y).abs() >= rules.push_height_gap
-            {
+            if !living(b) || (a.position.y - b.position.y).abs() >= rules.push_height_gap {
                 continue;
             }
             let (dx, dz) = (b.position.x - a.position.x, b.position.z - a.position.z);

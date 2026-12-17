@@ -2,7 +2,7 @@
 // crates/client-endpoint/src/layout.rs. Do not edit. To write it again:
 // SHAMBLE_WRITE_TYPES=1 cargo test -p client-endpoint
 
-export const LAYOUT_HASH = 0x3e207630;
+export const LAYOUT_HASH = 0xc8e3660b;
 
 export const BLOCK_LAYOUT = {
   header: {
@@ -55,7 +55,7 @@ export const BLOCK_LAYOUT = {
   },
   soldiers: {
     offset: 72,
-    stride: 40,
+    stride: 44,
     rows: 48,
     fields: {
       id: { offset: 0, type: "u32" },
@@ -70,11 +70,12 @@ export const BLOCK_LAYOUT = {
       flags: { offset: 36, type: "u8" },
       team: { offset: 37, type: "u8" },
       ready: { offset: 38, type: "u8" },
+      health: { offset: 40, type: "u32" },
     },
   },
   shots: {
-    offset: 1992,
-    stride: 32,
+    offset: 2184,
+    stride: 40,
     rows: 48,
     fields: {
       shooter: { offset: 0, type: "u32" },
@@ -86,9 +87,11 @@ export const BLOCK_LAYOUT = {
       end_z: { offset: 24, type: "f32" },
       gun: { offset: 28, type: "u8" },
       stop: { offset: 29, type: "u8" },
+      hit: { offset: 32, type: "u32" },
+      damage: { offset: 36, type: "u32" },
     },
   },
 } as const;
 
 /** The length of the block's sections together: a block is never shorter. */
-export const BLOCK_BYTES = 3528;
+export const BLOCK_BYTES = 4104;

@@ -6,8 +6,11 @@
 //! names its place in his sandbox (his NO-SOURCE (b), 2026-11-28: "not from his Export"), and one more comes from his
 //! Export's measured block (`body_height_m`). Since version 3 one more comes from his Export's block of the numbers
 //! its code keeps (`gun_height_m`), and `pull_done_under_m` is above 0 (at 0 the pull never ends). Since version 4 a
-//! second comes from that block (`aim_dead_zone_m`). The ranges are wide bounds that keep a typing mistake out of the
-//! simulation; they are no tuning. The simulation works out its own constants from these once, when a match starts.
+//! second comes from that block (`aim_dead_zone_m`). Since version 5 five more come from his Export, a dummy's (the
+//! dummy and the hit): its full health and how long it stays down from his `pushing` group, and from the block of the
+//! numbers its code keeps (`shot_geometry`) the upright cylinder a shot hits it in and the grace a level shot is given
+//! above its head and below its feet. The ranges are wide bounds that keep a typing mistake out of the simulation;
+//! they are no tuning. The simulation works out its own constants from these once, when a match starts.
 
 use crate::error::Error;
 use crate::json::Node;
@@ -15,14 +18,15 @@ use crate::read::{Field, Object, Range};
 
 /// The `format` of a movement file, and its `version`: the one version the typed read takes (an older file is
 /// migrated before it, ADR 0005's CD-4; version 1, without the thirteen fields of version 2, version 2, without the
-/// gun's height, and version 3, without the close aim, have no migration: no such file exists outside the
-/// repository's history).
+/// gun's height, version 3, without the close aim, and version 4, without a dummy's five, have no migration: no such
+/// file exists outside the repository's history).
 pub const FORMAT: &str = "shamble-movement";
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
-/// The fields, in the order of [`Movement`]'s own.
+/// The fields, in the order of [`Movement`]'s own. A dummy's health and its time down are above 0: the simulation
+/// refuses at a match's start what its counts cannot hold (`sim::rules`).
 #[rustfmt::skip]
-pub const FIELDS: [Field; 30] = [
+pub const FIELDS: [Field; 35] = [
     Field { name: "walk_speed_m_per_s", unit: "m/s", range: Range::above(0.0, 20.0) },
     Field { name: "sprint_multiplier", unit: "times", range: Range::closed(1.0, 3.0) },
     Field { name: "speed_up_time_to_90pct_s", unit: "s", range: Range::above(0.0, 5.0) },
@@ -53,6 +57,11 @@ pub const FIELDS: [Field; 30] = [
     Field { name: "push_keep_going_gate_m_per_s", unit: "m/s", range: Range::closed(0.0, 20.0) },
     Field { name: "gun_height_m", unit: "m", range: Range::closed(0.1, 4.0) },
     Field { name: "aim_dead_zone_m", unit: "m", range: Range::closed(0.0, 2.0) },
+    Field { name: "dummy_health", unit: "health", range: Range::above(0.0, 1000.0) },
+    Field { name: "dummy_down_time_s", unit: "s", range: Range::above(0.0, 60.0) },
+    Field { name: "hit_cylinder_radius_m", unit: "m", range: Range::closed(0.01, 2.0) },
+    Field { name: "hit_cylinder_height_m", unit: "m", range: Range::closed(0.1, 4.0) },
+    Field { name: "level_shot_height_grace_m", unit: "m", range: Range::closed(0.0, 2.0) },
 ];
 
 /// One movement table, read and checked.
@@ -90,6 +99,11 @@ pub struct Movement {
     pub push_keep_going_gate_m_per_s: f64,
     pub gun_height_m: f64,
     pub aim_dead_zone_m: f64,
+    pub dummy_health: f64,
+    pub dummy_down_time_s: f64,
+    pub hit_cylinder_radius_m: f64,
+    pub hit_cylinder_height_m: f64,
+    pub level_shot_height_grace_m: f64,
 }
 
 /// Reads a movement file's tree: its header, each field inside its range, and no key beyond them.
@@ -132,6 +146,11 @@ pub fn read(top: &Node) -> Result<Movement, Error> {
         push_keep_going_gate_m_per_s,
         gun_height_m,
         aim_dead_zone_m,
+        dummy_health,
+        dummy_down_time_s,
+        hit_cylinder_radius_m,
+        hit_cylinder_height_m,
+        level_shot_height_grace_m,
     ] = values;
     Ok(Movement {
         id,
@@ -165,13 +184,18 @@ pub fn read(top: &Node) -> Result<Movement, Error> {
         push_keep_going_gate_m_per_s,
         gun_height_m,
         aim_dead_zone_m,
+        dummy_health,
+        dummy_down_time_s,
+        hit_cylinder_radius_m,
+        hit_cylinder_height_m,
+        level_shot_height_grace_m,
     })
 }
 
 /// A valid movement file's text with made-up values, for this crate's tests and the tools' (never a content file:
 /// no value of the game rests on it).
 #[doc(hidden)]
-pub const TEST_TEXT: &str = "{\n  \"ads_speed_multiplier\": 0.5,\n  \"aim_dead_zone_m\": 0.4,\n  \"air_control_pct\": 100,\n  \"body_height_m\": 1.75,\n  \"body_radius_m\": 0.5,\n  \"foot_radius_m\": 0.2,\n  \"format\": \"shamble-movement\",\n  \"gravity_m_per_s2\": 20,\n  \"gun_height_m\": 0.9,\n  \"id\": \"test-soldier\",\n  \"jump_reach_m\": 3,\n  \"pull_done_under_m\": 0.05,\n  \"pull_share_per_step\": 0.25,\n  \"pull_to_foot_pct\": 80,\n  \"push_head_on_gate_m_per_s\": 0.3,\n  \"push_height_gap_m\": 0.75,\n  \"push_keep_going_gate_m_per_s\": 0.15,\n  \"push_keep_going_share\": 0.4,\n  \"push_most_m_per_step\": 0.2,\n  \"push_radius_m\": 0.5,\n  \"push_sideways_share\": 0.6,\n  \"push_strength_per_s\": 10,\n  \"snap_down_m\": 0.25,\n  \"speed_up_time_to_90pct_s\": 0.25,\n  \"sprint_multiplier\": 1.5,\n  \"sprint_returns_at_pct\": 25,\n  \"sprint_time_from_full_s\": 8,\n  \"stamina_refill_time_s\": 4,\n  \"step_allowance_m\": 0.01,\n  \"step_up_m\": 0.5,\n  \"stop_time_to_10pct_s\": 0.25,\n  \"version\": 4,\n  \"walk_speed_m_per_s\": 6\n}\n";
+pub const TEST_TEXT: &str = "{\n  \"ads_speed_multiplier\": 0.5,\n  \"aim_dead_zone_m\": 0.4,\n  \"air_control_pct\": 100,\n  \"body_height_m\": 1.75,\n  \"body_radius_m\": 0.5,\n  \"dummy_down_time_s\": 2.5,\n  \"dummy_health\": 150,\n  \"foot_radius_m\": 0.2,\n  \"format\": \"shamble-movement\",\n  \"gravity_m_per_s2\": 20,\n  \"gun_height_m\": 0.9,\n  \"hit_cylinder_height_m\": 1.7,\n  \"hit_cylinder_radius_m\": 0.35,\n  \"id\": \"test-soldier\",\n  \"jump_reach_m\": 3,\n  \"level_shot_height_grace_m\": 0.45,\n  \"pull_done_under_m\": 0.05,\n  \"pull_share_per_step\": 0.25,\n  \"pull_to_foot_pct\": 80,\n  \"push_head_on_gate_m_per_s\": 0.3,\n  \"push_height_gap_m\": 0.75,\n  \"push_keep_going_gate_m_per_s\": 0.15,\n  \"push_keep_going_share\": 0.4,\n  \"push_most_m_per_step\": 0.2,\n  \"push_radius_m\": 0.5,\n  \"push_sideways_share\": 0.6,\n  \"push_strength_per_s\": 10,\n  \"snap_down_m\": 0.25,\n  \"speed_up_time_to_90pct_s\": 0.25,\n  \"sprint_multiplier\": 1.5,\n  \"sprint_returns_at_pct\": 25,\n  \"sprint_time_from_full_s\": 8,\n  \"stamina_refill_time_s\": 4,\n  \"step_allowance_m\": 0.01,\n  \"step_up_m\": 0.5,\n  \"stop_time_to_10pct_s\": 0.25,\n  \"version\": 5,\n  \"walk_speed_m_per_s\": 6\n}\n";
 
 #[cfg(test)]
 mod tests {
@@ -210,7 +234,7 @@ mod tests {
                 .kind
         };
         assert!(matches!(
-            kind(&TEST_TEXT.replace("\"version\": 4", "\"version\": 4,\n  \"vigour\": 2")),
+            kind(&TEST_TEXT.replace("\"version\": 5", "\"version\": 5,\n  \"vigour\": 2")),
             Kind::UnknownKey { .. }
         ));
         assert_eq!(
@@ -231,24 +255,75 @@ mod tests {
         ));
     }
 
-    /// The typed read takes version 4 and no other (the advisor agent's VERSION-RULE ruling, 2026-11-28): version 3
-    /// lacks the close aim, version 2 the gun's height as well (and took a pull done under 0 m), version 1 fifteen
-    /// fields, and none has a migration, so each is refused as a version, not read as 4.
+    /// The typed read takes version 5 and no other (the advisor agent's VERSION-RULE ruling, 2026-11-28): version 4
+    /// lacks a dummy's five, version 3 the close aim as well, version 2 the gun's height too (and took a pull done
+    /// under 0 m), version 1 fifteen fields more, and none has a migration, so each is refused as a version, not read
+    /// as 5.
     #[test]
-    fn version_4_is_read_and_every_other_version_is_refused_as_a_version() {
+    fn version_5_is_read_and_every_other_version_is_refused_as_a_version() {
         let kind = |version: &str| {
-            let text = TEST_TEXT.replace("\"version\": 4", &format!("\"version\": {version}"));
+            let text = TEST_TEXT.replace("\"version\": 5", &format!("\"version\": {version}"));
             assert_ne!(text, TEST_TEXT, "version {version}");
             read(&parse(text.as_bytes()).expect("valid text"))
                 .expect_err("refused")
                 .kind
         };
         assert!(read(&parse(TEST_TEXT.as_bytes()).expect("valid text")).is_ok());
-        for version in ["1", "2", "3", "5", "0", "1.5", "-1"] {
+        for version in ["1", "2", "3", "4", "6", "0", "1.5", "-1"] {
             assert!(
-                matches!(kind(version), Kind::WrongVersion { newest: 4, .. }),
+                matches!(kind(version), Kind::WrongVersion { newest: 5, .. }),
                 "version {version}"
             );
+        }
+    }
+
+    /// Version 5's own, a dummy's five: each lands in its own member; each is taken at both ends of its range and
+    /// refused past them by its own name (a health and a time down must be above 0, a grace may be 0); and a file
+    /// without one is refused by the key's name.
+    #[test]
+    fn a_dummy_s_five_read_inside_their_ranges_and_each_is_missed_by_its_name() {
+        let with = |find: &str, put: &str| {
+            assert_eq!(TEST_TEXT.matches(find).count(), 1, "{find}");
+            read(&parse(TEST_TEXT.replace(find, put).as_bytes()).expect("valid text"))
+        };
+        let table =
+            read(&parse(TEST_TEXT.as_bytes()).expect("valid text")).expect("a movement table");
+        assert_eq!(
+            [
+                table.dummy_health,
+                table.dummy_down_time_s,
+                table.hit_cylinder_radius_m,
+                table.hit_cylinder_height_m,
+                table.level_shot_height_grace_m,
+            ],
+            [150.0, 2.5, 0.35, 1.7, 0.45]
+        );
+        #[rustfmt::skip]
+        let cases = [
+            ("dummy_health", "150", [("1e-9", true), ("1000", true), ("0", false), ("1000.5", false), ("-150", false)]),
+            ("dummy_down_time_s", "2.5", [("1e-9", true), ("60", true), ("0", false), ("60.01", false), ("-2.5", false)]),
+            ("hit_cylinder_radius_m", "0.35", [("0.01", true), ("2", true), ("0.009", false), ("2.01", false), ("0", false)]),
+            ("hit_cylinder_height_m", "1.7", [("0.1", true), ("4", true), ("0.09", false), ("4.01", false), ("0", false)]),
+            ("level_shot_height_grace_m", "0.45", [("0", true), ("2", true), ("-0.01", false), ("2.01", false), ("1e+300", false)]),
+        ];
+        for (name, written, puts) in cases {
+            for (put, taken) in puts {
+                let got = with(
+                    &format!("\"{name}\": {written}"),
+                    &format!("\"{name}\": {put}"),
+                );
+                assert_eq!(got.is_ok(), taken, "{name} at {put}");
+                if let Err(error) = got {
+                    assert!(
+                        matches!(error.kind, Kind::OutOfRange { .. }),
+                        "{name} at {put}"
+                    );
+                    assert_eq!(error.path, name);
+                }
+            }
+            let missing = with(&format!("  \"{name}\": {written},\n"), "")
+                .expect_err("a dummy's number missing");
+            assert_eq!(missing.kind, Kind::MissingKey { key: name });
         }
     }
 

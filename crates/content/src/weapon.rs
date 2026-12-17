@@ -1,33 +1,45 @@
-//! The weapon table: how one gun fires (`content/weapons/<id>.json`).
+//! The weapon table: how one gun fires and what its shots do (`content/weapons/<id>.json`).
 //!
 //! Its fields carry the names and units of Mustafa's Testlines Export where the number is his Export's, so the check
-//! between the two is plain equality, and the Testlines tool writes the file, never a hand. Version 1 holds the six
-//! numbers that have a reader in Shoot's first half so far (the advisor agent's ruling B1 of 2026-12-09: a field
-//! with no reader is no field): the time between two shots, the two spreads at rest, the range, the wait after a
-//! sprint, and how much of the gap between two shots may be left for a click to be kept. The last has no key in his
-//! Export: it is a rule of his sandbox (SANDBOX-RULES in `docs/DECISIONS.md`), and the hand-over table names its
-//! source. The damage, the falloff, the magazine, the reload and the kick join the kind with their readers.
+//! between the two is plain equality, and the Testlines tool writes the file, never a hand. Version 1 held the six
+//! numbers that had a reader in Shoot's first half (the advisor agent's ruling B1 of 2026-12-09: a field with no
+//! reader is no field): the time between two shots, the two spreads at rest, the range, the wait after a sprint, and
+//! how much of the gap between two shots may be left for a click to be kept. The last has no key in his Export: it is
+//! a rule of his sandbox (SANDBOX-RULES in `docs/DECISIONS.md`), and the hand-over table names its source. Version 2
+//! adds the four a hit reads (the dummy and the hit): one shot's damage and its falloff with distance, by the old
+//! game's curve (`falloffMult`, legacy/shamble-game.js:1484): the full damage up to the falloff's start, then less in
+//! a straight line down to its least share at its end, and that share beyond. The magazine, the reload and the kick
+//! join the kind with their readers.
 //!
 //! The ranges are wide bounds that keep a typing mistake out of the simulation; they are no tuning. The simulation
-//! works out the gun's own numbers from these once, when a match starts, and refuses there what a tick cannot count.
+//! works out the gun's own numbers from these once, when a match starts, and refuses there what a tick or a hit's
+//! count cannot hold, and a falloff that ends before it starts.
 
 use crate::error::Error;
 use crate::json::Node;
 use crate::read::{Field, Object, Range};
 
-/// The `format` of a weapon file, and its `version`: the one version the typed read takes.
+/// The `format` of a weapon file, and its `version`: the one version the typed read takes (the advisor agent's
+/// VERSION-RULE: version 1, without the damage and the falloff, has no migration, as no such file exists outside the
+/// repository's history).
 pub const FORMAT: &str = "shamble-weapon";
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
-/// The fields, in the order of [`Weapon`]'s own. A spread stays under a quarter turn, so its tangent is finite.
+/// The fields, in the order of [`Weapon`]'s own. A spread stays under a quarter turn, so its tangent is finite. The
+/// damage and the falloff's three are above 0: the old game read a 0 there as no falloff, or as a least share of
+/// 0.25 (`falloffMult`), and the game does neither, so a 0 is refused rather than read another way.
 #[rustfmt::skip]
-pub const FIELDS: [Field; 6] = [
+pub const FIELDS: [Field; 10] = [
     Field { name: "fire_interval_s", unit: "s", range: Range::above(0.0, 10.0) },
     Field { name: "spread_rest_rad", unit: "rad", range: Range::closed(0.0, 1.5) },
     Field { name: "spread_rest_ads_rad", unit: "rad", range: Range::closed(0.0, 1.5) },
     Field { name: "range_m", unit: "m", range: Range::above(0.0, 1000.0) },
     Field { name: "sprint_to_fire_delay_s", unit: "s", range: Range::closed(0.0, 10.0) },
     Field { name: "click_kept_within_s", unit: "s", range: Range::closed(0.0, 10.0) },
+    Field { name: "damage", unit: "health", range: Range::above(0.0, 1000.0) },
+    Field { name: "falloff_start_m", unit: "m", range: Range::above(0.0, 1000.0) },
+    Field { name: "falloff_end_m", unit: "m", range: Range::above(0.0, 1000.0) },
+    Field { name: "falloff_min_share", unit: "share", range: Range::above(0.0, 1.0) },
 ];
 
 /// One weapon table, read and checked.
@@ -41,6 +53,10 @@ pub struct Weapon {
     pub range_m: f64,
     pub sprint_to_fire_delay_s: f64,
     pub click_kept_within_s: f64,
+    pub damage: f64,
+    pub falloff_start_m: f64,
+    pub falloff_end_m: f64,
+    pub falloff_min_share: f64,
 }
 
 /// Reads a weapon file's tree: its header, each field inside its range, and no key beyond them.
@@ -59,6 +75,10 @@ pub fn read(top: &Node) -> Result<Weapon, Error> {
         range_m,
         sprint_to_fire_delay_s,
         click_kept_within_s,
+        damage,
+        falloff_start_m,
+        falloff_end_m,
+        falloff_min_share,
     ] = values;
     Ok(Weapon {
         id,
@@ -68,14 +88,19 @@ pub fn read(top: &Node) -> Result<Weapon, Error> {
         range_m,
         sprint_to_fire_delay_s,
         click_kept_within_s,
+        damage,
+        falloff_start_m,
+        falloff_end_m,
+        falloff_min_share,
     })
 }
 
 /// A valid weapon file's text with made-up values, for this crate's tests and the tools' (never a content file: no
-/// value of the game rests on it). No number in it is the SMG's, both spreads are above 0, and the durations are
-/// ones a match can count: 0.09 s is 270 units, 0.2 s is 600 and 0.1 s is 300.
+/// value of the game rests on it). No number in it is the SMG's and no two are alike, both spreads are above 0, the
+/// durations are ones a match can count (0.09 s is 270 units, 0.2 s is 600 and 0.1 s is 300), and its falloff ends
+/// inside its range, after it starts.
 #[doc(hidden)]
-pub const TEST_TEXT: &str = "{\n  \"click_kept_within_s\": 0.1,\n  \"fire_interval_s\": 0.09,\n  \"format\": \"shamble-weapon\",\n  \"id\": \"test-smg\",\n  \"range_m\": 40,\n  \"spread_rest_ads_rad\": 0.02,\n  \"spread_rest_rad\": 0.05,\n  \"sprint_to_fire_delay_s\": 0.2,\n  \"version\": 1\n}\n";
+pub const TEST_TEXT: &str = "{\n  \"click_kept_within_s\": 0.1,\n  \"damage\": 12,\n  \"falloff_end_m\": 30,\n  \"falloff_min_share\": 0.3,\n  \"falloff_start_m\": 10,\n  \"fire_interval_s\": 0.09,\n  \"format\": \"shamble-weapon\",\n  \"id\": \"test-smg\",\n  \"range_m\": 40,\n  \"spread_rest_ads_rad\": 0.02,\n  \"spread_rest_rad\": 0.05,\n  \"sprint_to_fire_delay_s\": 0.2,\n  \"version\": 2\n}\n";
 
 #[cfg(test)]
 mod tests {
@@ -96,7 +121,7 @@ mod tests {
     #[test]
     fn a_weapon_file_reads_each_field_into_its_own_member() {
         let weapon = read_text(TEST_TEXT).expect("a weapon table");
-        // Six different numbers, so a field read into another's member shows.
+        // Ten different numbers, so a field read into another's member shows.
         assert_eq!(
             weapon,
             Weapon {
@@ -107,6 +132,10 @@ mod tests {
                 range_m: 40.0,
                 sprint_to_fire_delay_s: 0.2,
                 click_kept_within_s: 0.1,
+                damage: 12.0,
+                falloff_start_m: 10.0,
+                falloff_end_m: 30.0,
+                falloff_min_share: 0.3,
             }
         );
         // The text is the canonical writer's, as the loader asks of every file.
@@ -114,41 +143,47 @@ mod tests {
         assert_eq!(crate::write::canonical(&tree), TEST_TEXT);
     }
 
-    /// Version 1 holds six numbers and no more: a key of his Export that has no reader yet (the damage) is refused
-    /// as any unknown key is, and so are a missing field, another kind's format and every version but 1.
+    /// Version 2 holds ten numbers and no more: a key of his Export that has no reader yet (the magazine) is refused
+    /// as any unknown key is, and so are a missing field (the damage among them, which version 1 lacked), another
+    /// kind's format and every version but 2.
     #[test]
     fn a_key_beyond_the_fields_a_missing_one_another_format_and_another_version_are_refused() {
         let kind = |find: &str, put: &str| with(find, put).expect_err("refused").kind;
         assert!(matches!(
-            kind("\"version\": 1", "\"version\": 1,\n  \"zoom\": 2"),
+            kind("\"version\": 2", "\"version\": 2,\n  \"zoom\": 2"),
             Kind::UnknownKey { .. }
         ));
-        let damage = "  \"click_kept_within_s\": 0.1,\n  \"damage\": 8,";
+        let magazine = "  \"id\": \"test-smg\",\n  \"magazine\": 36,";
         assert!(matches!(
-            kind("  \"click_kept_within_s\": 0.1,", damage),
+            kind("  \"id\": \"test-smg\",", magazine),
             Kind::UnknownKey { .. }
         ));
         assert_eq!(
             kind("  \"range_m\": 40,\n", ""),
             Kind::MissingKey { key: "range_m" }
         );
+        assert_eq!(
+            kind("  \"damage\": 12,\n", ""),
+            Kind::MissingKey { key: "damage" }
+        );
         assert!(matches!(
             kind("shamble-weapon", "shamble-movement"),
             Kind::WrongFormat { .. }
         ));
-        for version in ["0", "2", "1.5", "-1"] {
+        for version in ["0", "1", "3", "1.5", "-1"] {
             assert!(
                 matches!(
-                    kind("\"version\": 1", &format!("\"version\": {version}")),
-                    Kind::WrongVersion { newest: 1, .. }
+                    kind("\"version\": 2", &format!("\"version\": {version}")),
+                    Kind::WrongVersion { newest: 2, .. }
                 ),
                 "version {version}"
             );
         }
     }
 
-    /// Both sides of every bound: an interval and a range must be above 0, a spread and the two waits may be 0, and
-    /// each top is taken while the next number written past it is refused, by the field's own name.
+    /// Both sides of every bound: an interval, a range, the damage and the falloff's three must be above 0, a spread
+    /// and the two waits may be 0, and each top is taken while the next number written past it is refused, by the
+    /// field's own name.
     #[test]
     fn each_field_is_taken_at_its_bounds_and_refused_past_them() {
         #[rustfmt::skip]
@@ -159,6 +194,10 @@ mod tests {
             ("range_m", "40", [("1e-9", true), ("1000", true), ("0", false), ("1000.5", false), ("-40", false)]),
             ("sprint_to_fire_delay_s", "0.2", [("0", true), ("10", true), ("-0.01", false), ("10.01", false), ("1e+300", false)]),
             ("click_kept_within_s", "0.1", [("0", true), ("10", true), ("-0.01", false), ("10.01", false), ("1e+300", false)]),
+            ("damage", "12", [("1e-9", true), ("1000", true), ("0", false), ("1000.5", false), ("-12", false)]),
+            ("falloff_start_m", "10", [("1e-9", true), ("1000", true), ("0", false), ("1000.5", false), ("-10", false)]),
+            ("falloff_end_m", "30", [("1e-9", true), ("1000", true), ("0", false), ("1000.5", false), ("-30", false)]),
+            ("falloff_min_share", "0.3", [("1e-9", true), ("1", true), ("0", false), ("1.01", false), ("-0.3", false)]),
         ];
         assert_eq!(cases.len(), FIELDS.len());
         for (name, written, puts) in cases {

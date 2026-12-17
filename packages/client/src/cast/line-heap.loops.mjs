@@ -11,7 +11,7 @@ import inspector from "node:inspector";
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { readMap, readMovement } from "../app/content.ts";
 import { OWN_AIM_HELD, SOLDIER_ALIVE, SOLDIER_OCCUPIED } from "../soldier/rows.ts";
-import { AIM_GROUND, FACT_STOP, STOP_FLOOR, STOP_REACH, aimPoint, shotPath, shotPathOf } from "./cast.ts";
+import { AIM_GROUND, FACT_STOP, STOP_FLOOR, STOP_REACH, aimPoint, castBodiesOf, shotPath, shotPathOf } from "./cast.ts";
 import { AimLine, RED } from "./line.ts";
 import { buildCastWorld } from "./world.ts";
 
@@ -36,11 +36,16 @@ if (!map.ok || !movement.ok) throw new Error("the page does not read the game's 
 const world = buildCastWorld(map.value);
 const { gun_height_m: GUN, aim_dead_zone_m: CLOSE, body_height_m: BODY } = movement.value;
 if (world === null || world.count !== 27 || GUN !== 1.36 || CLOSE !== 0.3 || BODY !== 1.8) throw new Error("the loops' places stand on the test scene's 27 shapes, a gun at 1.36 m, a close aim of 0.3 m and a body of 1.8 m");
+/** The hit cylinder, as the page hands it to the line (app/content.ts): a radius of 0.3 m, 1.8 m tall. */
+const HIT = [movement.value.hit_cylinder_radius_m, movement.value.hit_cylinder_height_m, movement.value.level_shot_height_grace_m];
+if (HIT[0] !== 0.3 || HIT[1] !== 1.8) throw new Error("the body loop's rays come down inside a cylinder 0.3 m wide and 1.8 m tall");
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
 const OWN = BLOCK_LAYOUT.own;
 const SLOT = 5;
+/** No body, as the line casts among today. */
+const NO_BODIES = castBodiesOf(0);
 /** A block with the page's own soldier at `feet`, facing +x; `aim` is the aim the server holds for him, in centimetres (none when left out). */
 function blockOf(feet, flags, aim) {
   const view = new DataView(new ArrayBuffer(BLOCK_BYTES));
@@ -89,16 +94,29 @@ const STANDS = SOLDIER_OCCUPIED | SOLDIER_ALIVE;
 const short = (line) => line.count === 7 && line.colours[3] === RED;
 const open = (line) => line.count === 2 || short(line);
 
+/** Another soldier standing in row `slot` of `block`, his feet at `at` (the dummy and the hit). */
+function standing(block, slot, at) {
+  const start = SOLDIERS.offset + slot * SOLDIERS.stride;
+  block.setUint32(start + FIELD.id.offset, ((slot << 16) | 1) >>> 0, true);
+  block.setFloat32(start + FIELD.pos_x.offset, at[0], true);
+  block.setFloat32(start + FIELD.pos_y.offset, at[1], true);
+  block.setFloat32(start + FIELD.pos_z.offset, at[2], true);
+  block.setUint8(start + FIELD.flags.offset, STANDS);
+  return block;
+}
+
 /**
  * A loop: a soldier half-way between two ticks, at `feet` in the older and a step on in the newer (0.1 m along x,
  * 0.06 m along z, so that where he is drawn is a whole number on neither), one ray a call, and `frame`, what every
- * call's frame must be. A step makes the frame and counts it: every call, the frames that were not of the kind,
- * and the short ones. Nothing in a step leaves an object, but what `plant` plants.
+ * call's frame must be; with `dummy`, another soldier stands there in both blocks, and the line meets bodies. A step
+ * makes the frame and counts it: every call, the frames that were not of the kind, and the short ones. Nothing in a
+ * step leaves an object, but what `plant` plants.
  */
-function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim }, frame, plant = null) {
-  const line = new AimLine(world, GUN, CLOSE, BODY);
+function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim, dummy }, frame, plant = null) {
+  const line = new AimLine(world, GUN, CLOSE, BODY, undefined, HIT);
   const older = blockOf(feet, flags, aim);
   const newer = blockOf([feet[0] + 0.1, feet[1], feet[2] + 0.06], flags, aim);
+  if (dummy !== undefined) for (const block of [older, newer]) standing(block, SLOT + 1, dummy);
   const tally = new Uint32Array(3);
   const step = (n) => {
     line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true, n);
@@ -122,7 +140,7 @@ function resting(name, feet) {
   const line = new AimLine(world, GUN, CLOSE, BODY);
   const rays = grid(feet[0] + 0.049, feet[0] + 0.051, feet[2] + 0.029, feet[2] + 0.031);
   const aim = new Int32Array(3);
-  if (aimPoint(world, rays[0], aim) !== AIM_GROUND) throw new Error("the resting loop's rays come down on the floor by his feet");
+  if (aimPoint(world, NO_BODIES, rays[0], aim) !== AIM_GROUND) throw new Error("the resting loop's rays come down on the floor by his feet");
   const start = SOLDIERS.offset + SLOT * SOLDIERS.stride;
   const facings = [Float32Array.of(0.6, 0.8), Float32Array.of(0.8, -0.6)];
   const blocks = facings.map((facing) => {
@@ -172,6 +190,9 @@ const LOOPS = [
   loopOf("subject", "a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor", { feet: [26, 0, 7], rays: upward, aim: [2800, 50, 700] }, (line) => line.count === 2 && line.points[3] === 28 && line.points[4] === 0.5),
   loopOf("subject", "he is down: nothing turned or drawn", { feet: [26, 0, 7], rays: circle, flags: SOLDIER_OCCUPIED }, (line) => line.count === 0 && Number.isNaN(line.turn)),
   loopOf("subject", "not aiming: his turn alone", { feet: [26, 0, 7], rays: circle, aiming: false }, (line) => line.count === 0 && !Number.isNaN(line.turn)),
+  // The dummy and the hit: a dummy 4 m east of him down the open lane, the cursor on its top. The aim lies on its body,
+  // the shot meets its round first and the line ends there, on what it aims at: the line and the upright mark.
+  loopOf("subject", "a dummy under the cursor: the aim on its body, the line ends on it", { feet: [10, 0, 16], rays: grid(14.07, 14.13, 16.02, 16.08), dummy: [14.1, 0, 16.05] }, (line) => line.count === 2 && line.points[3] < 14.1 - 0.29),
   loopOf("planted-a", "planted A: the mixed circle, and a 64-byte array a call", HIM, open, () => {
     kept = new Uint8Array(64);
   }),
@@ -183,7 +204,7 @@ const LOOPS = [
 // The two stops no segment shows, read once from the shot's own path, from where each loop's soldier is drawn:
 // down the open lane the shot ends at its reach, and past the aim held in the air it ends on the floor.
 const path = shotPathOf();
-const stopOf = (feet, ax, ay, az) => (shotPath(world, GUN, CLOSE, Float32Array.of(feet[0], feet[1], feet[2]), Float32Array.of(1, 0), ax, ay, az, 400, path) ? path.facts[FACT_STOP] : -1);
+const stopOf = (feet, ax, ay, az) => (shotPath(world, NO_BODIES, GUN, CLOSE, Float32Array.of(feet[0], feet[1], feet[2]), Float32Array.of(1, 0), ax, ay, az, 400, path) ? path.facts[FACT_STOP] : -1);
 const stops = { reach: stopOf([10.05, 0, 16.03], -32768, 0, 0) === STOP_REACH, floor: stopOf([26.05, 0, 7.03], 2800, 50, 700) === STOP_FLOOR };
 
 const session = new inspector.Session();

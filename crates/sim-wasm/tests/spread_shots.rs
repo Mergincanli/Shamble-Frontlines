@@ -127,6 +127,7 @@ fn made(bundle: &[u8]) -> (String, [usize; 2], usize) {
             let aiming = his.flags & sim::soldiers::AIMING != 0;
             let straight = shot::fire(
                 &statics,
+                &shot::Bodies::NONE,
                 &rules,
                 &gun,
                 his.position,

@@ -142,7 +142,9 @@ describe("the shooting range", () => {
     const byBytes = [...level.spawns].sort((a: Spawn, b: Spawn) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     expect(byBytes.map(({ id }) => id)).toEqual([RANGE_START.id, ...RANGE_TARGETS.map(({ id }) => id)]);
     expect(byBytes[0]).toEqual({ id: "range_00_start", at: [14, 0, 0], facing_deg: 270 });
-    expect(byBytes[1]?.id).toBe("range_01_high_open");
+    expect(byBytes[1]?.id).toBe("target_01_high_open");
+    // Every target holds a dummy in a match with the map's targets: each id begins `target_`, his start's does not.
+    expect([RANGE_TARGETS.every(({ id }) => id.startsWith("target_")), RANGE_START.id.startsWith("target_")]).toEqual([true, false]);
     expect(byBytes[1]?.at[1]).toBe(4);
     const [sx, , sz] = RANGE_START.at;
     const lanes = RANGE_TARGETS.filter(({ id }) => id.includes("_lane_")).map(({ at: [x, , z] }) => Math.hypot(x - sx, z - sz));
@@ -168,7 +170,7 @@ describe("the shooting range", () => {
     const yaw = (camera.turn_deg * Math.PI) / 180;
     const [fx, fz] = [-Math.sin(yaw), -Math.cos(yaw)];
     const raised = RANGE_TARGETS.filter(({ at }) => at[1] > level.bounds.min[1]);
-    expect(raised.map(({ id }) => id)).toEqual(["range_01_high_open", "range_02_high_parapet", "range_03_ledge_1m", "range_04_ledge_2m", "range_05_ledge_3m", "range_06_ledge_4_5m"]);
+    expect(raised.map(({ id }) => id)).toEqual(["target_01_high_open", "target_02_high_parapet", "target_03_ledge_1m", "target_04_ledge_2m", "target_05_ledge_3m", "target_06_ledge_4_5m"]);
     for (const target of raised) {
       const [x, y, z] = target.at;
       // Behind along -x, within 2 m, across his whole circle and up to his head.
@@ -203,9 +205,9 @@ describe("the shooting range", () => {
       expect([x < wall.min[0], z >= fromZ && z <= toZ, RANGE_START.at[0] > wall.max[0]], `${spawnId} behind ${wallId}`).toEqual([true, true, true]);
     };
     const [low, tall] = [shapeOf(level, "range_cover_mid_low"), shapeOf(level, "range_cover_mid_tall")];
-    behind("range_11_cover_low", "range_cover_mid_low", low.min[2], low.max[2]);
-    behind("range_12_cover_tall", "range_cover_mid_tall", tall.min[2], tall.max[2]);
-    behind("range_13_window", "range_window_left", RANGE_WINDOW.fromZ, RANGE_WINDOW.toZ);
+    behind("target_11_cover_low", "range_cover_mid_low", low.min[2], low.max[2]);
+    behind("target_12_cover_tall", "range_cover_mid_tall", tall.min[2], tall.max[2]);
+    behind("target_13_window", "range_window_left", RANGE_WINDOW.fromZ, RANGE_WINDOW.toZ);
     const shelves = ["range_ledge_1m", "range_ledge_2m", "range_ledge_3m", "range_ledge_4_5m"].map((id) => shapeOf(level, id));
     for (const [index, shelf] of shelves.entries()) {
       for (const other of shelves.slice(index + 1)) {
@@ -218,7 +220,7 @@ describe("the shooting range", () => {
   test("the window's target stands where the default camera sees him over the wall, and a shot at gun height through the opening reaches his middle (AD-E5-2)", () => {
     const [table, level] = [realTable(), opened()];
     const wall = shapeOf(level, "range_window_left");
-    const target = RANGE_TARGETS.find(({ id }) => id === "range_13_window");
+    const target = RANGE_TARGETS.find(({ id }) => id === "target_13_window");
     if (target === undefined) throw new Error("no window target");
     const [tx, ty] = target.at;
     // A 3 m wall hides about 4.5 m of floor behind it from the default camera, measured across the wall (the

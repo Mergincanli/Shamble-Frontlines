@@ -45,6 +45,11 @@ export interface Report {
    * median of the last twenty, and how many are held (no number before the first).
    */
   shots: { taken: number; drawn: number; unplayed: number; cut: number; heard: number; unheard: number; clickToFlash: number; clickToFlashMedian: number; clickToFlashCount: number };
+  /**
+   * The other soldiers, the dummies, as every block so far showed them: how many the newest block holds and how many
+   * of them are down, the first one's health (`null` with none), and how many falls and returns the blocks showed.
+   */
+  dummies: { count: number; down: number; firstHealth: number | null; falls: number; returns: number };
   soldiers: number;
   blend: number;
   fps: number;
@@ -78,6 +83,8 @@ export interface TickSample {
   /** Whether his row says he sprints, and his gun as that tick's block has it (the report's `gun.state`). */
   sprinting: boolean;
   gun: Report["gun"]["state"];
+  /** The other soldiers, the dummies, as the page's tally held them once it took that tick's block. */
+  dummies: Report["dummies"];
 }
 /** The cursor's ray of the page's newest input post: its origin, then its direction, in metres. */
 export type Ray = [number, number, number, number, number, number];
@@ -108,7 +115,7 @@ export async function watch(page: Page): Promise<void> {
       if (data === undefined || own === null || kept.__ticks.at(-1)?.tick === data.tick) return;
       // Ten minutes of ticks at the most: a longer test reads them in parts.
       if (kept.__ticks.length >= 18_000) kept.__ticks.shift();
-      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded, sprinting: own.sprinting, gun: data.gun.state });
+      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded, sprinting: own.sprinting, gun: data.gun.state, dummies: data.dummies });
     };
     const add = EventTarget.prototype.addEventListener;
     let added = false;

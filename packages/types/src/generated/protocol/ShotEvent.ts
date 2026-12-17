@@ -2,8 +2,10 @@
 
 /**
  * One shot of the tick a snapshot is of (ADR 0004 part 19's event list, the shots' part): who fired it (his slot
- * and the slot's generation), the gun, what stopped it (`SHOT_STOP_*`), and where it started and stopped, x, y, z in
- * metres, each the bits of an `f32`, unquantised (Slice 3 codes the event section for the network). A shot has a
- * wire form only when its stop kind is one of the four and its six numbers are finite.
+ * and the slot's generation), the gun, what stopped it (`SHOT_STOP_*`), where it started and stopped, x, y, z in
+ * metres, each the bits of an `f32`, unquantised (Slice 3 codes the event section for the network), and the soldier
+ * it hit with the damage it did, in hundredths of a point. A shot has a wire form only when its stop kind is one of
+ * the five, its six numbers are finite, and it names a hit exactly when a soldier stopped it: then a slot within the
+ * match, and otherwise `NO_HIT` twice and no damage.
  */
-export type ShotEvent = { slot: number, generation: number, gun: number, stop: number, start: [number, number, number], end: [number, number, number], };
+export type ShotEvent = { slot: number, generation: number, gun: number, stop: number, start: [number, number, number], end: [number, number, number], hit_slot: number, hit_generation: number, damage: number, };

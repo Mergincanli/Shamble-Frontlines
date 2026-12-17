@@ -69,6 +69,11 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("movement", "push_keep_going_gate_m_per_s", "The keep-going limit applies only when he moves faster than this, in metres per second."),
     ("movement", "gun_height_m", "How high above his feet his gun is: the height his shots leave from, in metres."),
     ("movement", "aim_dead_zone_m", "An aim nearer his centre than this, measured across the ground, turns neither him nor his shot, in metres."),
+    ("movement", "dummy_health", "A dummy's full health: what it stands with and comes back with, in points of health."),
+    ("movement", "dummy_down_time_s", "How long a felled dummy stays down before it stands again, in seconds."),
+    ("movement", "hit_cylinder_radius_m", "A dummy is hit inside an upright cylinder from its feet: its radius, in metres."),
+    ("movement", "hit_cylinder_height_m", "That cylinder's height, from its feet, in metres."),
+    ("movement", "level_shot_height_grace_m", "A level shot still hits a dummy this far above its head or below its feet, in metres."),
     ("camera", "format", "The file's kind: shamble-camera."),
     ("camera", "version", "The version of the camera format the file is written in."),
     ("camera", "id", "The camera table's id, which is its file's name."),
@@ -139,6 +144,10 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("weapon", "range_m", "How far a shot flies, in metres."),
     ("weapon", "sprint_to_fire_delay_s", "The wait after a sprint ends before the gun fires, in seconds."),
     ("weapon", "click_kept_within_s", "A click made in the gap between two shots is kept, and fires when the gap is over, if at most this much of the gap is left, in seconds. Not from his Export, which has no number for it: a rule of his sandbox."),
+    ("weapon", "damage", "The health one shot takes from a soldier it hits, before the falloff, in points of health."),
+    ("weapon", "falloff_start_m", "The distance up to which a shot does its full damage, in metres."),
+    ("weapon", "falloff_end_m", "The distance from which a shot does only its least share of damage, in metres: from the start to here the share falls in a straight line."),
+    ("weapon", "falloff_min_share", "The least share of its damage a shot does, at and beyond the falloff's end, from 0 to 1."),
 ];
 
 fn node(value: Value) -> Node {

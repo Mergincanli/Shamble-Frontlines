@@ -1,7 +1,7 @@
-import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, facingToward, shotPath, shotPathOf } from "./cast.ts";
+import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, castBodiesOf, facingToward, shotPath, shotPathOf } from "./cast.ts";
 import type { CastWorld } from "./world.ts";
 import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
-import { GUN_READY, NO_SOLDIER, POSE, UP, ownAimCm, ownFacing, ownGun, ownId, ownPose, postUsed } from "../soldier/rows.ts";
+import { GUN_READY, NO_SOLDIER, POSE, ROWS, UP, ownAimCm, ownFacing, ownGun, ownId, ownPose, postUsed, standingOthers } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
 
 // The sights' line and the page's own turn (change-set 4d, the aim line). Presentation, never authority: once a
@@ -26,8 +26,8 @@ import { gunTip } from "../soldier/stand-in.ts";
 // simulation bit for bit. `floorUnder` is not one of them: it is for display only, the copy of no function of the
 // simulation, held by no vector, and it claims no equality with the simulation's own footing. Should a rule of the
 // simulation ever need that reading, the simulation's function and a vector case come first, and the page copies it
-// then. This file is the one file of the folder that reads outside it (his pose and the stand-in's gun tip); no
-// file of the copy imports it (fence.test.mjs).
+// then. This file is the one file of the folder that reads outside it (his pose, the other soldiers' feet and the
+// stand-in's gun tip); no file of the copy imports it (fence.test.mjs).
 
 /** The most segments a frame's line takes: the line, the stop's dot (two), the red part, the aimed point's mark (two), the upright mark. */
 export const SEGMENTS_MOST = 7;
@@ -88,9 +88,12 @@ export function floorUnder(world: CastWorld, point: Float32Array, out: Float32Ar
 /**
  * The page's own aim, its own soldier's turn and his sights' line, frame by frame. Made once a match with the
  * match's world (`buildCastWorld`; none when the map is one the copy refuses: then nothing is turned or drawn), the
- * movement table's numbers (the gun's height, the close aim's distance and his body's height) and the line's reach:
+ * movement table's numbers (the gun's height, the close aim's distance and his body's height), the line's reach:
  * the match's gun's range as the simulation holds it (`Math.fround` of the table's `range_m`, as `Gun::take`'s
- * `as f32`; content.ts), or, in a match with no gun, the aim's own reach (`LINE_REACH_M`).
+ * `as f32`; content.ts), or, in a match with no gun, the aim's own reach (`LINE_REACH_M`); and the movement table's
+ * hit cylinder (its radius and height and a level shot's grace: the dummy and the hit), with which the aim and the
+ * shot meet the other soldiers who stand in the newest block held (`standingOthers`), as the endpoint and the
+ * server cast among them. Without it no body is met.
  */
 export class AimLine {
   /** The turn the picture draws his figure at this frame, in radians (`PictureFrame.ownTurn`); no number for the server's. */
@@ -119,13 +122,25 @@ export class AimLine {
   readonly #tip = new Float32Array(3);
   readonly #under = new Float32Array(3);
   readonly #path = shotPathOf();
+  /** The bodies his aim and his shot meet, filled each frame from the newest block: room for every row but his. */
+  readonly #bodies = castBodiesOf(ROWS - 1);
+  readonly #meetsBodies: boolean;
 
-  constructor(world: CastWorld | null, gunHeightM: number, closeAimM: number, bodyHeightM: number, reachM: number = LINE_REACH_M) {
+  constructor(
+    world: CastWorld | null,
+    gunHeightM: number,
+    closeAimM: number,
+    bodyHeightM: number,
+    reachM: number = LINE_REACH_M,
+    hitSizeM: readonly [number, number, number] | null = null,
+  ) {
     this.#world = world;
     this.#gunHeightM = gunHeightM;
     this.#closeAimM = closeAimM;
     this.#bodyHeightM = bodyHeightM;
     this.#reachM = reachM;
+    this.#meetsBodies = hitSizeM !== null;
+    if (hitSizeM !== null) this.#bodies.size.set(hitSizeM);
   }
 
   /**
@@ -133,10 +148,21 @@ export class AimLine {
    * `blend` are that pick; `ray` is the cursor's ray as the page posts it this frame (six zeros for none); `aiming`
    * is whether the page's own player holds the aim; `live` is whether the blocks are the match the page plays
    * (not a recording replayed in its place, whose soldier is no one's cursor to turn); `post` is the number of the
-   * post that carries this frame's ray, a whole 32-bit number. Writes `turn`, and the segments while he aims and
-   * stands.
+   * post that carries this frame's ray, a whole 32-bit number; `newest` is the newest block held, whose other
+   * soldiers the aim and the shot meet, as the endpoint casts among the newest snapshot's (condition 18: up to two
+   * blocks after the frame's `newer` at a fall or a return; the review's NC-3), `newer` when not given. Writes
+   * `turn`, and the segments while he aims and stands.
    */
-  update(older: DataView | null, newer: DataView | null, blend: number, ray: Float32Array, aiming: boolean, live: boolean, post: number): void {
+  update(
+    older: DataView | null,
+    newer: DataView | null,
+    blend: number,
+    ray: Float32Array,
+    aiming: boolean,
+    live: boolean,
+    post: number,
+    newest: DataView | null = newer,
+  ): void {
     this.turn = Number.NaN;
     this.count = 0;
     const world = this.#world;
@@ -158,10 +184,12 @@ export class AimLine {
         aim[2] = 0;
       }
     }
-    // This frame's aim, as the server will cast it from the same ray: a ray that aims at nothing leaves the aim he
-    // holds, as a command with no aim does. Then rule 2i from where he is drawn: an aim that does not turn him
-    // leaves his facing.
-    aimPoint(world, ray, aim);
+    // This frame's aim, as the server will cast it from the same ray, among the bodies as the newest block has them:
+    // a ray that aims at nothing leaves the aim he holds, as a command with no aim does. Then rule 2i from where he is
+    // drawn: an aim that does not turn him leaves his facing.
+    const bodies = this.#bodies;
+    bodies.count = this.#meetsBodies ? standingOthers(newest, bodies.slots, bodies.feet) : 0;
+    aimPoint(world, bodies, ray, aim);
     this.#centre[0] = pose[0] ?? 0;
     this.#centre[1] = pose[2] ?? 0;
     if (facingToward(this.#closeAimM, this.#centre, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, facing)) {
@@ -188,7 +216,7 @@ export class AimLine {
     const tip = this.#tip;
     const path = this.#path;
     if (!gunTip(pose, this.#bodyHeightM, tip)) return;
-    if (!shotPath(world, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, this.#reachM, path)) return;
+    if (!shotPath(world, bodies, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, this.#reachM, path)) return;
     const stop = path.stop;
     const aimed = path.aim;
     // The plain parts are darker while his gun is not up: in the wait after a sprint, which aiming ends.

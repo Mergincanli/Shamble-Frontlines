@@ -1,39 +1,39 @@
 shamble-content-verdicts 1 20261126 500
-a valid file|500|e994d109684114d7
-a refused word|500|683a34beb108cea2
-a byte-order mark|500|f73a0c0d3f8bcd7e
-a forbidden byte between values|500|306955a953f8bb57
-a tab or a carriage return|500|1e9c5ede043cc363
-a comment|500|328f645ef8f5aa1f
-a number that is no number|500|2a245b55b58ec2bf
-a forbidden byte in a string|500|25de150c09c55147
-an escape the content does not use|500|759c20275b9f6fa9
-a text that ends early|500|b1a0d657cf2b9c77
-a comma or a colon out of place|500|b1a85d53070e6bd6
-brackets that do not match|500|493e2202155411fd
-nesting past the cap|500|a5c1417e8c18e8d7
-a key that is there twice|500|98f7e3ec4f205b50
-a key that is no key|500|19ebcfe00cabbb23
-more values than a document holds|50|b8d76ac83bea08e0
-a file past the byte cap|50|e64425e52593992c
-a key the kind does not have|500|6a1db1d8b1bd639f
-a key that is missing|500|da26bfc2cf39ea31
-a value of the wrong type|500|9669b25fdcee566f
-a number outside its range|500|71da9f8e7a7fed30
-another format or version|500|9eb0e1b6cfb825e5
-an id that is no id|500|5a83f0f56837d5ed
-an id that is not the file's name|500|f2377288fac5a231
-a text not in canonical form|500|e3040d1396667064
-a valid map|500|91db95a57858207f
-a map's list too long or a word it does not know|500|f5cedcb2aba9ec2b
-a map's box off its grid, too thin or outside the bounds|500|0d84e0f522315543
-a map past the aim's reach, with no spawn or an id twice|500|10f72889d3e2e0d4
-a valid bundle|500|838f5f5ca70f3362
-a path that is no content path|500|337f3ebc07fee3f2
-paths out of order|500|05ff36b4b8d7229a
-more files than a bundle holds|500|b33d6cd1f34b4e83
-a bundle with a key too many or too few|500|5f128d437c4700c6
-another bundle format or version|500|1166aa838fd5b37a
-a bundle past a byte cap|50|874da15ceea9101c
-a file refused, in a bundle|500|447715ca03b1da0b
-the fuzz run's first inputs|2000|83160b2a669a16fa
+a valid file|500|dd81b3a8e81c91cf
+a refused word|500|b2bbfdc2f322e02c
+a byte-order mark|500|9bd5adc1fa708c17
+a forbidden byte between values|500|0ffd193ec9bb39a4
+a tab or a carriage return|500|658fa6d262048983
+a comment|500|839cd2314f7b99df
+a number that is no number|500|db67be963c293d00
+a forbidden byte in a string|500|adaddfed463e9dea
+an escape the content does not use|500|a27d075469cd8545
+a text that ends early|500|ff08c85cb367229f
+a comma or a colon out of place|500|26485ca8ced64b7f
+brackets that do not match|500|c3575f8f581fb7be
+nesting past the cap|500|89c5620044a401bb
+a key that is there twice|500|fd51e3590eb4d205
+a key that is no key|500|8dddeb097e3c8b80
+more values than a document holds|50|39eafc3ba1687d41
+a file past the byte cap|50|6ff6d56715b22bab
+a key the kind does not have|500|712b3e3069345381
+a key that is missing|500|fcab88b24e3a85d1
+a value of the wrong type|500|39941fcb3c2edb19
+a number outside its range|500|0fe34f8f3157b7ec
+another format or version|500|be6075c7eeb34a6a
+an id that is no id|500|ee4640a2202778fc
+an id that is not the file's name|500|5f51acdd7ef03e5b
+a text not in canonical form|500|fdf27337ec777fe7
+a valid map|500|f7c11a4ffd8893f8
+a map's list too long or a word it does not know|500|b2f4ccbfad57a350
+a map's box off its grid, too thin or outside the bounds|500|5a882789db9f7c79
+a map past the aim's reach, with no spawn or an id twice|500|cb180fb83135627a
+a valid bundle|500|269aa57238a88700
+a path that is no content path|500|509d3caeda1b63a9
+paths out of order|500|49c08d716a82fd7d
+more files than a bundle holds|500|07b5a9c87a727c2c
+a bundle with a key too many or too few|500|d14e559389aec28b
+another bundle format or version|500|ee4c41d25239b3a4
+a bundle past a byte cap|50|e27e179490f0bc84
+a file refused, in a bundle|500|350cf9eab84f60e3
+the fuzz run's first inputs|2000|73a53bd4bf9b437e

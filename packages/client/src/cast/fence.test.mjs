@@ -1,9 +1,9 @@
 // The copy's fence (change-set 4d, the aim line). The folder holds numbers only: its files import each other and
 // types, nothing else, so no three, no DOM helper and no part of the page's app can reach in; and none of them
 // names the game's module's kind or holds a development marker, so nothing here can call the simulation or bring
-// a development line into the players' build. One file reads outside: the sights' line (line.ts) takes his pose
-// and the stand-in's gun tip from two files of `soldier/`, by name, and those two are held here to the imports
-// they have today, so nothing else can come in through them. No file of the copy imports the line: what the
+// a development line into the players' build. One file reads outside: the sights' line (line.ts) takes his pose,
+// the other soldiers' feet and the stand-in's gun tip from two files of `soldier/`, by name, and those two are held
+// here to the imports they have today, so nothing else can come in through them. No file of the copy imports the line: what the
 // committed vector holds never rests on what it does not. And what is there for tests only stays with tests: the
 // check of the committed text (check.ts), the maker of an empty world (`castWorldOf`) and the heap test's loops
 // (line-heap.loops.mjs, plain JavaScript and so none of the folder's files here) are named by no file of the page
@@ -120,7 +120,8 @@ function handOverProblems(source) {
   if (posts.length !== 1 || updates.length !== 1) return ["app/boot.ts: the frame's one post and the line's one update are not there to read"];
   const found = [];
   if (updates[0].index < posts[0].index) found.push("app/boot.ts: the line is updated before the frame's post is made");
-  if (!updates[0][1].endsWith(", link.posts | 0")) found.push("app/boot.ts: the line is handed another number than the link's count of posts");
+  // The post's number is the seventh argument (the newest block, when given, follows it).
+  if (updates[0][1].split(", ")[6] !== "link.posts | 0") found.push("app/boot.ts: the line is handed another number than the link's count of posts");
   return found;
 }
 
@@ -256,7 +257,7 @@ test("each way through the fence is found when planted", () => {
 test("the page's frame posts first and hands the line that post's number, held by its text", () => {
   expect(handOverProblems(readFileSync(new URL("../app/boot.ts", folder), "utf8"))).toEqual([]);
   const post = "link.frame(keys, wish);\n";
-  const update = (handed) => `sights.update(link.older, link.newer, link.blend, ray, aiming, true, ${handed});\n`;
+  const update = (handed) => `sights.update(link.older, link.newer, link.blend, ray, aiming, true, ${handed}, link.newestView);\n`;
   expect(handOverProblems(`${post}${update("link.posts | 0")}`)).toEqual([]);
   // Each wrong hand-over is found when planted: the two calls the other way round, the post the newest block's tick
   // ran, a fixed number, the post before, a second update, no update.

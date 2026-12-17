@@ -205,8 +205,8 @@ fn breaches(world_rs: &str, soldiers_rs: &str, shot_rs: &str) -> Vec<String> {
 fn every_field_of_the_state_is_hashed_once_in_its_own_part() {
     let (world, soldiers, shot) = (read("world.rs"), read("soldiers.rs"), read("shot.rs"));
     assert_eq!(breaches(&world, &soldiers, &shot), Vec::<String>::new());
-    // What the reading itself sees: the world's seven fields (the authority's new three since the shot), the row's
-    // eleven, a shot's six.
+    // What the reading itself sees: the world's eight fields (the authority's three since the shot, and the counts
+    // down since the dummy), the row's twelve (his health since the dummy), a shot's eight (the hit and its damage).
     let world_tokens = tokens(&world);
     assert_eq!(
         fields(&world_tokens, "World"),
@@ -217,11 +217,12 @@ fn every_field_of_the_state_is_hashed_once_in_its_own_part() {
             "seed",
             "spread",
             "shots",
-            "shot_count"
+            "shot_count",
+            "down"
         ]
     );
-    assert_eq!(fields(&tokens(&soldiers), "Soldier").len(), 11);
-    assert_eq!(fields(&tokens(&shot), "Shot").len(), 6);
+    assert_eq!(fields(&tokens(&soldiers), "Soldier").len(), 12);
+    assert_eq!(fields(&tokens(&shot), "Shot").len(), 8);
 }
 
 /// Each planted copy breaks the rule, and is named.
@@ -242,16 +243,16 @@ fn each_planted_breach_of_the_state_rule_is_red() {
     // A count of queries joins the world and is left out of both patterns.
     let counts = planted(&[
         (
-            "    shot_count: u8,\n}",
-            "    shot_count: u8,\n    counts: QueryCounts,\n}",
+            "    down: [ComeBack; MAX_SOLDIERS],\n}",
+            "    down: [ComeBack; MAX_SOLDIERS],\n    counts: QueryCounts,\n}",
         ),
         (
-            "            shot_count,\n        } = self;",
-            "            shot_count,\n            counts: _,\n        } = self;",
+            "            down,\n        } = self;",
+            "            down,\n            counts: _,\n        } = self;",
         ),
         (
-            "            shot_count: _,\n        } = self;",
-            "            shot_count: _,\n            counts: _,\n        } = self;",
+            "            down: _,\n        } = self;",
+            "            down: _,\n            counts: _,\n        } = self;",
         ),
     ]);
     assert!(
@@ -288,8 +289,8 @@ fn each_planted_breach_of_the_state_rule_is_red() {
         "{both:?}"
     );
     let rest = planted(&[(
-        "            shot_count: _,\n        } = self;",
-        "            shot_count: _,\n            ..\n        } = self;",
+        "            down: _,\n        } = self;",
+        "            down: _,\n            ..\n        } = self;",
     )]);
     assert!(!rest.is_empty(), "{rest:?}");
     // The authority's part: a field `visit` writes `_` while `visit_shared` writes `_` too is bound in neither.
@@ -307,9 +308,9 @@ fn each_planted_breach_of_the_state_rule_is_red() {
     for (old, new, field) in [
         ("        stop,\n", "        stop: _,\n", "stop"),
         (
-            "        start,\n        end,\n    } = row;",
+            "        hit,\n        damage,\n    } = row;",
             "        ..\n    } = row;",
-            "end",
+            "damage",
         ),
     ] {
         let shot = planted(&[(old, new)]);
@@ -318,8 +319,7 @@ fn each_planted_breach_of_the_state_rule_is_red() {
     }
     // A row's field written `_`, and the row's last fields left to `..`. Then the weapon, whose own pattern sits
     // inside the row's: one of its fields written `_`, and its last two left to `..`.
-    let weapon_close =
-        "                ammo,\n                reload,\n            },\n    } = row;";
+    let weapon_close = "                ammo,\n                reload,\n            },\n        health,\n    } = row;";
     for (old, new, field) in [
         (
             "        held_move,\n",
@@ -333,13 +333,18 @@ fn each_planted_breach_of_the_state_rule_is_red() {
         ),
         (
             weapon_close,
-            "                ammo,\n                reload: _,\n            },\n    } = row;",
+            "                ammo,\n                reload: _,\n            },\n        health,\n    } = row;",
             "weapon",
         ),
         (
             weapon_close,
-            "                ..\n            },\n    } = row;",
+            "                ..\n            },\n        health,\n    } = row;",
             "weapon",
+        ),
+        (
+            "            },\n        health,\n    } = row;",
+            "            },\n        health: _,\n    } = row;",
+            "health",
         ),
     ] {
         let row = planted(&[(old, new)]);

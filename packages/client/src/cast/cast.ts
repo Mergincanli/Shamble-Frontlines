@@ -6,15 +6,17 @@ import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
 // authority: the page draws his aim line with it every frame, and the simulation alone decides what a shot hits.
 // It is the simulation's arithmetic written again, step for step, in the order the simulation takes it
 // (crates/sim/src/collision.rs: `enter_box`, `enter_ramp`, `StaticWorld::cast_ray`; aim.rs: `aim_point`,
-// `on_floor`, `turn`, `facing_toward`; shot.rs: `shot_path`, `on_shape`), each single operation narrowed to f32
-// (f32.ts). There is no tree: every shape is asked in index order and the first of the nearest is kept, which is
-// what the simulation's walk answers whatever its tree's layout. The committed text
-// crates/devtools/vectors/sights-cases.txt holds the two to each other bit for bit (check.ts, cast.test.mjs); the
-// design was proven before this file by the model in crates/devtools/tests/sights_cases.rs.
+// `on_floor`, `turn`, `facing_toward`; shot.rs: `shot_path`, `shot_stop`, `on_shape`, and for the bodies the shot
+// and the aim meet (the dummy and the hit) `cylinder_t`, `Bodies::first` and `on_cylinder`), each single operation
+// narrowed to f32 (f32.ts). There is no tree: every shape is asked in index order and the first of the nearest is
+// kept, which is what the simulation's walk answers whatever its tree's layout; the bodies are asked in slot order.
+// The committed text crates/devtools/vectors/sights-cases.txt holds the two to each other bit for bit (check.ts,
+// cast.test.mjs); the design was proven before this file by the model in crates/devtools/tests/sights_cases.rs.
 //
 // A ray is six f32 numbers in a `Float32Array`: where it starts, x, y, z, then its direction, which is no unit
 // vector; a distance `t` counts in multiples of the direction. What the simulation takes as f32 vectors (a ray,
-// his feet, his facing, his centre) arrives in a `Float32Array`, so it is f32 before the copy reads it. An aim is
+// his feet, his facing, his centre, a body's feet and the size of its cylinder) arrives in a `Float32Array`, so it
+// is f32 before the copy reads it. An aim is
 // three whole centimetres, as a command carries it. Answers go into typed arrays the caller made once, and no
 // function keeps a value from one call to the next.
 //
@@ -47,28 +49,36 @@ export const RAY_REACH = 1_048_576;
 export const FACING_NEAR = Math.fround(0.02);
 /** How far off a shape's face a point still counts as on it, in metres (shot.rs, `HOLD`). */
 export const HOLD = Math.fround(0.0055);
+/** How far across the map off a body's round a point still counts as on it, in metres (shot.rs, `BODY_HOLD`). */
+export const BODY_HOLD = Math.fround(0.0075);
 /** "No aim yet" is the aim (`NO_AIM_X`, 0, 0), in centimetres (aim.rs, `AimCm::NONE`). */
 export const NO_AIM_X = -32_768;
 
-/** What `aimPoint` answers: no aim, an aim on a shape, or one on the floor. */
+/** What `aimPoint` answers: no aim, an aim on a shape, one on the floor, or one on a body. */
 export const AIM_NONE = 0;
 export const AIM_HIT = 1;
 export const AIM_GROUND = 2;
+export const AIM_BODY = 3;
 
-/** What a shot aims at (`ShotPath.facts[FACT_CASE]`): along the facing he keeps, a spot on the floor, or a point on a shape. */
+/** What a shot aims at (`ShotPath.facts[FACT_CASE]`): along the facing he keeps, a spot on the floor, or a point on a shape or a body. */
 export const CASE_KEEP = 0;
 export const CASE_FLOOR = 1;
 export const CASE_SHAPE = 2;
-/** What stops a shot (`ShotPath.facts[FACT_STOP]`): its reach, the floor, or a shape. */
+/** What stops a shot (`ShotPath.facts[FACT_STOP]`): its reach, the floor, a shape, or a body. */
 export const STOP_REACH = 0;
 export const STOP_FLOOR = 1;
 export const STOP_SHAPE = 2;
+export const STOP_SOLDIER = 3;
 
-/** The places of `ShotPath.facts`: the aim's case, the stop, the stopping shape's index (-1 for none), 1 when short. */
+/**
+ * The places of `ShotPath.facts`: the aim's case, the stop, the stopping shape's index (-1 for none), 1 when short,
+ * and the stopping body's slot (-1 for none).
+ */
 export const FACT_CASE = 0;
 export const FACT_STOP = 1;
 export const FACT_SHAPE = 2;
 export const FACT_SHORT = 3;
+export const FACT_SLOT = 4;
 
 /** A shot's path as `shotPath` writes it (shot.rs, `ShotPath`): every field a typed array, made once by `shotPathOf`. */
 export interface ShotPath {
@@ -82,7 +92,7 @@ export interface ShotPath {
   readonly stop: Float32Array;
   /** One number: how far the shot goes, in multiples of `direction`. */
   readonly t: Float32Array;
-  /** Four whole numbers, at `FACT_CASE`, `FACT_STOP`, `FACT_SHAPE` and `FACT_SHORT`. */
+  /** Five whole numbers, at `FACT_CASE`, `FACT_STOP`, `FACT_SHAPE`, `FACT_SHORT` and `FACT_SLOT`. */
   readonly facts: Int32Array;
 }
 
@@ -94,18 +104,47 @@ export function shotPathOf(): ShotPath {
     aim: new Float32Array(3),
     stop: new Float32Array(3),
     t: new Float32Array(1),
-    facts: new Int32Array(4),
+    facts: new Int32Array(5),
   };
 }
 
+/**
+ * The bodies a cast meets (shot.rs, `Bodies`): each an upright cylinder standing on its feet, the same size for all.
+ * The one who aims or shoots is none of them, and neither is a soldier who is down: the caller lists only the bodies
+ * that count (shot.rs, `counts`), in their slots' order, which settles a tie as the simulation's walk over its rows
+ * does. Made once by `castBodiesOf`; the caller writes `count` and the bodies before each call.
+ */
+export interface CastBodies {
+  /** How many bodies the arrays hold now: at most as many as they were made for. */
+  count: number;
+  /** Each body's slot, rising. */
+  readonly slots: Int32Array;
+  /** Each body's feet, x, y, z in metres. */
+  readonly feet: Float32Array;
+  /**
+   * The cylinder's radius and height and a level shot's grace above its head and below its feet, in metres: the
+   * movement table's `hit_cylinder_radius_m`, `hit_cylinder_height_m` and `level_shot_height_grace_m`, narrowed by
+   * the array as the simulation's rules narrow them (rules.rs, `as f32`). A cursor's aim meets the bodies as they
+   * stand, with no grace (aim.rs's callers' `Bodies::aimed_at`).
+   */
+  readonly size: Float32Array;
+}
+
+/** Bodies to write into, room for `most` of them, none yet: the one place their arrays are made. */
+export function castBodiesOf(most: number): CastBodies {
+  return { count: 0, slots: new Int32Array(most), feet: new Float32Array(3 * most), size: new Float32Array(3) };
+}
+
 // The module's own scratch, each written and read inside one call: a box's enter and leave; a cast's limit (in t);
-// `over`'s answer; a cast's t; the shot's ray; for `turn`, his centre across the map (x, z) and the close aim's
-// distance going in, the way to the aim (x, z) and its distance coming out; a shot's start and aimed point for
-// `onShape`; an aimed point in metres for `wholeCmOf`.
+// `over`'s answer; a cast's t; a body's t, and one cylinder's; the shot's ray; for `turn`, his centre across the map
+// (x, z) and the close aim's distance going in, the way to the aim (x, z) and its distance coming out; a shot's start
+// and aimed point for `onShape` and `onCylinder`; an aimed point in metres for `wholeCmOf`.
 const span = new Float32Array(2);
 const bound = new Float32Array(1);
 const slope = new Float32Array(1);
 const met = new Float32Array(1);
+const near = new Float32Array(1);
+const round = new Float32Array(1);
 const shot = new Float32Array(6);
 const way = new Float32Array(3);
 const seen = new Float32Array(6);
@@ -242,12 +281,98 @@ function firstMet(world: CastWorld, ray: Float32Array, out: Float32Array): numbe
 }
 
 /**
- * The aim of a cursor's `ray` in `world`, in whole centimetres into `out` (x, y, z): `AIM_HIT` for the first shape
- * within the aim's reach, `AIM_GROUND` for the floor where the ray comes down through it, `AIM_NONE` with nothing
- * written otherwise. The point is held to the map's box, and a point on a shape at the floor's own height is
- * lifted one centimetre, so that it never reads as a spot on the floor.
+ * Where `ray` first meets body `index`'s cylinder within the limit in `bound[0]` (shot.rs, `cylinder_t`): `true`
+ * with `out[0]` how far along the ray, `false` with nothing written when it does not. A level ray (its y exactly 0)
+ * meets it the grace higher above its top and lower below its feet too when `graced`; a slanted one meets it as it
+ * stands. A start inside it meets it at once, at 0. The round is met where the ray enters it heading toward its
+ * axis (a graze meets it at the graze), the top from above and the bottom from below.
  */
-export function aimPoint(world: CastWorld, ray: Float32Array, out: Int32Array): number {
+function cylinderMet(bodies: CastBodies, index: number, ray: Float32Array, graced: boolean, out: Float32Array): boolean {
+  const at = 3 * index;
+  const sy = ray[1] ?? 0;
+  const dx = ray[3] ?? 0;
+  const dy = ray[4] ?? 0;
+  const dz = ray[5] ?? 0;
+  const fy = bodies.feet[at + 1] ?? 0;
+  const radius = bodies.size[0] ?? 0;
+  const height = bodies.size[1] ?? 0;
+  const grace = graced ? (bodies.size[2] ?? 0) : 0;
+  const level = dy === 0;
+  const low = level ? Math.fround(fy - grace) : fy;
+  const high = level ? Math.fround(Math.fround(fy + height) + grace) : Math.fround(fy + height);
+  const ox = Math.fround((ray[0] ?? 0) - (bodies.feet[at] ?? 0));
+  const oz = Math.fround((ray[2] ?? 0) - (bodies.feet[at + 2] ?? 0));
+  const r2 = Math.fround(radius * radius);
+  const off = Math.fround(Math.fround(ox * ox) + Math.fround(oz * oz));
+  const inRound = off <= r2;
+  if (inRound && sy >= low && sy <= high) {
+    out[0] = 0;
+    return true;
+  }
+  const limit = bound[0] ?? 0;
+  let found = false;
+  let first = 0;
+  // The round: where the ray enters it, heading toward its axis from outside.
+  const a = Math.fround(Math.fround(dx * dx) + Math.fround(dz * dz));
+  const b = Math.fround(Math.fround(ox * dx) + Math.fround(oz * dz));
+  if (!inRound && a > 0 && b < 0) {
+    // The root term as a r² - cross², `cylinder_t`'s, op for op; the entry held at the start.
+    const cross = Math.fround(Math.fround(ox * dz) - Math.fround(oz * dx));
+    const rest = Math.fround(Math.fround(a * r2) - Math.fround(cross * cross));
+    if (rest >= 0) {
+      const entry = Math.fround(Math.fround(-b - Math.fround(Math.sqrt(rest))) / a);
+      const t = entry > 0 ? entry : 0;
+      const y = Math.fround(sy + Math.fround(dy * t));
+      if (t <= limit && y >= low && y <= high) {
+        found = true;
+        first = t;
+      }
+    }
+  }
+  // The top from above or the bottom from below, by a slanted ray only.
+  if (!level && (dy < 0 ? sy > high : sy < low)) {
+    const t = Math.fround(Math.fround((dy < 0 ? high : low) - sy) / dy);
+    const px = Math.fround(ox + Math.fround(dx * t));
+    const pz = Math.fround(oz + Math.fround(dz * t));
+    if (t <= limit && Math.fround(Math.fround(px * px) + Math.fround(pz * pz)) <= r2 && (!found || t < first)) {
+      found = true;
+      first = t;
+    }
+  }
+  if (found) out[0] = first;
+  return found;
+}
+
+/**
+ * The first body `ray` meets within the limit in `bound[0]` (shot.rs, `Bodies::first`): its place in `bodies`, with
+ * `out[0]` how far along the ray; -1, with nothing written, when it meets none. Of two at one distance the lower slot
+ * is kept: the bodies stand in their slots' order, and only a nearer one replaces the first. `graced` as
+ * `cylinderMet`'s.
+ */
+function firstBody(bodies: CastBodies, ray: Float32Array, graced: boolean, out: Float32Array): number {
+  const count = Math.min(bodies.count, bodies.slots.length);
+  let best = -1;
+  let nearest = 0;
+  for (let index = 0; index < count; index += 1) {
+    if (!cylinderMet(bodies, index, ray, graced, round)) continue;
+    const t = round[0] ?? 0;
+    if (best < 0 || t < nearest) {
+      best = index;
+      nearest = t;
+    }
+  }
+  if (best >= 0) out[0] = nearest;
+  return best;
+}
+
+/**
+ * The aim of a cursor's `ray` in `world` among `bodies`, in whole centimetres into `out` (x, y, z): `AIM_HIT` for the
+ * first shape within the aim's reach, `AIM_BODY` for a body met before it (as the bodies stand, with no grace; of a
+ * shape and a body at one distance the shape), `AIM_GROUND` for the floor where the ray comes down through it,
+ * `AIM_NONE` with nothing written otherwise. The point is held to the map's box, and a point on a shape or a body at
+ * the floor's own height is lifted one centimetre, so that it never reads as a spot on the floor.
+ */
+export function aimPoint(world: CastWorld, bodies: CastBodies, ray: Float32Array, out: Int32Array): number {
   if (!world.hasBox) return AIM_NONE;
   const dx = ray[3] ?? 0;
   const dy = ray[4] ?? 0;
@@ -259,7 +384,14 @@ export function aimPoint(world: CastWorld, ray: Float32Array, out: Int32Array): 
   let y: number;
   let t: number;
   bound[0] = reach;
-  if (firstMet(world, ray, met) >= 0) {
+  // The first shape and the first body: the nearer, and at one distance the shape (shot.rs, `shot_stop`'s order).
+  const shape = firstMet(world, ray, met);
+  const body = firstBody(bodies, ray, false, near);
+  if (body >= 0 && (shape < 0 || (near[0] ?? 0) < (met[0] ?? 0))) {
+    from = AIM_BODY;
+    met[0] = near[0] ?? 0;
+  }
+  if (shape >= 0 || body >= 0) {
     t = met[0] ?? 0;
     spot[1] = Math.fround((ray[1] ?? 0) + Math.fround((ray[4] ?? 0) * t));
     y = wholeCmOf(spot, 1);
@@ -279,7 +411,7 @@ export function aimPoint(world: CastWorld, ray: Float32Array, out: Int32Array): 
   y = Math.min(Math.max(y, low), world.box[4] ?? 0);
   z = Math.min(Math.max(z, world.box[2] ?? 0), world.box[5] ?? 0);
   out[0] = x;
-  out[1] = from === AIM_HIT && y === low && low < (world.box[4] ?? 0) ? y + 1 : y;
+  out[1] = from !== AIM_GROUND && y === low && low < (world.box[4] ?? 0) ? y + 1 : y;
   out[2] = z;
   return from;
 }
@@ -367,17 +499,39 @@ function onShape(world: CastWorld, index: number): boolean {
 }
 
 /**
- * His shot's path (shot.rs, `shot_path`) into `out`; `false`, with nothing written, when there is no shot (a
- * number beyond the cast's reach, or no direction). `gunHeight` and `zone` are the movement table's
+ * Whether the point `seen[3..6]` lies on body `index`'s cylinder (shot.rs, `on_cylinder`): on its round within
+ * `BODY_HOLD` across the map and between its feet and its top within `HOLD`; or on its top or its bottom within
+ * `HOLD` in height, inside its round grown by `BODY_HOLD`.
+ */
+function onCylinder(bodies: CastBodies, index: number): boolean {
+  const at = 3 * index;
+  const fy = bodies.feet[at + 1] ?? 0;
+  const radius = bodies.size[0] ?? 0;
+  const py = seen[4] ?? 0;
+  const dx = Math.fround((seen[3] ?? 0) - (bodies.feet[at] ?? 0));
+  const dz = Math.fround((seen[5] ?? 0) - (bodies.feet[at + 2] ?? 0));
+  const across = Math.fround(Math.sqrt(Math.fround(Math.fround(dx * dx) + Math.fround(dz * dz))));
+  const high = Math.fround(fy + (bodies.size[1] ?? 0));
+  const side = Math.abs(Math.fround(across - radius)) <= BODY_HOLD && py >= Math.fround(fy - HOLD) && py <= Math.fround(high + HOLD);
+  const ends = across <= Math.fround(radius + BODY_HOLD) && (Math.abs(Math.fround(py - high)) <= HOLD || Math.abs(Math.fround(py - fy)) <= HOLD);
+  return side || ends;
+}
+
+/**
+ * His shot's path (shot.rs, `shot_path`) among `bodies` into `out`; `false`, with nothing written, when there is no
+ * shot (a number beyond the cast's reach, or no direction). `gunHeight` and `zone` are the movement table's
  * `gun_height_m` and `aim_dead_zone_m`; `feet` is where he stands (x, y, z), `facing` the unit vector he faces
  * across the map (x, z), (`ax`, `ay`, `az`) the aim he holds in centimetres, `reach` the shot's reach in metres.
  * From the gun's height above his feet the shot goes to the aim that turns him: level, to the point over a spot on
- * the floor, or to the point on a shape; with an aim that does not turn him, level along his facing. It stops at
- * the first of its reach, the floor and a shape, a shape before the floor at one distance. It is short when a
- * shape stops it before the aimed point and that point is not on a face of that shape the start can see.
+ * the floor, or to the point on a shape or a body; with an aim that does not turn him, level along his facing. It
+ * stops at the first of its reach, the floor, a body (a level shot meets one within the grace above its head and
+ * below its feet too) and a shape; at one distance a shape comes before a body, and a body before the floor. It is
+ * short when a shape or a body stops it before the aimed point, and that point is not on a face of that shape the
+ * start can see, or not on that body.
  */
 export function shotPath(
   world: CastWorld,
+  bodies: CastBodies,
   gunHeight: number,
   zone: number,
   feet: Float32Array,
@@ -423,20 +577,25 @@ export function shotPath(
       stop = STOP_FLOOR;
     }
   }
+  const body = firstBody(bodies, shot, true, near);
+  if (body >= 0 && (near[0] ?? 0) <= t) {
+    t = near[0] ?? 0;
+    stop = STOP_SOLDIER;
+  }
   const shape = firstMet(world, shot, met);
   if (shape >= 0 && (met[0] ?? 0) <= t) {
     t = met[0] ?? 0;
     stop = STOP_SHAPE;
   }
   let short = false;
-  if (aimed && stop === STOP_SHAPE && t < 1) {
+  if (aimed && (stop === STOP_SHAPE || stop === STOP_SOLDIER) && t < 1) {
     seen[0] = sx;
     seen[1] = sy;
     seen[2] = sz;
     seen[3] = px;
     seen[4] = py;
     seen[5] = pz;
-    short = floorAim || !onShape(world, shape);
+    short = floorAim || !(stop === STOP_SHAPE ? onShape(world, shape) : onCylinder(bodies, body));
   }
   out.start[0] = sx;
   out.start[1] = sy;
@@ -455,5 +614,6 @@ export function shotPath(
   out.facts[FACT_STOP] = stop;
   out.facts[FACT_SHAPE] = stop === STOP_SHAPE ? shape : -1;
   out.facts[FACT_SHORT] = short ? 1 : 0;
+  out.facts[FACT_SLOT] = stop === STOP_SOLDIER ? (bodies.slots[body] ?? -1) : -1;
   return true;
 }

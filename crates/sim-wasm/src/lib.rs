@@ -15,13 +15,19 @@ use client_endpoint::post::Post;
 use local_match::{LocalMatch, loopback};
 use sim::collision::{StaticWorld, WorldError};
 use sim::rules::{Rules, RulesError};
-use sim::soldiers::spawn_points;
+use sim::soldiers::{spawn_points, target_spawns};
 use sim::weapon::{Gun, GunError};
 use sim::{MatchSetup, SEED_BYTES, SpawnPoint, TICK_HZ};
 use wasm_bindgen::prelude::*;
 
-/// Local play: the client endpoint and a local server in one Worker (ADR 0002 part 6). The only mode so far.
+/// Local play: the client endpoint and a local server in one Worker (ADR 0002 part 6), his soldier alone.
 pub const MODE_LOCAL: u32 = 0;
+
+/// Local play with the map's targets (the dummy and the hit; DUMMY-SPAWN (c), a default for his veto): as `MODE_LOCAL`,
+/// and a dummy stands at each spawn whose id begins `target_` but his own (the first by byte order), on a team of its own
+/// (`sim::soldiers::target_spawns`). A map with no such spawn plays as `MODE_LOCAL` does: this mode refuses nothing that
+/// one takes.
+pub const MODE_LOCAL_TARGETS: u32 = 1;
 
 /// The map a local match is played on, by its id in the content: the one map the game's content holds so far (the
 /// first recording's header names the same id). A mode that names its map comes with a later change-set.
@@ -68,7 +74,10 @@ impl CreateError {
                 format!("the match seed must be {SEED_BYTES} bytes and is {found}")
             }
             Self::Mode(mode) => {
-                format!("mode {mode} does not exist: only local play ({MODE_LOCAL})")
+                format!(
+                    "mode {mode} does not exist: only local play ({MODE_LOCAL}) and local play with the \
+                     map's targets ({MODE_LOCAL_TARGETS})"
+                )
             }
             // The loader's own sentence, whole: it begins "the content is refused: " and is at most 512 bytes.
             Self::Content(error) => error.message(),
@@ -114,12 +123,14 @@ impl CreateError {
 
 /// What a local match is made of, from the content the loader took, each once and checked in this order: its map
 /// (`LOCAL_MAP`), its one movement document, its one weapon document, the map's static collision world, the
-/// movement document's rules, the weapon document's gun, and the map's spawn table. A mode that names its soldier
-/// comes with the change-set that brings a second movement document, as one that names its map or its gun does.
-/// None of it is the match's state: the world's start reads the rules and the table, the room keeps the static
-/// world, and the match's rules carry its gun.
+/// movement document's rules, the weapon document's gun, and the map's spawn table; with `targets`, the map's target
+/// spawns (`MODE_LOCAL_TARGETS`), which refuse nothing. A mode that names its soldier comes with the change-set that
+/// brings a second movement document, as one that names its map or its gun does. None of it is the match's state: the
+/// world's start reads the rules and the table, the room keeps the static world, and the match's rules carry its gun
+/// and its targets.
 fn local_constants(
     set: &content::ContentSet,
+    targets: bool,
 ) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>), CreateError> {
     let map = set.map(LOCAL_MAP).ok_or(CreateError::MapMissing)?;
     let [movement] = set.movements() else {
@@ -135,6 +146,11 @@ fn local_constants(
     let gun = Gun::take(weapon).map_err(CreateError::Gun)?;
     let rules = Rules {
         gun: Some(gun),
+        targets: if targets {
+            target_spawns(map)
+        } else {
+            rules.targets
+        },
         ..rules
     };
     Ok((rules, statics, spawn_points(map)))
@@ -171,11 +187,11 @@ impl Sim {
     ) -> Result<Self, CreateError> {
         let seed =
             <[u8; SEED_BYTES]>::try_from(seed).map_err(|_| CreateError::SeedLength(seed.len()))?;
-        if mode != MODE_LOCAL {
+        if mode != MODE_LOCAL && mode != MODE_LOCAL_TARGETS {
             return Err(CreateError::Mode(mode));
         }
         let set = content::load(bundle).map_err(CreateError::Content)?;
-        let (rules, statics, spawns) = local_constants(&set)?;
+        let (rules, statics, spawns) = local_constants(&set, mode == MODE_LOCAL_TARGETS)?;
         let setup = MatchSetup {
             seed,
             start_tick: 0,
@@ -310,13 +326,13 @@ mod tests {
     #[test]
     fn a_new_match_holds_a_valid_block_at_tick_zero() {
         let sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
-        assert_eq!((sim.block_len(), BLOCK_BYTES), (3_528, 3_528));
+        assert_eq!((sim.block_len(), BLOCK_BYTES), (4_104, 4_104));
         // The tick, the layout's hash, no soldier and no shot yet; the echo's five words and the link's four, all
         // zero; the owner's soldier, all ones while there is none; and nothing else in the owner's part, in any
         // soldier's row or in any shot's row.
         let head = [&[0, LAYOUT_HASH, 0, 0][..], &[0; 9], &[u32::MAX]].concat();
         let all = words(&sim);
-        assert_eq!(all.len(), 882);
+        assert_eq!(all.len(), 1_026);
         assert_eq!(all[..14], head);
         assert!(all[14..].iter().all(|word| *word == 0));
         assert_eq!(sim.block_ptr(), sim.local().block().as_ptr());
@@ -469,7 +485,7 @@ mod tests {
                 slot: 0,
                 generation: room.generation,
             };
-            let row = section_words(&sim, "soldiers", 10);
+            let row = section_words(&sim, "soldiers", 11);
             let floats = (room
                 .position
                 .to_array()
@@ -482,6 +498,8 @@ mod tests {
             // The five flags a row shows (the lock of his sprint, 16, is none of them) and his team; `ready` is 1
             // (he walks, so his gun is up on every tick) and the spare byte 0.
             assert_eq!(row[9].to_le_bytes(), [room.flags & 47, room.team, 1, 0]);
+            // His health, the row's last word: the room's.
+            assert_eq!(row[10], u32::from(room.health), "step {number}");
             // The row shows "he aims down the sights" (32) from the step that ran the first post that held the
             // button, and the server's echo of the held buttons holds it too.
             assert_eq!(row[9] & 32 != 0, aiming, "step {number}");
@@ -498,7 +516,7 @@ mod tests {
         assert_ne!(section_words(&sim, "soldiers", 4)[1..], spawn);
         // Every other row is zero.
         let rows = section_offset("soldiers").expect("the section") as usize / 4;
-        assert!(words(&sim)[rows + 10..].iter().all(|word| *word == 0));
+        assert!(words(&sim)[rows + 11..].iter().all(|word| *word == 0));
     }
 
     /// The one number a replay reads is the local server's shared hash: two matches whose seeds differ agree on it
@@ -559,9 +577,10 @@ mod tests {
             refused(&[], MODE_LOCAL, 0),
             Some(CreateError::SeedLength(0))
         );
-        assert_eq!(refused(&SEED, 1, 0), Some(CreateError::Mode(1)));
-        // The mode is compared as the whole number the host passed: 256 is not local play.
+        assert_eq!(refused(&SEED, 2, 0), Some(CreateError::Mode(2)));
+        // The mode is compared as the whole number the host passed: 256 and 257 are no local play.
         assert_eq!(refused(&SEED, 256, 0), Some(CreateError::Mode(256)));
+        assert_eq!(refused(&SEED, 257, 0), Some(CreateError::Mode(257)));
         assert_eq!(
             refused(&SEED, MODE_LOCAL, u32::MAX),
             Some(CreateError::PadBytes(u32::MAX))
@@ -571,18 +590,129 @@ mod tests {
             "the match seed must be 32 bytes and is 31"
         );
         assert!(
-            CreateError::Mode(1)
+            CreateError::Mode(2)
                 .message()
-                .contains("only local play (0)")
+                .contains("only local play (0) and local play with the map's targets (1)")
         );
         // No reason quotes the seed's bytes.
         for error in [
             CreateError::SeedLength(31),
-            CreateError::Mode(1),
+            CreateError::Mode(2),
             CreateError::PadBytes(9),
         ] {
             assert!(!error.message().contains("7, 7"));
         }
+    }
+
+    /// One spawn of a map file, in the file's own form.
+    fn spawn_text(id: &str, at: [i32; 3], facing: i32) -> String {
+        let [x, y, z] = at;
+        format!(
+            "    {{\n      \"at\": [\n        {x},\n        {y},\n        {z}\n      ],\n      \"facing_deg\": \
+             {facing},\n      \"id\": \"{id}\"\n    }}"
+        )
+    }
+
+    /// The test bundle with these spawns in place of its map's one, `a` at (0, 0, -5).
+    fn bundle_with_spawns(spawns: &[String]) -> Vec<u8> {
+        let one = spawn_text("a", [0, 0, -5], 90);
+        let map = content::map::TEST_TEXT.replace(&one, &spawns.join(",\n"));
+        assert_ne!(map, content::map::TEST_TEXT);
+        content::bundle::write(&[
+            ("maps/test-scene.json", &map),
+            ("movement/test-soldier.json", content::movement::TEST_TEXT),
+            ("weapons/test-smg.json", content::weapon::TEST_TEXT),
+        ])
+        .into_bytes()
+    }
+
+    /// The game's own content: the committed map, soldier and gun.
+    fn game_bundle() -> Vec<u8> {
+        content::bundle::write(&[
+            (
+                "maps/test-scene.json",
+                include_str!("../../../content/maps/test-scene.json"),
+            ),
+            (
+                "movement/soldier.json",
+                include_str!("../../../content/movement/soldier.json"),
+            ),
+            (
+                "weapons/smg.json",
+                include_str!("../../../content/weapons/smg.json"),
+            ),
+        ])
+        .into_bytes()
+    }
+
+    /// DUMMY-SPAWN (c), a default for his veto: in local play with the map's targets a dummy stands at each `target_`
+    /// spawn but his own, slots 1 onward, on the dummies' team, and the block holds every one of them from the first
+    /// snapshot; local play alone on the same map holds him alone. The game's own scene holds one, at `target_yard`.
+    #[test]
+    fn local_play_with_the_map_s_targets_holds_a_dummy_at_each_target_spawn() {
+        let bundle = bundle_with_spawns(&[
+            spawn_text("a", [0, 0, -5], 90),
+            spawn_text("target_one", [5, 0, 0], 270),
+            spawn_text("target_two", [-5, 0, 5], 90),
+        ]);
+        let period = 1000.0 / f64::from(TICK_HZ);
+        let first_block = |mode: u32, bundle: &[u8]| {
+            let mut sim =
+                Sim::create(&SEED, mode, 0, bundle).expect("a good seed, mode and bundle");
+            sim.rebase(1000.0);
+            sim.step(1000.0 + period);
+            sim
+        };
+        let alone = first_block(MODE_LOCAL, &bundle);
+        assert_eq!(section_words(&alone, "header", 3)[2], 1);
+        let with = first_block(MODE_LOCAL_TARGETS, &bundle);
+        assert_eq!(section_words(&with, "header", 3)[2], 3);
+        let rows = with.local().room().world().soldiers().rows();
+        for (slot, at) in [(1_usize, [5.0_f32, 0.0, 0.0]), (2, [-5.0, 0.0, 5.0])] {
+            let row = rows[slot];
+            assert_eq!(row.position.to_array(), at, "{slot}");
+            assert_eq!(
+                (row.team, row.flags & sim::soldiers::ALIVE),
+                (sim::soldiers::TARGET_TEAM, sim::soldiers::ALIVE)
+            );
+        }
+        let game = first_block(MODE_LOCAL_TARGETS, &game_bundle());
+        assert_eq!(section_words(&game, "header", 3)[2], 2);
+        let dummy = game.local().room().world().soldiers().rows()[1];
+        assert_eq!(dummy.position.to_array(), [22.0, 0.0, 1.0]);
+    }
+
+    /// Local play with the map's targets refuses nothing local play takes, and takes nothing it refuses (the level
+    /// tool's check runs local play alone): over the game's own content, the test bundle, maps with target spawns, a map
+    /// whose only spawn is a target (his own: no dummy), and bundles the checks refuse.
+    #[test]
+    fn local_play_with_the_map_s_targets_refuses_nothing_local_play_takes() {
+        let only_target = bundle_with_spawns(&[spawn_text("target_a", [0, 0, -5], 90)]);
+        let mapless =
+            content::bundle::write(&[("movement/test-soldier.json", content::movement::TEST_TEXT)]);
+        let bundles = [
+            game_bundle(),
+            bundle(),
+            bundle_with_spawns(&[
+                spawn_text("a", [0, 0, -5], 90),
+                spawn_text("target_one", [5, 0, 0], 270),
+            ]),
+            only_target.clone(),
+            b"{}".to_vec(),
+            mapless.into_bytes(),
+        ];
+        for bundle in &bundles {
+            let outcome = |mode| Sim::create(&SEED, mode, 0, bundle).err();
+            assert_eq!(outcome(MODE_LOCAL_TARGETS), outcome(MODE_LOCAL));
+        }
+        let alone = Sim::create(&SEED, MODE_LOCAL_TARGETS, 0, &only_target).expect("it plays");
+        let rows = alone.local().room().world().soldiers().rows();
+        assert_eq!(
+            rows.iter()
+                .filter(|row| row.flags & sim::soldiers::OCCUPIED != 0)
+                .count(),
+            1
+        );
     }
 
     /// The content crosses here once, and the game's own loader judges it: a bundle it refuses makes no match, and
@@ -619,10 +749,10 @@ mod tests {
         };
         let kind = |error: CreateError| Some(std::mem::discriminant(&error));
         assert_eq!(
-            first(&[7; 31], 1, u32::MAX, bad),
+            first(&[7; 31], 2, u32::MAX, bad),
             kind(CreateError::SeedLength(0))
         );
-        assert_eq!(first(&SEED, 1, u32::MAX, bad), kind(CreateError::Mode(0)));
+        assert_eq!(first(&SEED, 2, u32::MAX, bad), kind(CreateError::Mode(0)));
         let loaded = content::load(bad).expect_err("refused");
         assert_eq!(
             first(&SEED, MODE_LOCAL, u32::MAX, bad),

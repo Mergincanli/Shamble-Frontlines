@@ -285,6 +285,7 @@ impl Walker {
                 aim_cm: AimCm::NONE,
                 pull: [0.0, 0.0],
                 weapon: crate::weapon::Weapon::NONE,
+                health: rules.dummy_health,
             },
             falls_unjumped: 0,
             airborne_ticks: 0,

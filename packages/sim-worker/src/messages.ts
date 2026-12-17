@@ -9,8 +9,13 @@ import { ERROR_TEXT_UNITS } from "./panic-message.ts";
 // test names it for itself and a tool that never asks about a replay needs none.
 declare const __SHAMBLE_DEVTOOLS__: boolean;
 
-/** The local match: the client endpoint and a local server in one Worker (ADR 0002 part 6). The only mode so far. */
+/** The local match: the client endpoint and a local server in one Worker (ADR 0002 part 6), his soldier alone. */
 export const MODE_LOCAL = 0;
+/**
+ * The local match with the map's targets (sim-wasm's `MODE_LOCAL_TARGETS`): a dummy at each spawn whose id begins
+ * `target_` but his own. It refuses nothing `MODE_LOCAL` takes.
+ */
+export const MODE_LOCAL_TARGETS = 1;
 
 /**
  * The most bytes a content bundle may hold: the game's loader's own cap (`MAX_BUNDLE_BYTES`,

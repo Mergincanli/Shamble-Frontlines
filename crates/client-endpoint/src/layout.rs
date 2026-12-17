@@ -94,23 +94,27 @@ impl Section {
 /// share), bit 1 that he holds an aim: only then are `aim_x`, `aim_y` and `aim_z` that point, in metres; while he
 /// holds none they are 0. The byte at 7 is spare and 0.
 ///
-/// `soldiers` has one row per slot of the match, the row's number the slot; a row with no soldier is all zero. `id`
-/// is the soldier's id as one number, the slot in the high 16 bits and the generation in the low 16 (a new
-/// generation in a row means he was placed there, never moved there). `pos` is his feet and `vel` his speed, in
-/// metres and metres a second; `facing_x` and `facing_z` are the direction he faces across the map, of length 1, as
-/// the simulation holds it bit for bit: a direction, not an angle (whoever draws him turns it into one). `flags`:
-/// bit 0 a soldier holds the row, bit 1 he is alive, bit 2 he stands on something, bit 3 he sprints, bit 5 he aims
-/// down the sights (the wire's own bits; bit 4, the wire's lock of his sprint, is never set here); the other three
-/// are 0. `ready` is 1 while his gun is up, else 0: he does not sprint and the wait after a sprint is over. The gap
-/// between two shots does not count: a gun that fires stays ready between its shots (`sim::weapon::ready`). The byte
-/// at 39 is spare and 0.
+/// `soldiers` has one row per slot of the match, the row's number the slot; a row with no soldier is all zero. Every
+/// soldier the newest snapshot brought has his row: the player's own and the others (the dummy and the hit closes
+/// lane 1's D2). `id` is the soldier's id as one number, the slot in the high 16 bits and the generation in the low 16
+/// (a new generation in a row means he was placed there, never moved there). `pos` is his feet and `vel` his speed, in
+/// metres and metres a second (another soldier's speed is not sent: 0); `facing_x` and `facing_z` are the direction he
+/// faces across the map, of length 1, as the simulation holds it bit for bit: a direction, not an angle (whoever draws
+/// him turns it into one). `flags`: bit 0 a soldier holds the row, bit 1 he is alive, bit 2 he stands on something,
+/// bit 3 he sprints, bit 5 he aims down the sights (the wire's own bits; bit 4, the wire's lock of his sprint, is
+/// never set here); the other three are 0. `ready` is 1 while his gun is up, else 0: he does not sprint and the wait
+/// after a sprint is over. The gap between two shots does not count: a gun that fires stays ready between its shots
+/// (`sim::weapon::ready`). Another soldier's gun is his own to know: 0. `health` is his health in hundredths of a
+/// point; 0 when he is down. The byte at 39 is spare and 0.
 ///
 /// `shots` holds the shots of the snapshots taken since the block before, in the order they came, `shot_count` of
 /// them (the header's); a row past the count is all zero. `shooter` is the soldier who fired, as a row's `id`;
 /// `start_x` to `start_z` where the shot started and `end_x` to `end_z` where it stopped, in metres, the bits the
 /// snapshot brought; `gun` the gun's rank in the match; `stop` what stopped it: 0 nothing (a cast with no number), 1
-/// its reach, 2 the floor, 3 a shape. The bytes at 30 and 31 are spare and 0. Each block's shots are new ones: the
-/// page takes them once, from the block they came in.
+/// its reach, 2 the floor, 3 a shape, 4 a soldier's body. The bytes at 30 and 31 are spare and 0. `hit` is the soldier
+/// it hit, as a row's `id`, and `damage` the damage it did him, in hundredths of a point; a shot that hit nobody has a
+/// `hit` of all ones and a `damage` of 0. Each block's shots are new ones: the page takes them once, from the block
+/// they came in.
 #[rustfmt::skip]
 pub const BLOCK_LAYOUT: &[Section] = &[
     Section { name: "header", stride: 16, rows: 1, fields: &[
@@ -141,7 +145,7 @@ pub const BLOCK_LAYOUT: &[Section] = &[
         Field { name: "aim_y",     ty: ElementType::F32, offset: 12 },
         Field { name: "aim_z",     ty: ElementType::F32, offset: 16 },
     ] },
-    Section { name: "soldiers", stride: 40, rows: SOLDIER_ROWS, fields: &[
+    Section { name: "soldiers", stride: 44, rows: SOLDIER_ROWS, fields: &[
         Field { name: "id",       ty: ElementType::U32, offset: 0 },
         Field { name: "pos_x",    ty: ElementType::F32, offset: 4 },
         Field { name: "pos_y",    ty: ElementType::F32, offset: 8 },
@@ -154,8 +158,9 @@ pub const BLOCK_LAYOUT: &[Section] = &[
         Field { name: "flags",    ty: ElementType::U8,  offset: 36 },
         Field { name: "team",     ty: ElementType::U8,  offset: 37 },
         Field { name: "ready",    ty: ElementType::U8,  offset: 38 },
+        Field { name: "health",   ty: ElementType::U32, offset: 40 },
     ] },
-    Section { name: "shots", stride: 32, rows: SHOT_ROWS, fields: &[
+    Section { name: "shots", stride: 40, rows: SHOT_ROWS, fields: &[
         Field { name: "shooter", ty: ElementType::U32, offset: 0 },
         Field { name: "start_x", ty: ElementType::F32, offset: 4 },
         Field { name: "start_y", ty: ElementType::F32, offset: 8 },
@@ -165,6 +170,8 @@ pub const BLOCK_LAYOUT: &[Section] = &[
         Field { name: "end_z",   ty: ElementType::F32, offset: 24 },
         Field { name: "gun",     ty: ElementType::U8,  offset: 28 },
         Field { name: "stop",    ty: ElementType::U8,  offset: 29 },
+        Field { name: "hit",     ty: ElementType::U32, offset: 32 },
+        Field { name: "damage",  ty: ElementType::U32, offset: 36 },
     ] },
 ];
 
@@ -503,9 +510,10 @@ mod tests {
         }
         assert_eq!(layout_hash(TAG_PAIR[0]), 0xdf17_8262);
         assert_eq!(layout_hash(TAG_PAIR[1]), 0xf024_b003);
-        // The block's own table, by a script of the same kind (the shot's pull request: written from this file's doc,
-        // it gives main's 0xbe08bfb3 for the table before the shots): the number the page checks every block against.
-        assert_eq!(LAYOUT_HASH, 0x3e20_7630);
+        // The block's own table, by a script of the same kind (written from this file's doc; it gives 0x3e207630, the
+        // shot's table, for the table before the dummy and the hit's rows): the number the page checks every block
+        // against.
+        assert_eq!(LAYOUT_HASH, 0xc8e3_660b);
     }
 
     const EMPTY: Section = section("empty", 4, &[]);
@@ -552,15 +560,15 @@ mod tests {
                 Some(36),
                 Some(52),
                 Some(72),
-                Some(1_992),
+                Some(2_184),
                 None
             ]
         );
         assert_eq!(
             (SOLDIER_ROWS, SHOT_ROWS, BLOCK_BYTES),
-            (48, 48, 72 + 48 * 40 + 48 * 32)
+            (48, 48, 72 + 48 * 44 + 48 * 40)
         );
-        assert_eq!(BLOCK_BYTES, 3_528);
+        assert_eq!(BLOCK_BYTES, 4_104);
         assert_eq!(offsets::<2>(BASE), ([0, 8], 16));
         assert_eq!(offsets::<2>(GOOD), ([0, 8], 32));
         assert_eq!(end_of(of_rows(FIRST, 5), 16), 56);

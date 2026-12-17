@@ -6,7 +6,7 @@ import { checkContent, checkReplayable, firstDifference, LOCAL_MAP, readHashes, 
 // until `Replayable` and `replayStep` pass them. Types only: no test here needs the built file.
 export const players: (sim: Sim) => Replayable = (sim) => sim;
 
-const HEADER_BYTES = 87;
+const HEADER_BYTES = 88;
 /** The map a replayable recording names: its header is this many bytes longer, and its steps start at `STEPS_AT`. */
 const MAP_ID = "test-scene";
 const STEPS_AT = HEADER_BYTES + MAP_ID.length;
@@ -17,11 +17,12 @@ function bytesOf(change: (view: DataView, bytes: Uint8Array) => void = () => {},
   const bytes = new Uint8Array(header + steps * STEP_BYTES);
   const view = new DataView(bytes.buffer);
   bytes.set(new TextEncoder().encode("SHMBLREC"), 0);
-  view.setUint16(8, 1, true);
+  view.setUint16(8, 2, true);
   bytes.set(new TextEncoder().encode("TESTSEEDunit"), 10);
   view.setUint16(48, 30, true);
-  view.setUint8(82, mapId.length);
-  bytes.set(new TextEncoder().encode(mapId), 83);
+  // The mode (byte 82) stays 0, a match alone; the map id's length and text follow it.
+  view.setUint8(83, mapId.length);
+  bytes.set(new TextEncoder().encode(mapId), 84);
   view.setUint32(header - 4, steps, true);
   for (let index = 0; index < steps; index += 1) {
     const at = header + index * STEP_BYTES;
@@ -50,7 +51,7 @@ test("a recording's bytes read as the format says", () => {
   const recording = readRecording(bytesOf(), 30);
   expect(recording.steps).toHaveLength(3);
   expect(new TextDecoder().decode(recording.seed.subarray(0, 12))).toBe("TESTSEEDunit");
-  expect([recording.startTick, recording.firstSequence, recording.tickRate, recording.mapId]).toEqual([0, 0, 30, ""]);
+  expect([recording.startTick, recording.firstSequence, recording.tickRate, recording.mode, recording.mapId]).toEqual([0, 0, 30, 0, ""]);
   expect(recording.steps[2]).toEqual({
     hostMs: 167,
     post: 9,
@@ -89,17 +90,24 @@ test("bytes that are no recording of this version are refused in plain words", (
   expect(refused(new Uint8Array(0))).toBe("the bytes end inside the recording's header");
   expect(refused(bytesOf().subarray(0, 60))).toBe("the bytes end inside the recording's header");
   expect(changed((_, bytes) => bytes.set([0x58], 7))).toBe("the bytes do not start with SHMBLREC: this is no recording");
-  expect(changed((view) => view.setUint16(8, 2, true))).toBe("the recording has format version 2; this build reads version 1 only");
+  // Version 1, which had no mode, is refused by name and never read as a match alone.
+  expect(changed((view) => view.setUint16(8, 1, true))).toBe("the recording has format version 1; this build reads version 2 only");
+  expect(changed((view) => view.setUint16(8, 3, true))).toBe("the recording has format version 3; this build reads version 2 only");
   expect(changed((_, bytes) => bytes.set(new TextEncoder().encode("REALSEED"), 10))).toContain("a public test seed and never a match's own");
   expect(refused(bytesOf(), 60)).toBe("the recording was made at 30 ticks a second; this build runs at 60");
-  expect(changed((view) => view.setUint8(82, 65))).toBe("the map's id is 65 bytes long; the most is 64");
+  expect(changed((view) => view.setUint8(82, 7))).toBe("the recording names mode 7; this build plays the modes [0, 1] only");
+  expect(changed((view) => view.setUint8(82, 2))).toBe("the recording names mode 2; this build plays the modes [0, 1] only");
+  // The mode with the map's targets (the dummy and the hit) is one it reads, and the replay makes its match in it.
+  expect(changed((view) => view.setUint8(82, 1))).toBe("taken");
+  expect(readRecording(bytesOf((view) => view.setUint8(82, 1)), 30).mode).toBe(1);
+  expect(changed((view) => view.setUint8(83, 65))).toBe("the map's id is 65 bytes long; the most is 64");
   // A map id of one byte that is no UTF-8: refused as no text, also when the bytes end inside the count after it.
-  const noText = new Uint8Array([...bytesOf().subarray(0, 82), 1, 0xff, ...bytesOf().subarray(83)]);
+  const noText = new Uint8Array([...bytesOf().subarray(0, 83), 1, 0xff, ...bytesOf().subarray(84)]);
   expect(refused(noText)).toBe("the map's id is not UTF-8 text");
-  expect(refused(noText.subarray(0, 86))).toBe("the map's id is not UTF-8 text");
-  expect(changed((view) => view.setUint32(83, 0xffff_ffff, true))).toBe("the recording has 4294967295 steps; the most is 108000");
+  expect(refused(noText.subarray(0, 87))).toBe("the map's id is not UTF-8 text");
+  expect(changed((view) => view.setUint32(84, 0xffff_ffff, true))).toBe("the recording has 4294967295 steps; the most is 108000");
   // A count the bytes do not hold is refused by the length, before any step is read.
-  expect(changed((view) => view.setUint32(83, 108_000, true))).toBe("after the header 7344000 bytes of steps should follow, and 204 do");
+  expect(changed((view) => view.setUint32(84, 108_000, true))).toBe("after the header 7344000 bytes of steps should follow, and 204 do");
   expect(refused(bytesOf().subarray(0, HEADER_BYTES + 3 * STEP_BYTES - 1))).toBe("after the header 204 bytes of steps should follow, and 203 do");
   expect(changed((view) => view.setFloat64(HEADER_BYTES + STEP_BYTES, Number.NaN, true))).toBe("step 1: the host's time is not a finite number or lies before the step before");
   expect(changed((view) => view.setFloat64(HEADER_BYTES + 2 * STEP_BYTES, 99, true))).toContain("step 2: the host's time");

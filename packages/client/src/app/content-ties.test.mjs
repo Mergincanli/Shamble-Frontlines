@@ -117,6 +117,10 @@ test("the movement table's number fields are the loader's own, and the page read
   expect(read.ok && read.value.body_height_m).toBe(1.8);
   expect(read.ok && read.value.gun_height_m).toBe(1.36);
   expect(read.ok && read.value.aim_dead_zone_m).toBe(0.3);
+  // A dummy's five, his Export's: 100 points, 4 s down, hit in a cylinder 0.3 m wide and 1.8 m tall, and a level
+  // shot's grace of 0.6 m above its head and below its feet.
+  const dummy = read.ok && [read.value.dummy_health, read.value.dummy_down_time_s, read.value.hit_cylinder_radius_m, read.value.hit_cylinder_height_m, read.value.level_shot_height_grace_m];
+  expect(dummy).toEqual([100, 4, 0.3, 1.8, 0.6]);
 });
 
 test("the weapon table's number fields are the loader's own, and the line's reach is its range as the simulation's gun holds it", () => {
@@ -133,6 +137,8 @@ test("the weapon table's number fields are the loader's own, and the line's reac
   const read = readWeapon(JSON.parse(readFileSync(new URL("../../../../content/weapons/smg.json", import.meta.url), "utf8")));
   expect(read.ok && read.value.range_m).toBe(55);
   expect(Math.fround(55)).toBe(55);
+  // His damage and falloff: 8 points a hit, full to 15 m, down to a fifth at 35 m.
+  expect(read.ok && [read.value.damage, read.value.falloff_start_m, read.value.falloff_end_m, read.value.falloff_min_share]).toEqual([8, 15, 35, 0.2]);
 });
 
 // One list of cases for the loader's read and the page's (crates/content/src/camera_cases.json; the Rust half is

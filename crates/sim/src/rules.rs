@@ -7,7 +7,10 @@ use content::movement::Movement;
 use content::time::{DurationError, units_from_seconds};
 
 use crate::TICK_HZ;
+use crate::come_back::down_units;
 use crate::fmath::share_per_tick;
+use crate::health::hundredths;
+use crate::soldiers::Targets;
 use crate::time::UNITS_PER_TICK;
 use crate::weapon::Gun;
 
@@ -83,6 +86,19 @@ pub struct Rules {
     pub gun_height: f32,
     /// An aim nearer his centre than this, across the ground, turns neither him nor his shot (`aim::turn`).
     pub aim_dead_zone: f32,
+    /// A dummy's full health, in hundredths of a point (`health::hundredths`): what a dummy stands with and comes
+    /// back with. His own row holds it too, a stand-in that nothing lowers (no dummy shoots).
+    pub dummy_health: u16,
+    /// How long a felled dummy stays down, in units (`come_back::down_units`, the one reader of the table's time).
+    pub dummy_down: u16,
+    /// The upright cylinder a shot hits a soldier in, from his feet: its radius and its height.
+    pub hit_radius: f32,
+    pub hit_height: f32,
+    /// How far above a head or below feet a level shot still hits.
+    pub level_grace: f32,
+    /// The match's dummies' spawns: `take` gives none, and whoever makes a match with dummies sets them
+    /// (`soldiers::target_spawns`). Its start stands a dummy at each, and a felled one comes back at its own.
+    pub targets: Targets,
     /// Where the headroom test stands his feet.
     pub headroom_feet: HeadroomFeet,
     /// The match's gun, when it has one: `take` gives none, and whoever makes a match on a weapon document sets it
@@ -135,6 +151,12 @@ pub enum RulesError {
     /// values whose arithmetic leaves the numbers: an easing time near 1e-308 s gives a rate past every double, and
     /// that times an air control of 0 is no number; a gravity near 1e-40 gives an arc's top past every f32.
     NotFinite(&'static str),
+    /// A dummy's health, in points, that is no count of hundredths from 1 to what a row's count holds (655.35).
+    DummyHealth(f64),
+    /// A dummy's down time that is no whole number of units above zero (`None`: it rounds to none).
+    DownTime(Option<DurationError>),
+    /// A dummy's down time of this many units, more than a felled soldier's count holds.
+    DownTooLong(u32),
 }
 
 impl RulesError {
@@ -186,12 +208,25 @@ impl RulesError {
             Self::NotFinite(rule) => {
                 format!("the rule {rule}, worked out from this table, is no finite number")
             }
+            Self::DummyHealth(points) => {
+                format!(
+                    "the dummy's health ({points} points) is not 0.01 to 655.35 points: no count of hundredths holds it"
+                )
+            }
+            Self::DownTime(_) => {
+                "the dummy's down time is no whole number of units above zero".to_owned()
+            }
+            Self::DownTooLong(units) => {
+                format!(
+                    "the dummy's down time is {units} units, more than its count holds (65535, 21.845 s)"
+                )
+            }
         }
     }
 }
 
 /// A duration as whole units above zero, or why not.
-fn units(seconds: f64) -> Result<u32, Option<DurationError>> {
+pub(crate) fn units(seconds: f64) -> Result<u32, Option<DurationError>> {
     match units_from_seconds(seconds) {
         Ok(0) => Err(None),
         Ok(units) => Ok(units),
@@ -254,6 +289,12 @@ impl Rules {
             u64::from(units(m.sprint_time_from_full_s).map_err(RulesError::SprintTime)?);
         let refill_units =
             u64::from(units(m.stamina_refill_time_s).map_err(RulesError::RefillTime)?);
+        // A dummy's health and its time down, each a count: a health of no hundredth, or of more than a count holds,
+        // is refused, and so is a time down its count cannot hold (`come_back::down_units`).
+        let dummy_health = hundredths(m.dummy_health as f32)
+            .filter(|count| *count > 0)
+            .ok_or(RulesError::DummyHealth(m.dummy_health))?;
+        let dummy_down = down_units(m.dummy_down_time_s)?;
         // Two u32 multiplied fit a u64; the content's ranges keep `full` far below 2^53, where the double is exact.
         let stamina_full = sprint_units * refill_units;
         let g = m.gravity_m_per_s2;
@@ -297,6 +338,12 @@ impl Rules {
             push_keep_going_gate: m.push_keep_going_gate_m_per_s as f32,
             gun_height: m.gun_height_m as f32,
             aim_dead_zone: m.aim_dead_zone_m as f32,
+            dummy_health,
+            dummy_down,
+            hit_radius: m.hit_cylinder_radius_m as f32,
+            hit_height: m.hit_cylinder_height_m as f32,
+            level_grace: m.level_shot_height_grace_m as f32,
+            targets: Targets::NONE,
             headroom_feet: HEADROOM_FEET,
             gun: None,
         };
@@ -329,7 +376,8 @@ impl Rules {
             g_dt, half_g_dt2, take_off, inv_two_g, stamina_full: _, drain: _, refill: _, returns_at: _, push_share,
             push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
             push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
-            gun_height, aim_dead_zone, headroom_feet: _, gun: _,
+            gun_height, aim_dead_zone, dummy_health: _, dummy_down: _, hit_radius, hit_height, level_grace,
+            targets: _, headroom_feet: _, gun: _,
         } = *self;
         #[rustfmt::skip]
         let floats = [
@@ -342,7 +390,8 @@ impl Rules {
             ("push_sideways_share", push_sideways_share), ("push_keep_going_share", push_keep_going_share),
             ("push_most_per_step", push_most_per_step), ("push_head_on_gate", push_head_on_gate),
             ("push_keep_going_gate", push_keep_going_gate), ("gun_height", gun_height),
-            ("aim_dead_zone", aim_dead_zone),
+            ("aim_dead_zone", aim_dead_zone), ("hit_radius", hit_radius), ("hit_height", hit_height),
+            ("level_grace", level_grace),
         ];
         let mut named = floats.into_iter();
         named
@@ -410,11 +459,18 @@ mod tests {
             push_keep_going_gate,
             gun_height,
             aim_dead_zone,
+            dummy_health,
+            dummy_down,
+            hit_radius,
+            hit_height,
+            level_grace,
+            targets,
             headroom_feet,
             gun,
         } = rules;
         let float = |value: &f32| f64::from(*value);
         let whole = |value: &u64| *value as f64;
+        let count = |value: &u16| f64::from(*value);
         vec![
             ("walk", float(walk)),
             ("sprint", float(sprint)),
@@ -450,6 +506,11 @@ mod tests {
             ("push_keep_going_gate", float(push_keep_going_gate)),
             ("gun_height", float(gun_height)),
             ("aim_dead_zone", float(aim_dead_zone)),
+            ("dummy_health", count(dummy_health)),
+            ("dummy_down", count(dummy_down)),
+            ("hit_radius", float(hit_radius)),
+            ("hit_height", float(hit_height)),
+            ("level_grace", float(level_grace)),
             (
                 "headroom_feet",
                 if *headroom_feet == HeadroomFeet::SandboxTest {
@@ -460,18 +521,20 @@ mod tests {
             ),
             // No movement table gives a gun: a match's weapon document does (`Gun::take`).
             ("gun", f64::from(u8::from(gun.is_some()))),
+            // Nor a dummy: a match made with dummies takes them from its map (`soldiers::target_spawns`).
+            ("targets", f64::from(u8::from(*targets != Targets::NONE))),
         ]
     }
 
-    /// Each of the 30 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
+    /// Each of the 35 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
     /// that use it (rust-reviewer 11.7 row 2; its plant, the stop's easing taken from the speed-up time, is red here).
     /// The gun's height reaches the shot's start alone (the refusal below holds it to his height), the close aim the
-    /// keep of his facing alone.
+    /// keep of his facing alone, and each of a dummy's five its own count or measure.
     #[test]
     fn each_field_reaches_its_own_rules_and_no_other() {
         type Move = fn(&mut Movement);
         #[rustfmt::skip]
-        let moves: [(&str, Move, &[&str]); 30] = [
+        let moves: [(&str, Move, &[&str]); 35] = [
             ("walk_speed_m_per_s", |m| m.walk_speed_m_per_s *= 0.9, &["walk", "sprint", "ads"]),
             ("sprint_multiplier", |m| m.sprint_multiplier *= 0.9, &["sprint"]),
             ("speed_up_time_to_90pct_s", |m| m.speed_up_time_to_90pct_s *= 0.9, &["ease_up", "ease_up_air"]),
@@ -502,6 +565,11 @@ mod tests {
             ("push_keep_going_gate_m_per_s", |m| m.push_keep_going_gate_m_per_s *= 0.9, &["push_keep_going_gate"]),
             ("gun_height_m", |m| m.gun_height_m *= 0.9, &["gun_height"]),
             ("aim_dead_zone_m", |m| m.aim_dead_zone_m *= 0.9, &["aim_dead_zone"]),
+            ("dummy_health", |m| m.dummy_health *= 0.9, &["dummy_health"]),
+            ("dummy_down_time_s", |m| m.dummy_down_time_s *= 0.9, &["dummy_down"]),
+            ("hit_cylinder_radius_m", |m| m.hit_cylinder_radius_m *= 0.9, &["hit_radius"]),
+            ("hit_cylinder_height_m", |m| m.hit_cylinder_height_m *= 0.9, &["hit_height"]),
+            ("level_shot_height_grace_m", |m| m.level_shot_height_grace_m *= 0.9, &["level_grace"]),
         ];
         let base = numbers(&Rules::take(&table()).expect("the test table plays"));
         let mut named: Vec<&str> = moves.iter().map(|(field, _, _)| *field).collect();
@@ -699,11 +767,60 @@ mod tests {
             },
             RulesError::NotFinite("ease_up_air"),
             RulesError::NotFinite("inv_two_g"),
+            RulesError::DummyHealth(655.36),
+            RulesError::DownTime(None),
+            RulesError::DownTooLong(65_536),
         ];
         let mut messages: Vec<String> = errors.iter().map(RulesError::message).collect();
         messages.sort_unstable();
         messages.dedup();
         assert_eq!(messages.len(), errors.len());
+    }
+
+    /// A dummy's two counts (the advisor agent's conditions 3 and 11): his table's 100 points and 4 s are 10,000
+    /// hundredths and 12,000 units; a health of no hundredth, or of more than a count holds, is refused by its number,
+    /// and both ends play; a time down its count cannot hold is refused by its units (`come_back`'s test holds the
+    /// time's own edges).
+    #[test]
+    fn a_dummy_s_health_and_time_down_are_counts_or_refused_by_name() {
+        type Move = fn(&mut Movement);
+        let take = |change: Move| {
+            let mut moved = table();
+            change(&mut moved);
+            Rules::take(&moved).map(|rules| (rules.dummy_health, rules.dummy_down))
+        };
+        let his = |m: &mut Movement| {
+            m.dummy_health = 100.0;
+            m.dummy_down_time_s = 4.0;
+        };
+        assert_eq!(take(his), Ok((10_000, 12_000)));
+        let health = |change: Move| take(change).map(|(health, _)| health);
+        assert_eq!(health(|m| m.dummy_health = 655.35), Ok(u16::MAX));
+        assert_eq!(health(|m| m.dummy_health = 0.01), Ok(1));
+        assert_eq!(
+            health(|m| m.dummy_health = 655.36),
+            Err(RulesError::DummyHealth(655.36))
+        );
+        assert_eq!(
+            health(|m| m.dummy_health = 1000.0),
+            Err(RulesError::DummyHealth(1000.0))
+        );
+        assert_eq!(
+            health(|m| m.dummy_health = 0.004),
+            Err(RulesError::DummyHealth(0.004))
+        );
+        assert_eq!(
+            take(|m| m.dummy_down_time_s = 60.0),
+            Err(RulesError::DownTooLong(180_000))
+        );
+        assert_eq!(
+            take(|m| m.dummy_down_time_s = 1e-9),
+            Err(RulesError::DownTime(None))
+        );
+        assert_eq!(
+            RulesError::DummyHealth(655.36).message(),
+            "the dummy's health (655.36 points) is not 0.01 to 655.35 points: no count of hundredths holds it"
+        );
     }
 
     /// The shares against the correctly rounded f32 of 1 - exp(-x), x the double the rule works out

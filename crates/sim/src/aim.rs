@@ -5,6 +5,7 @@
 
 use crate::collision::{RAY_REACH, StaticWorld};
 use crate::rules::Rules;
+use crate::shot::{self, Bodies};
 use crate::vec::V3;
 
 /// A world point in whole centimetres: x and z across the map, y up.
@@ -37,6 +38,8 @@ pub const FACING_NEAR: f32 = 0.02;
 pub enum AimFrom {
     /// The first shape the ray meets within [`AIM_REACH_M`].
     Hit,
+    /// A soldier's body (his cylinder), met before any shape within the reach (`shot::Bodies`).
+    Body,
     /// The map's floor, where the ray comes down through it.
     Ground,
 }
@@ -61,8 +64,9 @@ fn whole_cm(metres: f32) -> Option<i32> {
     Some(nearest as i32)
 }
 
-/// The point a cursor's ray aims at, and what it lies on: the first shape the ray meets within [`AIM_REACH_M`] of its
-/// origin, else the point where it comes down through the map's floor (the bounds' lower y; the old game's ground
+/// The point a cursor's ray aims at, and what it lies on: the first shape or body the ray meets within
+/// [`AIM_REACH_M`] of its origin (a body among `bodies`, as they stand: the aimer's own left out; at one `t` the shape),
+/// else the point where it comes down through the map's floor (the bounds' lower y; the old game's ground
 /// plane, which had no reach either), else nothing. `direction` need not have length 1: the reach is in metres
 /// whatever its length, down to a length of 400 / [`RAY_REACH`] metres (25/65,536 m, about 0.4 mm). A shorter one is
 /// no direction: the cast counts its limit in multiples of the direction and holds it to [`RAY_REACH`], so it could
@@ -71,15 +75,20 @@ fn whole_cm(metres: f32) -> Option<i32> {
 /// The point is in whole centimetres inside the map's box ([`StaticWorld::bounds_cm`]): each part is rounded
 /// (`whole_cm`) and then held to the box by whole-number comparisons, so a crossing far outside the map lands on the
 /// box's face. A point on the floor takes the box's lower y itself, never a rounding of the crossing's height, so it
-/// lies on the floor to the bit. A point on a shape never takes that y: a shape met within half a centimetre above
-/// the floor would round onto it, and is lifted to the centimetre above (where the box has one), so that the floor's
-/// y says "the ray met no shape" ([`on_floor`]). Nothing comes back for a ray that meets neither (one to the sky,
-/// one level with the ground, one from below the floor, one with no direction or too short a one), for a ray with a
-/// number beyond the cast's own reach ([`RAY_REACH`]; a number that is not finite included), for a crossing that is
-/// not finite, or on a world with no box, where no aim is held. It never gives "no aim yet" ([`AimCm::NONE`]): that
-/// x lies outside every box. It allocates nothing.
+/// lies on the floor to the bit. A point on a shape or a body never takes that y: one met within half a centimetre
+/// above the floor would round onto it, and is lifted to the centimetre above (where the box has one), so that the
+/// floor's y says "the ray met nothing standing" ([`on_floor`]). Nothing comes back for a ray that meets neither (one
+/// to the sky, one level with the ground, one from below the floor, one with no direction or too short a one), for a
+/// ray with a number beyond the cast's own reach ([`RAY_REACH`]; a number that is not finite included), for a
+/// crossing that is not finite, or on a world with no box, where no aim is held. It never gives "no aim yet"
+/// ([`AimCm::NONE`]): that x lies outside every box. It allocates nothing.
 #[must_use]
-pub fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimCm, AimFrom)> {
+pub fn aim_point(
+    world: &StaticWorld,
+    bodies: &Bodies<'_>,
+    origin: V3,
+    direction: V3,
+) -> Option<(AimCm, AimFrom)> {
     let [low, high] = world.bounds_cm()?;
     // A ray the cast would not look along (a number beyond its reach, or none at all) is no ray here either: no
     // shape would be found on it, so its floor crossing is not taken. Written out, so that a NaN fails it as well.
@@ -97,11 +106,20 @@ pub fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimC
     if !fits {
         return None;
     }
-    let (at, from) = if let Some(hit) = world.cast_ray(origin, direction, reach) {
-        let point = origin + direction.scale(hit.t);
+    // The first shape and the first body: the nearer, and at one `t` the shape (`shot::shot_stop`'s order).
+    let shape = world.cast_ray(origin, direction, reach).map(|hit| hit.t);
+    let body = bodies.first(origin, direction, reach).map(|(t, _)| t);
+    let met = match (shape, body) {
+        (Some(shape), Some(body)) if body < shape => Some((body, AimFrom::Body)),
+        (Some(shape), _) => Some((shape, AimFrom::Hit)),
+        (None, Some(body)) => Some((body, AimFrom::Body)),
+        (None, None) => None,
+    };
+    let (at, from) = if let Some((t, from)) = met {
+        let point = origin + direction.scale(t);
         (
             [whole_cm(point.x)?, whole_cm(point.y)?, whole_cm(point.z)?],
-            AimFrom::Hit,
+            from,
         )
     } else {
         let floor = world.floor_y();
@@ -129,9 +147,10 @@ pub fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimC
             at[axis]
         }
     };
-    // The lift: a point on a shape at the floor's own centimetre goes one up, where the box holds that centimetre.
+    // The lift: a point on a shape or a body at the floor's own centimetre goes one up, where the box holds that
+    // centimetre.
     let y = match from {
-        AimFrom::Hit if held(1) == low[1] && low[1] < high[1] => low[1] + 1,
+        AimFrom::Hit | AimFrom::Body if held(1) == low[1] && low[1] < high[1] => low[1] + 1,
         _ => held(1),
     };
     // The box lies inside the aim's reach, so each part fits its field.
@@ -153,6 +172,39 @@ pub fn on_floor(world: &StaticWorld, aim: AimCm) -> bool {
         && world
             .bounds_cm()
             .is_some_and(|[low, _]| i32::from(aim.y) == low[1])
+}
+
+/// Whether an aim lies on something a cursor's ray can meet (NC-6, the room's check of each command's aim: the advisor
+/// agent's condition 20): the map's floor ([`on_floor`]), a face of one of its shapes from wherever it is seen
+/// ([`shot::on_face`]; never "the start sees the face", which would refuse a wall's top the camera sees), or a body
+/// among `bodies` (`shot::Bodies::any_holds`, each with its own hold). "No aim yet" lies on nothing: the room asks
+/// this only of a real aim.
+#[must_use]
+pub fn lies_on(world: &StaticWorld, bodies: &Bodies<'_>, aim: AimCm) -> bool {
+    if aim == AimCm::NONE {
+        return false;
+    }
+    if on_floor(world, aim) {
+        return true;
+    }
+    let point = V3::new(
+        f32::from(aim.x) / 100.0,
+        f32::from(aim.y) / 100.0,
+        f32::from(aim.z) / 100.0,
+    );
+    // A shape met within half a centimetre of the floor was lifted a centimetre (`aim_point`): a ramp's slope at its
+    // foot, or a box under a centimetre tall, lies under the lift. So a lifted aim is also asked at the floor's own
+    // height, as a shot from straight above sees it, which sees no bottom face (the review's NC-1 and RR-1).
+    let lifted = world
+        .bounds_cm()
+        .is_some_and(|[low, _]| i32::from(aim.y) == low[1] + 1);
+    let floor = V3::new(point.x, world.floor_y(), point.z);
+    let over = V3::new(point.x, world.floor_y() + 1.0, point.z);
+    world
+        .solids()
+        .iter()
+        .any(|shape| shot::on_face(shape, point) || (lifted && shot::on_shape(shape, over, floor)))
+        || bodies.any_holds(point)
 }
 
 /// The way across the map from his centre (x, z) to an aim that turns him, and its length; nothing where he keeps his
@@ -183,6 +235,11 @@ pub fn facing_toward(rules: &Rules, centre: [f32; 2], facing: [f32; 2], aim: Aim
 mod tests {
     use super::*;
     use crate::movement_yard::{block, bounded_world, his, ramp};
+
+    /// The aim on a world with no body, as every test of before the dummy has it.
+    fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimCm, AimFrom)> {
+        super::aim_point(world, &Bodies::NONE, origin, direction)
+    }
 
     const fn v(x: f32, y: f32, z: f32) -> V3 {
         V3::new(x, y, z)
@@ -610,7 +667,7 @@ mod tests {
             );
             match from {
                 AimFrom::Ground => floor += 1,
-                AimFrom::Hit => {
+                AimFrom::Hit | AimFrom::Body => {
                     shape += 1;
                     lifted += u32::from(aim.y == 1);
                 }
@@ -738,5 +795,350 @@ mod tests {
         assert_eq!((AimCm::NONE.y, AimCm::NONE.z), (0, 0));
         // A point at the origin is a real aim, not "no aim yet".
         assert_ne!(AimCm { x: 0, y: 0, z: 0 }, AimCm::NONE);
+    }
+
+    /// A soldier's row standing at `feet`, alive.
+    fn standing(feet: V3) -> crate::soldiers::Soldier {
+        crate::soldiers::Soldier {
+            flags: crate::soldiers::OCCUPIED | crate::soldiers::ALIVE,
+            position: feet,
+            ..crate::soldiers::Soldier::EMPTY
+        }
+    }
+
+    /// His platform yard (made up): a platform 1 m high from x 10 to 14, a back wall at x 30, his table's rules; he
+    /// stands at the origin (slot 0) and a dummy on the platform at (12, 1, 0) (slot 1).
+    fn platform() -> (StaticWorld, Rules, [crate::soldiers::Soldier; 2]) {
+        let world = bounded_world(
+            [-40.0, 0.0, -20.0],
+            [40.0, 20.0, 20.0],
+            &[
+                block([10.0, 0.0, -2.0], [14.0, 1.0, 2.0]),
+                block([30.0, 0.0, -10.0], [30.5, 4.0, 10.0]),
+            ],
+        );
+        let rows = [standing(v(0.0, 0.0, 0.0)), standing(v(12.0, 1.0, 0.0))];
+        (world, his(), rows)
+    }
+
+    /// AIM-REFERENCE (the advisor agent's condition 17): from a camera behind and above him, a ray on the dummy's body
+    /// aims at its body, and his shot at that aim hits it; a ray on the platform's face just below its feet aims at
+    /// that face; a ray just over its head aims at what lies behind it (the back wall), never at the body. His own
+    /// body is no aim of his.
+    #[test]
+    fn a_ray_on_a_body_aims_at_it_one_below_its_feet_at_the_ledge_and_one_over_its_head_past_it() {
+        let (world, rules, rows) = platform();
+        let bodies = Bodies::aimed_at(&rows, 0, &rules);
+        let camera = v(-10.0, 15.0, 0.0);
+        let toward = |point: V3| point - camera;
+        // His table's dummy: 0.3 m round, 1.8 m tall, so on the platform its round's near side is x 11.7, its top
+        // 2.8 m up.
+        let chest = super::aim_point(&world, &bodies, camera, toward(v(11.7, 2.2, 0.0)));
+        let (aim, from) = chest.expect("an aim");
+        assert_eq!(from, AimFrom::Body, "{aim:?}");
+        assert!(lies_on(&world, &bodies, aim));
+        let shot_bodies = Bodies::of(&rows, 0, &rules);
+        let gun = crate::weapon::SMG;
+        let (_, _, stop, hit) = shot::fire(
+            &world,
+            &shot_bodies,
+            &rules,
+            &gun,
+            v(0.0, 0.0, 0.0),
+            [1.0, 0.0],
+            aim,
+            false,
+            0,
+        );
+        assert_eq!((stop, hit), (shot::STOP_SOLDIER, Some(1)));
+        let ledge = super::aim_point(&world, &bodies, camera, toward(v(10.0, 0.95, 0.0)));
+        let (aim, from) = ledge.expect("an aim");
+        assert_eq!((from, aim.x), (AimFrom::Hit, 1_000));
+        // Just over its head: a ray that clears its top's far edge (x 12.3) by a centimetre comes down on the floor
+        // beyond the platform.
+        let over = super::aim_point(&world, &bodies, camera, toward(v(12.32, 2.81, 0.0)));
+        let (aim, from) = over.expect("an aim");
+        assert_eq!(from, AimFrom::Ground, "{aim:?}");
+        assert!(aim.x > 1_400 && aim.x < 3_000, "{aim:?}");
+        // His own body: from a camera over him, his cylinder is no aim of his; another's from there is.
+        let above = v(0.0, 15.0, -6.0);
+        let down_on_him = v(0.0, 1.0, 0.0) - above;
+        let own = super::aim_point(&world, &bodies, above, down_on_him).expect("an aim");
+        assert_eq!(own.1, AimFrom::Ground);
+        let others = Bodies::aimed_at(&rows, 1, &rules);
+        let seen = super::aim_point(&world, &others, above, down_on_him).expect("an aim");
+        assert_eq!(seen.1, AimFrom::Body);
+    }
+
+    /// NC-6 (the advisor agent's condition 20), the honest half: every aim a cursor's ray gives lies on something the
+    /// room's check takes. Over a grid of rays from cameras above the game's own test scene (its boxes, ramps and wall
+    /// tops) with four dummies standing in it, and over the platform yard, no aim is refused; the floor, the shapes
+    /// and the bodies, side and top, are each met many times. The grid's 0.7 m steps miss the lift's centimetre at a
+    /// ramp's foot, and its follow-camera distances the far ones: the two tests below sweep each.
+    #[test]
+    fn every_aim_a_cursor_s_ray_gives_lies_on_something() {
+        let text = include_bytes!("../../../content/maps/test-scene.json");
+        let Ok(content::bundle::Document::Map(map)) =
+            content::bundle::load_file("maps/test-scene.json", text)
+        else {
+            panic!("the test scene loads");
+        };
+        let scene = StaticWorld::build(&map).expect("the scene builds");
+        let rules = his();
+        let scene_rows = [
+            standing(v(-20.0, 0.0, -0.9)),
+            standing(v(27.0, 0.0, -9.0)),
+            standing(v(25.0, 0.0, 18.0)),
+            standing(v(0.0, 0.0, 0.0)),
+            standing(v(40.0, 0.0, 5.0)),
+        ];
+        let (yard, _, yard_rows) = platform();
+        let mut met = [0_u32; 3];
+        let mut on_top = 0_u32;
+        // The farthest an honest aim on a body's round lies off it across the map: under its hold.
+        let mut farthest = 0.0_f32;
+        for (world, rows) in [(&scene, &scene_rows[..]), (&yard, &yard_rows[..])] {
+            let bodies = Bodies::aimed_at(rows, 0, &rules);
+            for camera_x in [-30, -5, 20, 45, 70] {
+                let camera = v(f32::from(camera_x as i16), 18.0, -14.0);
+                for x in (-320..=800).step_by(7) {
+                    for z in (-240..=240).step_by(7) {
+                        let target = v(f32::from(x as i16) / 10.0, 0.0, f32::from(z as i16) / 10.0);
+                        let Some((aim, from)) =
+                            super::aim_point(world, &bodies, camera, target - camera)
+                        else {
+                            continue;
+                        };
+                        assert!(
+                            lies_on(world, &bodies, aim),
+                            "{camera:?} {target:?} {aim:?} {from:?}"
+                        );
+                        met[from as usize] += 1;
+                        on_top += u32::from(from == AimFrom::Body && aim.y > 150);
+                        if from == AimFrom::Body {
+                            let point = v(f32::from(aim.x) / 100.0, 0.0, f32::from(aim.z) / 100.0);
+                            let off = rows
+                                .iter()
+                                .map(|row| {
+                                    let (dx, dz) =
+                                        (point.x - row.position.x, point.z - row.position.z);
+                                    ((dx * dx + dz * dz).sqrt() - rules.hit_radius).abs()
+                                })
+                                .fold(f32::INFINITY, crate::fmath::min_f32);
+                            if aim.y < 150 {
+                                farthest = crate::fmath::max_f32(farthest, off);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let [hit, body, ground] = met;
+        assert!(hit > 5_000 && body > 50 && ground > 10_000, "{met:?}");
+        assert!(on_top > 0, "a body's top was met");
+        // Measured: 5.94 mm on this grid, under the bound of half a centimetre's diagonal (7.07 mm).
+        assert!(
+            farthest > 0.005 && farthest <= shot::BODY_HOLD,
+            "{farthest}"
+        );
+    }
+
+    /// NC-6, the forged half: points inside the bounds that lie on nothing are refused, each by the rule it fails:
+    /// in the air, a centimetre over open floor, deep inside a box, a centimetre off a face beyond the hold, a
+    /// centimetre off a body's round and over its top beyond its own hold, and on a body that does not count (his
+    /// own, or one that fell).
+    #[test]
+    fn forged_aims_on_nothing_are_refused() {
+        let (world, rules, rows) = platform();
+        let bodies = Bodies::aimed_at(&rows, 0, &rules);
+        let honest = [
+            cm(500, 0, 0),
+            cm(1_000, 50, 0),
+            cm(1_200, 100, 150),
+            cm(1_170, 200, 0),
+            cm(1_200, 280, 0),
+        ];
+        for aim in honest {
+            assert!(lies_on(&world, &bodies, aim), "{aim:?}");
+        }
+        let forged = [
+            cm(500, 300, 0),
+            cm(500, 1, 0),
+            cm(1_200, 50, 0),
+            cm(990, 50, 0),
+            cm(1_168, 200, 0),
+            cm(1_200, 282, 0),
+            cm(0, 100, 30),
+            AimCm::NONE,
+        ];
+        for aim in forged {
+            assert!(!lies_on(&world, &bodies, aim), "{aim:?}");
+        }
+        let fallen = [
+            rows[0],
+            crate::soldiers::Soldier {
+                flags: crate::soldiers::OCCUPIED,
+                ..rows[1]
+            },
+        ];
+        let none_standing = Bodies::aimed_at(&fallen, 0, &rules);
+        assert!(!lies_on(&world, &none_standing, cm(1_170, 200, 0)));
+    }
+
+    /// NC-6 at the floor's own centimetre (the review's NC-1 and RR-1): a shape met within half a centimetre of the
+    /// floor is lifted a centimetre, and that aim still lies on something. Rays half a millimetre apart across the
+    /// feet of the test scene's two yard ramps, from four cameras, and rays onto a plate 4 mm thick: every aim is
+    /// taken, the lifted ones among them. An aim a centimetre over the floor inside each of the scene's shapes that
+    /// stand on the floor is still refused: the floor under it is no face seen from above.
+    #[test]
+    fn a_lifted_aim_at_a_ramp_s_foot_or_on_a_plate_is_taken_and_one_inside_a_shape_is_not() {
+        let text = include_bytes!("../../../content/maps/test-scene.json");
+        let Ok(content::bundle::Document::Map(map)) =
+            content::bundle::load_file("maps/test-scene.json", text)
+        else {
+            panic!("the test scene loads");
+        };
+        let scene = StaticWorld::build(&map).expect("the scene builds");
+        let (mut aims, mut lifted) = (0_u32, 0_u32);
+        let cameras = [
+            v(30.0, 18.0, -14.0),
+            v(20.0, 18.0, 6.0),
+            v(41.0, 25.0, 0.0),
+            v(35.0, 12.0, 12.0),
+        ];
+        // The gentle ramp rises along +x from x 41 (z 4 to 8), the steep one from x 42 (z 10 to 14).
+        for camera in cameras {
+            for (foot, near, far) in [(41.0_f32, 4.2_f32, 7.8_f32), (42.0, 10.2, 13.8)] {
+                for step in 0_u16..800 {
+                    let x = foot - 0.2 + f32::from(step) * 0.0005;
+                    for k in 0_u16..=6 {
+                        let target = v(x, 0.0, near + (far - near) * f32::from(k) / 6.0);
+                        let Some((aim, _)) = aim_point(&scene, camera, target - camera) else {
+                            continue;
+                        };
+                        aims += 1;
+                        lifted += u32::from(aim.y == 1);
+                        assert!(
+                            lies_on(&scene, &Bodies::NONE, aim),
+                            "{camera:?} {target:?} {aim:?}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(
+            aims > 40_000 && lifted > 1_000,
+            "{aims} aims, {lifted} lifted"
+        );
+        let plate = bounded_world(
+            [-40.0, 0.0, -20.0],
+            [40.0, 20.0, 20.0],
+            &[block([10.0, 0.0, -6.0], [22.0, 0.004, 6.0])],
+        );
+        let mut on_plate = 0_u32;
+        for x in 90_i16..230 {
+            for z in -70_i16..70 {
+                let target = v(f32::from(x) / 10.0, 0.0, f32::from(z) / 10.0);
+                let camera = v(0.0, 18.0, -14.0);
+                let (aim, _) = aim_point(&plate, camera, target - camera).expect("a ray down");
+                on_plate += u32::from(aim.y == 1);
+                assert!(lies_on(&plate, &Bodies::NONE, aim), "{target:?} {aim:?}");
+            }
+        }
+        assert!(on_plate > 10_000, "{on_plate}");
+        // A centimetre over the floor at the middle of each shape that stands on the floor: inside it, refused.
+        let mut inside = 0_u32;
+        for solid in scene.solids() {
+            if solid.min[1] != scene.floor_y() {
+                continue;
+            }
+            let middle = |k: usize| ((solid.min[k] + solid.max[k]) * 50.0).round() as i16;
+            let forged = cm(middle(0), 1, middle(2));
+            assert!(!lies_on(&scene, &Bodies::NONE, forged), "{forged:?}");
+            inside += 1;
+        }
+        assert!(inside >= 20, "{inside}");
+    }
+
+    /// NC-6 from far cameras (the review's RR-3): rays as the page posts them (from the camera, of length 1) onto a
+    /// dummy in the test scene's yard, from twelve sides at three look offsets, from the `iso-plus` preset's distance
+    /// (65.5 m back, 41.5 m up) and from the farthest the camera table allows (150 m back, 40 m up): every aim on the
+    /// body lies on it, under [`shot::BODY_HOLD`] off its round, the cast's own f32 error with it.
+    #[test]
+    fn honest_aims_on_a_body_from_far_cameras_lie_on_it() {
+        let text = include_bytes!("../../../content/maps/test-scene.json");
+        let Ok(content::bundle::Document::Map(map)) =
+            content::bundle::load_file("maps/test-scene.json", text)
+        else {
+            panic!("the test scene loads");
+        };
+        let scene = StaticWorld::build(&map).expect("the scene builds");
+        let rules = his();
+        let feet = [22.0_f64, 0.0, 1.0];
+        let rows = [
+            standing(v(-20.0, 0.0, -0.9)),
+            standing(v(feet[0] as f32, 0.0, feet[2] as f32)),
+        ];
+        let bodies = Bodies::aimed_at(&rows, 0, &rules);
+        let (mut on_body, mut farthest) = (0_u32, 0.0_f32);
+        // Twelve sides, every 30 degrees, as (sin, cos) of the camera's turn (ADR 0004 part 7 lists no sin or cos).
+        let root = 3.0_f64.sqrt() / 2.0;
+        let sides = [
+            (0.0, 1.0),
+            (0.5, root),
+            (root, 0.5),
+            (1.0, 0.0),
+            (root, -0.5),
+            (0.5, -root),
+            (0.0, -1.0),
+            (-0.5, -root),
+            (-root, -0.5),
+            (-1.0, 0.0),
+            (-root, 0.5),
+            (-0.5, root),
+        ];
+        for (back, up) in [(65.5_f64, 41.5_f64), (150.0, 40.0)] {
+            for (sin, cos) in sides {
+                for look_off in [-4.0_f64, 0.0, 4.0] {
+                    let look = [feet[0] + look_off * cos, 1.2, feet[2] + look_off * sin];
+                    let eye = [look[0] - back * sin, look[1] + up, look[2] - back * cos];
+                    let camera = v(eye[0] as f32, eye[1] as f32, eye[2] as f32);
+                    for across in -20..=20 {
+                        for deep in -20..=20 {
+                            for height in [0.3_f64, 1.0, 1.7] {
+                                let to = [
+                                    feet[0] + f64::from(across) * 0.01 - eye[0],
+                                    height - eye[1],
+                                    feet[2] + f64::from(deep) * 0.01 - eye[2],
+                                ];
+                                let length = (to[0] * to[0] + to[1] * to[1] + to[2] * to[2]).sqrt();
+                                let way = v(
+                                    (to[0] / length) as f32,
+                                    (to[1] / length) as f32,
+                                    (to[2] / length) as f32,
+                                );
+                                let Some((aim, AimFrom::Body)) =
+                                    super::aim_point(&scene, &bodies, camera, way)
+                                else {
+                                    continue;
+                                };
+                                on_body += 1;
+                                assert!(lies_on(&scene, &bodies, aim), "{camera:?} {aim:?}");
+                                if aim.y < 179 {
+                                    let (dx, dz) = (
+                                        f32::from(aim.x) / 100.0 - feet[0] as f32,
+                                        f32::from(aim.z) / 100.0 - feet[2] as f32,
+                                    );
+                                    let off = ((dx * dx + dz * dz).sqrt() - rules.hit_radius).abs();
+                                    farthest = crate::fmath::max_f32(farthest, off);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(on_body > 50_000, "{on_body}");
+        assert!(farthest <= shot::BODY_HOLD, "{farthest}");
     }
 }

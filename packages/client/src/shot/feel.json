@@ -3,6 +3,8 @@
   "tracer_length_m": 4,
   "flash_time_s": 0.05,
   "flash_size_m": 0.2,
+  "hit_cross_time_s": 0.2,
+  "hit_cross_size_m": 0.15,
   "sound_length_s": 0.09,
   "sound_decay_s": 0.022,
   "sound_smoothing": 0.35,

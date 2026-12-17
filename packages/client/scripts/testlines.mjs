@@ -48,14 +48,14 @@ export const EXPORT_SHA256 = "a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c
 
 /** The header of the file `write` makes: the movement kind's format and version, and the table's id. */
 // The version is the movement kind's newest (crates/content/src/movement.rs's VERSION; a test ties the two).
-export const HEADER = { format: "shamble-movement", id: "soldier", version: 4 };
+export const HEADER = { format: "shamble-movement", id: "soldier", version: 5 };
 /**
  * The gun's hand-over (Shoot's first half, "the trigger"). The SMG's rows stand in the one table: a row whose place
  * lies in his Export's group `smg` fills the gun's file, `content/weapons/smg.json`, and not the movement table.
  * Unlike the camera's, the gun's file stays his Export's: `--check` holds it as it holds the movement table.
  */
 // The format and version are the weapon kind's own (crates/content/src/weapon.rs; a test ties the two).
-export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 1 };
+export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 2 };
 /**
  * The names of his Export's `smg` group that the game has no reader for yet: no row reads them, and each moves from
  * this list to a row of the table in the change that brings its reader. Every other name of the group has a row (a
@@ -63,8 +63,7 @@ export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 1 }
  * unseen: a name with neither a row nor a place here is refused, and so is a name here that his Export lacks.
  */
 export const WEAPON_LATER = [
-  "damage", "falloff_start_m", "falloff_end_m", "falloff_min_share", "magazine", "reload_time_s",
-  "active_reload_window_start_pct", "active_reload_window_width_pct", "recoil_view_kick",
+  "magazine", "reload_time_s", "active_reload_window_start_pct", "active_reload_window_width_pct", "recoil_view_kick",
 ];
 /**
  * His word since for the gun: two numbers that stand in the gun's file in place of his Export's number or beside

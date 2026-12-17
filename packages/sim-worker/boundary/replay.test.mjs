@@ -52,7 +52,7 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
   other[other.length - 2] ^= 1;
   await expect(checkContent(recording, other)).rejects.toThrow("the content is not the recording's: its sha256 is not the content hash the header names");
   // The match is made on that content, as every match is: the bundle crosses once, through the constructor.
-  const sim = new Sim(recording.seed, 0, 0, content);
+  const sim = new Sim(recording.seed, recording.mode, 0, content);
   const got = replayOn(sim, recording);
   expect(got).toHaveLength(recording.steps.length);
   expect(firstDifference(expected, got)).toBeNull();
@@ -69,7 +69,7 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
   if (name === "lane-walk") expect(turn).toBe(10);
   if (name === "walk") expect(turn).toBe(20);
   if (name === "shoot") expect(turn).toBe(30);
-  const skipping = new Sim(recording.seed, 0, 0, content);
+  const skipping = new Sim(recording.seed, recording.mode, 0, content);
   skipping.rebase(recording.steps[0].hostMs);
   const skipped = recording.steps.map((step, index) => {
     if (index !== turn) return replayStep(skipping, step);
@@ -89,7 +89,7 @@ test("two matches on one module instance, stepped in turn, each give the hashes 
   const [walk, first] = [committed("walk"), committed("first-loop")];
   expect(walk.recording.steps).toHaveLength(2748);
   expect(firstDifference(walk.expected, first.expected)).not.toBeNull();
-  const [a, b] = [new Sim(walk.recording.seed, 0, 0, walk.content), new Sim(first.recording.seed, 0, 0, first.content)];
+  const [a, b] = [new Sim(walk.recording.seed, walk.recording.mode, 0, walk.content), new Sim(first.recording.seed, first.recording.mode, 0, first.content)];
   a.rebase(walk.recording.steps[0].hostMs);
   b.rebase(first.recording.steps[0].hostMs);
   const together = [[], []];
@@ -117,7 +117,8 @@ test("a recording with a move and a cursor ray replays on the players' file to t
   const { bytes, recording, expected, content } = committed("first-loop");
   const wished = Uint8Array.from(bytes);
   const view = new DataView(wished.buffer);
-  const stepsAt = 87 + new TextEncoder().encode(recording.mapId).length;
+  // Format 2's header: 84 fixed bytes (the mode's byte among them), the map's id, then the count of steps.
+  const stepsAt = 88 + new TextEncoder().encode(recording.mapId).length;
   for (let index = 99; index < recording.steps.length; index += 1) {
     const at = stepsAt + 68 * index;
     view.setUint32(at + 32, 0x259c, true);
@@ -128,7 +129,7 @@ test("a recording with a move and a cursor ray replays on the players' file to t
   view.setUint32(stepsAt + 68 * 500 + 40, 0x7fa0_0000, true);
   const read = readRecording(wished, tick_hz());
   expect(read.steps[99]).toMatchObject({ movement: 0x259c });
-  const sim = new Sim(read.seed, 0, 0, content);
+  const sim = new Sim(read.seed, read.mode, 0, content);
   const got = replayOn(sim, read);
   sim.free();
   expect(firstDifference(expected, got)).toBe(100);
