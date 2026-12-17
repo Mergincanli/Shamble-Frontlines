@@ -23,8 +23,8 @@ use wasm_bindgen::prelude::*;
 /// Local play: the client endpoint and a local server in one Worker (ADR 0002 part 6), his soldier alone.
 pub const MODE_LOCAL: u32 = 0;
 
-/// Local play with the map's targets (the dummy and the hit, his DUMMY-SPAWN (c)): as `MODE_LOCAL`, and a dummy stands
-/// at each spawn whose id begins `target_` but his own (the first by byte order), on a team of its own
+/// Local play with the map's targets (the dummy and the hit; DUMMY-SPAWN (c), a default for his veto): as `MODE_LOCAL`,
+/// and a dummy stands at each spawn whose id begins `target_` but his own (the first by byte order), on a team of its own
 /// (`sim::soldiers::target_spawns`). A map with no such spawn plays as `MODE_LOCAL` does: this mode refuses nothing that
 /// one takes.
 pub const MODE_LOCAL_TARGETS: u32 = 1;
@@ -645,9 +645,9 @@ mod tests {
         .into_bytes()
     }
 
-    /// His DUMMY-SPAWN (c): in local play with the map's targets a dummy stands at each `target_` spawn but his own,
-    /// slots 1 onward, on the dummies' team, and the block holds every one of them from the first snapshot; local
-    /// play alone on the same map holds him alone. The game's own scene holds one, at `target_yard`.
+    /// DUMMY-SPAWN (c), a default for his veto: in local play with the map's targets a dummy stands at each `target_`
+    /// spawn but his own, slots 1 onward, on the dummies' team, and the block holds every one of them from the first
+    /// snapshot; local play alone on the same map holds him alone. The game's own scene holds one, at `target_yard`.
     #[test]
     fn local_play_with_the_map_s_targets_holds_a_dummy_at_each_target_spawn() {
         let bundle = bundle_with_spawns(&[
