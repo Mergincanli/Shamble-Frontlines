@@ -1,19 +1,17 @@
 # Card: "the dummy and the hit", Shoot's first half, pull request 3 of 4 (lane 1: Builder V11)
-_Overwritten, never appended. Written 2026-12-17 00:05 UTC: the look's REVISE (AL-1) on b7b524e0; one question open._
+_Overwritten, never appended. Written 2026-12-17 08:00 UTC: its last version; AL-1 fixed (57f6600c); next the card out._
 ## Goal and branch
 A dummy he shoots: 8 of its 100 health a hit (less from far off), at 0 it falls, 4 s later it stands again; NC-6 closed
-for standing bodies. `claude/dummy-hit-179744027613707` at b7b524e0 (the card out; gate, smoke, toolchain green). Draft #131.
+for standing bodies. `claude/dummy-hit-179744027613707` at 57f6600c (AL-1's fix, on b7b524e0's green code). Draft #131.
 ## Done
 Steps 0 to 7; lane-1.md; the one review pass; the one fix pass (ad0d91ff, 49f65d48, 58f15716); main in (2cf21e68); the
-card's earlier last version 21026d75; the advisor agent's look at b7b524e0 (a general agent on main's advisor.md): REVISE.
-## Open question (AL-1-FIX, to his Advisor)
-The look's AL-1 (High): three comments call DUMMY-SPAWN (c), a default for his veto, his: crates/sim-wasm/src/lib.rs:26
-and :648, packages/sim-worker/src/worker.ts:49. Everything else holds (its note: fixes bite, 694 + 603 tests, gate, CI).
-advisor.md: a High open after the fix pass stops the change-set and goes to Mustafa. (a) fix the 3 comment lines now,
-no new review; the PR text below takes the look's corrections a to e; the next look checks only that diff and CI on
-the new head (my pick, the look's too). (b) hold for his word. Next, on (a): the 3 lines, gate, this card's last
-version, the card out (its CI), the look on that head, READY with needs-musti.
-## PR text (the head it names is AL-1's new head)
+advisor agent's look at b7b524e0 (a general agent on main's advisor.md): REVISE for AL-1 (High): three comments called
+DUMMY-SPAWN (c), a default for his veto, his. His Advisor's AL-1-FIX: (a), a 3-line real defect under SMALL-FIX, no new
+review. 57f6600c rewords crates/sim-wasm/src/lib.rs (two docs) and packages/sim-worker/src/worker.ts; gate PASS.
+## Next
+The card out of the tree (that commit runs CI); the look that found AL-1 checks only that diff on that head, with CI
+green there; READY with needs-musti (his Brave check and typed go: content/source/, the open security lines).
+## PR text
 - His go is needed: this pull request changes content/source/ (SOURCE-GO: nine rows of his Export, build 4c34e750, in
   testlines-table.json: the gun's damage and falloff, the dummy's health and time down, the hit cylinder, a level shot's
   grace), and security lines stay open in lane 1's status.
@@ -46,7 +44,9 @@ version, the card out (its CI), the look on that head, READY with needs-musti.
 - Fixed in the one fix pass, the real defects: an honest aim at a ramp's foot was blanked (NC-1, RR-1); the blanked-aim
   count counted repeated copies (SA-1, NC-2, RR-2); from far cameras a body's hold was smaller than the cast's own f32
   error (RR-3: the root term rewritten in both casts, data made anew); the line read the frame's block, not the newest
-  (NC-3); and the test gaps: the lying-peer tests reach the others and the dummies (SA-2, NC-4, RR-4). At the look: AL-1.
+  (NC-3); and the test gaps: the lying-peer tests reach the others and the dummies (SA-2, NC-4, RR-4). At the advisor's
+  look, AL-1 (High): three comments called DUMMY-SPAWN (c) his; 57f6600c makes them a default for his veto (his Advisor's
+  AL-1-FIX (a): 3 lines under SMALL-FIX, no new review).
 - Lows, not carried: a hit rides once inside its shot, so online a lost snapshot loses its cross (ADR 0001 part 6 resends);
   from 38 other soldiers a snapshot passes the 1,150 B datagram (no baseline yet); NC-6 judges every received copy (judging
   only queued copies would cut its cost); the native sights model adds no check of the body cases of its own.
