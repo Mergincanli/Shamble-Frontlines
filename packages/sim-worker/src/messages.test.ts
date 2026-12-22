@@ -227,6 +227,23 @@ test("a replay's verdict is taken by a development build alone: counts, and a fi
   for (const message of good) expect(isWorkerToPage(message), JSON.stringify(message)).toBe(false);
 });
 
+test("the gun panel's four numbers and their answer are taken by a development build alone", () => {
+  vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
+  const tune = { type: "tune-gun", fireIntervalS: 0.2, spreadRestRad: 0, spreadRestAdsRad: 0.02, sprintToFireDelayS: 0.15 } as const;
+  // Whether four numbers make a gun is the simulation's to say: any finite number passes.
+  const asks: PageToWorker[] = [tune, { ...tune, fireIntervalS: -1 }, { ...tune, spreadRestRad: Number.MAX_VALUE }];
+  for (const message of asks) expect(isPageToWorker(message), JSON.stringify(message)).toBe(true);
+  const names = ["fireIntervalS", "spreadRestRad", "spreadRestAdsRad", "sprintToFireDelayS"];
+  const wrong = names.flatMap((name) => [undefined, Number.NaN, Number.POSITIVE_INFINITY, "0.2", null, 2n].map((value) => ({ ...tune, [name]: value })));
+  wrong.forEach((message, at) => expect(isPageToWorker(message), `wrong[${at}]`).toBe(false));
+  const answers: WorkerToPage[] = [{ type: "gun-tuned", refusal: "" }, { type: "gun-tuned", refusal: "it keeps its own" }];
+  for (const message of answers) expect(isWorkerToPage(message)).toBe(true);
+  for (const refusal of [undefined, true, 0, "x".repeat(100_000)]) expect(isWorkerToPage({ type: "gun-tuned", refusal })).toBe(false);
+  vi.stubGlobal("__SHAMBLE_DEVTOOLS__", false);
+  for (const message of asks) expect(isPageToWorker(message)).toBe(false);
+  for (const message of answers) expect(isWorkerToPage(message)).toBe(false);
+});
+
 test("the statistics are refused when one field is missing or of another kind, whichever field it is", () => {
   const names = Object.keys(STATS) as (keyof WorkerStats)[];
   expect(names).toHaveLength(18);

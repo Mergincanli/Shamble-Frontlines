@@ -601,6 +601,39 @@ describe("his gun for the readout", () => {
   });
 });
 
+describe("the gun panel's asks", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const NUMBERS = { fireIntervalS: 0.2, spreadRestRad: 0.05, spreadRestAdsRad: 0.02, sprintToFireDelayS: 0.5 };
+
+  test("a development build posts the four numbers and tells each ask its own answer, in the order asked", () => {
+    vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
+    const { link, sent, ready } = setUp();
+    const told: string[] = [];
+    // No match runs yet: said at once, and nothing is posted.
+    link.tuneGun(NUMBERS, (refusal) => told.push(`early: ${refusal}`));
+    expect([told, sent.length]).toEqual([["early: no match is running: there is no gun to tune"], 0]);
+    ready();
+    link.tuneGun(NUMBERS, (refusal) => told.push(`first: ${refusal}`));
+    link.tuneGun({ ...NUMBERS, fireIntervalS: 0.01 }, (refusal) => told.push(`second: ${refusal}`));
+    expect(sent.map(({ message }) => message)).toEqual([{ type: "tune-gun", ...NUMBERS }, { type: "tune-gun", ...NUMBERS, fireIntervalS: 0.01 }]);
+    expect(told).toHaveLength(1);
+    expect(link.onMessage({ type: "gun-tuned", refusal: "" })).toBe("");
+    expect(link.onMessage({ type: "gun-tuned", refusal: "it keeps its own" })).toBe("");
+    // An answer nobody waits for changes nothing.
+    expect(link.onMessage({ type: "gun-tuned", refusal: "" })).toBe("");
+    expect(told.slice(1)).toEqual(["first: ", "second: it keeps its own"]);
+  });
+
+  test("a production build posts none and knows no answer", () => {
+    const { link, sent, port, ready } = setUp();
+    ready();
+    link.tuneGun(NUMBERS, () => expect.unreachable("a production build asks nothing"));
+    expect(sent).toHaveLength(0);
+    expect(link.onMessage({ type: "gun-tuned", refusal: "" })).toBe("the Worker sent a message the page does not know");
+    expect(port.terminated).toBe(1);
+  });
+});
+
 // The paced replay (change-set 4c-2, step 6b). The build writes `__SHAMBLE_DEVTOOLS__` into the code; the tests' own
 // run holds it as a name (`false`, from the page's config), so a test of a development build names it for itself.
 describe("the paced replay", () => {

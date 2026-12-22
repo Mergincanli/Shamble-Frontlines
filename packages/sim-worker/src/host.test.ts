@@ -49,7 +49,14 @@ function setUp(options: { transfer?: boolean; blockBytes?: number; copyMs?: numb
     },
     block_ptr: () => ((calls.block_ptr += 1), 64),
     block_len: () => ((calls.block_len += 1), blockBytes),
+    // A gun of more than one shot a tick is none the simulation takes; every call is kept, with the ticks run by then.
+    tune_gun(...numbers) {
+      tunes.push([tick, ...numbers]);
+      if (this.trapNext) throw new Error("unreachable executed");
+      return numbers[0] >= PERIOD / 1000;
+    },
   };
+  const tunes: number[][] = [];
   const posts: WorkerToPage[] = [];
   let timer: { run: () => void; at: number } | undefined;
   const delays: number[] = [];
@@ -91,7 +98,7 @@ function setUp(options: { transfer?: boolean; blockBytes?: number; copyMs?: numb
   };
   const blocks = () => posts.flatMap((post) => (post.type === "block" ? [post] : []));
   const tickOf = (buffer: ArrayBuffer) => new DataView(buffer).getUint32(0, true);
-  return { host, sim, calls, posts, clock, delays, runTimer, blocks, tickOf, panicked, hasTimer: () => timer !== undefined };
+  return { host, sim, calls, tunes, posts, clock, delays, runTimer, blocks, tickOf, panicked, hasTimer: () => timer !== undefined };
 }
 
 /** No move and no cursor ray: seven zeros, as a post holds them and as the simulation is handed them. */
@@ -331,6 +338,44 @@ test("the end of a match that had trapped says so: nothing more is built on its 
   sim.trapNext = true;
   runTimer();
   expect(host.end()).toBe(false);
+});
+
+/** The gun panel's four numbers, as the page posts them. */
+const TUNE = { type: "tune-gun", fireIntervalS: 0.2, spreadRestRad: 0.05, spreadRestAdsRad: 0.02, sprintToFireDelayS: 0.5 };
+
+test("a development build's gun panel reaches the simulation between two ticks, and each ask is answered in turn", () => {
+  vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
+  const { host, sim, calls, tunes, posts, runTimer, hasTimer } = setUp();
+  host.start();
+  runTimer();
+  const answers = () => posts.flatMap((post) => (post.type === "gun-tuned" ? [post.refusal] : []));
+  host.onMessage(TUNE);
+  host.onMessage({ ...TUNE, fireIntervalS: 0.01 });
+  // Each number in its own place, after the first tick and before the second; the refusal is said in plain words.
+  expect(tunes).toEqual([[1, 0.2, 0.05, 0.02, 0.5], [1, 0.01, 0.05, 0.02, 0.5]]);
+  expect(answers()).toEqual(["", "no gun the match can play has these numbers: it keeps the ones it has"]);
+  // It is no tick and moves no timer: the next tick comes as it would have.
+  expect(calls.step).toBe(1);
+  expect(runTimer()).toBe(true);
+  expect(calls.step).toBe(2);
+  // A trap in the call stops the match as a trap in a tick does; after it nothing is asked and nothing answered.
+  sim.trapNext = true;
+  host.onMessage(TUNE);
+  expect(posts.at(-1)).toEqual({ type: "error", message: "unreachable executed" });
+  expect(hasTimer()).toBe(false);
+  host.onMessage(TUNE);
+  expect([tunes.length, answers().length]).toEqual([3, 2]);
+  vi.unstubAllGlobals();
+});
+
+test("a production build's host knows no gun panel: the ask never reaches the simulation", () => {
+  vi.stubGlobal("__SHAMBLE_DEVTOOLS__", false);
+  const { host, tunes, posts } = setUp();
+  host.start();
+  host.onMessage(TUNE);
+  expect(tunes).toEqual([]);
+  expect(posts.at(-1)).toEqual({ type: "error", message: "the Worker got a message it does not know" });
+  vi.unstubAllGlobals();
 });
 
 test("a replay that reaches a host is a message it does not know, in a development build too", () => {

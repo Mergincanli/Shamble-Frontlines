@@ -1,4 +1,4 @@
-import { cutText, isWorkerToPage, Ring, type PageToWorker, type WorkerStats } from "@shamble/sim-worker";
+import { cutText, isWorkerToPage, Ring, type PageToWorker, type TunedGun, type WorkerStats } from "@shamble/sim-worker";
 import { BLOCK_BYTES, BLOCK_LAYOUT, checkLayoutHash } from "@shamble/types";
 import { ShotEvents } from "../shot/events.ts";
 import { ownGun } from "../soldier/rows.ts";
@@ -154,6 +154,8 @@ export class WorkerLink {
   #lastPause: PauseRecord | null = null;
   #pauses = 0;
   #replay: ReplayState = "none";
+  /** Who waits for the Worker's answer to a tuned gun, the longest waiting first. */
+  readonly #tunes: ((refusal: string) => void)[] = [];
 
   /** `now` is the clock both sides share: `performance.timeOrigin + performance.now()`. */
   constructor(port: WorkerPort, now: () => number) {
@@ -354,6 +356,20 @@ export class WorkerLink {
     this.#port.postMessage({ type: "replay", recording, bundle, hashes, steps }, [recording, bundle, hashes]);
   }
 
+  /**
+   * Development builds only: asks the Worker to put four numbers into the match's gun from its next tick on (the gun
+   * panel). `answered` is told once: "" when the match plays them, else why it keeps its own, at once when no match runs.
+   */
+  tuneGun(numbers: TunedGun, answered: (refusal: string) => void): void {
+    if (!__SHAMBLE_DEVTOOLS__) return;
+    if (!this.#ready || this.#failure !== "") {
+      answered("no match is running: there is no gun to tune");
+      return;
+    }
+    this.#tunes.push(answered);
+    this.#port.postMessage({ type: "tune-gun", ...numbers }, []);
+  }
+
   get lastPause(): PauseRecord | null {
     return this.#lastPause;
   }
@@ -424,6 +440,10 @@ export class WorkerLink {
       case "replay-done":
         // A development build alone gets here: a production build's guard does not know the message.
         if (__SHAMBLE_DEVTOOLS__) this.#replay = { steps: data.steps, firstDifference: data.firstDifference, ignoredPosts: data.ignoredPosts };
+        return "";
+      case "gun-tuned":
+        // Again a development build alone; the Worker answers in the order it was asked.
+        if (__SHAMBLE_DEVTOOLS__) this.#tunes.shift()?.(data.refusal);
         return "";
       default: {
         // A kind added to `WorkerToPage` does not compile until it has its case above.

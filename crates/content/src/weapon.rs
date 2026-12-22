@@ -101,6 +101,29 @@ pub fn read(top: &Node) -> Result<Weapon, Error> {
     })
 }
 
+/// Whether every number of a table made in memory (a development build's tuned gun) is one a weapon file may hold:
+/// inside its field's range, and no minus zero, which a file's canonical form has none of. No number that is none is.
+#[must_use]
+pub fn checked(weapon: &Weapon) -> bool {
+    let values = [
+        weapon.fire_interval_s,
+        weapon.spread_rest_rad,
+        weapon.spread_rest_ads_rad,
+        weapon.range_m,
+        weapon.sprint_to_fire_delay_s,
+        weapon.click_kept_within_s,
+        weapon.damage,
+        weapon.falloff_start_m,
+        weapon.falloff_end_m,
+        weapon.falloff_min_share,
+        weapon.recoil_view_kick,
+    ];
+    values
+        .iter()
+        .zip(&FIELDS)
+        .all(|(value, field)| field.range.holds(*value) && value.is_sign_positive())
+}
+
 /// A valid weapon file's text with made-up values, for this crate's tests and the tools' (never a content file: no
 /// value of the game rests on it). No number in it is the SMG's and no two are alike, both spreads are above 0, the
 /// durations are ones a match can count (0.09 s is 270 units, 0.2 s is 600 and 0.1 s is 300), and its falloff ends
@@ -228,6 +251,40 @@ mod tests {
                     );
                     assert_eq!(error.path, name);
                 }
+            }
+        }
+    }
+
+    /// A table made in memory is held to the file's own ranges, each number by its own field's: at each field's two
+    /// ends, just past them, and for the numbers no file can hold.
+    #[test]
+    fn a_table_made_in_memory_is_held_to_every_field_s_own_range() {
+        let table = read_text(TEST_TEXT).expect("a weapon table");
+        assert!(checked(&table));
+        let put: [fn(&mut Weapon, f64); FIELDS.len()] = [
+            |weapon, to| weapon.fire_interval_s = to,
+            |weapon, to| weapon.spread_rest_rad = to,
+            |weapon, to| weapon.spread_rest_ads_rad = to,
+            |weapon, to| weapon.range_m = to,
+            |weapon, to| weapon.sprint_to_fire_delay_s = to,
+            |weapon, to| weapon.click_kept_within_s = to,
+            |weapon, to| weapon.damage = to,
+            |weapon, to| weapon.falloff_start_m = to,
+            |weapon, to| weapon.falloff_end_m = to,
+            |weapon, to| weapon.falloff_min_share = to,
+            |weapon, to| weapon.recoil_view_kick = to,
+        ];
+        for (field, put) in FIELDS.iter().zip(put) {
+            let with = |to: f64| {
+                let mut weapon = table.clone();
+                put(&mut weapon, to);
+                checked(&weapon)
+            };
+            let (low, high) = (field.range.min, field.range.max);
+            assert_eq!(with(low), field.range.min_inclusive, "{}", field.name);
+            assert!(with(high) && !with(high.next_up()), "{}", field.name);
+            for never in [-0.0, -1e-9, f64::NAN, -f64::NAN, f64::INFINITY] {
+                assert!(!with(never), "{} at {never}", field.name);
             }
         }
     }

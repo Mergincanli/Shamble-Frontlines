@@ -5,6 +5,10 @@ import { trapMessage } from "./panic-message.ts";
 import { copyBlock, type LinearMemory } from "./read-block.ts";
 import { Ring } from "./stats.ts";
 
+// Written into the code by the build, as in messages.ts: the literal `false` in a production build, which cuts the one
+// branch that reads it out of the players' Worker.
+declare const __SHAMBLE_DEVTOOLS__: boolean;
+
 /** The control calls the host makes on the simulation: the Wasm's `Sim`, or a stand-in in tests. */
 export interface HostSim {
   input(
@@ -26,6 +30,8 @@ export interface HostSim {
   rebase(nowMs: number): number;
   block_ptr(): number;
   block_len(): number;
+  /** Development builds only: four numbers into the match's gun, from the next step on; `false` when it keeps its own. */
+  tune_gun(fireIntervalS: number, spreadRestRad: number, spreadRestAdsRad: number, sprintToFireDelayS: number): boolean;
 }
 
 /** Everything the host needs from the Worker around it, passed in so that a test can stand in for each part. */
@@ -187,6 +193,14 @@ export class SimHost {
         return;
       case "report-request":
         this.#env.post({ type: "report", stats: this.stats() }, []);
+        return;
+      case "tune-gun":
+        // The Worker takes one message at a time, so this lands between two ticks. A match that has stopped answers
+        // nothing: the page was told why it stopped.
+        if (__SHAMBLE_DEVTOOLS__) {
+          const taken = this.#call(() => this.#sim.tune_gun(data.fireIntervalS, data.spreadRestRad, data.spreadRestAdsRad, data.sprintToFireDelayS));
+          if (taken !== undefined) this.#env.post({ type: "gun-tuned", refusal: taken ? "" : "no gun the match can play has these numbers: it keeps the ones it has" }, []);
+        }
         return;
     }
   }

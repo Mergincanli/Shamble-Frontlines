@@ -115,5 +115,8 @@ addEventListener("message", (event: MessageEvent<unknown>) => {
   } else if (data.type === "visibility") {
     // The tab may be hidden while the Wasm loads: the match then starts paused.
     hiddenWhileLoading = data.hidden;
+  } else if (__SHAMBLE_DEVTOOLS__ && data.type === "tune-gun") {
+    // Between two matches: the live one has ended and the replay's files are being read.
+    tell({ type: "gun-tuned", refusal: "no match is running: there is no gun to tune" });
   }
 });

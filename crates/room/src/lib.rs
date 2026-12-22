@@ -31,7 +31,7 @@ use sim::ids::SoldierId;
 use sim::rules::Rules;
 use sim::shot::{self, Bodies, Shot};
 use sim::soldiers::{self, Soldier};
-use sim::weapon::{self, Weapon};
+use sim::weapon::{self, Gun, Weapon};
 use sim::{
     BUTTONS, MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, SpawnPoint, TICK_HZ, World,
     move_in_reach,
@@ -272,7 +272,8 @@ fn count(counter: &mut u32) {
 pub struct Room {
     world: World,
     /// The match's rules and static world, built once from its content: the step reads both, and the aim check reads
-    /// the static world's bounds. Neither is state: the room lends them to each tick (engine-architect's block 7).
+    /// the static world's bounds. Neither is state: the room lends them to each tick (engine-architect's block 7). Only
+    /// the gun may be replaced later, in local play (`set_gun`).
     rules: Rules,
     statics: StaticWorld,
     /// The tally of the step's queries, lent to each tick; it only rises, and nothing in the step reads it.
@@ -328,6 +329,19 @@ impl Room {
     #[must_use]
     pub const fn world(&self) -> &World {
         &self.world
+    }
+
+    /// The match's gun as the next tick reads it, when the match has one.
+    #[must_use]
+    pub const fn gun(&self) -> Option<&Gun> {
+        self.rules.gun.as_ref()
+    }
+
+    /// Gives the match another gun from the next tick on: local play's own call, for a development build's gun panel
+    /// (GUN-LIVE (a), a default for his veto). No message a client sends leads here. It must come between two steps,
+    /// which `&mut` holds: no tick sees two guns. His weapon's own timers run on as they stand.
+    pub const fn set_gun(&mut self, gun: Gun) {
+        self.rules.gun = Some(gun);
     }
 
     /// The match's static world: the map's shapes, and its bounds in whole centimetres.

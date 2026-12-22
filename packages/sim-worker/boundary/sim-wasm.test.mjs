@@ -318,8 +318,9 @@ test("the glue exports what the Worker calls and nothing more", () => {
   // wasm-bindgen's own; only its dispose symbol is left out.
   const calls = Reflect.ownKeys(Sim.prototype).filter((name) => typeof name === "string");
   // `shared_hash` is the one read-only number a replay of a recorded match compares (his DEPART-3); no live tick
-  // calls it (host.test.ts pins a live tick's calls).
-  expect(calls.sort()).toEqual(["__destroy_into_raw", "block_len", "block_ptr", "constructor", "free", "input", "rebase", "shared_hash", "step"]);
+  // calls it (host.test.ts pins a live tick's calls). `tune_gun` is the gun panel's: one Wasm serves both builds, so
+  // the players' file holds the call too, and no code of a production build calls it (build-checks.mjs's markers).
+  expect(calls.sort()).toEqual(["__destroy_into_raw", "block_len", "block_ptr", "constructor", "free", "input", "rebase", "shared_hash", "step", "tune_gun"]);
   expect(Object.getOwnPropertyNames(Sim).filter((name) => !["length", "name", "prototype"].includes(name))).toEqual([]);
 });
 
@@ -333,6 +334,33 @@ test("in the glue, each per-tick call reaches exactly one export", () => {
     const body = glue.slice(from, glue.indexOf("\n    }", from));
     expect(body.match(/wasm\.\w+/g), method).toEqual([`wasm.${exported}`]);
   }
+});
+
+test("a gun tuned on the built file: its four numbers in their places, a refused gun, and the content's own again", () => {
+  // Which number reaches which place of the gun is held natively (sim-wasm's tune_gun.rs); here the built glue must
+  // hand the four on, the pace first, and bring the answer back.
+  const sim = new Sim(SEED, 0, 0, BUNDLE);
+  const shotTicks = (from, count) => {
+    const ticks = [];
+    for (let number = from; number < from + count; number += 1) {
+      // The fire button held (bit 7).
+      sim.input(number, 1 << 7, 0, 0, 0, 0, 0, 3, 10, -4, 0, -1, 0);
+      sim.step(0);
+      if (wordsOf(blockOf(sim), "header").shot_count > 0) ticks.push(number);
+    }
+    return ticks;
+  };
+  const gaps = (ticks) => ticks.slice(1).map((tick, at) => tick - ticks[at]);
+  expect(sim.tune_gun(0.2, 0, 0, 0.15)).toBe(true);
+  const slow = gaps(shotTicks(1, 60));
+  expect(slow.length).toBeGreaterThan(7);
+  expect(new Set(slow)).toEqual(new Set([6]));
+  // Refused whole: the pace stays. The first number is the pace, and the last is not.
+  for (const four of [[Number.NaN, 0, 0, 0.15], [0.01, 0, 0, 0.15], [0.1, -1, 0, 0.15], [0.1, 0, 2, 0.15], [0.1, 0, 0, Number.POSITIVE_INFINITY]]) expect(sim.tune_gun(...four), String(four)).toBe(false);
+  expect(new Set(gaps(shotTicks(61, 60)).slice(1))).toEqual(new Set([6]));
+  expect(sim.tune_gun(0.1, 0, 0, 0.2)).toBe(true);
+  expect(new Set(gaps(shotTicks(121, 60)).slice(1))).toEqual(new Set([3]));
+  sim.free();
 });
 
 test("the host on the real Wasm: two calls per tick, one transferred block per tick, each passing the check", () => {

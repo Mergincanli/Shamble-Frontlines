@@ -186,6 +186,22 @@ test("every tick takes the recording's 13 numbers and its host time, whatever th
   expect(hasTimer()).toBe(false);
 });
 
+test("the gun panel changes no gun of a replayed match, while it runs and after its last step: it is told so", async () => {
+  const { host, posts, runTimer, verdicts } = await setUp({ steps: 3 });
+  const tune = { type: "tune-gun", fireIntervalS: 0.2, spreadRestRad: 0, spreadRestAdsRad: 0, sprintToFireDelayS: 0.15 };
+  const refused = { type: "gun-tuned", refusal: "a replayed match keeps the gun it was recorded with" };
+  host.start();
+  runTimer();
+  // The replay's simulation has no such call here: one that reached it would throw and end the replay.
+  host.onMessage(tune);
+  expect(posts.at(-1)).toEqual(refused);
+  while (runTimer());
+  expect(verdicts()).toMatchObject([{ steps: 3, firstDifference: null }]);
+  host.onMessage(tune);
+  expect(posts.at(-1)).toEqual(refused);
+  expect(posts.filter((post) => post.type === "error")).toEqual([]);
+});
+
 test("after the last step nothing runs again: no timer, no call, no second verdict, whatever the page sends", async () => {
   const { host, calls, posts, runTimer, verdicts, hasTimer } = await setUp({ steps: 3 });
   host.start();

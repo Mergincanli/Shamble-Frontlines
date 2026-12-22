@@ -16,6 +16,7 @@ use protocol::transport::{Channel, Delivery, SendError, Side, Transport, Transpo
 use room::Room;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
+use sim::weapon::Gun;
 use sim::{MatchSetup, SpawnPoint, TICK_HZ};
 
 /// The content hash the join names on both sides: zeros, until change-set 8 brings the bundle's sha256 into the join
@@ -95,6 +96,12 @@ impl<P: TransportPair> LocalMatch<P> {
     #[must_use]
     pub const fn room(&self) -> &Room {
         &self.room
+    }
+
+    /// Gives the local server another gun from the next step on (`Room::set_gun`). The endpoint holds none: nothing of
+    /// the gun is predicted yet.
+    pub const fn set_gun(&mut self, gun: Gun) {
+        self.room.set_gun(gun);
     }
 
     #[must_use]

@@ -230,6 +230,8 @@ export const DEV_MARKERS = [
   "How far behind the soldier the camera stands, along the ground, in metres.",
   "replay/lane-walk",
   "the bytes do not start with SHMBLREC",
+  // The gun panel's ask in the Worker (sim-worker's host.ts): a players' Worker holds no way to another gun.
+  "no gun the match can play has these numbers",
 ];
 
 /**
