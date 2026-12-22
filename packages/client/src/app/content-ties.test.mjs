@@ -137,8 +137,9 @@ test("the weapon table's number fields are the loader's own, and the line's reac
   const read = readWeapon(JSON.parse(readFileSync(new URL("../../../../content/weapons/smg.json", import.meta.url), "utf8")));
   expect(read.ok && read.value.range_m).toBe(55);
   expect(Math.fround(55)).toBe(55);
-  // His damage and falloff: 8 points a hit, full to 15 m, down to a fifth at 35 m.
+  // His damage and falloff: 8 points a hit, full to 15 m, down to a fifth at 35 m; and his kick, 0: none shows.
   expect(read.ok && [read.value.damage, read.value.falloff_start_m, read.value.falloff_end_m, read.value.falloff_min_share]).toEqual([8, 15, 35, 0.2]);
+  expect(read.ok && read.value.recoil_view_kick).toBe(0);
 });
 
 // One list of cases for the loader's read and the page's (crates/content/src/camera_cases.json; the Rust half is

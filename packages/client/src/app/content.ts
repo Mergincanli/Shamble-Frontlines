@@ -77,7 +77,7 @@ export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
 export const MOVEMENT_VERSION = 5;
 export const WEAPON_FORMAT = "shamble-weapon";
-export const WEAPON_VERSION = 2;
+export const WEAPON_VERSION = 3;
 export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; readonly newest: number }> = new Map([
   ["camera", { format: CAMERA_FORMAT, newest: CAMERA_VERSION }],
   ["maps", { format: MAP_FORMAT, newest: MAP_VERSION }],
@@ -184,6 +184,7 @@ export const WEAPON_NUMBERS = [
   "falloff_start_m",
   "falloff_end_m",
   "falloff_min_share",
+  "recoil_view_kick",
 ] as const satisfies readonly (keyof Weapon)[];
 
 /** A file of the bundle as the readout names it: its path, its kind's format and its version. */
@@ -536,6 +537,7 @@ export function readWeapon(tree: unknown): Outcome<Weapon> {
     falloff_start_m: number("falloff_start_m"),
     falloff_end_m: number("falloff_end_m"),
     falloff_min_share: number("falloff_min_share"),
+    recoil_view_kick: number("recoil_view_kick"),
   };
   return WEAPON_NUMBERS.some((key) => Number.isNaN(weapon[key])) ? fault : { ok: true, value: weapon };
 }

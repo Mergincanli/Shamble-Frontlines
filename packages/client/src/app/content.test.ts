@@ -172,7 +172,7 @@ const BODY_HEIGHT_M = 1 + MOVEMENT_NUMBERS.indexOf("body_height_m") / 8;
 const WEAPON = {
   format: "shamble-weapon",
   id: "smg",
-  version: 2,
+  version: 3,
   fire_interval_s: 0.09,
   spread_rest_rad: 0.05,
   spread_rest_ads_rad: 0.02,
@@ -183,6 +183,7 @@ const WEAPON = {
   falloff_start_m: 10,
   falloff_end_m: 30,
   falloff_min_share: 0.3,
+  recoil_view_kick: 2.5,
 };
 /**
  * The gun's height, the close aim and the hit cylinder (its radius, height and a level shot's grace) in `MOVEMENT`,
@@ -522,21 +523,21 @@ test("the bundle's files: each folder's kind, format and version, and the local 
     readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, MOVEMENT_FILE, { path: "weapons/smg.json", text }])));
   const withGun = armed(weaponText);
   if (!withGun.ok) throw new Error(withGun.problem);
-  expect(withGun.value.files.at(-1)).toEqual({ path: "weapons/smg.json", format: "shamble-weapon", version: 2 });
+  expect(withGun.value.files.at(-1)).toEqual({ path: "weapons/smg.json", format: "shamble-weapon", version: 3 });
   expect(withGun.value.sights.rangeM).toBe(Math.fround(WEAPON.range_m));
   expect(withGun.value.sights.rangeM).not.toBe(WEAPON.range_m);
-  expect(armed(weaponText.replace('"version": 2', '"version": 1'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
-  expect(armed(weaponText.replace('"version": 2', '"version": 3'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(armed(weaponText.replace('"version": 3', '"version": 2'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(armed(weaponText.replace('"version": 3', '"version": 4'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   expect(armed(MOVEMENT_TEXT)).toEqual({ ok: false, problem: NOT_A_BUNDLE });
 });
 
 test("the match's weapon table is read field by field, as the movement table is; two, or one that does not read, are refused", () => {
   expect(readWeapon(WEAPON)).toEqual({ ok: true, value: { id: "smg", ...Object.fromEntries(WEAPON_NUMBERS.map((key) => [key, WEAPON[key]])) } });
-  expect(WEAPON_NUMBERS).toHaveLength(10);
+  expect(WEAPON_NUMBERS).toHaveLength(11);
   const { range_m: _gone, ...short } = WEAPON;
-  // A table of version 1 as it was: without the damage and the falloff, under its own version.
-  const { damage: _damage, falloff_start_m: _start, falloff_end_m: _end, falloff_min_share: _least, ...first } = WEAPON;
-  const faults: unknown[] = [short, first, { ...first, version: 1 }, { ...WEAPON, kick: 2 }, { ...WEAPON, range_m: "55" }, { ...WEAPON, damage: Number.NaN }, { ...WEAPON, id: 7 }, { ...WEAPON, version: 1 }, { ...WEAPON, version: 3 }, [WEAPON], null];
+  // A table of version 2 as it was: without the kick, under its own version.
+  const { recoil_view_kick: _kick, ...second } = WEAPON;
+  const faults: unknown[] = [short, second, { ...second, version: 2 }, { ...WEAPON, kick: 2 }, { ...WEAPON, range_m: "55" }, { ...WEAPON, damage: Number.NaN }, { ...WEAPON, id: 7 }, { ...WEAPON, version: 2 }, { ...WEAPON, version: 4 }, [WEAPON], null];
   for (const fault of faults) expect(readWeapon(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_WEAPON });
   const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
   const gun = (id: string, range: number) => ({ path: `weapons/${id}.json`, text: `${JSON.stringify({ ...WEAPON, id, range_m: range }, null, 2)}\n` });

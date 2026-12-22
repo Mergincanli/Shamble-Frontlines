@@ -584,6 +584,7 @@ mod tests {
             falloff_start_m: 15.0,
             falloff_end_m: 35.0,
             falloff_min_share: 0.2,
+            recoil_view_kick: 0.0,
         }
     }
 

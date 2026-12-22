@@ -148,6 +148,7 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("weapon", "falloff_start_m", "The distance up to which a shot does its full damage, in metres."),
     ("weapon", "falloff_end_m", "The distance from which a shot does only its least share of damage, in metres: from the start to here the share falls in a straight line."),
     ("weapon", "falloff_min_share", "The least share of its damage a shot does, at and beyond the falloff's end, from 0 to 1."),
+    ("weapon", "recoil_view_kick", "How strongly each of his own shots widens his view for a moment, on the old game's own scale: 0 is no kick. Drawn only: his aim does not move."),
 ];
 
 fn node(value: Value) -> Node {
