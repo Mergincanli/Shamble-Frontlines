@@ -1,6 +1,72 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-22 UTC: a review of the lane's work so far; READY at 2b7b7a94 is WITHDRAWN
+He asked for a review of the earlier model's netcode work, its flaws and mistakes over time, and a summary. Read-only:
+no code changed. Two fresh reviewers (the Rust core; the run script) worked without the project's notes. "Checked" means
+I confirmed it myself in the code, the records or by running it; "reported" means I only have the reviewer's reading.
+
+**Still wrong today**
+1. **High, checked: no run can finish.** Row 11 (r1-run.ps1:72, :1394-1398) runs `curl -6 … https://github.com` on LG
+   and stops unless it prints 200. github.com has no IPv6 address: Cloudflare's and Google's DNS both answer with no
+   AAAA record (22 December), while raw.githubusercontent.com and cloudflare.com have one.
+   - The run would stop after both builds, about 36 to 45 minutes into paid time.
+   - The step was a recorded fact, not a pass check (run-script-plan.md:493, B13). Revision 3 made it a stop (:282).
+   - The walks hid it: their `200` is typed in by hand (tests/run-rows.test.mjs:212). U8's netcode review lists row 11
+     and did not question it. bring-up's own copy only records the answer (r1.sh:477).
+2. **High as a gap: nothing after the login has run on Windows.** That covers key login, output and exit codes, stdin
+   through ssh.exe, the jump to LG, and scp.exe. The plan marked the jump "unverified until run row 8" (N18, :2036), and
+   no message told him so before he paid on 11 December.
+   - Checked: he was told on 11 December that preflight cannot test the jump or the copy, since GitHub allows no login.
+     That is wrong up to the login step. Against a local sshd that refuses every login, both the jump and scp start, take
+     `-F` and reach "Permission denied (publickey)".
+   - The rest needs a rehearsal of rows 3 to 21 against a real Linux sshd, for free (a VM on his laptop, or a Windows CI
+     runner, which is a .github change and so his decision).
+3. **Medium, checked: one slip ends the day.** Row 1a takes only a lower-case `y`, and row 2 gives one try at 8
+   case-sensitive characters. Reported: 17 SSH calls get one try each, so one Wi-Fi drop stops the run; row 3 names the
+   wrong cause for any login failure; README steps 12 and 13 disagree on a dropped connection.
+4. **High, checked by reading, not by a test: a full snapshot moves entities back in time.** An entity that does not fit
+   is left out with no "skipped" mark (room.rs:1541-1600, :1656). The client's frame starts as a copy of the baseline
+   (client lib.rs, `tick.frame = base.clone()`), so that entity gets the baseline's value, older than the last one it
+   received. The spike draws nothing, so nobody saw it. The server's hash uses the same rule, so PM-0001-17 still
+   passes. I found no note of it in the plan. Reported: at P2 in the stress scene every snapshot is full. **Do not carry this rule into the game.**
+5. **Medium, checked: "0 presses lost, 0 doubled" cannot fail.** Lost is a counter's advance less the same advance
+   (room.rs:1364-1371, seam.rs `edges_taken`). The code comment says so. Those checks in PM-0001-20 and -58 prove nothing.
+6. **Known but not built, checked:** WebTransport has no guard against stacked old snapshots (link lib.rs `begin_tick`
+   answers Sent; quinn's 1 MiB buffer). PM-0001-24 exists for this and U6d was to build it.
+7. **Reported, not checked by me:** a silent client repeats held fire with no limit; 32 full views per client, about
+   78 MB against PM-0001-15's 64 MB; load bots aim at one fixed point; control messages have no rate limit and share one
+   queue; a first command can throw up to 255 grenades; a lost resync can leave a client without snapshots.
+
+**Where the proof stands, checked**
+- 0 of the 7 planned server runs are done. 8 of 81 pass marks have a PASS verdict, all from simulated runs here. No mark
+  names R1 alone. 26 marks were moved out whole.
+- PM-0001-5, -7, -13, -24 and -37: a search by name found no code writing their main numbers. U6d and U6e are not
+  built (tick_loop.rs:890 still leaves rate adaptation to U6d).
+- The last change to the Rust netcode was on 26 November. Everything since went into starting the first run.
+- The spike builds clean and its Rust tests pass: 935 passed, 18 ignored, 0 failed (22 December).
+
+**How the work was run, checked**
+- The first item was sized "a week or more" (SPIKE_PLAN). The lane's notes began on 5 November (c626c844) and its code on
+  6 November (760fa89b), the day the plan was approved. R1 was planned for 3 December and the close for 18 December.
+- 2,417 commits of the lane's own, 2,215 of them checkpoints and 196 touching the spike's code; 1,390 notes files, about
+  24.6 MB. He asked for lean work on 24 November and to slim the notes on 7 December; the slimming was put off until
+  after the run.
+- He asked for one run script. It is 3,437 lines with about 10,850 lines of tests and tools, and its plan has 22 ruling
+  sections.
+- No online check runs any test of this spike or script (no "spikes" in .github or tools/gate.mjs). He was told about 19
+  times that the checks were green, without that limit.
+- Since 6 December, 213 turns only answered the save check and 38 answered merge notices. Both had a one-question cure
+  (remove two leftover folders; unsubscribe). It was never put to him as a decision.
+
+**Good, keep:** the decoders, wrap handling, acknowledgements and the link simulator (reported sound); the tick never
+waits on the network; the run script trusts nothing before his console check; the 11 December stop was safe; no key, home
+address or user name is in the repository or its history. One thread id from the board stands in the judge lane's card.
+
+**My advice:** pause. Online play is slice 3 and the game is in slice 1, so nothing waits on this test today. Fix row 11
+and item 3, rehearse for free, run R1 once, then re-plan the rest against the game's own room code instead of building
+U6d and U6e (about 3,400 to 5,450 lines, replan.md:22-23) for a throwaway. The decision is his.
+
 ## 2026-12-13 00:5x UTC: READY at 2b7b7a94 (the run script fixed after R1's first attempt)
 - **READY:** 2b7b7a94700a08d929d8ba5c9a4e64190b820186, with r1-run.ps1 SHA-256
   c6ba4c1307f7231376152075e06308f6d82092308695cfae6f3ca66a5647bae4.
