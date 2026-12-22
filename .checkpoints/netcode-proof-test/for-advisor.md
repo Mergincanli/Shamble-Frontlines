@@ -1,6 +1,25 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-22 15:3x UTC: the fix is ruled (R88 to R94) and being built
+- **The advisor agent's verdict: APPROVE, with changes** (run-script-plan.md, "Ruling: R1-FIX2 …"; its notes are the first
+  lines of advisor-r1fix2-ruling.md). It overruled four things in my ask:
+  - Nine later sends can each lose a paid run on one dropped connection, so they are retried too. The worst is the
+    collect start, after about three hours of paid work. Two remote commands gain a guard so that a repeat is safe.
+  - Row 11's answer goes into the results' summary, since he is away then. Its host becomes one with an IPv6 address.
+  - The new "could not log in" text covers all three calls of row 3.
+  - Step 12 changes too, not only step 13.
+- **Two of his steps change slightly:** he waits for the line "RS answers. You can go now; …" before he leaves (step 12);
+  and before he deletes anything, he may start the run again once if the window closed or something could not be read
+  (step 13). His minutes stay at 29.
+- **What stays open for the paid run:** the build's length on Hetzner was never measured against the 45-minute limit; a
+  connection lost for more than 5 minutes at a send, or in rows 6 to 10, still ends the run; the real server blocks and
+  Hetzner's own user data have never run through this script; and without the Windows rehearsal, everything after a
+  login on Windows is first tried on paid machines.
+- **How it is built:** two builders on separate files, four sets, each pushed. The first set runs the whole of rows 3 to
+  25 here on today's script, because rows 12 to 20 and 22 to 25 have never met a real server either.
+- **WINDOWS-REHEARSAL is still open** (the entry below has it in full).
+
 ## 2026-12-22 14:5x UTC: he picked (a), and the fix is in planning
 - **His two answers** (history.md, 2026-12-22 14:42 UTC): (a) fix the script, rehearse for free, do the first run, then
   re-plan the rest around the game's own network code; and (a) yes, move the two old builder folders. The folders are in

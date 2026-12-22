@@ -6323,3 +6323,30 @@ wins". Change type: logic and netcode; risk tier 1. spikes/netcode-proof stays a
   - Keep notes in `r1fix2-builder.md` in the worktree's notes folder, so a fresh builder can go on after a cut.
   - A misfit blocks only when it changes a remote command, a stop rule or one of his steps; batch every other reading in
     the report.
+
+## R1-FIX2: the brief's second part, two builders and four sets (2026-12-22)
+After the advisor tool's read. Where it differs from the brief above, this part wins.
+- **Two builders at once, on files that never overlap:**
+  - **Builder A, the rehearsal,** in /home/user/Shamble-Frontlines/.gate/r1fix2-rehearsal: only
+    `spikes/netcode-proof-run/rehearsal/` and its own notes.
+  - **Builder B, the script,** in /home/user/Shamble-Frontlines/.gate/r1fix2: everything else. The test that
+    answers.json is complete is B's; the file is A's.
+- **Four sets, each handed back, integrated and pushed before its builder goes on:**
+  1. **A1, the whole pass first:** rows 3 to 25 on the script as it is at this commit, with row 11's answer the only
+     one put in by hand. Rows 12 to 20 and 22 to 25 have never run against anything real. Whatever it finds goes into one
+     addition to the ruling before set B2 is built.
+  2. **B1:** the generator, the data, r1-run.ps1 and the README.
+  3. **B2:** the tests, the walks and the mutants.
+  4. **A2:** rehearsal (a)'s checks 1 to 6 on B's script.
+- **The stand-in r1.sh must not repeat row 11's fault** (an answer typed by the builder, then judged as real):
+  - The real r1.sh runs wherever the container can run it, with its wrappers stood in for, as
+    `spikes/netcode-proof/ops/tests/r1sh.test.mjs` already does; the fixtures of `tests/fixtures/trial-sequence` came from
+    such a run.
+  - Where it cannot, each output line comes from r1.sh's own printf or echo line, cut from the file at run time.
+  - What is left is `typed` in answers.json, with its reason.
+- **The addendum's precedence:** "Which text wins" names "Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal"
+  first, then the list of "## R1-FIX set 3: the builder's addendum (2026-12-11)" as it stands.
+- **Checked by the coordinator:** r1.sh, npt-ctl, npt-userdata and npt-lib.sh hold no `exit 255`, `exit -1` or
+  `return 255`, so a 255 on a retried call is ssh's own.
+- **For the review (security-auditor):** x3-login's text says to start again with no limit while both machines cost
+  money. Should it say "once", as README step 13 does?
