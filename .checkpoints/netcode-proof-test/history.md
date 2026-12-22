@@ -9623,3 +9623,19 @@ The next preflight tasks: you're gonna give it to me from here, I don't want to 
      does himself, so it is in no file of the repository. These are the only changes to his words.
   Written into history.md from the chat record's line 16347 (user, 14:47:46.269Z): 1341 characters, 1351 with the
   name replaced.
+
+## Mustafa, 2026-12-22 14:42 UTC, in this chat: what next for the netcode test, and the two old folders (word for word)
+```
+(a) Fix the script, rehearse for free, do the first run, then re-plan the rest around the game's own network code. 
+(a) Yes.
+```
+- **Read as** (not his words):
+  1. **The first (a) answers "What next for the netcode test?"** (my message after the review he asked for at 13:59 UTC;
+     for-advisor.md, 2026-12-22): fix the run script, rehearse it for free, do R1 once, then re-plan the rest of the
+     proof (R2 to R5 and the units not built) around the game's own network code. It approves the plan, not spending:
+     R1 still needs his new approvals paste at the new commit.
+  2. **The second (a) lets this chat move the two old builder folders** out of `.claude/worktrees/`. Done at 14:4x UTC
+     with `git worktree move`: `.gate/old-u3a-npt` and `.gate/old-trial-seq`; nothing deleted.
+  3. **Not covered by his words:** a file under `.github/`. A Windows rehearsal on GitHub's free machines needs one, so
+     it is asked apart.
+  Written into history.md from the chat record's line 19071 (user, 14:42:37.354Z), 124 characters.

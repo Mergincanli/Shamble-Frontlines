@@ -5917,3 +5917,76 @@ section only the two bullets below, in the set 1 addendum's form.
   U4b1's points", "Ruling: U4a's four points", "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A"
   and "Ruling: U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
 - **The generator's precedence** comes from the bullet above from now on.
+
+## Ruling ask: R1-FIX2, row 11, the one-try calls and the rehearsal (2026-12-22)
+The coordinator's ask to the advisor agent, after the review he asked for on 2026-12-22 (for-advisor.md's top section)
+and his choice (a) "Fix the script, rehearse for free, do the first run, then re-plan the rest around the game's own
+network code" (history.md, 2026-12-22 14:42 UTC). READY at 2b7b7a94 is withdrawn. Change type: logic and netcode; risk
+tier 1, apart from point 7's workflow file (tier 2). The aim is the smallest change that lets one paid run finish.
+
+- **1. Row 11 can never pass (High).** Its command fetches https://github.com with `curl -6`. github.com has no AAAA
+  record (Cloudflare's and Google's DNS, 2026-12-22), so the answer is `000` and row 11 stops the run about 40 minutes
+  into paid time. B13 called it "a fact, not a pass check"; revision 3 made it a stop. R1 itself uses IPv4 only.
+  - **Lean:** row 11 becomes a fact again and never stops. The command keeps its form with a host that has an AAAA
+    record, `https://raw.githubusercontent.com` (any HTTP code but `000` means IPv6 works). The answer goes on his
+    screen and into summary.txt as one line. Row 11's stop text goes, and the walk "11: no IPv6" ends as the on-time
+    walk does.
+  - **Or:** row 11 is dropped whole. It is less code, but B13's fact is then not taken in R1.
+  - RS's own copy of the fetch (r1.sh:477, frozen) records `000` whatever RS can do: R1's report must say so.
+- **2. One dropped connection ends the day (Medium).** Rows 3 (three calls), 6 (two), 7, 8, 9 (six), 10 #1 and #2 and
+  13 #1 try once. Exit 255 is what ssh gives when it cannot connect or log in, or loses the connection. He is away from
+  row 4 on, so one Wi-Fi drop costs the run.
+  - **Lean:** these calls go through one function that tries again only on exit 255: every 30 s, for at most 5 minutes
+    from its first failure (row 21's own figures), then the row's own stop as today. Every other exit status is judged
+    at once, as now.
+  - **Why it is safe:** a new start of the script already sends every one of these again, 7 #1 and 10 #2 included. Rows
+    4, 9 #1, 12 to 20's reads and 21's copies already retry. 10 #3 and every detached start stay as they are.
+  - Row 8 needs care: a try that saved LG's key and then dropped leaves no new line for the next try to find. Its rule
+    must count from before the first try.
+  - Row 3's refused login is also 255. He is there then, and waits up to 5 minutes for its stop. Lean: row 3's first
+    call gets 1 minute, the rest 5.
+- **3. One slip at the two questions ends the day (Medium).** Row 1a stops on anything but a lower-case `y`; row 2 gives
+  one try at 8 case-sensitive characters.
+  - **Lean, row 1a:** `y` or `Y` goes on, `n` or `N` stops, anything else asks again.
+  - **Lean, row 2:** three tries inside the same 15 minutes, with one line after a miss that says to look at the line
+    that ends in (ED25519) again. The compare stays exact. Three tries at 46 bits give an attacker nothing.
+- **4. Row 3's text names the wrong cause (Medium).** Every failed login reads "The machine at npt-rs's address is not
+  RS". With R81's pin, a wrong machine fails the host-key check, also with 255.
+  - **Lean:** when row 3's first call still ends in 255, a text of its own: the laptop could not log in to RS; the
+    likely causes are the connection or a key other than npt-r1 chosen at Create; delete LG, then RS. An answer other
+    than `rs` keeps today's text.
+- **5. README steps 12 and 13 disagree on a dropped connection (Low, his steps).** Step 12 says start again; step 13
+  says any other last line means delete now.
+  - **Lean:** step 13 says first: if the window closed, or the last line is not a stop, do step 12's last point.
+- **6. Preflight can test the jump and the copy up to the login, live, for free.** He was told on 2026-12-11 that it
+  could not. PF15 gains two parts, by R81's own method: a fresh known_hosts that must then hold GitHub's published line.
+  - **(c) the jump:** the fetch config plus a second host that has `ProxyJump npt-fetch`; one ssh call to that host. The
+    line can only come from the inner ssh.exe, which the jump starts with the same -F.
+  - **(d) the copy:** `scp.exe -F <fetch-config> npt-fetch:x <a file in this start's folder>`. The line can only come
+    from the ssh.exe that scp.exe starts.
+  - **Seen here** (OpenSSH 9.6p1, a local sshd that refuses every login): both end in exit 255 with the line written.
+    With a missing ssh program (scp) or a jump host that cannot be reached, no line is written.
+  - No text ssh prints is read, so nothing is captured from its stderr.
+- **7. The rehearsal, for free.** What stays unproved on Windows is everything after a login: his key, output and exit
+  codes, row 10's stdin through 5.1, the jump, the copy, and a detached start that must return at once.
+  - **(a) here, now:** the reviewer's harness, made whole. The real script's functions for rows 3 and 6 to 13 and row
+    21's copies run in pwsh 7.7 against two real sshd processes, as RS and LG, with the real sshd settings, sudoers,
+    wrappers, user data and ruleset from the frozen cloud-init files. It also cuts the connection once at each retried
+    call.
+  - **(b) on Windows:** the same harness on GitHub's free `windows-2025` machine: Windows PowerShell 5.1, Windows' own
+    ssh.exe and scp.exe, and Ubuntu 24.04 in WSL as RS and LG (both WSL versions are in the image; standard machines are
+    free for public repositories). It needs one workflow file in `.github/`, so his own yes. It runs only on this
+    branch's pushes that change the run script or the harness, with `contents: read` and no secret. It leaves the
+    repository again when the proof closes.
+  - His laptop's ssh.exe may still differ from that machine's: the harness records both versions, and point 6 covers
+    his own up to the login.
+  - **Lean:** (a) before the review; (b) before READY if he says yes. If he says no, READY names what stays unproved.
+- **Not in this fix,** each noted for the re-plan after R1: the netcode's own findings (the full snapshot that moves
+  entities back in time, the press check that cannot fail, the missing guard against stacked snapshots), and the
+  reviewer's Lows on the script (the 45-minute build bound, a space in the clone's path, a code page 65001 mark).
+- **Asked:** a ruling on each point, with the exact words of every new text, the data blocks gen-data should assert, the
+  tests and mutants, and what may be dropped from this list to keep it small.
+- **The order after the ruling:** the builder's one set; the rehearsal (a); one review pass (security-auditor,
+  netcode-architect), fixes only for Critical, High and a Medium that is a real defect; (b) if he says yes; the
+  regeneration at the final plan commit; the advisor agent's look; READY with the new SHA-256; then his preflight, his
+  approvals and the run day.
