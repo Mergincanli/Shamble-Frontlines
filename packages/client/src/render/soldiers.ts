@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
 import { DOWN, NONE, POSE, ROWS } from "../soldier/rows.ts";
-import { type Box, DRAWN_HEIGHT_M, GUN_BAR } from "../soldier/stand-in.ts";
+import { AT_REST, type Box, DRAWN_HEIGHT_M, GUN_BAR } from "../soldier/stand-in.ts";
 
 // The plain stand-in soldiers (change-set 4c, step 4): one figure per row of a block, made once per match and placed
 // each frame from the rows' poses (`soldier/rows.ts`). A stand-in shows where a soldier is, how tall he is and which
@@ -64,10 +64,11 @@ export interface Soldiers {
   readonly group: THREE.Group;
   /**
    * Places every stand-in by this frame's poses (`blendRows`): hidden where a row holds no soldier. `own` is the page's
-   * own soldier's row (`ownSlot`; none by default): his body is grey, every other soldier's the second colour.
+   * own soldier's row (`ownSlot`; none by default): his body is grey, every other soldier's the second colour, and his
+   * gun bar stands back along itself by `jolt`, in metres at the drawn height (`gunTip` reads the same number).
    * Allocates nothing.
    */
-  place(poses: Float32Array, own?: number): void;
+  place(poses: Float32Array, own?: number, jolt?: Float32Array): void;
   /**
    * The turn a row's stand-in is drawn at, in radians, read back from the figure itself and not from the poses it was
    * placed by; `null` while the row's figure is hidden. For the development report, which the browser tests read.
@@ -90,10 +91,13 @@ export function buildSoldiers(heightM: number): Soldiers {
   const group = new THREE.Group();
   const roots: THREE.Group[] = [];
   const bodies: THREE.Mesh[] = [];
+  const bars: THREE.Mesh[] = [];
   for (let row = 0; row < ROWS; row += 1) {
     const root = new THREE.Group();
     const figure = new THREE.Mesh(body, otherMaterial);
-    root.add(figure, new THREE.Mesh(gun, gunMaterial));
+    const bar = new THREE.Mesh(gun, gunMaterial);
+    root.add(figure, bar);
+    bars.push(bar);
     root.scale.setScalar(scale);
     // A soldier who is down is rolled onto his side and then turned: he lies on the floor, still facing his way.
     root.rotation.order = "YXZ";
@@ -104,17 +108,19 @@ export function buildSoldiers(heightM: number): Soldiers {
   }
   return {
     group,
-    place(poses, own = -1): void {
+    place(poses, own = -1, jolt = AT_REST): void {
       for (let row = 0; row < ROWS; row += 1) {
         const root = roots[row];
         const figure = bodies[row];
-        if (root === undefined || figure === undefined) continue;
+        const bar = bars[row];
+        if (root === undefined || figure === undefined || bar === undefined) continue;
         const at = row * POSE;
         const state = poses[at + 4] ?? NONE;
         root.visible = state !== NONE;
         if (state === NONE) continue;
         const material = row === own ? bodyMaterial : otherMaterial;
         if (figure.material !== material) figure.material = material;
+        bar.position.z = row === own ? -(jolt[0] ?? 0) : 0;
         const down = state === DOWN;
         root.position.set(poses[at] ?? 0, (poses[at + 1] ?? 0) + (down ? LYING_LIFT_M * scale : 0), poses[at + 2] ?? 0);
         root.rotation.set(0, poses[at + 3] ?? 0, down ? Math.PI / 2 : 0);

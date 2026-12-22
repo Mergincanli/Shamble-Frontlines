@@ -40,6 +40,8 @@ export interface Report {
   soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; aiming: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
   /** His gun as every block so far showed it: its state now, the waits after a sprint that ended, the last one's ticks. */
   gun: { state: "none" | "ready" | "sprinting" | "waiting"; waits: number; lastWaitTicks: number };
+  /** Whether the match plays other gun numbers than its content's (the live gun panel). */
+  gunTuned: boolean;
   /**
    * The shots as the page took and drew them (shot/), and the click-to-flash time in milliseconds: the newest, the
    * median of the last twenty, and how many are held (no number before the first).
@@ -59,6 +61,8 @@ export interface Report {
   drawnOwnTurn: number | null;
   /** How many segments of the sights' line are drawn, read back from the drawn object. */
   drawnSegments: number | null;
+  /** The angle from top to bottom the last frame was drawn at, in degrees, his gun's kick in it. */
+  drawnLensDeg: number | null;
   /** The paced replay: not asked for, running, or the Worker's verdict. */
   replay: "none" | "running" | { steps: number; firstDifference: number | null; ignoredPosts: number };
 }
@@ -85,6 +89,8 @@ export interface TickSample {
   gun: Report["gun"]["state"];
   /** The other soldiers, the dummies, as the page's tally held them once it took that tick's block. */
   dummies: Report["dummies"];
+  /** How many shots the blocks had brought once that tick's was taken. */
+  taken: number;
 }
 /** The cursor's ray of the page's newest input post: its origin, then its direction, in metres. */
 export type Ray = [number, number, number, number, number, number];
@@ -115,7 +121,7 @@ export async function watch(page: Page): Promise<void> {
       if (data === undefined || own === null || kept.__ticks.at(-1)?.tick === data.tick) return;
       // Ten minutes of ticks at the most: a longer test reads them in parts.
       if (kept.__ticks.length >= 18_000) kept.__ticks.shift();
-      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded, sprinting: own.sprinting, gun: data.gun.state, dummies: data.dummies });
+      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded, sprinting: own.sprinting, gun: data.gun.state, dummies: data.dummies, taken: data.shots.taken });
     };
     const add = EventTarget.prototype.addEventListener;
     let added = false;

@@ -10,7 +10,9 @@ import { readFileSync } from "node:fs";
 import inspector from "node:inspector";
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { readMap, readMovement } from "../app/content.ts";
+import { ViewKick } from "../shot/kick.ts";
 import { OWN_AIM_HELD, SOLDIER_ALIVE, SOLDIER_OCCUPIED } from "../soldier/rows.ts";
+import { AT_REST } from "../soldier/stand-in.ts";
 import { AIM_GROUND, FACT_STOP, STOP_FLOOR, STOP_REACH, aimPoint, castBodiesOf, shotPath, shotPathOf } from "./cast.ts";
 import { AimLine, RED } from "./line.ts";
 import { buildCastWorld } from "./world.ts";
@@ -108,18 +110,21 @@ function standing(block, slot, at) {
 /**
  * A loop: a soldier half-way between two ticks, at `feet` in the older and a step on in the newer (0.1 m along x,
  * 0.06 m along z, so that where he is drawn is a whole number on neither), one ray a call, and `frame`, what every
- * call's frame must be; with `dummy`, another soldier stands there in both blocks, and the line meets bodies. A step
+ * call's frame must be; with `dummy`, another soldier stands there in both blocks, and the line meets bodies; with
+ * `kick`, every fifth call is a shot of his (shot/kick.ts) and the line starts at his jolted gun. A step
  * makes the frame and counts it: every call, the frames that were not of the kind, and the short ones. Nothing in a
  * step leaves an object, but what `plant` plants.
  */
-function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim, dummy }, frame, plant = null) {
+function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim, dummy, kick = null }, frame, plant = null) {
   const line = new AimLine(world, GUN, CLOSE, BODY, undefined, HIT);
+  const jolt = kick === null ? AT_REST : kick.jolt;
   const older = blockOf(feet, flags, aim);
   const newer = blockOf([feet[0] + 0.1, feet[1], feet[2] + 0.06], flags, aim);
   if (dummy !== undefined) for (const block of [older, newer]) standing(block, SLOT + 1, dummy);
   const tally = new Uint32Array(3);
   const step = (n) => {
-    line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true, n);
+    if (kick !== null) kick.frame(TIMES[n & (RAYS - 1)], n % 5 === 0 ? 1 : 0);
+    line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true, n, newer, jolt);
     tally[0] += 1;
     if (!frame(line)) tally[1] += 1;
     if (short(line)) tally[2] += 1;
@@ -175,6 +180,9 @@ function idle() {
 /** What the two planted controls leave: A's last array, and B's number in an array that also holds an object, so the engine cannot keep it as a bare float. */
 let kept = null;
 const boxed = [{}, 0];
+/** The frames' times, at 60 a second, each a number already on the heap (beside an object), as the browser hands one over. */
+const TIMES = [{}, ...Array.from({ length: RAYS }, (_, at) => at * 16.7 + 0.35)].slice(1);
+const feel = JSON.parse(readFileSync(new URL("../shot/feel.json", import.meta.url), "utf8"));
 const HIM = { feet: [26, 0, 7], rays: circle };
 const LOOPS = [
   idle(),
@@ -193,6 +201,8 @@ const LOOPS = [
   // The dummy and the hit: a dummy 4 m east of him down the open lane, the cursor on its top. The aim lies on its body,
   // the shot meets its round first and the line ends there, on what it aims at: the line and the upright mark.
   loopOf("subject", "a dummy under the cursor: the aim on its body, the line ends on it", { feet: [10, 0, 16], rays: grid(14.07, 14.13, 16.02, 16.08), dummy: [14.1, 0, 16.05] }, (line) => line.count === 2 && line.points[3] < 14.1 - 0.29),
+  // The gun tuning panel: held fire, the view kicked and the drawn gun jolted, both on their way back in most calls.
+  loopOf("subject", "a shot every fifth call: the kick and the jolt, and the line from the jolted gun", { ...HIM, rays: grid(24, 25, 6, 8), kick: Object.assign(new ViewKick(feel), { strength: 5 }) }, (line) => line.count === 2),
   loopOf("planted-a", "planted A: the mixed circle, and a 64-byte array a call", HIM, open, () => {
     kept = new Uint8Array(64);
   }),

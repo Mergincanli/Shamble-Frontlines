@@ -1,8 +1,8 @@
-/* The development camera panel's own rules, loaded with the panel only: no production page holds one (the production
-   scan reads the styles too). Nothing here is the look: LOOK_V2 owns that. */
-#camera-panel {
+/* The development panels' own rules, the camera's and the gun's (gun/gun-panel.ts), loaded with the panels only: no
+   production page holds one (the production scan reads the styles too). Nothing here is the look: LOOK_V2 owns that. */
+:is(#camera-panel, #gun-panel) {
   position: fixed;
-  /* Above the readout: in a narrow window the two overlap, and the panel is the one that is worked with. */
+  /* Above the readout: in a narrow window they overlap, and a panel is the one that is worked with. */
   z-index: 1;
   top: 8px;
   right: 8px;
@@ -13,36 +13,36 @@
   font: 12px/1.35 ui-monospace, monospace;
 }
 
-#camera-panel[hidden] {
+:is(#camera-panel, #gun-panel)[hidden] {
   display: none;
 }
 
-#camera-panel h2 {
+:is(#camera-panel, #gun-panel) h2 {
   margin: 0 0 6px;
   font: inherit;
   font-weight: bold;
 }
 
-#camera-panel .row {
+:is(#camera-panel, #gun-panel) .row {
   display: flex;
   gap: 6px;
   align-items: center;
 }
 
-#camera-panel .legend {
+:is(#camera-panel, #gun-panel) .legend {
   margin: 0 0 6px;
   opacity: 0.75;
 }
 
-#camera-panel .row > span {
+:is(#camera-panel, #gun-panel) .row > span {
   width: 17em;
   /* The mouse resting on a name brings up its plain words. */
   cursor: help;
 }
 
-/* A name's plain words (camera/plain.ts): one box for the whole panel. The panel scrolls, so the box is placed
-   against the window, and it never takes the mouse from the name under it. */
-#camera-panel .tip {
+/* A name's plain words (camera/plain.ts, gun/plain.ts): one box for the whole panel. The panel scrolls, so the box is
+   placed against the window, and it never takes the mouse from the name under it. */
+:is(#camera-panel, #gun-panel) .tip {
   position: fixed;
   z-index: 2;
   max-width: 30em;
@@ -58,7 +58,29 @@
   color: #ffd84a;
 }
 
-#camera-panel output {
+/* To the left of the camera panel, as far as the window goes: --beside is that panel's width (gun/gun-panel.ts). It
+   lies over the readout's long lines, so it is nearly solid. */
+#gun-panel {
+  background: rgb(0 0 0 / 93%);
+  right: var(--beside, 8px);
+  box-sizing: border-box;
+  max-width: calc(100% - var(--beside, 8px) - 8px);
+}
+
+/* What a gun's number is in shots a minute or in degrees, and why a number was not taken. */
+#gun-panel .row > small {
+  width: 8.5em;
+  font: inherit;
+  opacity: 0.75;
+}
+
+#gun-panel .refused {
+  max-width: 40em;
+  margin: 6px 0 0;
+  color: #ffb4a2;
+}
+
+:is(#camera-panel, #gun-panel) output {
   width: 4.5em;
   text-align: right;
   /* A value can be typed: a click on it puts the text box below in its place. */
@@ -66,7 +88,7 @@
   border-bottom: 1px dotted rgb(255 255 255 / 40%);
 }
 
-#camera-panel input.typed {
+:is(#camera-panel, #gun-panel) input.typed {
   box-sizing: border-box;
   width: 4.5em;
   padding: 0 1px;
@@ -77,14 +99,14 @@
   text-align: right;
 }
 
-#camera-panel .presets {
+:is(#camera-panel, #gun-panel) .presets {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 8px 0;
 }
 
-#camera-panel textarea {
+:is(#camera-panel, #gun-panel) textarea {
   display: block;
   width: 100%;
   height: 10em;
@@ -94,6 +116,6 @@
   font: inherit;
 }
 
-#camera-panel textarea[hidden] {
+:is(#camera-panel, #gun-panel) textarea[hidden] {
   display: none;
 }

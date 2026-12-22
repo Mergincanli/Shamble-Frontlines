@@ -10,12 +10,16 @@ import { canonicalOf } from "./canonical-text.mjs";
 /** The name of a number of the camera table, or the angle override. The sights' word is no slider: its control is a choice. */
 export type SliderName = Exclude<keyof Camera, "id" | "presets" | "ads_camera">;
 
-/** One slider: its field, its two ends as the schema has them, and the step it moves by. */
-export interface Slider {
-  readonly name: SliderName;
+/** A slider's two ends and the step it moves by (the gun panel's sliders have them too, gun/settings.ts). */
+export interface Span {
   readonly min: number;
   readonly max: number;
   readonly step: number;
+}
+
+/** One slider: its field, its two ends as the schema has them, and its step. */
+export interface Slider extends Span {
+  readonly name: SliderName;
 }
 
 /** The sights' word: what the camera does while he aims. */
@@ -101,7 +105,7 @@ export function held(slider: Slider, value: number): number {
 }
 
 /** A number as the panel shows it: with the decimals of the slider's step, or in full when it lies between steps. */
-export function shown(slider: Slider, value: number): string {
+export function shown(slider: Span, value: number): string {
   const text = value.toFixed(Math.max(0, -Math.floor(Math.log10(slider.step))));
   return Number(text) === value ? text : String(value);
 }

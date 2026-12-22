@@ -365,6 +365,13 @@ test("an aim on the floor: the line runs level from the gun's tip to the point o
   ]);
   expect(colours(line)).toEqual([PLAIN, PLAIN]);
   expect(tipOf([0, 0, 0], turnOf(1, 0)).map((part) => Math.round(part * 100) / 100)).toEqual([0.92, 1.36, -0.16]);
+  // On a shot his drawn gun jolts back 6 cm: the line's start goes with it, and nothing else of the line or of his turn.
+  const [first = [], ...others] = segments(line);
+  const turn = line.turn;
+  line.update(null, him, 1, down(5, 0), true, true, 1, him, Float32Array.of(0.06));
+  const [jolted = [], ...rest] = segments(line);
+  expect(jolted[0]).toBeCloseTo((first[0] ?? 0) - 0.06, 5);
+  expect([jolted.slice(1), rest, line.turn]).toEqual([first.slice(1), others, turn]);
 });
 
 test("a kept facing: the line runs level along it to where the shot stops, with the mark under that end only where it stands clear of the floor", () => {

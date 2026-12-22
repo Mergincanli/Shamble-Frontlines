@@ -323,16 +323,22 @@ test.describe("the dummy", () => {
     await expect(page.locator("#overlay pre")).toContainText(` · dummies: 1 (0 down) · first's health: ${health.toFixed(2)} · falls: 0 · returns: 0`);
 
     // His place: five metres in front of the dummy as the camera looks (the table's turn), inside the SMG's full
-    // damage. The cursor first goes where the dummy will be, inside the dead zone, so the camera rests once he does.
+    // damage. He walks there in the small picture the other walks have: a key reaches the match with a drawn frame, and
+    // on a slow machine a frame of the wide one is so late that every hold carried him past his place. Then the cursor
+    // goes where the dummy is, inside the dead zone, so the camera rests.
     const yaw = ((numbers("camera/follow.json")["turn_deg"] ?? Number.NaN) * Math.PI) / 180;
     const forward: [number, number] = [-Math.sin(yaw), -Math.cos(yaw)];
     const right: [number, number] = [Math.cos(yaw), -Math.sin(yaw)];
     const place: [number, number] = [dummy[0] - forward[0] * 5, dummy[2] - forward[1] * 5];
     const guess = { x: 640, y: 354 };
-    await page.mouse.move(guess.x, guess.y);
+    const wide = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: 640, height: 400 });
+    await page.mouse.move(320, 200);
     const pace = { hz, walk };
     await walkAlong(page, forward, ["KeyW", "KeyS"], place[0] * forward[0] + place[1] * forward[1], pace);
     const there = await walkAlong(page, right, ["KeyD", "KeyA"], place[0] * right[0] + place[1] * right[1], pace);
+    await page.setViewportSize(wide);
+    await page.mouse.move(guess.x, guess.y);
     const off = Math.hypot(there.x - dummy[0], there.z - dummy[2]);
     expect([off > 4, off < 6, off < fullTo], `he stands ${off.toFixed(2)} m from the dummy`).toEqual([true, true, true]);
     const rest = await restingRay(page);

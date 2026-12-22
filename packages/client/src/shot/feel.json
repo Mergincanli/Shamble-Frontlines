@@ -9,5 +9,11 @@
   "sound_decay_s": 0.022,
   "sound_smoothing": 0.35,
   "sound_peak": 0.25,
-  "sound_voices_most": 3
+  "sound_voices_most": 3,
+  "kick_per_unit_deg": 0.68,
+  "kick_most_deg": 7,
+  "kick_fall_deg_per_s": 15,
+  "kick_at_lens_deg": 52,
+  "jolt_back_m": 0.06,
+  "jolt_time_s": 0.08
 }

@@ -7,6 +7,7 @@ import { drawnTip, EFFECTS_MOST, type EffectFeel, ShotEffects } from "./effects.
 import { ShotEvents } from "./events.ts";
 import smgText from "../../../../content/weapons/smg.json?raw";
 import feel from "./feel.json";
+import type { KickFeel } from "./kick.ts";
 import type { SoundFeel } from "./sound.ts";
 
 // The shots' effects (effects.ts) on blocks built here: his own shot leaves his gun as drawn and any other's leaves
@@ -157,6 +158,9 @@ test("his gun's tip as the frame draws it: his blended place, the page's turn, t
   expect(drawnTip(null, newer, 1, Number.NaN, 1.8, tip)).toBe(true);
   expect(gunTip(Float32Array.of(2, 0, 0, Math.PI / 2, UP), 1.8, want)).toBe(true);
   expect(Array.from(tip)).toEqual(Array.from(want));
+  // Jolted back 6 cm along his way, +x: his tracer leaves the tip where the bar is drawn.
+  expect(drawnTip(null, newer, 1, Number.NaN, 1.8, tip, Float32Array.of(0.06))).toBe(true);
+  expect([(want[0] ?? 0) - (tip[0] ?? 0), (tip[1] ?? 0) - (want[1] ?? 0), (tip[2] ?? 0) - (want[2] ?? 0)].map((part) => Math.round(part * 1000) / 1000 + 0)).toEqual([0.06, 0, 0]);
   // Down, or no block: no tip.
   expect(drawnTip(null, blockOf(2, [], [2, 0, 0], SOLDIER_OCCUPIED), 1, 0, 1.8, tip)).toBe(false);
   expect(drawnTip(null, null, 1, 0, 1.8, tip)).toBe(false);
@@ -220,10 +224,14 @@ test("held fire at a dummy at his gun's rate, with the aim line, the tracers, th
   expect(most).toBeLessThanOrEqual(PLAIN_LINES_MOST);
 });
 
-test("feel.json holds the effects' six numbers and the sound's five, each a positive number", () => {
+test("feel.json holds the effects' six numbers, the sound's five and the kick's six, each a positive number", () => {
   // Typed as each reader takes it: a number missing or misnamed does not compile.
   const effects: EffectFeel = feel;
   const sound: SoundFeel = feel;
+  const kick: KickFeel = feel;
+  // The old game's own kick (`fireOnce`, legacy/shamble-game.js:1481 and :2839) without its fixed 1.85 degrees.
+  expect([kick.kick_per_unit_deg, kick.kick_most_deg, kick.kick_fall_deg_per_s, kick.kick_at_lens_deg]).toEqual([0.68, 7, 15, 52]);
+  expect([kick.jolt_back_m, kick.jolt_time_s]).toEqual([0.06, 0.08]);
   expect([effects.tracer_speed_m_per_s, effects.flash_time_s, sound.sound_peak, sound.sound_voices_most]).toEqual([250, 0.05, 0.25, 3]);
   expect([effects.hit_cross_time_s, effects.hit_cross_size_m]).toEqual([0.2, 0.15]);
   expect(Object.keys(feel).sort()).toEqual([
@@ -231,6 +239,12 @@ test("feel.json holds the effects' six numbers and the sound's five, each a posi
     "flash_time_s",
     "hit_cross_size_m",
     "hit_cross_time_s",
+    "jolt_back_m",
+    "jolt_time_s",
+    "kick_at_lens_deg",
+    "kick_fall_deg_per_s",
+    "kick_most_deg",
+    "kick_per_unit_deg",
     "sound_decay_s",
     "sound_length_s",
     "sound_peak",

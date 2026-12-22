@@ -318,6 +318,7 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
   expect(delivered[0]).toStrictEqual({
     picture: { map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M },
     sights: SIGHTS,
+    gun: null,
     files: [
       { path: "camera/follow.json", format: "shamble-camera", version: 3 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
@@ -526,6 +527,8 @@ test("the bundle's files: each folder's kind, format and version, and the local 
   expect(withGun.value.files.at(-1)).toEqual({ path: "weapons/smg.json", format: "shamble-weapon", version: 3 });
   expect(withGun.value.sights.rangeM).toBe(Math.fround(WEAPON.range_m));
   expect(withGun.value.sights.rangeM).not.toBe(WEAPON.range_m);
+  // And the whole table, as read, for the view's kick and the development gun panel.
+  expect({ ok: true, value: withGun.value.gun }).toEqual(readWeapon(WEAPON));
   expect(armed(weaponText.replace('"version": 3', '"version": 2'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   expect(armed(weaponText.replace('"version": 3', '"version": 4'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   expect(armed(MOVEMENT_TEXT)).toEqual({ ok: false, problem: NOT_A_BUNDLE });
@@ -551,6 +554,7 @@ test("the match's weapon table is read field by field, as the movement table is;
   expect(one.ok && one.value.sights.rangeM).toBe(55);
   const none = readContent(encode(bundleOf([CAMERA_FILE, mapFile, MOVEMENT_FILE])));
   expect(none.ok && none.value.sights.rangeM).toBeNull();
+  expect(none.ok && none.value.gun).toBeNull();
 });
 
 test("each kind is read at its newest version only: a movement file at version 1, 2, 3, 4 or 6 is refused", () => {
