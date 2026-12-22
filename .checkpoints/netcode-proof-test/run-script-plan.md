@@ -5927,18 +5927,27 @@ tier 1, apart from point 7's workflow file (tier 2). The aim is the smallest cha
 - **1. Row 11 can never pass (High).** Its command fetches https://github.com with `curl -6`. github.com has no AAAA
   record (Cloudflare's and Google's DNS, 2026-12-22), so the answer is `000` and row 11 stops the run about 40 minutes
   into paid time. B13 called it "a fact, not a pass check"; revision 3 made it a stop. R1 itself uses IPv4 only.
-  - **Lean:** row 11 becomes a fact again and never stops. The command keeps its form with a host that has an AAAA
-    record, `https://raw.githubusercontent.com` (any HTTP code but `000` means IPv6 works). The answer goes on his
-    screen and into summary.txt as one line. Row 11's stop text goes, and the walk "11: no IPv6" ends as the on-time
+  - **Who uses the fact:** no pass mark. plan.md:935 says "R1 records one IPv6 fetch from each VM" (INF2-7: whether the
+    machine's own firewall rules break IPv6); PROMPT-R1.md:64 took it from there.
+  - **Lean:** only the stop goes. The call stays and its answer is one line on his screen; nothing new goes into
+    summary.txt, the checker or the SAMPLE. Row 11's stop text goes, and the walk "11: no IPv6" ends as the on-time
     walk does.
-  - **Or:** row 11 is dropped whole. It is less code, but B13's fact is then not taken in R1.
+  - **To rule beside it:** with github.com the line always reads `000`, so it says nothing about LG. Either the host in
+    the command becomes one with an AAAA record (`https://raw.githubusercontent.com`), or row 11 is dropped whole.
   - RS's own copy of the fetch (r1.sh:477, frozen) records `000` whatever RS can do: R1's report must say so.
+  - **Row 11 as a class.** It passed every walk because its passing answer was typed in by hand. The ruling asks the
+    builder for one table over rows 3 to 24: each walk's passing answer, and where it comes from: real output (which
+    run, recorded where) or typed in. Rehearsal (a) in point 7 then covers every typed-in answer that a container can
+    produce for real, and names those it cannot.
 - **2. One dropped connection ends the day (Medium).** Rows 3 (three calls), 6 (two), 7, 8, 9 (six), 10 #1 and #2 and
   13 #1 try once. Exit 255 is what ssh gives when it cannot connect or log in, or loses the connection. He is away from
   row 4 on, so one Wi-Fi drop costs the run.
   - **Lean:** these calls go through one function that tries again only on exit 255: every 30 s, for at most 5 minutes
     from its first failure (row 21's own figures), then the row's own stop as today. Every other exit status is judged
     at once, as now.
+  - **The sends he is away for** (12 #2, 14 #2, 15 #1, 16 #2, 18 #1, 19 #1 and #2) are not in this list and are not
+    widened here. The ruling states what an exit 255 does today at each one, before and after the command reached RS,
+    and marks each as fixed here or accepted.
   - **Why it is safe:** a new start of the script already sends every one of these again, 7 #1 and 10 #2 included. Rows
     4, 9 #1, 12 to 20's reads and 21's copies already retry. 10 #3 and every detached start stay as they are.
   - Row 8 needs care: a try that saved LG's key and then dropped leaves no new line for the next try to find. Its rule
@@ -5969,15 +5978,20 @@ tier 1, apart from point 7's workflow file (tier 2). The aim is the smallest cha
   - No text ssh prints is read, so nothing is captured from its stderr.
 - **7. The rehearsal, for free.** What stays unproved on Windows is everything after a login: his key, output and exit
   codes, row 10's stdin through 5.1, the jump, the copy, and a detached start that must return at once.
-  - **(a) here, now:** the reviewer's harness, made whole. The real script's functions for rows 3 and 6 to 13 and row
-    21's copies run in pwsh 7.7 against two real sshd processes, as RS and LG, with the real sshd settings, sudoers,
-    wrappers, user data and ruleset from the frozen cloud-init files. It also cuts the connection once at each retried
-    call.
-  - **(b) on Windows:** the same harness on GitHub's free `windows-2025` machine: Windows PowerShell 5.1, Windows' own
-    ssh.exe and scp.exe, and Ubuntu 24.04 in WSL as RS and LG (both WSL versions are in the image; standard machines are
-    free for public repositories). It needs one workflow file in `.github/`, so his own yes. It runs only on this
-    branch's pushes that change the run script or the harness, with `contents: read` and no secret. It leaves the
-    repository again when the proof closes.
+  - **(a) here, now:** the reviewer's harness, made whole. It proved rows 3, 7, 8, 9, 10 and 21 so far. The real
+    script's functions run in pwsh 7.7 against two real sshd processes, as RS and LG, with the real sshd settings,
+    sudoers, wrappers, user data and ruleset from the frozen cloud-init files. Its rows are the ones point 1's table
+    names. It also cuts the connection once at each retried call.
+  - **(b) on Windows:** the same harness on GitHub's `windows-2025` machine, with Ubuntu 24.04 in WSL as RS and LG.
+    - **Read on 2026-12-22:** the image lists WSL 1 and WSL 2; standard machines are free for public repositories.
+    - **Not verified:** its README names neither Windows PowerShell 5.1 nor an OpenSSH version, and no Linux
+      distribution is installed. The job's first step prints both versions and stops if 5.1 or ssh.exe is missing.
+      Ubuntu comes from a download checked by its SHA-256, or a third-party action pinned to a full commit; the
+      security-auditor reads it either way.
+    - It needs one workflow file in `.github/`, so his own yes, asked on 2026-12-22. It runs only on this branch's
+      pushes that change the run script or the harness, with `contents: read` and no secret. It leaves the repository
+      again when the proof closes.
+    - **A limit:** if it does not work within two hours of building, READY goes out without it and says so.
   - His laptop's ssh.exe may still differ from that machine's: the harness records both versions, and point 6 covers
     his own up to the login.
   - **Lean:** (a) before the review; (b) before READY if he says yes. If he says no, READY names what stays unproved.

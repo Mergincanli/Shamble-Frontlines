@@ -1,6 +1,28 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-22 14:5x UTC: he picked (a), and the fix is in planning
+- **His two answers** (history.md, 2026-12-22 14:42 UTC): (a) fix the script, rehearse for free, do the first run, then
+  re-plan the rest around the game's own network code; and (a) yes, move the two old builder folders. The folders are in
+  `.gate/` now, nothing deleted, and the save check is quiet.
+- **The plan** is run-script-plan.md's last section, "Ruling ask: R1-FIX2, row 11, the one-try calls and the rehearsal
+  (2026-12-22)". The advisor agent rules on it next; no code has changed. `gen-data.mjs --check` still says `same` seven
+  times with the ask in the plan.
+- **What it fixes:** row 11 no longer stops; a call that loses its connection tries again for up to 5 minutes; a typing
+  slip at the two questions gets another try; row 3 names the right cause; README steps 12 and 13 agree; preflight tries
+  the jump and the file copy live, up to the login.
+- **The free rehearsal:** first in this container, against two real SSH servers. Then on real Windows, if he allows one
+  workflow file.
+- **WINDOWS-REHEARSAL, his decision (a file in `.github/`):** may this chat add one workflow file that runs the
+  rehearsal on GitHub's free Windows machines?
+  - Why it matters: nothing after the server login has ever run on Windows. A full run is up to 4 hours of both machines,
+    about EUR 0.79 before VAT at the prices of 11 December, so his EUR 1.00 cap pays for one full run. A second stop would
+    need a new cap.
+  - (a) Yes, my pick: it runs only on this branch, only reads the repository, holds no key or password, and is deleted
+    when the test closes. The security-auditor reads it first.
+  - (b) No: the rehearsal runs here on Linux only, and the first run is also the first Windows test.
+  - The fix does not wait for his answer; READY does, or says that this part is not proved.
+
 ## 2026-12-22 UTC: a review of the lane's work so far; READY at 2b7b7a94 is WITHDRAWN
 He asked for a review of the earlier model's netcode work, its flaws and mistakes over time, and a summary. Read-only:
 no code changed. Two fresh reviewers (the Rust core; the run script) worked without the project's notes. "Checked" means
