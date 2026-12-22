@@ -1090,7 +1090,7 @@
       "step": "11",
       "prompt": "Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)",
       "block": "the prompt block shows R68's line",
-      "paragraph": "In Hetzner, open npt-rs's console (Servers, npt-rs, Console). Above its login line it shows \"npt RS host keys (SHA256):\" and one line per key: take the line that ends in (ED25519). Type the last eight characters of its long code, capital and small letters exactly as shown, and press Enter; spaces do not matter. If they differ from the script's last two groups, the script stops and trusts nothing.",
+      "paragraph": "In Hetzner, open npt-rs's console (Servers, npt-rs, Console). Above its login line it shows \"npt RS host keys (SHA256):\" and one line per key: take the line that ends in (ED25519). Type the last eight characters of its long code, capital and small letters exactly as shown, and press Enter; spaces do not matter. Always type what the console shows, never what this window shows. If they differ from the script's last two groups, it asks again, three tries in all within the 15 minutes; then it stops and trusts nothing.",
       "ruling": "R68, R70"
     },
     "r84_step3": {
@@ -1106,7 +1106,7 @@
       "ruling": "R84",
       "kind": "bullet",
       "where": "second bullet",
-      "words": "- PF15 connects twice to github.com: it reads GitHub's public SSH key, sends no key of yours and logs in to nothing. SSH prints two lines of its own there, both expected: one that starts 'Warning: Permanently added' and one that ends 'Permission denied (publickey).' Wherever the screen says no machine was touched, it means no Hetzner machine."
+      "words": "- PF15 connects four times to github.com: it reads GitHub's public SSH key, tries the jump and the file copy as far as the login, sends no key of yours and logs in to nothing. SSH prints several lines of its own there, all expected, such as 'Warning: Permanently added', 'Permission denied (publickey).' and 'Connection closed'. Wherever the screen says no machine was touched, it means no Hetzner machine."
     },
     "r84_step7": {
       "step": "7",
@@ -1186,12 +1186,53 @@
       "total": 29,
       "step_entry": 9,
       "map": "ruling R86"
+    },
+    "r92": {
+      "ruling": "R92",
+      "entries": [
+        {
+          "step": "3",
+          "from": "- PF15 connects twice to github.com: it reads GitHub's public SSH key, sends no key of yours and logs in to nothing. SSH prints two lines of its own there, both expected: one that starts 'Warning: Permanently added' and one that ends 'Permission denied (publickey).'",
+          "to": "- PF15 connects four times to github.com: it reads GitHub's public SSH key, tries the jump and the file copy as far as the login, sends no key of yours and logs in to nothing. SSH prints several lines of its own there, all expected, such as 'Warning: Permanently added', 'Permission denied (publickey).' and 'Connection closed'."
+        },
+        {
+          "step": "10",
+          "from": "If npt-lg shows that address, type y and press Enter; if not, type n.",
+          "to": "If npt-lg shows that address, type y and press Enter; if not, type n. After any other answer it asks again."
+        },
+        {
+          "step": "11",
+          "from": "If they differ from the script's last two groups, the script stops and trusts nothing.",
+          "to": "Always type what the console shows, never what this window shows. If they differ from the script's last two groups, it asks again, three tries in all within the 15 minutes; then it stops and trusts nothing."
+        },
+        {
+          "step": "12",
+          "from": "- After step 11 you can go: nothing more needs you until you are back. Leave the window open.",
+          "to": "- When the screen says 'RS answers. You can go now; be back by the times of README step 12.', you can go: nothing more needs you until you are back. The line comes a few seconds after step 11, or a minute or two later on a poor connection. Leave the window open."
+        },
+        {
+          "step": "13",
+          "place": "first bullet",
+          "from": "",
+          "to": "- **Look at the window first.** Before you delete anything, start the run again as in step 12's last point if the window closed or the laptop restarted before the end, or if the last line says that something on RS could not be read or that a copied file does not match: RS may still hold the results. Do this once, and only while step 12's times allow it."
+        },
+        {
+          "step": "13",
+          "from": "- Any other last line means the run stopped:",
+          "to": "- Any other last line, after that check, means the run stopped:"
+        }
+      ],
+      "quote": {
+        "step": "12",
+        "line": "3",
+        "words": "RS answers. You can go now; be back by the times of README step 12."
+      }
     }
   },
   "n_ids_rule": "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "a65049ce86c710d84a026130dddd6c87c2ff571a",
+    "commit": "16d5c7a0dc48f8c5048d6928257b95112ed40ca2",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -1233,6 +1274,8 @@
       "## R1-FIX set 1: the builder's addendum (2026-12-11)": "5f23f71e86fd599687b05546d414febb2fe9c5e64a90eb59dddd59a699a54a6c",
       "## Ruling: R1-FIX's review pass (2026-12-11)": "de5d153573cf9ed85cc6d09ec4336d682648ab6b71ba2bcfe234f7b22a6f1ef8",
       "## R1-FIX set 3: the builder's addendum (2026-12-11)": "ec566339390e4d9ccca42a4ec8d6a92fd6ff72c1e324ffff35a281250d7674be",
+      "## Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal (2026-12-22)": "09096df978aff58ee591fab4c498cd721ed056d26eb0f0233a8936cac67dcb7e",
+      "## R1-FIX2: the builder's addendum (2026-12-22)": "08a6fe1e367d5f5ff3a59efecf01b0a0287cfe42e1be6738b157180069b1c3b3",
       "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },

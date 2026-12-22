@@ -198,6 +198,10 @@ const S = {
   // text wins:" is the precedence from now on).
   rulingReview: section("## Ruling: R1-FIX's review pass (2026-12-11)"),
   r1fix3: section("## R1-FIX set 3: the builder's addendum (2026-12-11)"),
+  // R1-FIX2: the ruling on row 11, the one-try calls and the rehearsal (R88-R94), its words and its data block read in
+  // place, and the builder's addendum (its "Which text wins:" is the precedence from now on).
+  rulingFix2: section("## Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal (2026-12-22)"),
+  r1fix2: section("## R1-FIX2: the builder's addendum (2026-12-22)"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -955,6 +959,29 @@ const U8Q4 = (() => {
 // and copied into rows.json's readme. Row 2's command cell, PF4's command cell, N1's words and PF10's pass cell change
 // (the table RULED12); d1's signature list loses ssh-keyscan.exe (below, at U1.5).
 const README_PATH = join(BASE, "README.md");
+// ---- R1-FIX2's data block ("Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal"), read before R84's README
+// checks below: its readme list (R92) replaces words that R70 and R84 pinned, so both are checked as replaced. Every
+// other string of the block is asserted in its place further down (the FIX2 part after RULED13).
+const FIX2B = (() => {
+  const s = S.rulingFix2;
+  assert.equal(s.lines.filter((l) => l === "```json").length, 1, "R1-FIX2: the ruling's one json block");
+  const b = jsonBlock(s).value;
+  assert.deepEqual(Object.keys(b), ["row11", "retry", "command_prefix", "script_texts", "lines", "preflight", "readme"], "R1-FIX2's block: its seven parts");
+  assert.deepEqual(b.readme.map((x) => x.step), ["3", "10", "11", "12", "13", "13"], "R92: its six README entries, by step");
+  for (const x of b.readme) {
+    assert.ok(typeof x.from === "string" && typeof x.to === "string" && x.to.length > 0 && !/\s{2}|\n/.test(x.from + x.to), `R92 step ${x.step}: a from and a to, single spaces`);
+    assert.deepEqual([x.place, x.from === ""], x.from === "" ? ["first bullet", true] : [undefined, false], `R92 step ${x.step}: only the entry with no from names its place`);
+  }
+  assert.equal(b.readme.filter((x) => x.from === "").length, 1, "R92: one new bullet");
+  return b;
+})();
+/** R92: an earlier ruling's README words with step n's replacements put in, each `from` found once in them. */
+function r92Words(n, words) {
+  const hits = FIX2B.readme.filter((x) => x.step === n && x.from !== "" && words.includes(x.from));
+  assert.equal(hits.length, 1, `R92: one replacement in step ${n}'s pinned words`);
+  once(words, hits[0].from, `R92, step ${n}`);
+  return words.replace(hits[0].from, () => hits[0].to);
+}
 const R1F = (() => {
   const prec = join1(bullet(S.r1fix, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/);
   assert.ok(prec && prec[1] === `"Ruling: R1's first attempt, row 2's key read and PF15", ${U8.precedence}`, "R1-FIX's precedence: its ruling first, then the U8 fix pass's, in its order");
@@ -1031,7 +1058,8 @@ const R1F = (() => {
   assert.ok(map, "R84: the map lines");
   const readme = {
     r84_step3: { step: "3", ruling: "R84", kind: "bullet", where: "first bullet", replaces: h3[1], words: st3.lines[0] },
-    r84_step3_pf15: { step: "3", ruling: "R84", kind: "bullet", where: "second bullet", words: st3.lines[1] },
+    // R92: PF15's bullet with R1-FIX2's words in the place of its first two sentences.
+    r84_step3_pf15: { step: "3", ruling: "R84", kind: "bullet", where: "second bullet", words: r92Words("3", st3.lines[1]) },
     r84_step7: { step: "7", ruling: "R84", kind: "bullet", where: "after", anchor: h7[1], words: st7.lines[0] },
     r84_step9_ubuntu: { step: "9", ruling: "R84", kind: "bullet", where: "before", anchor: h9[1], words: st9.lines[0] },
     r84_step11: { step: "11", ruling: "R84", kind: "paragraph", where: "before", anchor: h11[1], words: st11.lines[0] },
@@ -1222,6 +1250,85 @@ const RULED13 = [
   { table: "run", row: "9", column: "pass", ruling: "R85", words: "R85's words, appended", append: `; R85: "${R1F85.words}" \`[R85]\`` },
 ];
 for (const rule of RULED13) applyCell(rule.table, runById, rule);
+
+// ---- R1-FIX2: "Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal" (R88-R93) and the builder's addendum ------
+// The ruling's words, each string of its data block (FIX2B) asserted against them, and the precedence. R88: row 11's
+// host, its summary line and no stop text (run.row11). R89: the retried calls (run.retry) and the two commands' prefixes
+// (rows 16 and 19's command cells). R90: rows 1a and 2's asked-again lines (run.lines 1a and 2). R91: x3-login
+// (run.script_texts) and row 3's line (run.lines 3). R92: README.md's six changes (rows.json's readme r92, read with
+// FIX2B above). R93: PF15's (c) and (d) and PF9's (e). R94 (the rehearsal) puts nothing in the data.
+const FIX2 = (() => {
+  const prec = join1(bullet(S.r1fix2, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/);
+  assert.ok(prec && prec[1] === `"Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal", ${R1F87.precedence}`, "R1-FIX2's precedence: its ruling first, then set 3's list as it stands");
+  assert.equal(join1(bullet(S.r1fix2, "The generator's precedence")), "- **The generator's precedence** comes from the bullet above from now on.", "R1-FIX2: the generator takes its precedence from the addendum's bullet");
+  const s = S.rulingFix2;
+  const b = FIX2B;
+  const grab = (start, re, what) => { const m = deepBullet(s, start).match(re); assert.ok(m, `R1-FIX2: ${what}`); return m; };
+  // R88
+  const r88 = grab("- **R88 (row 11 records, never stops):**", /^- \*\*R88 \(row 11 records, never stops\):\*\* (Row 11 makes its one call, once, and goes on whatever comes back, exit 255 included\. Its stop text leaves run\.rows\. The host becomes (raw\.githubusercontent\.com), since (github\.com) has no AAAA record [^.]+?\([^)]+\)\.) - \*\*What it keeps:\*\* (one line in summary\.txt through `\$State\.Named`: `(IPv6 fetch from LG: )` and the code when the answer is one line of exactly three digits, else `(no answer)`\. No other text from LG is ever written\.)/, "R88's words, its host, its summary line's two forms");
+  assert.deepEqual(b.row11, { command_from: `https://${r88[3]}`, command_to: `https://${r88[2]}`, stop_gone: "LG cannot reach the internet over IPv6. Delete LG, then RS.", summary: r88[5], code: "^[0-9]{3}$", none: r88[6] }, "R88's data: its host, the text that leaves, its line and its code's three digits");
+  // R89
+  const r89 = grab("- **R89 (one lost connection):**", /^- \*\*R89 \(one lost connection\):\*\* (`Invoke-RemoteRetry -State -Key -HostAlias \[-Values\] \[-Options\] \[-InputText\] \[-Send\]` makes every call named in run\.retry's `calls`; it throws on a key that is not there\. With -Send each try goes through Send-Remote \(so each try has its own `sent` and `done` lines\), else through Invoke-Remote\.) - \*\*The rule:\*\* /, "R89's words");
+  const rule89 = grab("- **The rule:**", /^- \*\*The rule:\*\* (any status but (\d+) returns at once and clears the budget\. On \2 it waits (\d+) s and tries again, while the next try starts within the budget, counted from the first \2 since the last answered call\. Then it returns the \2, and the row's own rule applies as today\.)$/, "R89's rule");
+  const budget89 = grab("- **The budget**", /^- \*\*The budget\*\* (is (\d+) s, and (\d+) s for row 3's first call\. Its end is held in a new state field, `(RetryEnd)`, so rows 6 and 9 on a dead line stop after about 5 minutes in all, not 5 minutes per call\. A send that returns 255 clears it too, since the run may go on after it\.)$/, "R89's budget");
+  const row8 = grab("- **Row 8**", /^- \*\*Row 8\*\* (keeps its code: its before-list is read once, before the function is called, so a try that saved LG's key and then dropped still counts as one new line\.)$/, "R89's row 8");
+  const one18 = grab("- **18 #1 stays one try:**", /^- \*\*18 #1 stays one try:\*\* (.+)$/, "R89's 18 #1");
+  assert.deepEqual([b.retry.status, b.retry.every_s, b.retry.budget_s, b.retry.first, b.retry.ruling], [Number(rule89[2]), Number(rule89[3]), Number(budget89[2]), { key: "run 3 #1", budget_s: Number(budget89[3]) }, "R89"], "R89's data: the status, its wait, its two budgets");
+  assert.deepEqual(Object.keys(b.retry), ["status", "every_s", "budget_s", "first", "calls", "ruling"], "R89's data: its six fields");
+  assert.equal(new Set(b.retry.calls).size, 25, "R89: 25 calls, each once");
+  assert.ok(b.retry.calls.includes(b.retry.first.key), "R89: row 3's first call is one of them");
+  const prefix = grab("- **Two commands gain a prefix**", /^- \*\*Two commands gain a prefix\*\* \(the block's `command_prefix`\), and neither ever refuses a first send: - 19 #1 gains `(set -C; )`: (.+?) - 16 #2 gains a test that (server\.chain\.log) is absent: (.+)$/, "R89's two prefixes");
+  assert.deepEqual(b.command_prefix, { "run 16 #2": `[ ! -e ${EXPAND.OUT}/r1/chain/${prefix[3]} ] && `, "run 19 #1": prefix[1] }, "R89's prefixes: the block's two");
+  for (const k of Object.keys(b.command_prefix)) assert.ok(b.retry.calls.includes(k), `R89: ${k} is retried`);
+  // R90
+  const row1a = grab("- **Row 1a:**", /^- \*\*Row 1a:\*\* (the answer, trimmed: `y` or `Y` goes on; `n` or `N` stops with today's text; anything else prints run\.lines `1a` and asks again, with no limit\.)$/, "R90's row 1a");
+  const row2 = grab("- **Row 2:**", /^- \*\*Row 2:\*\* (three tries\. After each answer the 15 minutes are checked first: past them, row 2's stop at once\. A match \(today's compare, unchanged\) goes on\. The first and the second miss print run\.lines `2`; the third stops with row 2's text\.) /, "R90's row 2");
+  assert.ok(b.lines["2"].endsWith("Three tries in all."), "R90: row 2's line says its three tries");
+  // R91
+  const r91 = grab("- **R91 (row 3 when it cannot log in):**", /^- \*\*R91 \(row 3 when it cannot log in\):\*\* (any of row 3's three calls that still ends in 255 stops with a new run\.script_texts entry, `(x3-login)`\. Every other failure keeps today's text; x3-image and the clock texts do not change\. When row 3 passes, run\.lines `3` is printed once, at its end\.) - Why /, "R91's words");
+  assert.deepEqual([Object.keys(b.script_texts), Object.keys(b.lines).sort()], [[r91[2]], ["1a", "2", "3"]], "R90, R91: one new script text and three new lines");
+  assert.ok(b.script_texts[r91[2]].includes("'Permission denied (publickey)'"), "R91: its text names ssh's own words");
+  // R92: his README's step 12 quotes run.lines 3 word for word.
+  once(b.readme.find((x) => x.step === "12").to, `'${b.lines["3"]}'`, "R92: step 12's quote");
+  // R93
+  const conf = grab("- **The config:**", /^- \*\*The config:\*\* (PF15 writes one more file, `(pf15-jump-config)`: run\.fetch\.config filled for github\.com, then the block's `jump_lines`\. Both hosts name PF15's fetch known_hosts\.) /, "R93's config");
+  const cd = grab("- **(c) the jump, (d) the copy:**", /^- \*\*\(c\) the jump, \(d\) the copy:\*\* (before each, the fetch known_hosts is deleted\. The arguments are the block's `c_args` and `d_args`\. The exit status is not read \(255 or 1 is normal\)\. The part passes when that file then holds exactly one line and it is GitHub's published line \(pf15\.line, `-ceq`\)\.) /, "R93's (c) and (d)");
+  const fail = grab("- **A failure**", /^- \*\*A failure\*\* (prints PF15's own text once per failing part, with `what`'s `c` or `d`\. Both run whatever \(a\) and \(b\) gave\. Nothing ssh prints is read\.)$/, "R93's failure");
+  const e = grab("- **(e) row 10 #2's stdin,**", /^- \*\*\(e\) row 10 #2's stdin,\*\* (in PF9: Invoke-Native sends one sample key line \(`ssh-ed25519 ` and the last field of pf15\.line\) to node on its stdin\. node must get exactly those bytes and one CR LF or LF\.) .+ A (failure prints PF9's text with `<command>` as the block's `stdin_name`\.)$/, "R93's (e)");
+  const p = b.preflight;
+  assert.deepEqual(Object.keys(p), ["jump_config", "copy", "jump_lines", "c_args", "d_args", "what", "stdin_args", "stdin_name"], "R93's data: its eight fields");
+  assert.equal(p.jump_config, conf[2], "R93: the jump config's name");
+  const jumpHost = p.jump_lines[0].match(/^Host (\S+)$/)[1];
+  assert.deepEqual([p.c_args, p.d_args], [["-F", "<jump-config>", jumpHost, "exit"], ["-F", "<jump-config>", `${R1F.block.replay.key.split(" ")[0]}:x`, "<copy>"]], "R93: (c) goes to the jump's second host, (d) copies from the fetch's host");
+  assert.ok(p.jump_lines.includes(`  ProxyJump ${R1F.block.replay.key.split(" ")[0]}`), "R93: the jump goes through R81's fetch host");
+  assert.deepEqual(p.jump_lines.filter((l) => /<[^>]+>/.test(l)), ["  HostName <LG>", "  UserKnownHostsFile <known_hosts>", "  GlobalKnownHostsFile <known_hosts>"], "R93: the jump lines' three places to fill");
+  assert.deepEqual(Object.keys(p.what), ["c", "d"], "R93: its two <what> phrases");
+  assert.deepEqual([p.stdin_args[0], p.stdin_args.length, p.stdin_name], ["-e", 2, "the input line of run 10 #2"], "R93 (e): node's script and the name it prints");
+  for (const x of [...p.jump_lines, ...p.c_args, ...p.d_args, ...p.stdin_args]) assert.ok(isAscii(x) && !x.includes('"') && !x.includes("\\"), `R93: no double quote and no backslash: ${x}`);
+  return {
+    precedence: prec[1],
+    r88: { words: `${r88[1]} It keeps ${r88[4]}` },
+    r89: { words: r89[1], rule: rule89[1], budget: `The budget ${budget89[1]}`, field: budget89[4], row8: `Row 8 ${row8[1]}`, one_try: `18 #1 stays one try: ${one18[1]}`, prefix_why: { "run 19 #1": prefix[2], "run 16 #2": prefix[4] } },
+    r90: { row1a: row1a[1], row2: row2[1] },
+    r91: { words: r91[1], id: r91[2] },
+    r93: { config: conf[1], cd: cd[1], failure: `A failure ${fail[1]}`, e: `${e[1]} A ${e[2]}` },
+  };
+})();
+// The cells R1-FIX2 changes: row 11's command, pass and stop (R88: no quoted text is left in its stop cell, so run.rows
+// loses it), rows 16 and 19's sends (R89's prefixes, in addenda 2 and 3's rows), rows 1a, 2 and 3's pass cells (R90,
+// R91; x3-login is a script text, as x3-image is) and PF9's (R93 (e)).
+const RULED14 = [
+  { table: "run", row: "11", column: "command", ruling: "R88", words: "R88's host", from: FIX2B.row11.command_from, to: FIX2B.row11.command_to },
+  { table: "run", row: "11", column: "pass", ruling: "R88", words: "R88's, the whole cell", from: "`200`; **a failure stops** `[rev 3]`", to: `R88: "${FIX2.r88.words}" \`[R88]\`` },
+  { table: "run", row: "11", column: "stop", ruling: "R88", words: "R88's \"Its stop text leaves run.rows\"", from: `"${FIX2B.row11.stop_gone}" \`[rev 3]\``, to: "none: the run goes on (R88) `[R88]`" },
+  { table: "ruled", row: "16", column: "command", ruling: "R89", words: "R89's prefix (command_prefix)", from: "`R1SH chain server`", to: `\`${FIX2B.command_prefix["run 16 #2"]}R1SH chain server\`` },
+  { table: "ruled3", row: "19", column: "command", ruling: "R89", words: "R89's prefix (command_prefix)", from: "`setsid nohup R1SH collect < /dev/null > OUT/run-collect.out 2>&1 &`", to: `\`${FIX2B.command_prefix["run 19 #1"]}setsid nohup R1SH collect < /dev/null > OUT/run-collect.out 2>&1 &\`` },
+  { table: "run", row: "1a", column: "pass", ruling: "R90", words: "R90's row 1a words, appended", append: `; R90: "${FIX2.r90.row1a}" \`[R90]\`` },
+  { table: "run", row: "2", column: "pass", ruling: "R90", words: "R90's row 2 words, appended", append: `; R90: "${FIX2.r90.row2}" \`[R90]\`` },
+  { table: "run", row: "3", column: "pass", ruling: "R91", words: "R91's words, appended", append: `; R91: "${FIX2.r91.words}" \`[R91]\`` },
+  { table: "PF", row: "PF9", column: "pass", ruling: "R93", words: "R93 (e)'s words, appended", append: `; R93 (e): "${FIX2.r93.e}" \`[R93]\`` },
+];
+for (const rule of RULED14) applyCell(rule.table, { run: runById, ruled: ruledById, ruled3: ruled3ById, PF: pfById }[rule.table], rule);
 
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
@@ -1430,7 +1537,8 @@ rowsOut.PF13.same_as = "run 1 #1";
 rowsOut.PF15 = {
   table: "Ruling: R1's first attempt, row 2's key read and PF15 (R83)",
   step: R1F.block.preflight.steps.PF15.name[0].toUpperCase() + R1F.block.preflight.steps.PF15.name.slice(1),
-  rule: R1F.r83.words,
+  // R93 ("Ruling: R1-FIX2, ..."): two more parts, the jump and the copy, each after a fresh known_hosts.
+  rule: `${R1F.r83.words} R93: "${FIX2.r93.config} (c) the jump, (d) the copy: ${FIX2.r93.cd} ${FIX2.r93.failure}"`,
   rows: [], n_ids: [], commands: [],
   stop_texts: [{ label: "", text: R1F.block.preflight.steps.PF15.text, full: R1F.block.preflight.steps.PF15.text, role: "printed", placeholders: R1F.block.preflight.steps.PF15.placeholders, words: "R83's", ruling: "R83" }],
 };
@@ -1730,12 +1838,28 @@ rowsJson.readme_steps = [{ ruling: "R35", before: U4B1.before35, text: U4B1.r35,
 assert.ok(rowsJson.rows.some((r) => r.kind === "his" && (r.note ?? "").startsWith(`${U4B1.before35},`)), "R35: the step it goes before is a his row");
 // The README unit, set 2: the words and links his README is tested against (README_DATA).
 rowsJson.readme = { ...README_DATA, r76: { words: U8Q67.r76.words, step: U8Q67.r76.step, ruling: "R76" },
-  r70: { step: U8Q3.readme.step, prompt: U8Q3.prompt, block: U8Q3.readme.block, paragraph: U8Q3.readme.paragraph, ruling: "R68, R70" },
+  // R92: R70's paragraph with R1-FIX2's words in the place of its last sentence.
+  r70: { step: U8Q3.readme.step, prompt: U8Q3.prompt, block: U8Q3.readme.block, paragraph: r92Words(U8Q3.readme.step, U8Q3.readme.paragraph), ruling: "R68, R70" },
   // R84 ("Ruling: R1's first attempt, row 2's key read and PF15"): its six blocks, each with its step, its place and
   // the ruling, and the map lines' added ids.
   ...R1F.r84.readme, r84_map: { adds: R1F.r84.map, ruling: "R84" },
   // R86 (set 2): his README's step 9 bullet and his minutes on keep, with the map line's added id.
-  ...R1F86.readme };
+  ...R1F86.readme,
+  // R92 (R1-FIX2): its six changes, each with its step, and the line of the script's that step 12 quotes.
+  r92: { ruling: "R92", entries: FIX2B.readme, quote: { step: "12", line: "3", words: FIX2B.lines["3"] } } };
+// R70 and R92 against README.md: step 11's paragraph word for word; each `to` once in its step, no `from` left, and the
+// new bullet first in its step.
+{
+  const md = readFileSync(README_PATH, "utf8");
+  assert.ok(readmeUnits(md, rowsJson.readme.r70.step).includes(rowsJson.readme.r70.paragraph), "R70 and R92 in README.md: step 11's paragraph");
+  const flatMd = md.replace(/\s+/g, " ");
+  for (const x of FIX2B.readme) {
+    const u = readmeUnits(md, x.step);
+    assert.equal(u.join("\n").split(x.to).length - 1, 1, `R92 in README.md: step ${x.step}'s words, once: ${x.to.slice(0, 60)}`);
+    if (x.from) assert.ok(!flatMd.split(x.to).join("").includes(x.from), `R92 in README.md: the old words are gone: ${x.from.slice(0, 60)}`);
+    else assert.equal(u.filter((l) => l.startsWith("- "))[0], x.to, `R92 in README.md: step ${x.step}'s first bullet`);
+  }
+}
 rowsJson.n_ids_rule = "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.";
 
 // ---- U1.5: d1.json ---------------------------------------------------------------------------------------------------
@@ -1815,8 +1939,9 @@ const X_UNEXPECTED = (() => {
 })();
 // Rows 0 to 19a (and 1a; U4b1 adds 14 to 19a): each printed stop text, with its label and placeholders, from the
 // generated rows. The rows with no printed text (14a, 14s, 16a, 17, 17b, 18a) have none here.
-// Row 20 prints R44's `x20-cnr` (hand-back 3), its id kept beside its text.
-const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "20", "21", "22", "23", "24", "25"];
+// Row 20 prints R44's `x20-cnr` (hand-back 3), its id kept beside its text. Row 11 prints none any more (R88).
+assert.deepEqual(rowsOut["run 11"].stop_texts, [], "R88: row 11 has no stop text");
+const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "20", "21", "22", "23", "24", "25"];
 const RUN_TEXTS = Object.fromEntries(RUN_ROW_IDS.map((id) => {
   const r = rowsOut[`run ${id}`];
   assert.ok(r, `run ${id}`);
@@ -1879,8 +2004,20 @@ const RUN_LINES = (() => {
   const free = readme[0].full.match(/^LG at once when the screen says '([^']+)'$/);
   assert.ok(free, "run 17b: the screen's words inside the README's quote");
   assert.ok(rowsOut["run 17b"].pass.includes(`printed once the ping has run and every LG block of the server chain reads done or stopped`), "run 17b: when it is printed");
-  return { "16": sum[0].full, "17b": free[1] };
+  // R90 and R91: the lines rows 1a and 2 print before they ask again, and row 3's once it has passed.
+  return { "16": sum[0].full, "17b": free[1], ...FIX2B.lines };
 })();
+// R88 and R89: row 11's command asks raw.githubusercontent.com and is no retried call; every call of run.retry is one
+// of the table's remote commands, and every other remote command of rows 0 to 25 is a marker read or one of the ruling's
+// own exceptions (rows 4 and 9 #1, 16 #3's poll, 14s, 20 and 20m retry by themselves; 11 and 18 #1 stay one try).
+assert.ok(commands["run 11 #1"].command.endsWith(` ${FIX2B.row11.command_to}`), "R88: row 11's command, its host");
+{
+  const remote = Object.entries(commands).filter(([k, e]) => /^run /.test(k) && (e.side === "RS" || e.side === "LG")).map(([k]) => k);
+  for (const k of FIX2B.retry.calls) assert.ok(remote.includes(k), `R89: ${k} is a remote command of the table`);
+  assert.deepEqual(remote.filter((k) => !FIX2B.retry.calls.includes(k) && !/^run \d+r #1$/.test(k)).sort(), ["run 11 #1", "run 14s #1", "run 16 #3", "run 18 #1", "run 20 #1", "run 20m #1", "run 4 #1", "run 9 #1"], "R89: the remote commands that stay outside the retry");
+  assert.equal(commands["run 16 #2"].command, `${FIX2B.command_prefix["run 16 #2"]}${EXPAND.R1SH} chain server`, "R89: 16 #2 and its prefix");
+  assert.equal(commands["run 19 #1"].command, `${FIX2B.command_prefix["run 19 #1"]}setsid nohup ${EXPAND.R1SH} collect < /dev/null > ${EXPAND.OUT}/run-collect.out 2>&1 &`, "R89: 19 #1 and its prefix");
+}
 // U4b1: the server chain's blocks (r1.sh:35 at the pin, the order chain-status prints) and the LG blocks row 17 waits
 // for (its command cell: "every LG block (headers, probe, calibrate, ds-selftest)"), each one of the chain's.
 const RUN_CHAIN = (() => {
@@ -1903,6 +2040,8 @@ const RUN_DATA = {
   rows: RUN_TEXTS,
   // R85 (set 4): x3-image, a new script text, as the ruling writes it.
   script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" }, [R1F85.x3.id]: { text: R1F85.x3.text, new: true, ruling: "R85" },
+    // R91: any of row 3's three calls that still ends in 255.
+    [FIX2.r91.id]: { text: FIX2B.script_texts[FIX2.r91.id], new: true, ruling: "R91" },
     "x3-clock-fast": { text: U4B1.fast, new: true, ruling: "R33", placeholders: ["<m>"], when: "F above 0" }, "x3-clock-slow": { text: U4B1.slow, new: true, ruling: "R33", placeholders: ["<m>"], when: "F below 0" } },
   ruleset: U4A.ruleset,
   lines: RUN_LINES,
@@ -1948,6 +2087,10 @@ const RUN_DATA = {
   fetch: R1F87.fetch,
   // R85 (set 4): the one line RS's and LG's version read must print (exit 0), and the two commands that read it.
   image: { version: R1F85.version, rs: R1F85.keys.rs, lg: R1F85.keys.lg, ruling: "R85" },
+  // R88: row 11's one line in summary.txt: its head, the code's form, and the words when the answer is not one code.
+  row11: { summary: FIX2B.row11.summary, code: FIX2B.row11.code, none: FIX2B.row11.none, ruling: "R88" },
+  // R89: the calls Invoke-RemoteRetry makes, the one status it retries, its wait and its two budgets.
+  retry: FIX2B.retry,
 };
 // R85: its two commands are the table's, each on its host, its command as the ruling writes it.
 assert.deepEqual([commands[R1F85.keys.rs]?.side, commands[R1F85.keys.rs]?.command, commands[R1F85.keys.lg]?.side, commands[R1F85.keys.lg]?.command], ["RS", R1F85.command, "LG", R1F85.command], "R85: 'run 3 #3' on RS and 'run 9 #7' on LG, its command");
@@ -2024,13 +2167,17 @@ const PRE_DATA = {
   unexpected: { id: U5.r52.id, text: U5.r52.text, last: U5.r52.last, last_replay: U5.r52.lastReplay },
   folder: U5.r51.folder,
   pf8: { file: U5.r53.file, args: U5.r53.args, status: U5.r53.status },
-  pf9: { args: PF9_ARGS, values: Object.fromEntries(["<RS>", "<LG>", "<s>", "<hostline>"].map((k) => [k, VALUES[k].sample])) },
+  // R93 (e): node's script that prints its stdin's bytes, and the words PF9's text names that check with.
+  pf9: { args: PF9_ARGS, values: Object.fromEntries(["<RS>", "<LG>", "<s>", "<hostline>"].map((k) => [k, VALUES[k].sample])), stdin_args: FIX2B.preflight.stdin_args, stdin_name: FIX2B.preflight.stdin_name },
   pf10: PF10_KEYS,
   // R57 ("Ruling: U5's readings"): N14's lock already held, the text preflight stops with.
   lock_held: { text: U5R.r57.text, ruling: "R57" },
-  // R83: PF15's data (GitHub's line and fingerprint, (b)'s pinned line, call and denied line, its files and texts).
-  pf15: R1F.block.preflight.pf15,
+  // R83: PF15's data (GitHub's line and fingerprint, (b)'s pinned line, call and denied line, its files and texts); R93:
+  // its jump config's file, the copy's name, the jump's lines, (c) and (d)'s arguments and their two phrases.
+  pf15: (({ files, what, ruling, ...rest }) => ({ ...rest, files: { ...files, jump_config: FIX2B.preflight.jump_config, copy: FIX2B.preflight.copy }, jump_lines: FIX2B.preflight.jump_lines, c_args: FIX2B.preflight.c_args, d_args: FIX2B.preflight.d_args, what: { ...what, ...FIX2B.preflight.what }, ruling: `${ruling}, R93` }))(R1F.block.preflight.pf15),
 };
+assert.deepEqual(Object.keys(PRE_DATA.pf15.what), ["a_line", "a_key", "a_fingerprint", "b", "c", "d"], "R83 and R93: PF15's six <what> phrases");
+assert.equal(new Set(Object.values(PRE_DATA.pf15.files)).size, 9, "R83 and R93: PF15's nine file names, all different");
 assert.deepEqual(PRE_DATA.order, [...Array.from({ length: 13 }, (_, i) => `PF${i + 1}`), "PF15", "PF14"], "preflight's steps PF1 to PF13, PF15, PF14 in order (R83)");
 assert.deepEqual([...PRE_DATA.order].sort(), Object.keys(rowsOut).filter((k) => /^PF\d+$/.test(k) && k !== "PF0").sort(), "preflight's order: every PF row of commands.json, once");
 assert.deepEqual(Object.keys(PRE_DATA.steps).sort(), [...PRE_DATA.order].sort(), "every step of the order has its name and text");
@@ -2140,9 +2287,9 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    // R1-FIX set 3: its addendum's "Which text wins:" ("Ruling: R1-FIX's review pass" first, then set 1's list: "Ruling:
-    // R1's first attempt, row 2's key read and PF15" first, then the U8 fix pass's).
-    precedence: R1F87.precedence,
+    // R1-FIX2: its addendum's "Which text wins:" ("Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal" first,
+    // then R1-FIX set 3's list as it stands).
+    precedence: FIX2.precedence,
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -2170,7 +2317,7 @@ function build(commit) {
       embed: READS_EMBED,
       embed_contract: "r1-run.ps1 holds reads.embed byte for byte as the whole body of one single-quoted here-string (@' on its own line, the text, then '@ at the start of the next line), between the two marker lines tools/gen-data.mjs writes and --check compares: decide, texts and limits, non-ASCII written \\uXXXX.",
     },
-    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the stops the short path follows after row 16's call (R41), row 21's copy budget (R49), C4's miss paths' texts (M1-M3), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX." },
+    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 1a, 2, 3, 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-image, x3-login, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the stops the short path follows after row 16's call (R41), row 21's copy budget (R49), C4's miss paths' texts (M1-M3), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1), the laptop calls' arguments, row 11's summary line (R88) and the retried calls with their budgets (R89); non-ASCII written \\uXXXX." },
     closed: {
       u3m_blocking: U3M_BLOCKING.map((id) => ({ id, by: "Ruling: U3m (2026-12-08)" })),
       u3m2_clashes: U3M2_OPEN.map((c, i) => ({ clash: c, by: `Ruling: U3m opens (2026-12-08), point ${[1, 2, 3][i]}` })),
@@ -2287,6 +2434,15 @@ function build(commit) {
       { table: "the script's rows 3 and 9 (run 3 #3, run 9 #7: Invoke-Row3, Invoke-Row9), run.script_texts' x3-image, run.image, and the replay's walk", ruling: "R85", words: R1F85.words, command: R1F85.command, keys: R1F85.keys, version: R1F85.version, x3: R1F85.x3, lg: R1F85.lg, walks: R1F85.walks, counts: R1F85.counts, why: R1F85.why, proof: R1F85.proof,
         readme_step3: `R84's ruled step 3 block says "Its ${R1F.r84.count} practice walks"; R85 says README step 3 says ${R1F85.counts.with}: rows.json's r84_step3 takes the transcript's count, every other word R84's (the ruled sections stay as written)` },
       ...RULED13.map(({ table: t, row, column, ruling, words, append }) => ({ table: t, row, column, ruling, words, append })),
+      // R1-FIX2: "Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal" (R88 to R93).
+      { table: "commands.json precedence", ruling: "R1-FIX2's addendum", words: FIX2.precedence },
+      ...RULED14.map(({ table: t, row, column, ruling, words, from, to, append }) => ({ table: { ruled: "U3m addendum 2", ruled3: "U3m addendum 3" }[t] ?? t, row, column, ruling, words, ...(append ? { append } : { from, to }) })),
+      { table: "run.row11 and run.rows (the script's row 11: Invoke-Row11)", ruling: "R88", words: FIX2.r88.words, row11: FIX2B.row11 },
+      { table: "run.retry (the script's Invoke-RemoteRetry and the state's RetryEnd)", ruling: "R89", words: FIX2.r89.words, rule: FIX2.r89.rule, budget: FIX2.r89.budget, field: FIX2.r89.field, row8: FIX2.r89.row8, one_try: FIX2.r89.one_try, prefixes: FIX2B.command_prefix, why: FIX2.r89.prefix_why },
+      { table: "run.lines 1a and 2 (the script's rows 1a and 2)", ruling: "R90", row1a: FIX2.r90.row1a, row2: FIX2.r90.row2, lines: { "1a": FIX2B.lines["1a"], "2": FIX2B.lines["2"] } },
+      { table: "run.script_texts' x3-login and run.lines 3 (the script's row 3)", ruling: "R91", words: FIX2.r91.words, id: FIX2.r91.id, text: FIX2B.script_texts[FIX2.r91.id], line: FIX2B.lines["3"] },
+      { table: "rows.json's readme (his README's steps 3, 10, 11, 12 and 13)", ruling: "R92", entries: FIX2B.readme },
+      { table: "preflight.pf15 and preflight.pf9 (the script's PF15 (c) and (d), and PF9)", ruling: "R93", config: FIX2.r93.config, cd: FIX2.r93.cd, failure: FIX2.r93.failure, e: FIX2.r93.e, data: FIX2B.preflight },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
@@ -2310,7 +2466,7 @@ function build(commit) {
   // R81 (the replay, point 3): the fetch's key replaces ssh-keyscan's in replay.embed's keys.
   assert.ok(JSON.parse(replay.embed).keys.includes(R1F.block.replay.key) && !JSON.parse(replay.embed).keys.includes("ssh-keyscan"), "R81: the replay's key for the fetch");
   const pre = { ...PRE_DATA, pf3_length: pathBound(commandsJson, replay) };
-  commandsJson.preflight = { ...pre, embed: preEmbed(pre), embed_contract: "r1-run.ps1 holds preflight.embed byte for byte as the whole body of a third single-quoted here-string ($PreflightJson), after run.embed's, between the same two marker lines; preflight parses it, the top level never does: each built step's name and printed text, R54's steps that stop at once, its not-run line, the SAMPLE's preconditions and the two closing lines, R52's x-preflight-unexpected, R51's folder, R53's call, PF9's node call and its samples, PF10's keys, R57's text for a held lock and R56's bound (pf3_length); non-ASCII written \\uXXXX." };
+  commandsJson.preflight = { ...pre, embed: preEmbed(pre), embed_contract: "r1-run.ps1 holds preflight.embed byte for byte as the whole body of a third single-quoted here-string ($PreflightJson), after run.embed's, between the same two marker lines; preflight parses it, the top level never does: each built step's name and printed text, R54's steps that stop at once, its not-run line, the SAMPLE's preconditions and the two closing lines, R52's x-preflight-unexpected, R51's folder, R53's call, PF9's node calls and their samples, PF10's keys, PF15's data (R83, R93), R57's text for a held lock and R56's bound (pf3_length); non-ASCII written \\uXXXX." };
   return {
     commands: `${JSON.stringify(commandsJson, null, 2)}\n`,
     d1: `${JSON.stringify({ ...d1Json, source }, null, 2)}\n`,
@@ -2337,12 +2493,16 @@ const rDone = (item, more = {}) => ({ item, code: 0, row: "25", last: { row: "25
 // R66: a stop at row 4, 6, 7 or 9 prints its own text, then row 24's results line last (declared by its form).
 const rEarly = (row, text) => ({ item: "texts", code: 1, row, last: { results: true }, prints: [text] });
 const REPLAY_TABLE = [
-  ["on time", rDone("done", { prints: [{ line: "17b" }] })],
+  // R91: row 3's line once it has passed.
+  ["on time", rDone("done", { prints: [{ line: "3" }, { line: "17b" }] })],
   ["0: the lock held", rStop("lock", "0", { row: "0", fill: { "<the check>": "another start of the script is running" } })],
   ["1: rs.nt points elsewhere", rStop("texts", "1", { row: "1" })],
   ["1a: he types n", rStop("texts", "1a", { row: "1a" })],
-  ["2: the last two groups differ", rStop("texts", "2", { row: "2" })],
+  // R90: one empty answer at row 1a, then a wrong one three times at row 2, so both asked-again lines run on his 5.1.
+  ["2: the last two groups differ", rStop("texts", "2", { row: "2" }, { prints: [{ line: "1a" }, { line: "2" }] })],
   ["3: not RS", rStop("texts", "3", { row: "3" })],
+  // R91: run 3 #1 at 255 until its budget ends (it takes row 11's old walk's place: 97 walks stay).
+  ["3: no login", rStop("texts", "3", { script: FIX2.r91.id })],
   ["3: RS restarted (T0 61 s later)", rStop("texts", "3", { script: "x3-reboot" })],
   ["3: the laptop 61 s fast", rStop("texts", "3", { script: "x3-clock-fast", fill: { "<m>": "2" } })],
   ["3: the laptop 61 s slow", rStop("texts", "3", { script: "x3-clock-slow", fill: { "<m>": "2" } })],
@@ -2363,7 +2523,6 @@ const REPLAY_TABLE = [
   ["9: FAILED", rEarly("9", { row: "9", index: 0 })],
   ["9: not lg", rEarly("9", { row: "9", index: 1 })],
   ["10: 10r none", rStop("texts", "10", { row: "10" })],
-  ["11: no IPv6", rStop("texts", "11", { row: "11" })],
   ["12: C5", rStop("short", "12", { row: "12", label: "C5" }, { raw: ["bringup.tar.gz"] })],
   ["12: DIFFERS", rStop("texts", "12", { row: "12", label: "DIFFERS" })],
   ["12: alone 0", rStop("texts", "12", { row: "12", label: "`alone` 0" })],
@@ -2420,7 +2579,8 @@ const REPLAY_TABLE = [
   ["R75: the same, the earlier start's ping and 'LG is free' journalled", rDone("r75", { prints: [{ literal: U8Q67.r75.line }] })],
   ["R77: ping.exe in Turkish", rDone("r77")],
   ["R77: no statistics lines", rDone("r77")],
-  // Set 2c: R68 and R69, row 2's two groups typed with spaces (they pass) and the last group alone (it stops).
+  // Set 2c: R68 and R69, row 2's two groups typed with spaces (they pass) and the last group alone (typed three times,
+  // R90, it stops).
   ["2: the two groups typed with spaces", rDone("r69")],
   ["2: only the last group typed", rStop("r69", "2", { row: "2" })],
   // T4's three states at each never-re-issue step's read, as the journal's contexts: a resume whose earlier start sent

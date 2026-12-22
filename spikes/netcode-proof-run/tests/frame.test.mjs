@@ -212,7 +212,8 @@ test("run.embed: the texts and data rows 0 to 25 use, and none of the words comm
   const whole = (s) => new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
   const words = [...R.rows.map((r) => `row ${r.id}`), ...R.n_ids.map((n) => n.id), ...new Set(R.n_ids.flatMap((n) => n.places.ps1))];
   assert.deepEqual(words.filter((w) => whole(w).test(E)), []);
-  assert.deepEqual(Object.keys(DATA.run.rows).sort(), ["0", "1", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "1a", "2", "20", "21", "22", "23", "24", "25", "3", "4", "5", "6", "7", "8", "9"], "rows 0 to 25's texts only (the rows that print one)");
+  // Row 11 prints no stop text since R88 (R1-FIX2).
+  assert.deepEqual(Object.keys(DATA.run.rows).sort(), ["0", "1", "10", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "1a", "2", "20", "21", "22", "23", "24", "25", "3", "4", "5", "6", "7", "8", "9"], "rows 0 to 25's texts only (the rows that print one)");
   assert.deepEqual(DATA.run.results.from_rs, ["collect/", "probe/presence.txt", "ds-selftest/ws_split.txt", "bringup/facts.txt", "s14/"], "U1.5's results_selected: what row 21 copies");
   // Set 2: C4's miss paths, each its one printed text as commands.json's path rows hold it (M1 and M2 addendum 3's).
   assert.deepEqual(DATA.run.paths, Object.fromEntries(["M1", "M2", "M3"].map((id) => [id, { text: DATA.rows[`path ${id}`].stop_texts.find((t) => t.role === "printed").full }])));

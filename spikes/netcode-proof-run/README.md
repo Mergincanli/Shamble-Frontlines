@@ -63,9 +63,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File '<your clone>\spikes\netcode
 - It runs for about a minute and touches no Hetzner machine. Each check prints a line that starts with PF (PF1 to
   PF15, with PF15 printed just before PF14) and says passed or failed; PF7 also prints the PATH it set. Its 97 practice
   walks print one line each that starts with REPLAY, and the sample file's own lines start with SAMPLE.
-- PF15 connects twice to github.com: it reads GitHub's public SSH key, sends no key of yours and logs in to nothing.
-  SSH prints two lines of its own there, both expected: one that starts 'Warning: Permanently added' and one that ends
-  'Permission denied (publickey).' Wherever the screen says no machine was touched, it means no Hetzner machine.
+- PF15 connects four times to github.com: it reads GitHub's public SSH key, tries the jump and the file copy as far as
+  the login, sends no key of yours and logs in to nothing. SSH prints several lines of its own there, all expected, such
+  as 'Warning: Permanently added', 'Permission denied (publickey).' and 'Connection closed'. Wherever the screen says no
+  machine was touched, it means no Hetzner machine.
 - If the window shows red text and no line that starts with PF: if it says 'This PowerShell is not Windows PowerShell 5.1', close it, open the plain Windows PowerShell window and start again. Otherwise copy nothing from the window: type 'Preflight: red text before PF1' into this chat and wait for one line from me.
 - That refusal reads in full:
   ```text
@@ -170,7 +171,8 @@ It prints LG's kept address from `vms.txt` and asks:
 ```text
 Type y if Hetzner's Primary IPs page shows this address for npt-lg
 ```
-Open Hetzner's Primary IPs page. If npt-lg shows that address, type y and press Enter; if not, type n.
+Open Hetzner's Primary IPs page. If npt-lg shows that address, type y and press Enter; if not, type n. After any other
+answer it asks again.
 
 If the last line starts with 'The laptop is not as your preflight left it':
 if it names 'this window runs as administrator', close this window and open a plain Windows PowerShell window;
@@ -189,11 +191,14 @@ Type the last two groups of four of the fingerprint on RS's Hetzner console (8 c
 ```
 In Hetzner, open npt-rs's console (Servers, npt-rs, Console). Above its login line it shows "npt RS host keys
 (SHA256):" and one line per key: take the line that ends in (ED25519). Type the last eight characters of its long code,
-capital and small letters exactly as shown, and press Enter; spaces do not matter. If they differ from the script's last
-two groups, the script stops and trusts nothing.
+capital and small letters exactly as shown, and press Enter; spaces do not matter. Always type what the console shows,
+never what this window shows. If they differ from the script's last two groups, it asks again, three tries in all within
+the 15 minutes; then it stops and trusts nothing.
 
 ### Step 12. Leave it running (about half a minute)
-- After step 11 you can go: nothing more needs you until you are back. Leave the window open.
+- When the screen says 'RS answers. You can go now; be back by the times of README step 12.', you can go: nothing more
+  needs you until you are back. The line comes a few seconds after step 11, or a minute or two later on a poor
+  connection. Leave the window open.
 - Your times, from L and S:
   - **Back by L + 3 h 30 min.**
   - **LG goes by L + 3 h 55 min at the latest, and RS by S + 3 h 55 min at the latest**, whatever the screen shows.
@@ -209,6 +214,9 @@ two groups, the script stops and trusts nothing.
 ## The run day: when you come back (about 8 minutes)
 
 ### Step 13. Delete LG, then RS (about 4 minutes)
+- **Look at the window first.** Before you delete anything, start the run again as in step 12's last point if the window
+  closed or the laptop restarted before the end, or if the last line says that something on RS could not be read or that
+  a copied file does not match: RS may still hold the results. Do this once, and only while step 12's times allow it.
 - **LG** at once when the screen shows this, else by L + 3 h 55 min at the latest:
   ```text
   LG is free
@@ -220,9 +228,10 @@ two groups, the script stops and trusts nothing.
   Done means the run reached its end. Your README times are the times of step 12.
 - Before each delete, check in the delete dialog that its Primary IP (npt-lg or npt-rs) is not marked for deletion,
   with no bin icon on it: both addresses are kept for the next runs.
-- Any other last line means the run stopped: it says what happened and what to do, mostly "Delete LG, then RS, by your
-  README times". Delete them now, by step 12's times at the latest, then type that last line into the chat. If the
-  screen printed a line that starts with "Your results file:", send that file too, as at step 16. One such line is:
+- Any other last line, after that check, means the run stopped: it says what happened and what to do, mostly "Delete LG,
+  then RS, by your README times". Delete them now, by step 12's times at the latest, then type that last line into the
+  chat. If the screen printed a line that starts with "Your results file:", send that file too, as at step 16. One such
+  line is:
   ```text
   The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.
   ```

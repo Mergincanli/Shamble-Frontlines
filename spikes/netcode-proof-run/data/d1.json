@@ -500,7 +500,7 @@
   "by_row_rule": "each of rows_dependent's 30 ids, linked to the items of the block that name it: by an item's source condition that the row cites in rows.json (C7, C6 (2)), by dropped_list_groups' keys (the T2 (iv) group; W9's PC half), or by the item's own words `row X`",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "a65049ce86c710d84a026130dddd6c87c2ff571a",
+    "commit": "16d5c7a0dc48f8c5048d6928257b95112ed40ca2",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -542,6 +542,8 @@
       "## R1-FIX set 1: the builder's addendum (2026-12-11)": "5f23f71e86fd599687b05546d414febb2fe9c5e64a90eb59dddd59a699a54a6c",
       "## Ruling: R1-FIX's review pass (2026-12-11)": "de5d153573cf9ed85cc6d09ec4336d682648ab6b71ba2bcfe234f7b22a6f1ef8",
       "## R1-FIX set 3: the builder's addendum (2026-12-11)": "ec566339390e4d9ccca42a4ec8d6a92fd6ff72c1e324ffff35a281250d7674be",
+      "## Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal (2026-12-22)": "09096df978aff58ee591fab4c498cd721ed056d26eb0f0233a8936cac67dcb7e",
+      "## R1-FIX2: the builder's addendum (2026-12-22)": "08a6fe1e367d5f5ff3a59efecf01b0a0287cfe42e1be6738b157180069b1c3b3",
       "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },

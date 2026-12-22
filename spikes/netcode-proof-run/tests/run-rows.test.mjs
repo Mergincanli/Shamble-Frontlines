@@ -273,10 +273,14 @@ const WALKS = [
   walk("1: two A records", (s) => reply(s, "curl", [ok([JSON.stringify({ Status: 0, Answer: [{ type: 1, data: RS }, { type: 1, data: LG }] })])])),
   walk("1a: he types n", (s) => { s.typed = ["n"]; }),
   walk("2: no key in 15 minutes", (s) => reply(s, FETCH_KEY, [fail(1)])),
-  walk("2: the last two groups differ", (s) => { s.typed = ["y", "AAAAAAAA"]; }),
+  // R90 (R1-FIX2): an empty answer at row 1a asks again; a wrong one at row 2 is typed three times before it stops.
+  walk("2: the last two groups differ", (s) => { s.typed = ["", "y", "AAAAAAAA", "AAAAAAAA", "AAAAAAAA"]; }),
   walk("2: the fingerprint unread", (s) => reply(s, "ssh-keygen", [fail(1)])),
   walk("2: a key after two tries", (s) => reply(s, FETCH_KEY, [fail(1), fail(1), fetched(`${RS} ${RSKEY}`)])),
   walk("3: not RS", (s) => reply(s, on("npt-rs", "run 3 #1"), [ok(["lg"])])),
+  // R91 (R1-FIX2): row 3's first call at 255 until its budget ends (x3-login), as "3: btime unread" and "3: RS's
+  // version unread" now end for the other two calls.
+  walk("3: no login", (s) => reply(s, on("npt-rs", "run 3 #1"), [fail(255)])),
   walk("3: no boot time", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok(["up since a while"])])),
   walk("3: btime not ten digits", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S.slice(1)}`], { rsClock: true })])),
   walk("3: RS's clock not ten digits", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, "17967"])])),
@@ -284,7 +288,7 @@ const WALKS = [
   walk("3: a third line", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, "x"], { rsClock: true })])),
   walk("3: two btime lines", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, `btime ${T0S}`])])),
   walk("3: btime unread", (s) => reply(s, on("npt-rs", "run 3 #2"), [fail(255)])),
-  // R85 (set 4): RS runs another Ubuntu (x3-image), RS's version unread (row 3's own text).
+  // R85 (set 4): RS runs another Ubuntu (x3-image), RS's version unread (exit 255: x3-login since R91).
   walk("3: RS runs another Ubuntu", (s) => reply(s, on("npt-rs", "run 3 #3"), [ok([OTHER_UBUNTU])])),
   walk("3: RS's version unread", (s) => reply(s, on("npt-rs", "run 3 #3"), [fail(255)])),
   walk("4: FAILED", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["2026-12-08T09:21:00Z FAILED at line 40"])])),
@@ -809,8 +813,9 @@ WALKS.push(
 // White space in his text does not matter (R69 removes it); case does; the last group alone is not enough.
 WALKS.push(
   walk("2: the two groups typed with spaces", (s) => { s.typed = ["y", ` ${LAST8.slice(0, 4)}	${LAST8.slice(4, 6)} ${LAST8.slice(6)} `]; }),
-  walk("2: a letter's case changed", (s) => { s.typed = ["y", LAST8.replace(/[A-Za-z]/, (c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()))]; }),
-  walk("2: only the last group typed", (s) => { s.typed = ["y", LAST4]; }),
+  // R90 (R1-FIX2): a wrong answer is typed three times before row 2 stops.
+  walk("2: a letter's case changed", (s) => { s.typed = ["y", ...Array(3).fill(LAST8.replace(/[A-Za-z]/, (c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase())))]; }),
+  walk("2: only the last group typed", (s) => { s.typed = ["y", LAST4, LAST4, LAST4]; }),
 );
 
 // ---- running them ------------------------------------------------------------------------------------------------------
