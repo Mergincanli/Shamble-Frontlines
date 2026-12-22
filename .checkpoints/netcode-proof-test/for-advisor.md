@@ -1,6 +1,25 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-22 19:2x UTC: the one review pass is in: no Critical, no High, two Medium to fix
+Both reviewers read 818d87ac. The ask for a ruling on the fixes is run-script-plan.md's last section.
+- **Medium 1 (netcode-architect): rows 13 and 15b start their five minutes before the send.** After a long outage at that
+  send, the read gets one try, and one lost read stops a healthy paid run. My own reading had been to leave it; it is
+  overruled, and the script's data already said that the limit counts from the send. Fix: three lines.
+- **Medium 2 (security-auditor): row 23 passes when the privacy check never ran.** It reads only the exit status, and the
+  checker does nothing, with exit 0, when its folder is reached through a Windows junction. Unlikely on his laptop, but a
+  run that stopped early would then give a results file that nothing had checked. Fix: read the checker's last line.
+- **A correction to the entry below:** it says that PF14 catches this. It does not. Preflight runs a copy of the checker
+  that it makes itself, never the run's own copy. The fix makes PF14 run the run's own.
+- **Confirmed by the reviewers:** no once-only start can run twice; no repeat destroys evidence; the added waits stop no
+  healthy run apart from the Low below; the script never keeps a machine past its delete-by; a retry never weakens the
+  host key check; PF15's two new calls offer no key; row 11 can put nothing but three digits or `no answer` in a file; the
+  rehearsal folder holds no private key, real address or name.
+- **Lows:** the login text names no limit on starting again; one rehearsal answer (`sudo -n -l` on LG) is marked real and
+  is not; the rehearsal script could harm a machine if its inner parts were run by hand as root; row 9's build read gets
+  one try once past 45 minutes. The ruling says which are fixed.
+- **Not checked by them:** anything on Windows, and the full-length pass, which was still running.
+
 ## 2026-12-22 19:0x UTC: the fix is built and tested, and the free rehearsal passes; the review pass is next
 - **The script** is at SHA-256 5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e. It is not READY: the
   review and the last regeneration can still change it. No preflight and no approvals paste on it.

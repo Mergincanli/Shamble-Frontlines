@@ -6362,3 +6362,56 @@ that ruling's data block in place, and from this section only the two bullets be
   "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A" and "Ruling: U3m opens", then R8-R20, then
   R1-R7, then U1, then C1-C12.
 - **The generator's precedence** comes from the bullet above from now on.
+
+## Ruling ask: R1-FIX2's review pass (2026-12-22)
+The one review pass read 818d87ac (r1-run.ps1 5e9a0023…4d368e): netcode-architect and security-auditor. No Critical, no
+High. Two Medium findings, each checked again in the code by the coordinator; both are real defects, so both are fixed.
+Notes: for-advisor.md's entry of this review.
+- **Finding 1, Medium (netcode): rows 13 and 15b start their five minutes before the send.** `$deadline` is set at
+  r1-run.ps1:1546 (row 13, before the send at :1564) and :1807 (row 15b, before the sends at :1810 and :1823). Rows 10,
+  12, 14 and 15 count from after the send, and reads.limits says so ("B": "this start's send"). Since R89 a send may use
+  up all five minutes, so the read after it gets one try; one lost read then stops a healthy paid run (x13, x14-cnr). The
+  reviewer ran three walks that stop today and end in Done with the fix. This overrules the coordinator's own reading of
+  12-22 ("the code stays as it is"), which test 4's comment records.
+  - **Proposed (R95):** `$deadline = (Get-RunClock).AddMinutes(5)` again right after each of the three sends. The limit
+    set before the first read stays, for a start that finds the step already sent. Gates 14a and 16a still check the time.
+- **Finding 2, Medium (security): row 23 passes when the privacy check never ran.** Invoke-Row23 (:2392) reads only the
+  exit status. The frozen redact-check.mjs does nothing, with exit 0 and no output, when its folder is reached through a
+  junction or a link (node resolves import.meta.url, not argv[1]). Row 22 reads the last line, but the short and early
+  paths skip it. Preflight does not cover it: PF14 copies the walk's own State, whose Paths.Frozen is the replay's copy
+  (:3001, :3323), so his `.gate\npt-run` copy is never run before the day. The reviewer showed it: with that folder a
+  link, PF14 passed and rows 23 and 24 made an archive that held a planted address.
+  - **Proposed (R96), two parts:** (a) row 23 passes only on exit 0 and a last line that matches
+    `^redact-check: [1-9]\d* item\(s\) checked, 0 finding\(s\)$`, else its own text; (b) PF14's State gets a copy of the
+    walk's Paths in which only `Frozen` is replaced by `$Pf.Paths.Frozen`, so the SAMPLE runs the run's own frozen copy.
+    The reviewer's shorter form (`$st.Paths = $Pf.Paths`) also swaps the paths of the journal (:1410), the run folder
+    (:1427) and the known_hosts delete (:2485); the ruling says whether the narrow form is enough. No text changes.
+- **Lows, for a yes or no each** (his LEAN RULES: fixes only for Critical, High and real-defect Medium):
+  - L1: x3-login says "start the run again" with no limit; README step 13 says once. README step 12's times bound the
+    money. Pick: leave, unless the ruling touches that text anyway.
+  - L2: answers.json marks `npt-lg sudo -n -l` as `rehearsal`, but the harness made that user, so there was no cloud-init
+    rule to take away. Pick: fix (one line in rehearse.ps1's table), because the file says what was proved and is made
+    again anyway.
+  - L3: rehearse.sh's inner words `first-boot` and `inside`, run by hand as root on a real machine, would replace its SSH
+    host keys and `systemctl`; without `unshare -m` it changes the host's mounts. Pick: fix with the reviewer's two guards
+    (refuse without /opt/rehearsal/laptop.pub; refuse in PID 1's mount namespace), because the repository is public and
+    the file is run again anyway.
+  - L4: past T0 + 45, row 9's read of LG's build log gets one try, so a 5-minute outage at row 8 and one more lost read
+    stop a healthy LG as "build failed". Before R89 that outage stopped the run already. Pick: leave, record it.
+- **What the ruling must settle:**
+  1. R95 and R96 as proposed, or changed.
+  2. Each Low, yes or no.
+  3. The tests and mutants: at least one test and one mutant for each of R95's three places and each part of R96, what
+     moves in test 4, and whether any of the 97 replay walks changes. Two are asked for by name: R95's mutant is caught by
+     the walk in which 13 #2 ran on RS while all 11 tries came back 255, then one lost read; and R96 (a) is tried on the
+     smallest results folder a run can end with (a stop at row 4), which must count at least one item, so that `[1-9]\d*`
+     never turns an early stop into no results file.
+  4. What is run again on the new script: my pick is the whole test set, and the whole rehearsal (all ten cases, about 75
+     minutes, free and unattended), because check 4 loses 13 #2 and 15b #1, the sends R95 changes, and four of the ten
+     cases ran on da9903b1 only. The full-length pass now running on 5e9a0023 is not repeated. The reviewer's
+     planted-address case becomes a test.
+  5. The precedence bullet, so that this plan needs no later edit: the data is then made at this plan's final commit, and
+     the script's SHA-256 moves once, not twice.
+- **Still pending:** the full-length pass on 5e9a0023 (started 18:57 UTC). Its result is read before the builder starts,
+  and a fault it finds goes into this same ruling. Until it ends, nothing in the worktree .gate/r1fix2-rehearsal's
+  spikes/netcode-proof-run is edited: the pass still reads from it.
