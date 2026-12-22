@@ -19,7 +19,8 @@ I confirmed it myself in the code, the records or by running it; "reported" mean
    no message told him so before he paid on 11 December.
    - Checked: he was told on 11 December that preflight cannot test the jump or the copy, since GitHub allows no login.
      That is wrong up to the login step. Against a local sshd that refuses every login, both the jump and scp start, take
-     `-F` and reach "Permission denied (publickey)".
+     `-F` and reach "Permission denied (publickey)". That was on Linux with OpenSSH 9.6p1, not his Windows ssh.exe
+     9.5p2, and the 11 December failure was Windows only: it shows the check is possible, not that Windows passes it.
    - The rest needs a rehearsal of rows 3 to 21 against a real Linux sshd, for free (a VM on his laptop, or a Windows CI
      runner, which is a .github change and so his decision).
 3. **Medium, checked: one slip ends the day.** Row 1a takes only a lower-case `y`, and row 2 gives one try at 8
@@ -42,7 +43,7 @@ I confirmed it myself in the code, the records or by running it; "reported" mean
 - 0 of the 7 planned server runs are done. 8 of 81 pass marks have a PASS verdict, all from simulated runs here. No mark
   names R1 alone. 26 marks were moved out whole.
 - PM-0001-5, -7, -13, -24 and -37: a search by name found no code writing their main numbers. U6d and U6e are not
-  built (tick_loop.rs:890 still leaves rate adaptation to U6d).
+  built (tick_loop.rs:890 still leaves rate adaptation to U6d), and U4k is still on the card's list with no commit.
 - The last change to the Rust netcode was on 26 November. Everything since went into starting the first run.
 - The spike builds clean and its Rust tests pass: 935 passed, 18 ignored, 0 failed (22 December).
 
@@ -60,12 +61,23 @@ I confirmed it myself in the code, the records or by running it; "reported" mean
   (remove two leftover folders; unsubscribe). It was never put to him as a decision.
 
 **Good, keep:** the decoders, wrap handling, acknowledgements and the link simulator (reported sound); the tick never
-waits on the network; the run script trusts nothing before his console check; the 11 December stop was safe; no key, home
-address or user name is in the repository or its history. One thread id from the board stands in the judge lane's card.
+waits on the network; the run script trusts nothing before his console check; the 11 December stop was safe; no private
+key and no user name of his is in the branch's files or its history, and none of the IPv4 addresses in today's notes,
+docs or run-script folder looks like his.
+
+**For you to pass on, a rule broken in a public file:** one thread id from the board stands in the judge lane's card
+(.checkpoints/netcode-judge.md:263). It is that lane's file, so this chat left it alone.
 
 **My advice:** pause. Online play is slice 3 and the game is in slice 1, so nothing waits on this test today. Fix row 11
 and item 3, rehearse for free, run R1 once, then re-plan the rest against the game's own room code instead of building
-U6d and U6e (about 3,400 to 5,450 lines, replan.md:22-23) for a throwaway. The decision is his.
+U4k, U6d and U6e (about 3,900 to 7,350 lines, replan.md:21-23) for a throwaway. The decision is his.
+
+**Open questions to him (22 December)**
+- NEXT: (a) fix the script, rehearse it for free, do the first run, then re-plan the rest around the game's own network
+  code (my pick); (b) the same fixes, then all seven runs; (c) stop the proof test here and keep what is built.
+- FOLDERS: may this chat move the two old builder folders from `.claude/worktrees/` to the project's ignored scratch
+  folder `.gate/`? Nothing is deleted; they hold uncommitted old notes and test files, so a normal removal would refuse.
+  It ends the save message at every turn. (a) yes, my pick; (b) leave them.
 
 ## 2026-12-13 00:5x UTC: READY at 2b7b7a94 (the run script fixed after R1's first attempt)
 - **READY:** 2b7b7a94700a08d929d8ba5c9a4e64190b820186, with r1-run.ps1 SHA-256
