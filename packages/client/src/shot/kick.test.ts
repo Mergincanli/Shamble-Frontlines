@@ -11,26 +11,26 @@ const degrees = (kick: ViewKick): number => kick.widen * FEEL.kick_at_lens_deg;
 test("a shot widens the view by his gun's kick, shots add up to the most, and it comes back at its own pace", () => {
   const kick = new ViewKick(FEEL);
   kick.strength = 2;
-  kick.frame(1000, 0);
+  kick.advance(1000, 0);
   expect(kick.widen).toBe(0);
-  kick.frame(1010, 1);
+  kick.advance(1010, 1);
   expect(degrees(kick)).toBeCloseTo(1.36, 9);
   // 20 ms on, 0.3 degrees have come back and the next shot adds its own; two shots in one frame add twice.
-  kick.frame(1030, 1);
+  kick.advance(1030, 1);
   expect(degrees(kick)).toBeCloseTo(1.36 - 0.3 + 1.36, 9);
-  kick.frame(1030, 2);
+  kick.advance(1030, 2);
   expect(degrees(kick)).toBeCloseTo(2.42 + 2.72, 9);
-  kick.frame(1030, 40);
+  kick.advance(1030, 40);
   expect(degrees(kick)).toBeCloseTo(7, 9);
   // From the most it is back in 7 / 15 s, and stops at the lens.
-  kick.frame(1030 + 400, 0);
+  kick.advance(1030 + 400, 0);
   expect(degrees(kick)).toBeCloseTo(1, 9);
-  kick.frame(1030 + 470, 0);
+  kick.advance(1030 + 470, 0);
   expect(kick.widen).toBe(0);
   // A clock that stands or runs back brings nothing back and adds nothing.
-  kick.frame(1500, 1);
-  kick.frame(1500, 0);
-  kick.frame(1400, 0);
+  kick.advance(1500, 1);
+  kick.advance(1500, 0);
+  kick.advance(1400, 0);
   expect(degrees(kick)).toBeCloseTo(1.36, 9);
 });
 
@@ -39,7 +39,7 @@ test("a gun with a kick of 0, his SMG's, never widens the view, and its drawn gu
   expect(kick.strength).toBe(0);
   let jolts = 0;
   for (let frame = 0; frame < 300; frame += 1) {
-    kick.frame(frame * 16.7, frame % 5 === 0 ? 1 : 0);
+    kick.advance(frame * 16.7, frame % 5 === 0 ? 1 : 0);
     expect(kick.widen).toBe(0);
     jolts += kick.jolt[0] === Math.fround(0.06) ? 1 : 0;
   }
@@ -49,18 +49,18 @@ test("a gun with a kick of 0, his SMG's, never widens the view, and its drawn gu
 test("the drawn gun is back at once on a shot and forward again over the jolt's time, whatever the pace of the frames", () => {
   const kick = new ViewKick(FEEL);
   kick.strength = 5;
-  kick.frame(0, 0);
+  kick.advance(0, 0);
   expect(kick.jolt[0]).toBe(0);
   const seen: number[] = [];
   for (const [timeMs, shots] of [[100, 1], [120, 0], [140, 0], [179, 0], [180, 0], [400, 0]] as const) {
-    kick.frame(timeMs, shots);
+    kick.advance(timeMs, shots);
     seen.push(Number((kick.jolt[0] ?? Number.NaN).toFixed(4)));
   }
   expect(seen).toEqual([0.06, 0.045, 0.03, 0.0008, 0, 0]);
   // A shot while it is on its way sets it back again; it is one array for the life of the page.
   const { jolt } = kick;
-  kick.frame(500, 1);
-  kick.frame(540, 1);
+  kick.advance(500, 1);
+  kick.advance(540, 1);
   expect(jolt[0]).toBe(Math.fround(0.06));
   expect(kick.jolt).toBe(jolt);
 });

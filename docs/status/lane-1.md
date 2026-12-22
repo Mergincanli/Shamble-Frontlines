@@ -54,7 +54,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - 4B-AIM-REACH: Loader refuses maps beyond the aim's reach; the change-set that widens it is not named. old 60
 - 4B-CONTENT-CACHE: Hosting: content.json keeps a fixed name beside hashed files; serve uncached or hash it. old 60
 - 4B-FIRST-DEFAULT: First content field with a default goes to the advisor agent first, with read.rs's rule. old 60
-- 4B-FUZZ-REACH (security): Fuzz run cannot reach the caps, full lists, several maps in a bundle or long strings. old 60
+- 4B-FUZZ-REACH (security): Fuzz run cannot reach the caps, full lists, several maps in a bundle, long strings or a weapon file. old 60
 - 4B-HEAPLESS (security): heapless 0.8.0 in the collision library's tree; take 0.9.4+ when rstar or parry3d move. old 60
 - 4B-LICENCES (security): Hosted build must ship the licence texts (Apache-2.0 crates; parry3d has no LICENSE file). old 60
 - 4B-OLD-READERS (security): Two older readers of committed vectors go around the plain-file read. old 60
@@ -81,7 +81,8 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - PM-0004-39 (mark): f32 at the far corner: tunnelling half (PM-0004-37), origin's place open. old 68
 - PM-0004-28 (mark): Paced replay met in part: plant bite, 60 and 144 Hz, sound halves open. old 71
 - (Medium) During a replay the readout's presses line counts every key pressed as lost. old 71
-- (security) Production build keeps replay stubs no message reaches: the named list. old 71
+- (security) Production build keeps replay and gun-panel stubs no message reaches: the named list. old 71
+- (security) The server must not be able to call Room::set_gun, nor a networked match take a tune: gate both there (#132).
 - PM-0002-14 (mark): Aim in the message: view time, network commands' aim, Worker's kind count. old 72
 - F2 (Medium): Allocation spec's per-frame room shrinks on slow runners, which its limit does not model. old 74
 - F-A (Medium): Key-to-tick readout takes a hidden tab's whole pause as one sample. old 75

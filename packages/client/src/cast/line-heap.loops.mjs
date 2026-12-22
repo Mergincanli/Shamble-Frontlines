@@ -123,7 +123,7 @@ function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim, du
   if (dummy !== undefined) for (const block of [older, newer]) standing(block, SLOT + 1, dummy);
   const tally = new Uint32Array(3);
   const step = (n) => {
-    if (kick !== null) kick.frame(TIMES[n & (RAYS - 1)], n % 5 === 0 ? 1 : 0);
+    if (kick !== null) kick.advance(TIMES[n & (RAYS - 1)], n % 5 === 0 ? 1 : 0);
     line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true, n, newer, jolt);
     tally[0] += 1;
     if (!frame(line)) tally[1] += 1;

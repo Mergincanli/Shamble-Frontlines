@@ -102,7 +102,7 @@ test("the gun panel: a number is played live or refused by name, the kick widens
   await expect(refused).toHaveText("Not taken: fire_interval_s goes from just over 0 to 10.");
   await expect(shows("fire_interval_s")).toHaveText("0.200");
   await type("fire_interval_s", "0.01");
-  await expect(refused).toHaveText("Not taken: no gun the match can play has these numbers: it keeps the ones it has.");
+  await expect(refused).toHaveText("Not taken: no gun the match can play has these numbers: it fires at most 30 times a second.");
   await expect(shows("fire_interval_s")).toHaveText("0.200");
   await type("sprint_to_fire_delay_s", "0,5");
   await expect(refused).toHaveText("");

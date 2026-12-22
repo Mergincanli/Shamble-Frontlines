@@ -224,6 +224,63 @@ fn numbers_no_gun_can_have_are_refused_as_one_and_the_match_keeps_its_gun() {
     }
 }
 
+/// His weapon's timers run on as they stand: a gap, a wait after a sprint and a kept click that ran when the gun was
+/// tuned end as they would have, neither cut to the new gun's nor started over; the new numbers rule the next ones.
+#[test]
+fn a_gap_a_wait_and_a_kept_click_that_run_at_a_tune_end_as_they_were() {
+    let (fast, slow) = ([1.0 / 30.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 1.0]);
+    for (before, after, shots) in [
+        (slow, fast, vec![32, 33, 34, 35]),
+        ([0.2, 0.0, 0.0, 0.0], slow, vec![8]),
+    ] {
+        // The first shot leaves on step 2; the tune falls after step 4, inside its gap.
+        let mut sim = a_match(&game());
+        assert!(tune(&mut sim, before));
+        assert_eq!(held_fire(&mut sim, 1, 4), [2]);
+        assert!(tune(&mut sim, after));
+        assert_eq!(held_fire(&mut sim, 5, 31), shots, "the gap of {before:?}");
+        // The wait: he sprints on the old gun and holds fire; the tune falls after his first step of holding it.
+        let mut sim = a_match(&game());
+        assert!(tune(&mut sim, before));
+        for number in 1..=30 {
+            step(&mut sim, number, SPRINT, EAST);
+        }
+        let wait = if before == slow { 30 } else { 0 };
+        let mut first = held_fire(&mut sim, 31, 1);
+        assert!(tune(&mut sim, after));
+        first.extend(held_fire(&mut sim, 32, 40));
+        assert_eq!(first[0], 31 + wait, "the wait of {before:?}");
+    }
+    // A click kept in a gap of six steps leaves at that gap's end, though the gun is then one of a shot a second.
+    let mut sim = a_match(&game());
+    assert!(tune(&mut sim, [0.2, 0.0, 0.0, 0.0]));
+    assert_eq!(held_fire(&mut sim, 1, 4), [2]);
+    let tapped = |sim: &mut Sim, number| {
+        sim.input(
+            number,
+            0,
+            0,
+            1 << 24,
+            0,
+            0,
+            0,
+            4.0,
+            12.0,
+            3.0,
+            0.1,
+            -1.0,
+            0.05,
+        );
+        sim.step(f64::from(number));
+        !sim.local().room().world().shots().is_empty()
+    };
+    assert!(!tapped(&mut sim, 5) && tune(&mut sim, slow));
+    let left: Vec<u32> = (6..=40)
+        .filter(|number| tapped(&mut sim, *number))
+        .collect();
+    assert_eq!(left, [8]);
+}
+
 /// The timers the old gun set are longer than the new gun's own, or shorter: the step takes either. Every tune here
 /// falls at another place of the gap and of the wait after a sprint.
 #[test]

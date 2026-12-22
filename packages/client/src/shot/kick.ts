@@ -39,8 +39,11 @@ export class ViewKick {
     this.#feel = feel;
   }
 
-  /** One frame at `timeMs` that begins `shots` of his own: what is left of the kick first comes back, then they add to it. */
-  frame(timeMs: number, shots: number): void {
+  /**
+   * One frame at `timeMs` that begins `shots` of his own: what is left of the kick first comes back, then they add to it.
+   * Not called `frame`: the browser's allocation test (allocation.spec.ts) adds up the link's own `frame` by that name.
+   */
+  advance(timeMs: number, shots: number): void {
     const feel = this.#feel;
     const seconds = timeMs > this.#frameMs ? (timeMs - this.#frameMs) / 1000 : 0;
     this.#frameMs = timeMs;

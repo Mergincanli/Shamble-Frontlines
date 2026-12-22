@@ -353,7 +353,7 @@ test("a development build's gun panel reaches the simulation between two ticks, 
   host.onMessage({ ...TUNE, fireIntervalS: 0.01 });
   // Each number in its own place, after the first tick and before the second; the refusal is said in plain words.
   expect(tunes).toEqual([[1, 0.2, 0.05, 0.02, 0.5], [1, 0.01, 0.05, 0.02, 0.5]]);
-  expect(answers()).toEqual(["", "no gun the match can play has these numbers: it keeps the ones it has"]);
+  expect(answers()).toEqual(["", "no gun the match can play has these numbers: it fires at most 30 times a second"]);
   // It is no tick and moves no timer: the next tick comes as it would have.
   expect(calls.step).toBe(1);
   expect(runTimer()).toBe(true);

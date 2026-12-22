@@ -199,7 +199,9 @@ export class SimHost {
         // nothing: the page was told why it stopped.
         if (__SHAMBLE_DEVTOOLS__) {
           const taken = this.#call(() => this.#sim.tune_gun(data.fireIntervalS, data.spreadRestRad, data.spreadRestAdsRad, data.sprintToFireDelayS));
-          if (taken !== undefined) this.#env.post({ type: "gun-tuned", refusal: taken ? "" : "no gun the match can play has these numbers: it keeps the ones it has" }, []);
+          // What the panel lets through is inside every range of the content, so a gun is refused for one thing: an
+          // interval under a tick (`Gun::take`).
+          if (taken !== undefined) this.#env.post({ type: "gun-tuned", refusal: taken ? "" : `no gun the match can play has these numbers: it fires at most ${this.#tickHz} times a second` }, []);
         }
         return;
     }

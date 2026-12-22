@@ -408,7 +408,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     // then start from.
     const tick = tickOf(link.newer);
     const own = live ? ownId(link.newer) : NO_SOLDIER;
-    kick.frame(timeMs, own === NO_SOLDIER ? 0 : link.shots.dueFrom(tick, own));
+    kick.advance(timeMs, own === NO_SOLDIER ? 0 : link.shots.dueFrom(tick, own));
     let ownTurn = Number.NaN;
     if (sights !== null) {
       sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0, link.newestView, kick.jolt);
