@@ -1,6 +1,16 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-22 19:5x UTC: the full-length rehearsal is clean: 49 minutes, every row to Done
+- **What ran:** the script at 5e9a0023 (not READY) against the two throwaway Linux machines, with r1.sh's own lengths, 18:57
+  to 19:46 UTC. Rows 3 to 25 all passed, checks 1 to 3 PASS, check-results.mjs accepts the results file.
+- **Each part against its limit:** bring-up about 31 s (limit 10 minutes); the trial's probe 13.6 minutes (25); packing
+  the trial 12.2 s; the server's chain 31.3 minutes (it must end 20 minutes before the delete-by); bites about 1 minute (15).
+- **Not proved by it:** S14's own length, inside that chain (its data is made by formula here, so it took no time);
+  Hetzner's build times (the builds were made beforehand); anything on Windows.
+- **It ran on the script before the review's two fixes.** The whole rehearsal runs again on the fixed script, at the short
+  lengths.
+
 ## 2026-12-22 19:2x UTC: the one review pass is in: no Critical, no High, two Medium to fix
 Both reviewers read 818d87ac. The ask for a ruling on the fixes is run-script-plan.md's last section.
 - **Medium 1 (netcode-architect): rows 13 and 15b start their five minutes before the send.** After a long outage at that
