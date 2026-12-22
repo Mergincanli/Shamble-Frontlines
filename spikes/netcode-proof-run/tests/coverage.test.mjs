@@ -21,9 +21,10 @@
 // rows.json's own subtests and DROPPED.md's pass now; the .ps1's and the README's fail until those files exist.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { world } from "./walks.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BASE = resolve(HERE, "..");
@@ -31,6 +32,7 @@ const ROWS = JSON.parse(readFileSync(join(HERE, "rows.json"), "utf8"));
 const PS1 = join(BASE, "r1-run.ps1");
 const README = join(BASE, "README.md");
 const DROPPED = join(BASE, "DROPPED.md");
+const ANSWERS = join(BASE, "rehearsal", "answers.json");
 const INDEX_HEADING = "## Every row rows.json marks dropped, moved or partial";
 
 const whole = (s) => new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
@@ -612,4 +614,72 @@ test("README (R86, R1-FIX set 2): step 9's first bullet is R86's word for word, 
     ["the intro's start back to 17 minutes", changed(md, "about 18 minutes when you start", "about 17 minutes when you start")],
     ["the intro's total back to 28", changed(md, "About 29 minutes of yours in all.", "About 28 minutes of yours in all.")],
   ]) assert.ok(readmeMisses.minutes(mut).length >= 1, `the minutes check: ${what}`);
+});
+
+// ---- R1-FIX2 ("Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal"), the ruling's test 12: R92's README words
+// from rows.json's readme (r92), and R88's rehearsal/answers.json against the on-time walk's own reply keys.
+/** What differs between README.md and R92's entries: each `to` once in its step (step 13's new bullet first in it), no
+ * `from` left anywhere once the `to` words are taken out (step 10's `to` begins with its `from`), and the quote. */
+function r92Misses(md) {
+  const out = [];
+  const v = RDATA.r92;
+  let rest = flat(md);
+  for (const [i, e] of v.entries.entries()) {
+    const u = readmeUnits(md, e.step);
+    if (e.place === "first bullet" ? u.find((x) => x.startsWith("- ")) !== e.to : u.filter((x) => x.includes(e.to)).length !== 1) out.push(`entry ${i + 1}: step ${e.step} does not hold its words${e.place ? ` as its ${e.place}` : ""}`);
+    rest = rest.split(e.to).join(" ");
+  }
+  for (const [i, e] of v.entries.entries()) if (e.from && rest.includes(e.from)) out.push(`entry ${i + 1}: the old words are still there`);
+  if (!readmeUnits(md, v.quote.step).some((x) => x.includes(`'${DATA.run.lines[v.quote.line]}'`))) out.push(`step ${v.quote.step} does not quote run.lines ${v.quote.line}`);
+  return out;
+}
+test("README (R92, R1-FIX2 test 12): each of the ruling's six changes is in its step word for word (steps 3, 10, 11, 12 and 13, step 13's new bullet first), no old words are left, and step 12's quote is run.lines 3; a changed word, old words put back, the bullet moved or another quote is a miss", () => {
+  const md = realReadme();
+  const v = RDATA.r92;
+  assert.deepEqual([v.ruling, v.entries.map((e) => e.step), v.quote.step, v.quote.line], ["R92", ["3", "10", "11", "12", "13", "13"], "12", "3"]);
+  assert.equal(v.quote.words, DATA.run.lines["3"], "the quote is run.lines 3");
+  assert.deepEqual(r92Misses(md), []);
+  const look = "- **Look at the window first.** Before you delete anything,";
+  const lg = "- **LG** at once when the screen shows this,";
+  const at = md.indexOf(look);
+  const bullet = md.slice(at, md.indexOf(lg));
+  const moved = changed(md, bullet, "").replace("- Before each delete, check in the delete dialog", `${bullet}- Before each delete, check in the delete dialog`);
+  for (const [what, mut] of [
+    ["step 3: twice", changed(md, "PF15 connects four times to github.com", "PF15 connects twice to github.com")],
+    ["step 10: without the new sentence (its old words alone)", changed(md, " After any other\nanswer it asks again.", "")],
+    ["step 11: the old sentence put back beside it", changed(md, "Type the last eight characters", "If they differ from the script's last two groups, the script stops and trusts nothing. Type the last eight characters")],
+    ["step 12: a changed word", changed(md, "a minute or two later on a poor", "a minute later on a poor")],
+    ["step 13: the new bullet after LG's and RS's", moved],
+    ["step 13: a changed word in the last-line bullet", changed(md, "- Any other last line, after that check, means", "- Any other last line means")],
+  ]) assert.ok(r92Misses(mut).length >= 1, what);
+  assert.deepEqual(r92Misses(moved), ["entry 5: step 13 does not hold its words as its first bullet"]);
+  assert.ok(r92Misses(changed(md, "'RS answers. You can go now; be back by the times of README step 12.'", "'RS answers. You can go now.'")).includes("step 12 does not quote run.lines 3"), "another quote");
+});
+
+/** What is wrong with rehearsal/answers.json: one entry for each reply key of the on-time walk from row 3 on, each
+ * "rehearsal" (a real run gave an answer that the script passed) or "typed: " and a reason of a few words; no other. */
+function answersMisses(answers, keys) {
+  if (answers === null || typeof answers !== "object" || Array.isArray(answers)) return ["not one object of keys"];
+  const said = (x) => x === "rehearsal" || (typeof x === "string" && /^typed: \S+( \S+)+$/.test(x));
+  return [...keys.filter((k) => !Object.hasOwn(answers, k)).map((k) => `no entry: ${k}`), ...keys.filter((k) => Object.hasOwn(answers, k) && !said(answers[k])).map((k) => `neither rehearsal nor typed with its reason: ${k}`),
+    ...Object.keys(answers).filter((k) => !keys.includes(k)).map((k) => `not a key of the on-time walk from row 3 on: ${k}`)];
+}
+test("R88 (R1-FIX2 test 12): rehearsal/answers.json names, for each reply key of the on-time walk (walks.mjs's base()) from row 3 on, `rehearsal` or `typed: ` and its reason, and no other key; a missing file, a missing key, a key too many or a reason left out fails", () => {
+  const all = Object.keys(world(DATA).base().replies);
+  // Rows 0 to 2's four keys come first; every key after them is of row 3 or later.
+  assert.deepEqual(all.slice(0, 4), ["whoami", "curl", "npt-fetch exit", "ssh-keygen"], "rows 0 to 2's keys, first");
+  const keys = all.slice(4);
+  assert.ok(keys[0] === `npt-rs ${DATA.commands["run 3 #1"].command}` && keys.length > 60, `row 3's first key next, ${keys.length} keys in all`);
+  // The check itself, on a sample made here: whole, then with one fault each.
+  const sample = Object.fromEntries(keys.map((k, i) => [k, i % 3 ? "rehearsal" : "typed: no netem here"]));
+  assert.deepEqual(answersMisses(sample, keys), []);
+  const [k1, k2] = [keys[7], keys.at(-1)];
+  const without = { ...sample };
+  delete without[k1];
+  assert.deepEqual(answersMisses(without, keys), [`no entry: ${k1}`]);
+  for (const bad of ["typed", "typed: ", "Rehearsal", "", true]) assert.deepEqual(answersMisses({ ...sample, [k2]: bad }, keys), [`neither rehearsal nor typed with its reason: ${k2}`], String(bad));
+  assert.deepEqual(answersMisses({ ...sample, whoami: "rehearsal" }, keys), ["not a key of the on-time walk from row 3 on: whoami"]);
+  // The file itself (Builder A's): this fails until it is there.
+  assert.ok(existsSync(ANSWERS), `${relative(BASE, ANSWERS)} exists (the rehearsal's own file)`);
+  assert.deepEqual(answersMisses(JSON.parse(readFileSync(ANSWERS, "utf8")), keys), []);
 });

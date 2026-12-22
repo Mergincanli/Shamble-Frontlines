@@ -40,7 +40,9 @@ const closingFailed = (n, path) => PRE.closing.failed.replace("<n>", String(n)).
 // ---- the fake programs (node scripts; NPT_FAKE, set by the harness per walk, says how each behaves) ----------------
 const FAKES = (() => {
   const dir = mkdtempSync(join(tmpdir(), "npt-pf-fakes-"));
-  const head = `#!${process.execPath}\nconst f = JSON.parse(process.env.NPT_FAKE || "{}");\nconst a = process.argv.slice(2);\n`;
+  const head = `#!${process.execPath}\nconst f = JSON.parse(process.env.NPT_FAKE || "{}");\nconst a = process.argv.slice(2);\nconst isStdin = JSON.stringify(a) === ${JSON.stringify(JSON.stringify(PRE.pf9.stdin_args))};\n`;
+  // PF9's (e) (R93), as the data's own command does it: stdin's bytes in hex.
+  const STDIN_HEX = `if (isStdin) { process.stdout.write(require("fs").readFileSync(0).toString("hex")); process.exit(0); }\n`;
   const progs = {
     // ssh: -V prints its version on stderr; -G npt-check with an option ssh refuses prints its refusal on stderr
     // (or, as a fault, on stdout) and exits 255; -G <host> prints the -F file's Host block resolved, as OpenSSH's
@@ -65,6 +67,17 @@ if (a[a.length - 2] === "npt-fetch" && a[a.length - 1] === "exit") {
   const t = f.fetchText !== undefined ? f.fetchText : ${JSON.stringify(`${PRE.pf15.line}\n`)};
   if (t !== null) fs.writeFileSync(kh, t);
   process.exit(f.fetchExit ?? 255);
+}
+// R93 (PF15 (c), the jump, and (d), the copy): the program by its own path, whether the fetch known_hosts was there
+// before it, then the walk's text written there (GitHub's line by default; null: no file) and the walk's exit status.
+const last2 = a[a.length - 2];
+if ((last2 === "npt-fetch-lg" && a[a.length - 1] === "exit") || last2 === "npt-fetch:x") {
+  const kh = cfgText.match(/^  UserKnownHostsFile "([^"]+)"$/m)[1];
+  rec({ prog: require("path").basename(process.argv[1]), args: a, config: cfgText, khBefore: fs.existsSync(kh) });
+  const [t, st] = last2 === "npt-fetch:x" ? [f.copyText, f.copyExit ?? 1] : [f.jumpText, f.jumpExit ?? 255];
+  const w = t !== undefined ? t : ${JSON.stringify(`${PRE.pf15.line}\n`)};
+  if (w !== null) fs.writeFileSync(kh, w);
+  process.exit(st);
 }
 // PF15 (b): -E's log gets the walk's text (R83's denied line by default; null: no log); nothing on stderr.
 if (a.includes("-E")) {
@@ -101,12 +114,16 @@ process.exit(2);
 `,
     curl: `${head}for (const l of (f.curl && f.curl.lines) || []) console.log(l); process.exit((f.curl && f.curl.status) ?? 0);\n`,
     whoami: `${head}for (const l of (f.whoami && f.whoami.lines) || []) console.log(l); process.exit((f.whoami && f.whoami.status) ?? 0);\n`,
-    // A node that changes what it receives (PF9's fault: an argument that reaches the program changed).
-    "node-changes": `${head}const x = a.slice(2); if (x.length && x[0].includes("'")) x[0] = x[0].replace("'", ""); console.log(JSON.stringify(x));\n`,
+    // A node that changes what it receives (PF9's fault: an argument that reaches the program changed). Each of these
+    // reads its stdin right (R93's (e)), so its walk shows the arguments' fault alone.
+    "node-changes": `${head}${STDIN_HEX}const x = a.slice(2); if (x.length && x[0].includes("'")) x[0] = x[0].replace("'", ""); console.log(JSON.stringify(x));\n`,
     // A node that receives the command twice (one argument more: only the count tells it from the right one).
-    "node-doubles": `${head}const x = a.slice(2); console.log(JSON.stringify(x.length ? [x[0], x[0]] : x));\n`,
+    "node-doubles": `${head}${STDIN_HEX}const x = a.slice(2); console.log(JSON.stringify(x.length ? [x[0], x[0]] : x));\n`,
     // A node that splits an argument in two (PF9's fault: one command reaching it as two arguments).
-    "node-splits": `${head}const x = a.slice(2); console.log(JSON.stringify(x.length ? x[0].split(" ") : x));\n`,
+    "node-splits": `${head}${STDIN_HEX}const x = a.slice(2); console.log(JSON.stringify(x.length ? x[0].split(" ") : x));\n`,
+    // R93's (e): a node whose arguments arrive right and whose stdin is the walk's (f.stdinEdit): a byte-order mark in
+    // front, or another change; f.stdinExit is its exit status.
+    "node-stdin": `${head}if (isStdin) {\n  let b = require("fs").readFileSync(0);\n  if (f.record) require("fs").appendFileSync(f.record, JSON.stringify({ prog: "node", args: a, stdin: b.toString("hex") }) + "\\n");\n  const e = f.stdinEdit;\n  if (e === "bom") b = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), b]);\n  if (e === "crlf") b = Buffer.from(b.toString("latin1").replace(/\\r?\\n$/, "\\r\\n"), "latin1");\n  if (e === "no line end") b = Buffer.from(b.toString("latin1").replace(/\\r?\\n$/, ""), "latin1");\n  if (e === "two line ends") b = Buffer.concat([b, Buffer.from("\\n")]);\n  if (e === "a changed byte") b[b.length - 3] ^= 0x20;\n  if (e !== "nothing") process.stdout.write(b.toString("hex"));\n  process.exit(f.stdinExit ?? 0);\n}\nconsole.log(JSON.stringify(a.slice(2)));\n`,
   };
   // The other programs of N1's list, each at a path of its own (PF4's stand-in names a program by its path).
   for (const k of ["scp", "ssh-keygen", "ping"]) progs[k] = progs.ssh;
@@ -565,19 +582,23 @@ function runMutant(text, w) {
 }
 const pf12Walk = (name, only) => walk(name, (s) => { s.steps = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF12"]; s.replayOnly = only; });
 
-test("PF12 finds a fault: a run whose row 11 changed makes the on-time walk end otherwise, named in PF12's text; a decision table that lost an entry is the decide walk's fault (R53: Test-DecideWalk is PF12's first step, with PF12's text)", () => {
-  const r11 = runMutant(mutant("$r.Lines[0] -cne '200') { Stop-RunStep -Row '11'", "$r.Lines[0] -cne '201') { Stop-RunStep -Row '11'"), pf12Walk("row 11 changed", ["on time", "11: no IPv6", "1a: he types n"]));
-  assert.equal(r11.verdicts.PF12, "failed");
-  assert.deepEqual(r11.replay.map((x) => [x.name, x.why.length > 0]), [["on time", true], ["1a: he types n", false], ["11: no IPv6", false]]);
+// R88 (R1-FIX2): row 11 has no stop any more, so the run that changed is row 9's: LG's role read against another word.
+// The on-time walk's LG says `lg` and stops there; "9: not lg" stops there as declared.
+const ROW9_CHANGED = ["$role.Lines[0] -ceq 'lg'\n", "$role.Lines[0] -ceq 'lx'\n"];
+test("PF12 finds a fault: a run whose row 9 changed makes the on-time walk end otherwise, named in PF12's text; a decision table that lost an entry is the decide walk's fault (R53: Test-DecideWalk is PF12's first step, with PF12's text)", () => {
+  const r9 = runMutant(mutant(...ROW9_CHANGED), pf12Walk("row 9 changed", ["on time", "9: not lg", "1a: he types n"]));
+  assert.equal(r9.verdicts.PF12, "failed");
+  assert.deepEqual(r9.replay.map((x) => [x.name, x.why.length > 0]), [["on time", true], ["1a: he types n", false], ["9: not lg", false]]);
   // R60: each reason names what differs (the exit status and the row with their expected ones, the last line by its
   // number and the text id it should be, the text id not printed), never a line's text.
-  const why = r11.replay[0].why;
+  // The on-time walk declares lines 3 and 17b (R91, R77): row 3 passed, so only 17b is missing.
+  const why = r9.replay[0].why;
   assert.equal(why.length, 4, why.join("; "));
-  assert.deepEqual([why[0], why[1], why[3]], ["exit 1, expected 0", "ended at row 11, expected row 25", "line 17b not printed"]);
+  assert.deepEqual([why[0], why[1], why[3]], ["exit 1, expected 0", "ended at row 9, expected row 25", "line 17b not printed"]);
   assert.match(why[2], /^last line \(line \d+\) is not row 25$/);
-  assert.ok(r11.printed.includes(text("PF12", { "<branch>": `on time (${why.join("; ")})` })));
-  assert.ok(r11.printed.includes(`REPLAY 1/3 FAULT: on time (${why.join("; ")})`));
-  assert.equal(r11.printed.at(-1), closingFailed(1, samplePath(r11)));
+  assert.ok(r9.printed.includes(text("PF12", { "<branch>": `on time (${why.join("; ")})` })));
+  assert.ok(r9.printed.includes(`REPLAY 1/3 FAULT: on time (${why.join("; ")})`));
+  assert.equal(r9.printed.at(-1), closingFailed(1, samplePath(r9)));
   // The decide walk: one entry of reads.embed's table given another context, so row 10's B entry is missing.
   const one = '"read":"10r","step":"row 10","answer":"once","context":"B"';
   const dw = runMutant(mutant(one, one.replace('"context":"B"', '"context":"Q"')), pf12Walk("a decide entry lost", ["1: rs.nt points elsewhere"]));
@@ -747,7 +768,7 @@ function resum(d) {
 const createHashHex = (b) => createHash("sha256").update(b).digest("hex");
 const passedLine = (r) => PRE.closing.passed.replace("<path>", samplePath(r)).replace("<hex>", r.sampleSum);
 // A run whose row 1a takes his `n` as a `y`: the walk "1a: he types n" ends otherwise; every other walk is unchanged.
-const ONE_FAULT = ["  if ($a.Trim() -cne 'y') { Stop-RunStep -Row '1a'", "  if ($a.Trim() -cne 'y' -and $a.Trim() -cne 'n') { Stop-RunStep -Row '1a'"];
+const ONE_FAULT = ["    if ($a -ceq 'y' -or $a -ceq 'Y') { return }\n", "    if ($a -ceq 'y' -or $a -ceq 'Y' -or $a -ceq 'n') { return }\n"];
 const WALKS3 = [
   walk("preflight as expected", (s) => { s.steps = ALL; }),
   walk("PF5 failed: the SAMPLE not run", (s) => { s.steps = ALL; s.vms = null; }),
@@ -950,10 +971,10 @@ test("each SAMPLE rule's check bites: a copy of r1-run.ps1 with PF14's precondit
   assert.deepEqual(missed, []);
 });
 
-test("PF14's own failure prints its text: an on-time walk that ended otherwise (run's row 11 changed) leaves nothing to make the SAMPLE from; a SAMPLE row that stops (row 24's archive in a folder that is not there) is PF14's text, and run's delete texts never reach his screen", () => {
+test("PF14's own failure prints its text: an on-time walk that ended otherwise (run's row 9 changed) leaves nothing to make the SAMPLE from; a SAMPLE row that stops (row 24's archive in a folder that is not there) is PF14's text, and run's delete texts never reach his screen", () => {
   const onTime = (name) => walk(name, (s) => { s.steps = ALL; s.replayOnly = ["on time"]; });
   const delText = /Delete LG/;
-  const a = runMutant(mutant("$r.Lines[0] -cne '200') { Stop-RunStep -Row '11'", "$r.Lines[0] -cne '201') { Stop-RunStep -Row '11'"), onTime("the on-time walk ended otherwise"));
+  const a = runMutant(mutant(...ROW9_CHANGED), onTime("the on-time walk ended otherwise"));
   assert.equal(a.code, 1);
   assert.deepEqual([a.verdicts.PF12, a.verdicts.PF14], ["failed", "failed"]);
   const i = a.printed.indexOf(failed("PF14"));
@@ -1367,6 +1388,16 @@ const PF15_FAILS = {
   "PF15 (b): a log without the denied line": [(s) => { s.fake.logText = "Host key verification failed.\r\n"; }, ["b"]],
   "PF15 (b): a log holding only git@github.com's denied line": [(s) => { s.fake.logText = "git@github.com: Permission denied (publickey).\r\n"; }, ["b"]],
   "PF15: both parts fail": [(s) => { s.fake.fetchText = null; s.fake.logText = null; }, ["a_line", "b"]],
+  // R93 (R1-FIX2 test 11): (c), the jump, and (d), the copy, each judged by the fetch known_hosts alone. "No file": the
+  // call wrote nothing, so a line left by the part before would pass it; exit 0 never does.
+  ...Object.fromEntries([["c", "jump", 255], ["d", "copy", 1]].flatMap(([k, p, st]) => [
+    [`PF15 (${k}): no file`, [(s) => { s.fake[`${p}Text`] = null; }, [k]]],
+    [`PF15 (${k}): no file, exit 0`, [(s) => { s.fake[`${p}Text`] = null; s.fake[`${p}Exit`] = 0; }, [k]]],
+    [`PF15 (${k}): two lines, exit ${st}`, [(s) => { s.fake[`${p}Text`] = `${P15.line}\n${P15.line}\n`; }, [k]]],
+    [`PF15 (${k}): another key`, [(s) => { s.fake[`${p}Text`] = `${OTHER_GH}\n`; }, [k]]],
+    [`PF15 (${k}): GitHub's key with one letter's case changed`, [(s) => { s.fake[`${p}Text`] = `${P15.line.replace("Vzrm0", "VZrm0")}\n`; }, [k]]],
+  ])),
+  "PF15: all four parts fail": [(s) => { s.fake.fetchText = null; s.fake.logText = null; s.fake.jumpText = null; s.fake.copyText = null; }, ["a_line", "b", "c", "d"]],
 };
 const PF15_BAD_BYTE = "PF15 (b): a log with a bad UTF-8 byte, then the denied line";
 const PF15_WALKS = [
@@ -1389,16 +1420,17 @@ const pf15Order = () => (RPF15O ??= runWalks([pf15Walk("PF15 in the script's own
 const PF15_HEAD = PRE.steps.PF15.text.split("<what>")[0];
 const PF15_LINES = (r) => r.printed.filter((l) => l.startsWith(PF15_HEAD));
 
-test("R83 (R1-FIX test 9): PF15 passes on fakes that write GitHub's line for (a), print its fingerprint, and write the denied line into -E's file for (b); two connections and one ssh-keygen; nothing of PF15's lands outside this start's preflight folder (R51), and its key file is never made", () => {
+test("R83 (R1-FIX test 9): PF15 passes on fakes that write GitHub's line for (a), print its fingerprint, and write the denied line into -E's file for (b), then GitHub's line for (c) and (d) (R93); four connections and one ssh-keygen; nothing of PF15's lands outside this start's preflight folder (R51), and its key file is never made", () => {
   const r = pf15Results()["PF15: passes"];
   assert.equal(r.verdicts.PF15, "passed", r.printed.join("\n"));
   assert.deepEqual(r.printed.filter((l) => l.startsWith("PF15")), [passed("PF15")]);
   assert.deepEqual(PF15_LINES(r), [], "no PF15 text");
   for (const f of r.files) assert.ok(f === "npt-run.lock" || f.startsWith(`${r.folder}/`), `R51: ${f}`);
   const mine = Object.values(P15.files).map((n) => `${r.folder}/${n}`);
-  assert.deepEqual(mine.filter((f) => r.files.includes(f)), mine.filter((f) => f !== `${r.folder}/${P15.files.key}`), "PF15's six files in the folder, its key file never made");
+  assert.equal(mine.length, 9, "PF15's files: R83's seven, R93's jump config and copy");
+  assert.deepEqual(mine.filter((f) => r.files.includes(f)), mine.filter((f) => ![P15.files.key, P15.files.copy].some((n) => f === `${r.folder}/${n}`)), "PF15's seven files in the folder, its key file and (d)'s copy never made");
   const rec = recOf("PF15: passes");
-  assert.deepEqual(rec.map((x) => x.prog), ["ssh", "ssh-keygen", "ssh"], "(a)'s read, its fingerprint, then (b)'s one call");
+  assert.deepEqual(rec.map((x) => x.prog), ["ssh", "ssh-keygen", "ssh", "ssh", "scp"], "(a)'s read, its fingerprint, (b)'s one call, then (c)'s and (d)'s (R93)");
   const folder = `${r.clonePath}/.gate/${r.folder}`;
   assert.deepEqual(rec[0].args, ["-F", `${folder}/${P15.files.fetch_config}`, "npt-fetch", "exit"], "(a): R81's own call, with the preflight folder's fetch config");
   assert.equal(rec[0].config, `${RUN.fetch.config.map((l) => l.replace("<host>", P15.host).replace("<known_hosts>", `"${folder}/${P15.files.fetch_known_hosts}"`)).join("\n")}\n`, "(a): R81's fetch config with HostName github.com, byte for byte");
@@ -1414,7 +1446,7 @@ test("R83 (R1-FIX test 10): PF15 fails, printing its text once per failing part 
     assert.equal(r.failures, 1, `${n}: one failure (PF15's)`);
   }
   assert.equal(pf15Results()[PF15_BAD_BYTE].verdicts.PF15, "passed", "a bad byte becomes a replacement character and never stops preflight");
-  assert.deepEqual(Object.keys(P15.what).map((k) => P15.what[k]), ["the key read left no single key line", "the key it read is not GitHub's published key", "the key's fingerprint is not GitHub's published one", "the run's own SSH settings did not reach GitHub's login step"], "the four <what> phrases, the ruling's");
+  assert.deepEqual(Object.keys(P15.what).map((k) => P15.what[k]), ["the key read left no single key line", "the key it read is not GitHub's published key", "the key's fingerprint is not GitHub's published one", "the run's own SSH settings did not reach GitHub's login step", "the jump through a first server did not reach GitHub (a space in the clone folder's path also causes this)", "the file copy program did not reach GitHub"], "the six <what> phrases, the two rulings' (R83's four, R93's (c) and (d))");
   assert.equal(PRE.steps.PF15.text, "Your laptop's SSH failed a live check on a real server (github.com): <what>. Create no machine; tell me.", "PF15's text, the ruling's");
 });
 
@@ -1468,10 +1500,11 @@ test("R83 (R1-FIX test 14): PF15's (b) is Write-SshConfig's own output with Host
   assert.equal(P15.pinned, `npt-rs ${P15.line.slice(P15.host.length + 1)}`);
 });
 
-test("R61 over R1-FIX's new texts: PF15's text and its four <what> phrases, its data, R81's fetch config, R81's to R84's records and R84's README words hold no Windows drive path and no \\Users\\ (the checker's own pattern), so none can reach a SAMPLE or a results file and trip R61", () => {
+test("R61 over R1-FIX's and R1-FIX2's new texts: PF15's text and its six <what> phrases, its data, R81's fetch config, run.lines and x3-login, R81's to R84's and R88's to R93's records and R84's and R92's README words hold no Windows drive path and no \\Users\\ (the checker's own pattern), so none can reach a SAMPLE or a results file and trip R61", () => {
   const texts = [];
   const all = (o) => { if (typeof o === "string") texts.push(o); else if (Array.isArray(o)) o.forEach(all); else if (o && typeof o === "object") Object.values(o).forEach(all); };
-  all([PRE.steps.PF15, PRE.pf15, RUN.fetch, RUN.laptop["run 2 #1"], DATA.ruling_u8_changes.filter((c) => /^R8[1-46]\b|^R1-FIX/.test(c.ruling)), Object.entries(ROWS_JSON.readme).filter(([k]) => k.startsWith("r84_") || k.startsWith("r86_")).map(([, v]) => v)]);
+  all([PRE.steps.PF15, PRE.pf15, RUN.fetch, RUN.laptop["run 2 #1"], RUN.lines, RUN.row11, RUN.script_texts["x3-login"], DATA.ruling_u8_changes.filter((c) => /^R(8[1-4689]|9[0-3])\b|^R1-FIX/.test(c.ruling)), Object.entries(ROWS_JSON.readme).filter(([k]) => k.startsWith("r84_") || k.startsWith("r86_") || k === "r92").map(([, v]) => v)]);
+  assert.deepEqual(["R88", "R89", "R90", "R91", "R93"].filter((x) => !DATA.ruling_u8_changes.some((c) => c.ruling === x)), [], "R1-FIX2's records are among them (R92's are rows.json's r92)");
   assert.ok(texts.length > 40, `the new texts: ${texts.length}`);
   assert.deepEqual(texts.filter((t) => WINDOWS_PATH.test(t) || t.includes("\\Users\\")), [], "no drive path, no \\Users\\");
   assert.ok(WINDOWS_PATH.test("C:\\x") && !WINDOWS_PATH.test(PRE.steps.PF15.text), "the pattern bites a drive path");
@@ -1482,6 +1515,55 @@ test("R83 (R1-FIX test 15): check-results: a SAMPLE whose summary.txt says 'PF15
   assert.ok(r.checks.files["summary.txt"].split("\n").includes("PF15: passed"), "the SAMPLE's summary.txt names PF15 passed");
   assert.ok(r.checks.sample.sample.ok && r.checks.sample.sample.line.endsWith("; PF1-PF15 passed"), r.checks.sample.sample.line);
   assert.deepEqual(r.checks.changed["PF15's verdict failed, SHA256SUMS recomputed"].sample, { ok: false, line: "SAMPLE: FAIL: step(s) not passed in summary.txt: PF15 failed" });
+});
+
+// ---- R1-FIX2 ("Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal"): R93, by the ruling's test 11 ------------
+// PF9's (e) on a node of its own whose stdin the walk changes; PF15's (c) and (d) on the fakes above, their failing
+// cases in PF15_FAILS (R1-FIX test 10 runs them too). The recorded run against a real local sshd is in the builder's
+// report (r1fix2/b2-report.md), as R83's was in its own.
+test("R93 (R1-FIX2 test 11, PF9): (e) one sample key line goes to node's stdin: PF9 passes when node gets exactly its bytes and one LF or CR LF; a byte-order mark in front, no line end, two, a changed byte, nothing, or exit 1 fail with PF9's text naming run 10 #2's input line, alone", () => {
+  const KEY = `ssh-ed25519 ${P15.line.split(" ").at(-1)}`;
+  const steps = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF9"];
+  const pf9e = (n, f = () => {}) => walk(`PF9 (e): ${n}`, (s) => { s.steps = steps; s.node = FAKES["node-stdin"]; s.fake.record = recPath(`PF9 (e): ${n}`); f(s); });
+  const bad = ["bom", "no line end", "two line ends", "a changed byte", "nothing"];
+  const got = runWalks([pf9e("plain"), pf9e("CR LF", (s) => { s.fake.stdinEdit = "crlf"; }), ...bad.map((b) => pf9e(b, (s) => { s.fake.stdinEdit = b; })), pf9e("exit 1", (s) => { s.fake.stdinExit = 1; })]);
+  for (const n of ["plain", "CR LF"]) assert.equal(got[`PF9 (e): ${n}`].verdicts.PF9, "passed", `${n}: ${got[`PF9 (e): ${n}`].printed.join("\n")}`);
+  // What node got: the line's own bytes and one line end, handed over as row 10 hands RS's line to loadkey.
+  const rec = recOf("PF9 (e): plain");
+  assert.equal(rec.length, 1, "one call with stdin");
+  assert.deepEqual([rec[0].args, Buffer.from(rec[0].stdin, "hex").toString("latin1").replace(/\r?\n$/, "<end>")], [PRE.pf9.stdin_args, `${KEY}<end>`]);
+  assert.equal(PRE.pf9.stdin_name, "the input line of run 10 #2", "the words PF9's text gets, the ruling's");
+  for (const b of [...bad, "exit 1"]) {
+    const r = got[`PF9 (e): ${b}`];
+    assert.equal(r.verdicts.PF9, "failed", b);
+    assert.deepEqual(r.printed.filter((l) => l.startsWith(PRE.steps.PF9.text.split("<command>")[0])), [text("PF9", { "<command>": PRE.pf9.stdin_name })], `${b}: PF9's text, once, for the input line alone`);
+  }
+});
+test("R93 (R1-FIX2 test 11, PF15): (c), the jump, then (d), the copy: the fetch known_hosts is gone before each; both read `pf15-jump-config` (R87's fetch config for github.com, then jump_lines, byte for byte) with c_args and d_args on ssh and scp; each fails alone with its own words, by that file alone, whatever its exit status", () => {
+  const r = pf15Results()["PF15: passes"];
+  const folder = `${r.clonePath}/.gate/${r.folder}`;
+  const [c, d] = recOf("PF15: passes").slice(-2);
+  const jump = `${folder}/${P15.files.jump_config}`;
+  assert.deepEqual([c.prog, c.args], ["ssh", ["-F", jump, "npt-fetch-lg", "exit"]], "(c): c_args, filled, on ssh");
+  assert.deepEqual([d.prog, d.args], ["scp", ["-F", jump, "npt-fetch:x", `${folder}/${P15.files.copy}`]], "(d): d_args, filled, on scp");
+  assert.deepEqual([P15.c_args, P15.d_args], [["-F", "<jump-config>", "npt-fetch-lg", "exit"], ["-F", "<jump-config>", "npt-fetch:x", "<copy>"]], "the data's arguments");
+  assert.deepEqual([c.khBefore, d.khBefore], [false, false], "the fetch known_hosts deleted before (c) and before (d)");
+  const kh = `"${folder}/${P15.files.fetch_known_hosts}"`;
+  const want = [...RUN.fetch.config, ...P15.jump_lines].map((l) => l.replace("<host>", P15.host).replace("<LG>", LG).replace("<known_hosts>", kh));
+  assert.deepEqual([c.config, d.config], [`${want.join("\n")}\n`, `${want.join("\n")}\n`], "the jump config, byte for byte");
+  assert.deepEqual(P15.jump_lines.slice(0, 3), ["Host npt-fetch-lg", "  HostName <LG>", "  ProxyJump npt-fetch"], "the second host behind the first");
+  assert.equal(want.filter((l) => l === `  UserKnownHostsFile ${kh}`).length, 2, "both hosts name PF15's fetch known_hosts");
+  // Each failing alone, with its own words, and passing by the file alone: (c) ended in 255 and (d) in 1 above.
+  const names = Object.keys(PF15_FAILS).filter((n) => /^PF15 \([cd]\): /.test(n));
+  assert.equal(names.length, 10, "five failing cases for each");
+  for (const n of names) {
+    const x = pf15Results()[n];
+    const part = n.slice(6, 7);
+    assert.equal(x.verdicts.PF15, "failed", n);
+    assert.deepEqual(PF15_LINES(x), [`Your laptop's SSH failed a live check on a real server (github.com): ${part === "c" ? "the jump through a first server did not reach GitHub (a space in the clone folder's path also causes this)" : "the file copy program did not reach GitHub"}. Create no machine; tell me.`], `${n}: (${part})'s words alone`);
+    assert.deepEqual(recOf(n).slice(-2).map((y) => y.args.at(-2)), ["npt-fetch-lg", "npt-fetch:x"], `${n}: both parts run`);
+  }
+  assert.deepEqual(PF15_LINES(pf15Results()["PF15: all four parts fail"]), ["a_line", "b", "c", "d"].map(pf15Text), "all four fail: four texts, in order");
 });
 
 // R1-FIX set 4 (R85): "PF9 checks the two new commands". PF9 hands every embedded command to node's argv echo, so it

@@ -1,6 +1,38 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-22 19:0x UTC: the fix is built and tested, and the free rehearsal passes; the review pass is next
+- **The script** is at SHA-256 5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e. It is not READY: the
+  review and the last regeneration can still change it. No preflight and no approvals paste on it.
+- **Tests:** 227, of which 226 passed in the builder's whole run; the last one waited for the rehearsal's answers.json
+  and passes with it in the tree. 32 of 32 mutants caught (r1fix2/b2-report.md). gen-data --check: same seven times.
+- **The rehearsal here** (spikes/netcode-proof-run/rehearsal/; result: r1fix2/a2-result.txt): two throwaway Linux machines
+  with real SSH servers, the real r1.sh and the real test programs. All six of the ruling's checks pass:
+  - rows 3 to 25 end in Done, and the results file is accepted;
+  - row 11's real answer (`000`, no internet from there) is written down and the run goes on;
+  - each start in the background returns at once;
+  - 24 calls lost once before RS ran them, and in another run once after: both end in Done, and nothing starts twice. The
+    25th call, the collect re-run, has its own check;
+  - RS away for 40 s at row 8 is ridden out;
+  - a wrong key, another host key and a dead LG each stop with the right text.
+- **answers.json says what was real:** 35 of 65 answers come from the rehearsal, 30 are marked `typed` with the reason. A
+  first draft claimed 47: it counted the user data, the boot times and others that the rehearsal had put there itself.
+- **Not proved:** anything on Windows; Hetzner's own user data, image, boot times and build times; the network test S14
+  (its data is made by formula, because this kernel has no netem); ping.exe's wording; systemd. The lengths of r1.sh's
+  blocks were cut short in every pass so far. One pass at the real lengths started at 18:57 UTC.
+- **For the review pass, as named questions:**
+  - Row 23 trusts redact-check's exit status alone, so a check that read nothing would pass. Rows 22 and PF14 catch it,
+    but a run that stopped early skips row 22. Can anything on Windows cause that silent pass? (security-auditor)
+  - Rows 13 and 15b count their five minutes from before the send, so after an outage at the send the read gets one try.
+    My reading was to leave it. (netcode-architect: confirm or overrule)
+  - The "could not log in" text says to start the run again, with no limit. Should it say once? (security-auditor)
+- **Two Lows, not fixed:** a dead line gets one try fewer than the test's clock counts (2 at row 3, 10 at row 8), since
+  a real try takes time; a restart after the server chain began has no IPv6 line and no LG build line in its summary.
+- **How this was saved:** a command of mine moved the session into the rehearsal builder's worktree, and the session's
+  instructions say not to move back by itself. This commit is made from there, on top of 891a131b. The main folder's
+  own copy is behind until the session is back in it.
+- **WINDOWS-REHEARSAL is still open** (the 14:5x entry has it in full).
+
 ## 2026-12-22 15:3x UTC: the fix is ruled (R88 to R94) and being built
 - **The advisor agent's verdict: APPROVE, with changes** (run-script-plan.md, "Ruling: R1-FIX2 …"; its notes are the first
   lines of advisor-r1fix2-ruling.md). It overruled four things in my ask:

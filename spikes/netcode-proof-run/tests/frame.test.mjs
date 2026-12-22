@@ -195,11 +195,15 @@ test("reads.embed (and run.embed, preflight.embed and replay.embed): no object i
 test("run.embed: the texts and data rows 0 to 25 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
   const E = DATA.run.embed;
   assert.match(E, /^[\x20-\x7e]+$/);
-  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, userdata: DATA.run.userdata, early: DATA.run.early, names: DATA.run.names, lg_skip: DATA.run.lg_skip, journal_done: DATA.run.journal_done, ping: DATA.run.ping, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop, fetch: DATA.run.fetch, image: DATA.run.image });
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, userdata: DATA.run.userdata, early: DATA.run.early, names: DATA.run.names, lg_skip: DATA.run.lg_skip, journal_done: DATA.run.journal_done, ping: DATA.run.ping, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop, fetch: DATA.run.fetch, image: DATA.run.image, row11: DATA.run.row11, retry: DATA.run.retry });
   // U8's fix pass, set 1 (R62-R64): rows 6 and 9's two user-data commands and R64's heading, the ruling's own words.
   assert.deepEqual(DATA.run.userdata, { commands: ["run 6 #1", "run 9 #5"], heading: "--- not valid base64 or UTF-8", ruling: "R62, R63, R64" });
   // U4b1: row 16's summary line and 17b's screen words; the server chain's blocks (r1.sh:35) and row 17's LG blocks.
-  assert.deepEqual(DATA.run.lines, { 16: DATA.rows["run 16"].stop_texts.find((t) => t.role === "summary line").full, "17b": "LG is free" });
+  // R1-FIX2: rows 1a and 2's lines (R90) and row 3's (R91), the ruling's own words from its two records.
+  const R90 = DATA.ruling_u8_changes.find((c) => c.ruling === "R90" && c.lines).lines;
+  const R91 = DATA.ruling_u8_changes.find((c) => c.ruling === "R91" && c.id === "x3-login");
+  assert.deepEqual([R90["1a"], R91.line], ["Type y for yes or n for no.", "RS answers. You can go now; be back by the times of README step 12."], "rows 1a and 3's lines as ruled");
+  assert.deepEqual(DATA.run.lines, { "1a": R90["1a"], 2: R90["2"], 3: R91.line, 16: DATA.rows["run 16"].stop_texts.find((t) => t.role === "summary line").full, "17b": "LG is free" });
   assert.deepEqual(DATA.run.chain, { server: ["headers", "probe", "calibrate", "starts", "ds-selftest", "s14"], lg: ["headers", "probe", "calibrate", "ds-selftest"] });
   assert.deepEqual(DATA.run.laptop["run 17 #1"], { program: "ping", args: ["-n", "100", "<LG>"] });
   // R29: the embedded ruleset is data/rs-ruleset.txt's lines (its first line the provenance comment, which the compare skips).

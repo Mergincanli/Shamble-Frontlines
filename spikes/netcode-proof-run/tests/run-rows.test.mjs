@@ -209,7 +209,8 @@ function base() {
     [on("npt-lg", "run 10 #2")]: [ok([`256 SHA256:${FP.split("").reverse().join("")} npt-rs-to-lg (ED25519)`])],
     [on("npt-rs", "run 10 #3")]: [ok()],
     [on("npt-rs", "run 10r #1")]: [ok(fix("10r/once.out"))],
-    [on("npt-lg", "run 11 #1")]: [ok(["200"])],
+    // R88 (R1-FIX2): row 11 records the code and goes on; 301 is what raw.githubusercontent.com is likely to answer.
+    [on("npt-lg", "run 11 #1")]: [ok(["301"])],
     [on("npt-rs", "run 12r #1")]: [ok(fix("12r/none.out")), ok(fix("12r/live.out")), ok(fix("12r/ended.out"))],
     [on("npt-rs", "run 12 #2")]: [ok()],
     [on("npt-lg", "run 13 #1")]: [ok([`btime ${S}`])],
@@ -1187,7 +1188,7 @@ test("row 0: each of preflight's cheap checks stops with row 0's text, naming th
 test("rows 1 to 11: each stop prints its row's own text; N27's outputs are saved in the results first", () => {
   const cases = [["1: the DoH read fails", "1"], ["1: rs.nt points elsewhere", "1"], ["1: two A records", "1"], ["1a: he types n", "1a"],
     ["2: no key in 15 minutes", "2"], ["2: the last two groups differ", "2"], ["2: the fingerprint unread", "2"], ["3: not RS", "3"], ["3: no boot time", "3"],
-    ["3: btime not ten digits", "3"], ["3: two btime lines", "3"], ["3: btime unread", "3"],
+    ["3: btime not ten digits", "3"], ["3: two btime lines", "3"],
     ["3: RS's clock not ten digits", "3"], ["3: no clock line (R24's one line)", "3"], ["3: a third line", "3"],
     ["4: FAILED", "4"], ["4: not done by T0 + 45", "4"], ["5: confirmed after T0 + 15", "5"], ["6: user data differs", "6"], ["6: head differs", "6"],
     ["6: user data not base64", "6"], ["6: user data as raw text (the read before R62)", "6"], ["6: user data empty", "6"], ["6: user data unread (exit 1)", "6"],
@@ -1195,8 +1196,12 @@ test("rows 1 to 11: each stop prints its row's own text; N27's outputs are saved
     ["7: no ruleset header", "7"], ["7: a rule moved from input to output", "7"], ["7: metrics_src's element missing", "7"], ["7: metrics_src holds another address", "7"],
     ["7: a ruleset line more", "7"], ["8: LG not reached", "8"], ["8: no new line", "8"],
     ["9: FAILED", "9", 0], ["9: not done by T0 + 45", "9", 0], ["9: a sudo line more", "9", 1], ["9: not lg", "9", 1], ["9: user data differs", "9", 1], ["9: user data not UTF-8", "9", 1],
-    ["10: no key line", "10"], ["10: loadkey fails", "10"], ["11: no IPv6", "11"]];
+    ["10: no key line", "10"], ["10: loadkey fails", "10"]];
   for (const [name, row, i = 0] of cases) stopped(name, rowText(row, i), row);
+  // R91 (R1-FIX2): btime unread is exit 255 until its budget ends, so row 3 stops with x3-login, not its own text.
+  // R88 (R1-FIX2): row 11 never stops; no IPv6 (`000`) is one line of summary.txt, and the run goes on to Done.
+  stopped("3: btime unread", RUN.script_texts["x3-login"].text, "3");
+  assert.deepEqual(summaryOf(passes("11: no IPv6")).filter((l) => l.startsWith("IPv6 fetch")), ["IPv6 fetch from LG: 000"], "row 11's one line in summary.txt");
   // N27 and row 4's last lines: saved in results\ before the stop.
   assert.match(results()["4: FAILED"].files[`${RUNF}/results/rs-steps.log`], /FAILED at line 40/);
   assert.match(results()["6: user data differs"].files[`${RUNF}/results/rs-userdata.txt`], /^--- user data, exit 0\n[\s\S]*extra: line\n--- head, exit 0\n/);
@@ -1841,16 +1846,19 @@ test("the computed checks of R39-R49 in the data: the carry-over's precedence, t
   // brief's, "Ruling: U5's readings" first, then the U5 brief's, "Ruling: U5's five points" first; the carry-over's list
   // follows it whole. From R1-FIX's set 1 on, its addendum's: "Ruling: R1's first attempt, row 2's key read and PF15"
   // first, then the U8 fix pass's list; from set 3 on, its addendum's: "Ruling: R1-FIX's review pass" first, then set
-  // 1's list.
-  assert.ok(DATA.precedence.startsWith("\"Ruling: R1-FIX's review pass\", \"Ruling: R1's first attempt, row 2's key read and PF15\", \"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
+  // 1's list. From R1-FIX2 on, its addendum's: "Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal" first,
+  // then set 3's list.
+  assert.ok(DATA.precedence.startsWith("\"Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal\", \"Ruling: R1-FIX's review pass\", \"Ruling: R1's first attempt, row 2's key read and PF15\", \"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
   for (const s of ["## U4b2 hand-back 3: what carries over", "## Ruling: U4b2's readings", "## Ruling: R49's five minutes", "## Ruling: hand-back 3 set 1's two readings"]) assert.match(DATA.source.sections[s], /^[0-9a-f]{64}$/, `${s}: read and hashed`);
   // U8's fix pass, the regeneration: the plan at 66bd31a6 holds "Ruling: U8's two reviews", the builders' addenda and
   // "Ruling: row 0's README words". F1's set: the plan at ef1de403 holds those and "Ruling: F1, Windows names in R72"
   // (R80, read in place; no addendum of F1's is read). R1-FIX's set 1: the plan at 36614238 holds "Ruling: R1's first
   // attempt, row 2's key read and PF15" (R81-R84, read in place) and its brief; the builder's addendum follows it in the
   // worktree's plan. R1-FIX's regeneration (F2, "Ruling: R1-FIX's review pass"): the plan at a65049ce is the final one
-  // (sets 1 and 3's addenda and both rulings in their final form); the data records that commit.
-  assert.equal(DATA.source.commit, "a65049ce86c710d84a026130dddd6c87c2ff571a");
+  // (sets 1 and 3's addenda and both rulings in their final form). R1-FIX2: the plan at 16d5c7a0 holds "Ruling: R1-FIX2,
+  // row 11, the one-try calls and the rehearsal" (R88-R93) and its brief; the builder's addendum follows it in the
+  // worktree's plan; the data records that commit.
+  assert.equal(DATA.source.commit, "16d5c7a0dc48f8c5048d6928257b95112ed40ca2");
   assert.ok(DATA.rows["run 22"].command.includes("redact-check.mjs <run>\\results\\s14`") && !DATA.rows["run 22"].command.includes("<run>\\r1\\s14"), "R39");
   assert.ok(DATA.rows["run 21"].command.includes("from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere. When row 15b's lines are absent, the TRIAL files come from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not be packed' in summary.txt, as R21 says, and is no stop `[R40]`"), "R40, with its last clause as the readings ruling words it");
   const range = "every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`";
@@ -2111,7 +2119,7 @@ test("R62 and R63 through the real Invoke-Native: under code page 437 the read b
     assert.equal(before, "sudo -n /usr/local/sbin/npt-userdata", "the read before R62, from the cell R62 replaced");
     const got = runPwsh(String.raw`$script:Programs['ssh'] = [System.IO.Path]::Combine($In.stand, 'ssh')
 $script:Paths = [pscustomobject]@{ SshConfig = [System.IO.Path]::Combine($In.dir, 'config') }
-$state = [pscustomobject]@{ Paths = [pscustomobject]@{ Frozen = $In.frozen }; Results = [System.IO.Path]::Combine($In.dir, 'results'); T0 = [System.DateTime]::UtcNow; LgBuild = $null }
+$state = [pscustomobject]@{ Paths = [pscustomobject]@{ Frozen = $In.frozen }; Results = [System.IO.Path]::Combine($In.dir, 'results'); T0 = [System.DateTime]::UtcNow; LgBuild = $null; RetryEnd = $null }
 $yaml = @{ 'npt-rs' = (Read-FrozenText -State $state -Name 'rs.yaml'); 'npt-lg' = (Read-FrozenText -State $state -Name 'lg.yaml') }
 $keys = @{ 'npt-rs' = 'run 6 #1'; 'npt-lg' = 'run 9 #5' }
 $out = [ordered]@{}
@@ -2565,7 +2573,8 @@ test("R68 and R69: row 2 asks for the last two groups of four (8 characters) and
   assert.equal(results()["2: a letter's case changed"].walk.typed[1].toLowerCase(), LAST8.toLowerCase(), "only a letter's case differs");
   const r69 = DATA.ruling_u8_changes.find((c) => c.ruling === "R69");
   assert.deepEqual([r69.expression, r69.operator], ["$groups[$groups.Count - 2] + $groups[$groups.Count - 1]", "-ceq"]);
-  assert.equal(readFileSync(PS1, "utf8").split(`if (($typed -replace '\\s', '') -cne (${r69.expression}) -or (Get-RunClock) -gt $deadline) { Stop-RunStep -Row '2' -Text $text }`).length - 1, 1, "the script's compare is R69's expression, case-sensitive (-cne, its negation), white space removed, inside the unchanged 15 minutes");
+  // R90 (R1-FIX2): after each answer the 15 minutes first, then R69's compare, unchanged but for its sign (a match goes on).
+  assert.equal(readFileSync(PS1, "utf8").split(`    if ((Get-RunClock) -gt $deadline) { Stop-RunStep -Row '2' -Text $text }\n    if (($typed -replace '\\s', '') -ceq (${r69.expression})) { break }\n`).length - 1, 1, "the script's compare is R69's expression, case-sensitive (-ceq), white space removed, right after the unchanged 15 minutes' check");
 });
 
 // ---- R1-FIX set 1 ("Ruling: R1's first attempt, row 2's key read and PF15"): R81's key read, R82's two lines ----------
@@ -2640,7 +2649,8 @@ test("R81 (R1-FIX test 1): row 2's fetch config is run.fetch.config filled, byte
   assert.deepEqual(wl.slice(ct, ct + 4), ["  ConnectTimeout 10", ...R87_LINES, "  ConnectionAttempts 1"], "R87: its two lines between ConnectTimeout 10 and ConnectionAttempts 1");
   const q = runPwsh(String.raw`Out-Result @{ win = (ConvertTo-SshConfigPath -Path 'D:\work\clone\.gate\npt-run-ssh\fetch-known_hosts'); fns = @($Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'ConvertTo-SshConfigPath' }, $true) | ForEach-Object { $p = $_.Parent; while ($p -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $p = $p.Parent }; $p.Name }) }`);
   assert.equal(q.win, "\"D:/work/clone/.gate/npt-run-ssh/fetch-known_hosts\"", "a Windows path: quoted, its backslashes slashes");
-  assert.deepEqual([...q.fns].sort(), ["Read-HostKeyLine", "Write-SshConfig", "Write-SshConfig"], "one quoting for the fetch config and the run's config");
+  // R93 (R1-FIX2): PF15's jump config names the fetch known_hosts through the same quoting.
+  assert.deepEqual([...q.fns].sort(), ["Invoke-PreflightPF15", "Read-HostKeyLine", "Write-SshConfig", "Write-SshConfig"], "one quoting for the fetch config, the run's config and PF15's jump config");
 });
 
 test("R81 (R1-FIX test 2): a stale fetch known_hosts holding RS's right line, planted before row 2, with replies that write nothing: row 2 never passes on it (deleted before every read) and stops at 15 minutes", () => {
@@ -2720,7 +2730,7 @@ test("R81 (R1-FIX test 8): `ssh-keyscan` is nowhere in r1-run.ps1, data/replay.j
 // ---- R1-FIX set 4 (R85, "Ruling: R1's first attempt, row 2's key read and PF15"; his Advisor's pick: keep) -------------
 // RS's and LG's Ubuntu version, read once each: 'run 3 #3' right after 'run 3 #1' passes, 'run 9 #7' last in row 9's
 // loop; its three walks; x3-image as ruled; the command in the data, on its host.
-test("R85 (R1-FIX set 4): RS's version is read right after the role check ('run 3 #3') and LG's last in row 9's loop ('run 9 #7'); 24.04 passes both; RS on another Ubuntu stops with x3-image, RS unread with row 3's own text, both before btime is read and nothing journalled; LG on another Ubuntu is row 9's second case, its block `--- run 9 #7, exit 0` and the version in lg-checks.txt", () => {
+test("R85 (R1-FIX set 4): RS's version is read right after the role check ('run 3 #3') and LG's last in row 9's loop ('run 9 #7'); 24.04 passes both; RS on another Ubuntu stops with x3-image, RS unread (255) with x3-login (R91), both before btime is read and nothing journalled; LG on another Ubuntu is row 9's second case, its block `--- run 9 #7, exit 0` and the version in lg-checks.txt", () => {
   const R85 = DATA.ruling_u8_changes.find((c) => c.ruling === "R85");
   const CMD = ". /etc/os-release; echo $VERSION_ID";
   assert.deepEqual([R85.command, DATA.commands["run 3 #3"].command, DATA.commands["run 3 #3"].side, DATA.commands["run 9 #7"].command, DATA.commands["run 9 #7"].side], [CMD, CMD, "RS", CMD, "LG"], "the command, on each host");
@@ -2735,8 +2745,9 @@ test("R85 (R1-FIX set 4): RS's version is read right after the role check ('run 
   const row9 = ["run 9 #2", "run 9 #3", "run 9 #4", "run 9 #5", "run 9 #6", "run 9 #7"].map(at);
   assert.ok(row9.every((x, i) => x >= 0 && (i === 0 || x === row9[i - 1] + 1)), "row 9's loop in order, run 9 #7 last");
   assert.equal(r.calls.filter((c) => c.endsWith(` npt-lg ${CMD}`)).length, 1, "LG's version read once");
-  // RS on another Ubuntu: x3-image; RS's version unread: row 3's own text. Neither reads btime.
-  for (const [name, text] of [[R85.walks.rs, RUN.script_texts["x3-image"].text], [R85.walks.unread, rowText("3")]]) {
+  // RS on another Ubuntu: x3-image; RS's version unread (exit 255 until its budget ends): x3-login, since R91
+  // (R1-FIX2). Neither reads btime.
+  for (const [name, text] of [[R85.walks.rs, RUN.script_texts["x3-image"].text], [R85.walks.unread, RUN.script_texts["x3-login"].text]]) {
     const s = stopped(name, text, "3");
     assert.ok(!s.calls.some((c) => c.endsWith(cmd("run 3 #2"))), `${name}: btime is never read`);
     assert.ok(!s.calls.some((c) => c.startsWith("journal: done run 3 #2")), `${name}: no T0 journalled`);
@@ -2756,4 +2767,307 @@ test("R85 (R1-FIX set 4): RS's version is read right after the role check ('run 
   assert.deepEqual([extra["R85: RS prints an empty line"].code, extra["R85: RS prints an empty line"].printed.at(-1)], [1, RUN.script_texts["x3-image"].text], "exit 0 with one other line (empty): x3-image");
   assert.equal(extra["R85: LG's version unread"].printed.at(-2), rowText("9", 1), "LG unread: row 9's second case");
   assert.ok(RES_F(extra["R85: LG's version unread"], "lg-checks.txt").includes("--- run 9 #7, exit 255\n"), "its block, exit 255");
+});
+
+// ---- R1-FIX2 ("Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal"): R88 to R91 -----------------------------
+// The ruling's tests 1 to 10, by its numbers (11 is in preflight.test.mjs, 12 in coverage.test.mjs). Each test runs its
+// own short list of walks (runWalkList), so WALKS and the replay stay as they are and one test runs alone in seconds.
+// A walk's lost calls are counted (never "255 for ever"), its own answer after them: a retry that does not end where
+// the ruling ends it then shows as another end, not as a walk that never comes back.
+const RETRY = RUN.retry;
+const R89 = DATA.ruling_u8_changes.find((c) => c.ruling === "R89" && c.rule);
+const R89_SENDS = ["run 7 #1", "run 10 #2", "run 10 #3", "run 12 #2", "run 13 #2", "run 14 #2", "run 15 #1", "run 15b #1", "run 16 #2", "run 19 #1", "run 19 #2"];
+const LOST_ALL = 60;
+const lost = (n) => Array.from({ length: n }, () => fail(255));
+/** A command's reply key: its host by commands.json's side, its values put in. */
+const keyOf = (id) => on(DATA.commands[id].side === "LG" ? "npt-lg" : "npt-rs", id);
+/** `n` lost calls before a command's own answers. */
+const loseFirst = (s, id, n) => { assert.ok(s.replies[keyOf(id)], `${id}: a reply of the walk`); reply(s, keyOf(id), [...lost(n), ...s.replies[keyOf(id)]]); };
+/** The ssh calls of a command, whole (options, host, command and stdin). */
+const callsOf = (r, id) => r.calls.filter((c) => c.startsWith("ssh: ") && (c.endsWith(` ${keyOf(id)}`) || c.includes(` ${keyOf(id)} <<< `)));
+const total = (waits) => waits.reduce((a, b) => a + b, 0);
+/** A list of walks made from WALKS' own by name (`from`), each changed by `f`. */
+const fix2Walk = (name, f, from = "on time") => { const w = WALKS.find((x) => x.name === from); assert.ok(w, `a walk named ${from}`); const s = structuredClone(w); f(s); return { ...s, name }; };
+const isDone = (r, name) => { assert.deepEqual([r.code, r.printed.at(-1)], [0, DONE], `${name}: Done\n${r.printed.slice(-3).join("\n")}\n${r.console.join("\n")}`); assert.ok(r.done.includes("25"), `${name}: every row ran`); };
+/** A stop: exit 1 at its row, with its text (the last line; the one before row 24's results line for an early row, R66). */
+const isStop = (r, name, row, words) => {
+  assert.deepEqual([r.code, r.row], [1, row], `${name}: stops at row ${row}\n${r.printed.slice(-3).join("\n")}\n${r.console.join("\n")}`);
+  assert.equal(r.printed.at(RUN.early.rows.includes(row) ? -2 : -1), words, `${name}: its text`);
+  assert.ok(!r.printed.includes(X_UNEXPECTED), `${name}: a row's own stop`);
+};
+
+test("R89 (R1-FIX2 test 1): each of run.retry's 25 calls, lost once (exit 255) and then answered, ends as its walk on time does: the same call made twice (the same stdin and options), 30 s waited, and for a send two `sent` and two `done` lines; nothing else changes", () => {
+  assert.deepEqual([RETRY.calls.length, new Set(RETRY.calls).size, RETRY.status, RETRY.every_s, RETRY.budget_s, RETRY.first], [25, 25, 255, 30, 300, { key: "run 3 #1", budget_s: 60 }], "the ruling's 25 calls and its figures");
+  assert.ok(R89 && !RETRY.calls.includes("run 18 #1") && !RETRY.calls.includes("run 11 #1"), "18 #1 and row 11's call stay one try (R89, R88)");
+  // Run 19 #2 is sent only after a cut: its walk on time is "19: cut, re-run once, ended"; the 24 others', "on time".
+  const RERUN = "19: cut, re-run once, ended";
+  const from = (id) => (id === "run 19 #2" ? RERUN : "on time");
+  const got = runWalkList([walk("on time"), fix2Walk(RERUN, () => {}, RERUN), ...RETRY.calls.map((id) => fix2Walk(`${id} lost once`, (s) => loseFirst(s, id, 1), from(id)))]);
+  // The calls, journal lines and screen lines in order, less what differs from start to start: the walk's own folder and
+  // the results file's SHA-256 (the times in its journal differ).
+  const plain = (r, c) => c.split(r.walk.clone).join("<clone>").split(r.walk.vmsPath).join("<vms.txt>").replace(/\(SHA-256 [0-9a-f]{64}\)/, "(SHA-256 <hex>)");
+  const seq = (r) => r.calls.map((c) => plain(r, c));
+  const sends = [];
+  for (const id of RETRY.calls) {
+    const base1 = got[from(id)];
+    const r = got[`${id} lost once`];
+    isDone(base1, from(id));
+    isDone(r, id);
+    const mine = callsOf(r, id);
+    assert.equal(callsOf(base1, id).length, 1, `${id}: one call on time`);
+    assert.deepEqual([mine.length, new Set(mine).size], [2, 1], `${id}: called twice, the same arguments, options and stdin`);
+    assert.deepEqual([...r.waits].sort((a, b) => a - b), [...base1.waits, 30].sort((a, b) => a - b), `${id}: 30 s waited, once, and no other wait changed`);
+    const want = seq(base1);
+    const at = want.indexOf(plain(base1, callsOf(base1, id)[0]));
+    const send = want[at - 1] === `journal: sent ${id} `;
+    if (send) sends.push(id);
+    want.splice(send ? at - 1 : at, 0, ...(send ? [want[at - 1], want[at], `journal: done ${id} exit 255`] : [want[at]]));
+    assert.deepEqual(seq(r), want, `${id}: on time's calls, journal and screen lines, with the lost try before them`);
+    const j = journalOf(r).filter((l) => l[3] === id).map((l) => [l[2], l[4]]);
+    if (send) assert.deepEqual(j, [["sent", ""], ["done", "exit 255"], ["sent", ""], ["done", "exit 0"]], `${id}: two sent and two done lines in the pair's journal`);
+    else assert.ok(!j.some(([kind]) => kind === "sent"), `${id}: a read, no sent line`);
+  }
+  assert.deepEqual(sends, R89_SENDS, "the 11 sends of the list");
+  assert.ok(callsOf(got["run 10 #2 lost once"], "run 10 #2").every((c) => c.endsWith(` <<< ${PUBLINE}`)), "10 #2: RS's key line on stdin at both tries");
+  assert.ok(callsOf(got["run 8 #1 lost once"], "run 8 #1").every((c) => c.includes(" -o StrictHostKeyChecking=accept-new npt-lg ")), "8 #1: its option at both tries");
+});
+
+test("R89 (R1-FIX2 test 2): the budget: 8 #1 always lost makes 11 calls in 300 s, then row 8's text; 3 #1 always lost makes 3 calls in 60 s, then x3-login; 9 #2 to #7 all lost make 16 calls in all in 300 s (one budget, counted from the first), then row 9's second text", () => {
+  const nine = [2, 3, 4, 5, 6, 7].map((n) => `run 9 #${n}`);
+  const got = runWalkList([
+    fix2Walk("8 #1 lost", (s) => loseFirst(s, "run 8 #1", LOST_ALL)),
+    fix2Walk("3 #1 lost", (s) => loseFirst(s, "run 3 #1", LOST_ALL)),
+    fix2Walk("9 #2 to #7 lost", (s) => { for (const id of nine) loseFirst(s, id, LOST_ALL); }),
+  ]);
+  isStop(got["8 #1 lost"], "8 #1 lost", "8", rowText("8"));
+  assert.deepEqual([callsOf(got["8 #1 lost"], "run 8 #1").length, total(got["8 #1 lost"].waits)], [11, 300]);
+  isStop(got["3 #1 lost"], "3 #1 lost", "3", RUN.script_texts["x3-login"].text);
+  assert.deepEqual([callsOf(got["3 #1 lost"], "run 3 #1").length, total(got["3 #1 lost"].waits)], [3, 60]);
+  isStop(got["9 #2 to #7 lost"], "9 #2 to #7 lost", "9", rowText("9", 1));
+  assert.deepEqual([nine.map((id) => callsOf(got["9 #2 to #7 lost"], id).length), total(got["9 #2 to #7 lost"].waits)], [[11, 1, 1, 1, 1, 1], 300], "11 and five ones: 16 calls");
+});
+
+test("R89 (R1-FIX2 test 3): only exit 255 is tried again: exits 1 and 2 at rows 7 and 10 make one call and stop with the row's text; an answered call starts the next outage's budget afresh: two outages of 4 minutes, at rows 6 and 8, end in Done", () => {
+  const cases = [["run 7 #1", 1, "7"], ["run 7 #1", 2, "7"], ["run 10 #1", 1, "10"], ["run 10 #1", 2, "10"], ["run 10 #2", 1, "10"], ["run 10 #2", 2, "10"]];
+  const got = runWalkList([
+    // The call's own answer waits behind the failure: a second try would find it, and the run would go on.
+    ...cases.map(([id, st]) => fix2Walk(`${id} exits ${st}`, (s) => reply(s, keyOf(id), [fail(st), ...s.replies[keyOf(id)]]))),
+    fix2Walk("two outages", (s) => { loseFirst(s, "run 6 #1", 8); loseFirst(s, "run 8 #1", 8); }),
+  ]);
+  for (const [id, st, row] of cases) {
+    const r = got[`${id} exits ${st}`];
+    isStop(r, `${id} exits ${st}`, row, rowText(row));
+    assert.deepEqual([callsOf(r, id).length, r.waits], [1, []], `${id} exits ${st}: one call, no wait`);
+  }
+  const two = got["two outages"];
+  isDone(two, "two outages");
+  assert.deepEqual([callsOf(two, "run 6 #1").length, callsOf(two, "run 8 #1").length], [9, 9], "8 lost tries (4 minutes) and the answer, twice");
+});
+
+test("R89 (R1-FIX2 test 4): a send lost until its budget ends clears it: 12 #2 lost for 5 minutes (11 tries, each journalled), 12r then live and ended, and 13 #1, lost once, has a budget of its own: Done. The five minutes of rows 13 and 15b", () => {
+  const got = runWalkList([
+    fix2Walk("12 #2 lost", (s) => { loseFirst(s, "run 12 #2", LOST_ALL); loseFirst(s, "run 13 #1", 1); }),
+    fix2Walk("13 #2 back after 5 minutes", (s) => loseFirst(s, "run 13 #2", 10)),
+    fix2Walk("13 #2 back after 5 minutes, then 13r lost", (s) => { loseFirst(s, "run 13 #2", 10); with13(s, "13r/none.out", fail(255), "13r/ended.out"); }),
+    fix2Walk("15b #1 back after 5 minutes", (s) => loseFirst(s, "run 15b #1", 10)),
+  ]);
+  const r = got["12 #2 lost"];
+  isDone(r, "12 #2 lost");
+  assert.deepEqual([callsOf(r, "run 12 #2").length, callsOf(r, "run 13 #1").length], [11, 2]);
+  const j = journalOf(r).filter((l) => l[3] === "run 12 #2").map((l) => `${l[2]} ${l[4]}`.trim());
+  assert.deepEqual(j, Array.from({ length: 11 }, () => ["sent", "done exit 255"]).flat(), "a sent and a done line for each try");
+  // Rows 13 and 15b count their five minutes from before the send (13 #2, 15b #1), and the send's own tries may use
+  // them up. The coordinator's reading, of 2026-12-22: the code stays as it is. A send that came back means that the
+  // line is up again, and the read after it still gets one try: it passes when that try is answered, and a read lost
+  // then is not tried again.
+  for (const [name, id] of [["13 #2 back after 5 minutes", "run 13 #2"], ["15b #1 back after 5 minutes", "run 15b #1"]]) {
+    isDone(got[name], name);
+    assert.equal(callsOf(got[name], id).length, 11, `${name}: ten lost tries, 300 s, then its answer`);
+  }
+  const l = got["13 #2 back after 5 minutes, then 13r lost"];
+  isStop(l, "13r lost after the five minutes", "13", textOf("x13"));
+  assert.equal(callsOf(l, "run 13r #1").length, 2, "13r once before the send, once after it");
+});
+
+test("R89 (R1-FIX2 test 5): row 8's known_hosts lines are read once, before the call and its retries: a first try that saves LG's line and is then lost, and a second that answers, pass", () => {
+  const r = runWalkList([fix2Walk("8 #1 saved LG's key, then lost", (s) => reply(s, keyOf("run 8 #1"), [{ ...fail(255), append: `npt-lg ${LGKEY}` }, ok()]))])["8 #1 saved LG's key, then lost"];
+  isDone(r, "8 #1 saved LG's key, then lost");
+  assert.equal(callsOf(r, "run 8 #1").length, 2);
+});
+
+test("R89 (R1-FIX2 test 6): a source rule: none of the 25 keys is passed to Invoke-Remote or Send-Remote outside Invoke-RemoteRetry, directly, through a variable or through another function; each is passed to it", () => {
+  // Every place of a listed key in the script's own functions (the generated block aside): the nearest command it is an
+  // argument of, or, outside any command, its parent node's kind; and each loop over listed keys: the commands its
+  // variable goes to.
+  const got = runPwsh(String.raw`$keys = @($Run.retry.calls)
+$isKey = { param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $keys -ccontains $n.Value }
+$places = @(foreach ($f in $Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+  foreach ($s in $f.FindAll($isKey, $true)) {
+    $p = $s.Parent
+    # Up to the nearest command, or to the statement block it stands in (an @(...) list's own block is no such block).
+    while ($null -ne $p -and $p -isnot [System.Management.Automation.Language.CommandAst] -and ($p -isnot [System.Management.Automation.Language.StatementBlockAst] -or $p.Parent -is [System.Management.Automation.Language.ArrayExpressionAst])) { $p = $p.Parent }
+    $by = 'no command: ' + $s.Parent.GetType().Name
+    if ($p -is [System.Management.Automation.Language.CommandAst]) { $by = [string]$p.GetCommandName() }
+    [ordered]@{ key = $s.Value; fn = $f.Name; by = $by }
+  }
+})
+$loops = @(foreach ($e in $Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ForEachStatementAst] }, $true)) {
+  $ks = @($e.Condition.FindAll($isKey, $true) | ForEach-Object { $_.Value })
+  if ($ks.Count -eq 0) { continue }
+  $v = $e.Variable.VariablePath.UserPath
+  foreach ($c in $e.Body.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+    if (@($c.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -eq $v }, $true)).Count -gt 0) { [ordered]@{ keys = $ks; by = [string]$c.GetCommandName() } }
+  }
+})
+# Who calls the two wrappers at all, and with which keys.
+$calls = @(foreach ($f in $Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+  foreach ($c in $f.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and @('Invoke-Remote', 'Send-Remote') -contains $n.GetCommandName() }, $true)) { [ordered]@{ fn = $f.Name; by = [string]$c.GetCommandName(); text = $c.Extent.Text } }
+})
+Out-Result @{ places = $places; loops = $loops; calls = $calls }`);
+  assert.ok(got.places.length > 40 && got.calls.length >= 10, `the script's own functions read: ${got.places.length} places, ${got.calls.length} calls`);
+  // A key may name a step's context or a journal line, or be compared with one or index its answer; nothing else.
+  const FINE = ["Invoke-RemoteRetry", "Get-StepContext", "Add-JournalLine", "no command: BinaryExpressionAst", "no command: IndexExpressionAst", "no command: ArrayLiteralAst"];
+  assert.deepEqual(got.places.filter((p) => !FINE.includes(p.by)), [], "no other place");
+  assert.deepEqual(got.loops, [{ keys: [2, 3, 4, 5, 6, 7].map((n) => `run 9 #${n}`), by: "Invoke-RemoteRetry" }], "row 9's loop, the one over listed keys, hands them to Invoke-RemoteRetry alone");
+  assert.deepEqual([...new Set(got.places.filter((p) => p.by === "no command: ArrayLiteralAst").map((p) => p.fn))], ["Invoke-Row9"], "a list of keys outside a command is that loop's");
+  assert.deepEqual(got.calls.filter((c) => c.fn !== "Invoke-RemoteRetry" && RETRY.calls.some((k) => c.text.includes(`'${k}'`))), [], "no listed key in a call of the two wrappers");
+  const through = new Set([...got.places.filter((p) => p.by === "Invoke-RemoteRetry").map((p) => p.key), ...got.loops.flatMap((l) => l.keys)]);
+  assert.deepEqual(RETRY.calls.filter((k) => !through.has(k)), [], "each of the 25 goes through it");
+  // The function itself: a key that is not on the list is an error before any call, and so is an ssh option on a send
+  // (Send-Remote takes none, so it would be lost without a word).
+  const refused = runPwsh(String.raw`$script:Asked = 0
+function Invoke-Remote { $script:Asked++; return [pscustomobject]@{ Status = 0; Lines = @() } }
+function Send-Remote { $script:Asked++; return [pscustomobject]@{ Status = 0; Lines = @() } }
+$state = [pscustomobject]@{ RetryEnd = $null; Journal = 'x'; StartId = 'x' }
+$out = foreach ($c in @(@{ Key = 'run 18 #1'; Send = $true }, @{ Key = 'run 11 #1' }, @{ Key = 'run 12 #2'; Send = $true; Options = @('-o', 'X=y') })) { try { $null = Invoke-RemoteRetry -State $state -HostAlias 'npt-rs' @c; 'no error' } catch { $_.Exception.Message } }
+Out-Result @{ said = @($out); asked = $script:Asked }`);
+  assert.deepEqual(refused, { said: ["No retried call has the key run 18 #1.", "No retried call has the key run 11 #1.", "A send takes no ssh option: run 12 #2."], asked: 0 });
+});
+
+/** A command of the .ps1's own generated block, run by a real bash as sshd would hand it over, RS's two places
+ * (the results folder, r1.sh) replaced by this test's: `root`/results and a stand-in r1.sh. */
+function rsBash(root, command) {
+  const at = [["/var/lib/npt/results", join(root, "results")], ["/opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh", join(root, "r1.sh")]];
+  let text = command;
+  assert.ok(text.includes(at[1][0]), "the command names r1.sh");
+  for (const [from, to] of at) { assert.match(to, /^[\w/.-]+$/, "a path the command holds unquoted"); text = text.split(from).join(to); }
+  assert.doesNotMatch(text, /\/var\/lib\/|\/opt\//, "none of RS's own places is left in it");
+  const f = join(root, "command.sh");
+  writeFileSync(f, `${text}\n`);
+  const r = spawnSync("bash", [f], { encoding: "utf8", timeout: 20000 });
+  assert.equal(r.error, undefined, "bash ran");
+  return r;
+}
+/** Waits (at most `ms`) until `f` holds; its last answer. */
+const until = (f, ms) => { const end = Date.now() + ms; while (!f() && Date.now() < end) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); return f(); };
+
+test("R89 (R1-FIX2 test 7): in a real bash, the script's own two guarded sends: 19 #1's second start leaves run-collect.out's bytes as they were and starts nothing; 16 #2 with a server.chain.log there, server.ended there or not, exits 1 and runs nothing, and without one reaches r1.sh with `chain server`, whose exit status it gives back", () => {
+  const cmds = runPwsh("Out-Result @{ collect = [string]$Commands['run 19 #1']; chain = [string]$Commands['run 16 #2'] }");
+  const root = mkdtempSync(join(tmpdir(), "npt-guards-"));
+  try {
+    const chain = join(root, "results", "r1", "chain");
+    mkdirSync(chain, { recursive: true });
+    const log = join(root, "ran");
+    const ran = () => (existsSync(log) ? readFileSync(log, "utf8").trimEnd().split("\n") : []);
+    // The stand-in r1.sh: one line per start in `ran`, its number on its own output, and the exit status the test asks.
+    writeFileSync(join(root, "r1.sh"), `echo "$*" >> ${log}\necho "start $(wc -l < ${log}): $*"\nif [ -e ${root}/exit ]; then exit "$(cat ${root}/exit)"; fi\n`);
+    const out = join(root, "results", "run-collect.out");
+    const first = rsBash(root, cmds.collect);
+    assert.equal(first.status, 0, first.stderr);
+    assert.ok(until(() => existsSync(out) && readFileSync(out, "utf8").endsWith("collect\n"), 10000), "19 #1's first start runs r1.sh collect, its output in run-collect.out");
+    assert.deepEqual([ran(), readFileSync(out, "utf8")], [["collect"], "start 1: collect\n"]);
+    rsBash(root, cmds.collect);
+    assert.ok(!until(() => ran().length > 1 || readFileSync(out, "utf8") !== "start 1: collect\n", 1000), "a second start (a second later): no second collect, and run-collect.out's bytes as they were");
+    assert.deepEqual([ran(), readFileSync(out, "utf8")], [["collect"], "start 1: collect\n"]);
+    // 16 #2: no chain log: r1.sh runs, and its status comes back (0, then 3).
+    rmSync(log);
+    for (const st of [0, 3]) {
+      writeFileSync(join(root, "exit"), `${st}\n`);
+      const r = rsBash(root, cmds.chain);
+      assert.deepEqual([r.status, r.stdout, ran()], [st, "start 1: chain server\n", ["chain server"]], `no server.chain.log: r1.sh chain server runs, exit ${st}`);
+      rmSync(log);
+    }
+    writeFileSync(join(root, "exit"), "0\n");
+    writeFileSync(join(chain, "server.chain.log"), "a chain's log\n");
+    for (const f of [null, "server.ended"]) {
+      if (f) writeFileSync(join(chain, f), "ended\n");
+      const r = rsBash(root, cmds.chain);
+      assert.deepEqual([r.status, r.stdout, r.stderr, ran()], [1, "", "", []], `server.chain.log there${f ? " and server.ended too" : ""}: exit 1, nothing runs`);
+    }
+    assert.equal(readFileSync(join(chain, "server.ended"), "utf8"), "ended\n", "server.ended is left alone");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("R90 (R1-FIX2 test 8): row 1a: ` Y ` goes on, `N` stops, an empty line and `yes` ask again, each with run.lines 1a; row 2: two misses, each with run.lines 2, then a match go on; three misses stop, and a fourth answer is never asked for; an answer after the 15 minutes, right or wrong, stops with no further question", () => {
+  const P1A = "typed: Type y if Hetzner's Primary IPs page shows this address for npt-lg";
+  const P2 = `typed: ${DATA.ruling_u8_changes.find((c) => c.ruling === "R68").words}`;
+  const [L1A, L2] = [`screen: ${RUN.lines["1a"]}`, `screen: ${RUN.lines["2"]}`];
+  // Row 2's fetch lost once, and 15 minutes gone in that wait: the key comes back at the last moment, his answer after it.
+  const late = (typed) => (s) => { s.typed = typed; reply(s, FETCH_KEY, [fail(1), ...s.replies[FETCH_KEY]]); s.jumps = [{ at: 1, minutes: 15 }]; };
+  const typed = (list) => (s) => { s.typed = list; };
+  const got = runWalkList([
+    fix2Walk("1a: ' Y '", typed([" Y ", LAST8])),
+    fix2Walk("1a: 'N'", typed(["N", "y", LAST8])),
+    fix2Walk("1a: an empty line, 'yes', then 'y'", typed(["", "yes", "y", LAST8])),
+    fix2Walk("2: two misses, then right", typed(["y", "AAAAAAAA", LAST4, LAST8])),
+    fix2Walk("2: three misses", typed(["y", "AAAAAAAA", LAST4, "BBBBBBBB", LAST8])),
+    fix2Walk("2: right, after the 15 minutes", late(["y", LAST8, LAST8])),
+    fix2Walk("2: wrong, after the 15 minutes", late(["y", "AAAAAAAA", LAST8])),
+  ]);
+  /** His questions and the two rows' lines, in order. */
+  const asked = (r) => r.calls.filter((c) => c.startsWith("typed: ") || c === L1A || c === L2);
+  const cases = [
+    ["1a: ' Y '", [P1A, P2], null], ["1a: 'N'", [P1A], "1a"], ["1a: an empty line, 'yes', then 'y'", [P1A, L1A, P1A, L1A, P1A, P2], null],
+    ["2: two misses, then right", [P1A, P2, L2, P2, L2, P2], null], ["2: three misses", [P1A, P2, L2, P2, L2, P2], "2"],
+    ["2: right, after the 15 minutes", [P1A, P2], "2"], ["2: wrong, after the 15 minutes", [P1A, P2], "2"],
+  ];
+  for (const [name, want, row] of cases) {
+    if (row === null) isDone(got[name], name);
+    else isStop(got[name], name, row, rowText(row));
+    assert.deepEqual(asked(got[name]), want, `${name}: the questions and the lines between them`);
+  }
+  assert.deepEqual([RUN.lines["1a"], RUN.lines["2"].endsWith(" Three tries in all.")], ["Type y for yes or n for no.", true], "the two lines, the ruling's");
+});
+
+test("R91 (R1-FIX2 test 9): row 3: each of its three calls still at 255 when its budget ends stops with x3-login; `lg`, exit 1 at each call and no boot time stop with row 3's own text; run.lines 3 is printed once, when the row has passed, and never at a stop", () => {
+  const LOGIN = RUN.script_texts["x3-login"].text;
+  assert.equal(LOGIN, "This laptop could not log in to RS. If the line just above says 'Permission denied (publickey)', RS was not created with the key npt-r1: delete LG, then RS. If it says anything else, check the laptop's internet and start the run again with README step 10's command.", "x3-login, as ruled");
+  const three = ["run 3 #1", "run 3 #3", "run 3 #2"];
+  const got = runWalkList([
+    walk("on time"),
+    ...three.map((id) => fix2Walk(`${id} lost`, (s) => loseFirst(s, id, LOST_ALL))),
+    ...three.map((id) => fix2Walk(`${id} exits 1`, (s) => reply(s, keyOf(id), [fail(1), ...s.replies[keyOf(id)]]))),
+    fix2Walk("3 #1 says lg", (s) => reply(s, keyOf("run 3 #1"), [ok(["lg"])])),
+    fix2Walk("no boot time", (s) => reply(s, keyOf("run 3 #2"), [ok(["up since a while"])])),
+  ]);
+  for (const id of three) isStop(got[`${id} lost`], `${id} lost`, "3", LOGIN);
+  assert.deepEqual(three.map((id) => callsOf(got[`${id} lost`], id).length), [3, 11, 11], "60 s for the first call, 300 s for the two others");
+  for (const n of [...three.map((id) => `${id} exits 1`), "3 #1 says lg", "no boot time"]) isStop(got[n], n, "3", rowText("3"));
+  const LINE = `screen: ${RUN.lines["3"]}`;
+  for (const [n, r] of Object.entries(got)) assert.equal(r.calls.filter((c) => c === LINE).length, n === "on time" ? 1 : 0, `${n}: line 3`);
+  const on1 = got["on time"];
+  isDone(on1, "on time");
+  const at = on1.calls.indexOf(LINE);
+  const last3 = on1.calls.findIndex((c) => c.startsWith("journal: done run 3 #2 T0="));
+  const first4 = on1.calls.findIndex((c) => c.endsWith(` ${keyOf("run 4 #1")}`));
+  assert.ok(last3 >= 0 && last3 < at && at < first4, `line 3 after row 3's last act and before row 4's first call: ${last3}, ${at}, ${first4}`);
+});
+
+test("R88 (R1-FIX2 test 10): row 11 records and never stops: `301`, `000`, exit 28, exit 255, two lines and a line of text each make one call and go on to Done, with one line in summary.txt: the code, or `no answer`; no other text from LG is written anywhere", () => {
+  const HELLO = "a line of LG's own words";
+  const cases = [
+    ["301", ok(["301"]), "301"], ["000", ok(["000"]), "000"], ["000, exit 28", { status: 28, lines: ["000"] }, "000"], ["exit 28, no line", fail(28), "no answer"],
+    ["exit 255", fail(255), "no answer"], ["two lines", ok(["301", "200"]), "no answer"], ["a line of text", ok([HELLO]), "no answer"], ["a code with text after it", ok([`301 ${HELLO}`]), "no answer"],
+  ];
+  const got = runWalkList(cases.map(([n, r]) => fix2Walk(`11: ${n}`, (s) => reply(s, keyOf("run 11 #1"), [r]))));
+  for (const [n, , want] of cases) {
+    const r = got[`11: ${n}`];
+    isDone(r, n);
+    assert.equal(callsOf(r, "run 11 #1").length, 1, `${n}: one call`);
+    assert.deepEqual(summaryOf(r).filter((l) => l.includes("IPv6")), [`IPv6 fetch from LG: ${want}`], `${n}: its line in summary.txt`);
+    for (const [f, t] of Object.entries(r.files)) assert.ok(!t.includes(HELLO), `${n}: LG's words are not in ${f}`);
+    assert.ok(!r.printed.some((l) => l.includes(HELLO) || l.includes("IPv6")), `${n}: nothing on the screen`);
+  }
 });

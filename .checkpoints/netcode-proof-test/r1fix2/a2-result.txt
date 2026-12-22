@@ -1,0 +1,636 @@
+The rehearsal of r1-run.ps1, rows 3 to 25. Which script each case ran on, by its SHA-256:
+  5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e: on-time, lost-after, rerun, rerun-before, rerun-after, rs-away
+  da9903b112c0d2d25add4f2db9e5579c7af24c952eb8bb112065adaf801c1e04: lost-before, no-key, other-host-key, lg-down
+
+The ruling's six checks (R94), each from the cases below:
+check 1 PASS (on-time): Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0 [script 5e9a0023]
+check 2 PASS (on-time): LG's real answer: exit 6, stdout '000'; summary.txt: 'IPv6 fetch from LG: 000'; the run went on [script 5e9a0023]
+check 3 PASS (on-time): back in: run 12 #2 0.13 s, run 14 #2 0.137 s, run 16 #2 0.141 s, run 18 #1 0.154 s, run 19 #1 0.135 s; each read said live, then ended; not so: none [script 5e9a0023]
+check 4 PASS (lost-before): Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0; 24 of 24 calls lost once before RS ran them, then answered at least 30 s later; not so: none; second tries that gave another exit than 0: none [script da9903b1]
+check 4 PASS (lost-before): on RS, r1.sh's own log of its starts: bringup 1, probe 2, chain server 1, chain-run server 1, headers 1, chain bites 1, chain-run bites 1, bites 1, collect 1; its attempts files: bites 1, bringup 1, calibrate 1, ds-selftest 1, headers 1, probe 2, s14 1, starts 1 (probe is the trial and the chain's own, two blocks) [script da9903b1]
+check 4 PASS (lost-after): Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0; 24 of 24 calls lost once after RS ran them, then answered at least 30 s later; not so: none; second tries that gave another exit than 0: run 15 #1 exit 1, run 16 #2 exit 1 [script 5e9a0023]
+check 4 PASS (lost-after): on RS, r1.sh's own log of its starts: bringup 1, probe 2, chain server 1, chain-run server 1, headers 1, chain bites 1, chain-run bites 1, bites 1, collect 1; its attempts files: bites 1, bringup 1, calibrate 1, ds-selftest 1, headers 1, probe 2, s14 1, starts 1 (probe is the trial and the chain's own, two blocks) [script 5e9a0023]
+check 4 PASS (rerun): 19 #2, none of its tries lost: the first read said 'read 19r: cut'; its tries gave 0; collects started on RS after the cut one: 1; Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0 (rows 8 to 11 and 13 skipped by R75) [script 5e9a0023]
+check 4 PASS (rerun-before): 19 #2, lost once before RS ran it: the first read said 'read 19r: cut'; its tries gave 255, 0; collects started on RS after the cut one: 1; Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0 (rows 8 to 11 and 13 skipped by R75) [script 5e9a0023]
+check 4 PASS (rerun-after): 19 #2, lost once after RS ran it: the first read said 'read 19r: cut'; its tries gave 255, 0; collects started on RS after the cut one: 1; Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0 (rows 8 to 11 and 13 skipped by R75) [script 5e9a0023]
+check 5 PASS (rs-away): RS's sshd away for 40 s: row 8's call gave 255, 255, 0 (the real ssh), row 8 passed and the run went on to row 14 [script 5e9a0023]
+check 6 PASS (no-key): the run ended in row 3 with x3-login's text: True; its first call's tries gave 255, 255 (R89's test 2 counts 3 tries, in a clock where a call takes no time); ssh said 'Permission denied (publickey)' [script da9903b1]
+check 6 PASS (other-host-key): the run ended in row 3 with x3-login's text: True; its first call's tries gave 255, 255 (R89's test 2 counts 3 tries, in a clock where a call takes no time); ssh said 'Host key verification failed' [script da9903b1]
+check 6 PASS (lg-down): the run ended in row 8 with row 8's text: True; its call was tried 10 times in 271 s, each 255 from the real ssh (R89's test 2 counts 11 tries, in a clock where a call takes no time) [script da9903b1]
+check extra PASS (rs-away): the short path after a stop at row 14: rows passed: 14s, 20m, 21, 22, 23, 24; the last line: 'The trial probe failed; the counted run did not start. Delete LG, then RS.'; check-results.mjs exit 0 [script 5e9a0023]
+
+answers.json: 65 reply keys of the on-time walk from row 3 on: 35 rehearsal, 30 typed
+
+What was real in each row, and what was not (rows 5, 17b and 25 are the script's own alone):
+- row 3: real cat, grep and date; the role file and the boot time are the harness's, and Ubuntu's version is this container's
+- row 4: the frozen first boot's own log; its clone and its build were swapped, so its times are not the day's
+- row 6: real wrapper and sudoers; the user data file and both clones' HEAD were put there by the harness
+- row 7: real npt-ctl, sshd -T and nft, on the frozen yaml's files, put there by the harness; systemctl is stood in for (it reloads the real sshd)
+- row 8: real, through RS's sshd
+- row 9: real wrappers, sudo and sudoers; the build log, the role file, the version, the user and the user data as at rows 3, 4 and 6
+- row 10: real
+- row 11: real curl; there is no way to the internet from LG here
+- row 12: real r1.sh bringup with the real room; the harness's: dist.sha256 and both Hetzner firewalls (nft rules made from ops/firewall); stood in for: ip, ping, systemctl, systemd-run
+- row 13: real r1.sh lg-boot; LG's boot time is the harness's
+- row 14: real r1.sh probe (npt-server's probe mode on RS, npt-load on LG), cut short
+- row 14s: real tar and sha256sum
+- row 15: real
+- row 15b: real tar and sha256sum
+- row 16: real chain: headers, probe, calibrate, starts, ds-selftest (npt-load's 48 bots on LG), cut short; s14's data by formula
+- row 17: real ICMP echoes; ping.exe's wording is stood in for
+- row 18: real chain at its own length: the bites build of npt-server
+- row 19a: real
+- row 19: real r1.sh collect with the real npt-judge, over short logs and s14's made data
+- row 20: real sha256sum
+- row 20m: real tar and sha256sum
+- row 21: real scp
+- row 22: the frozen redact-check.mjs
+- row 23: the frozen redact-check.mjs
+- row 24: the script's own archive, checked with tools/check-results.mjs
+
+==== case on-time =============================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e)
+a whole run; nothing is done to it; the short pass: r1.sh's lengths are cut (listed below)
+18:13 UTC, 11.4 min; Invoke-RunMode returned 0; the last row it was in: 25
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: passed; run 3 #1 0.1 s, run 3 #3 0.1 s, run 3 #2 0.1 s
+row 4: passed; run 4 #1 0.1 s
+row 5: passed; no call
+row 6: passed; run 6 #1 0.1 s, run 6 #2 0.1 s
+row 7: passed; run 7 #1 0.2 s
+row 8: passed; run 8 #1 0.2 s
+row 9: passed; run 9 #1 0.3 s, run 9 #2 0.3 s, run 9 #3 0.3 s, run 9 #4 0.3 s, run 9 #5 0.2 s, run 9 #6 0.3 s, run 9 #7 0.3 s
+row 10: passed; run 10 #1 0.1 s, run 10 #2 0.3 s, run 10 #3 0.1 s, run 10r #1 0.1 s
+row 11: passed; run 11 #1 0.3 s
+row 12: passed; run 12r #1 x3 at most 0.2 s, run 12 #2 0.1 s
+row 13: passed; run 13 #1 0.2 s, run 13r #1 x2 at most 0.1 s, run 13 #2 0.1 s
+row 14: passed; run 14r #1 x6 at most 0.2 s, run 14 #2 0.1 s
+row 15: passed; run 15 #1 0.1 s, run 14r #1 0.2 s
+row 15b: passed; run 15b #1 0.9 s, run 14r #1 0.1 s
+row 16: passed; run 16r #1 x13 at most 0.2 s, run 16 #2 0.1 s, run 16 #3 x12 at most 0.2 s
+row 17: passed; ping 99.1 s
+row 17b: passed; no call
+row 18: passed; run 18r #1 x4 at most 0.2 s, run 18 #1 0.2 s
+row 19a: passed; run 14r #1 0.2 s
+row 19: passed; run 19r #1 x3 at most 0.2 s, run 19 #1 0.1 s
+row 20: passed; run 20 #1 0.2 s
+row 21: passed; scp x23 at most 0.2 s
+row 22: passed; redact-check 0.1 s
+row 23: passed; redact-check 0.1 s
+row 24: passed; no call
+row 25: passed; no call
+rows of 3 to 25 not passed: none
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+run 12 #2: sent 18:14:02.199, back after 0.13 s, exit 0; the reads after it: live, then ended
+run 14 #2: sent 18:14:33.511, back after 0.137 s, exit 0; the reads after it: live, then ended, then moved
+run 16 #2: sent 18:16:35.932, back after 0.141 s, exit 0; the reads after it: live, then ended
+run 18 #1: sent 18:23:48.821, back after 0.154 s, exit 0; the reads after it: live, then ended
+run 19 #1: sent 18:24:49.740, back after 0.135 s, exit 0; the reads after it: live, then ended
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: 6oj JKAm m1ZB sK48 eK5b WHFM hO2S r4Y8 zOxV MMiI foaQ
+  RS answers. You can go now; be back by the times of README step 12.
+  RS's delete-by estimate, from its boot: 21:58. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  LG's delete-by estimate, from its boot: 22:00. Be back by 21:30; your own L + 3 h 30 min wins if they differ.
+  LG is free
+  Your results file: <work>/laptop/clone/.gate/npt-results-raw/3f77ab7c57984f19/npt-r1-results.zip (SHA-256 df9cf83befa6d614866899317543e6f04015fd4465c5d7a4e73df04085d2eb3c).
+  Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.
+
+check-results.mjs on the results file: exit 0
+  RESULTS: PASS: df9cf83befa6d614866899317543e6f04015fd4465c5d7a4e73df04085d2eb3c; sha256sum -c SHA256SUMS: 26 files OK; RAW-SHA256SUMS: r1.tar.gz, trial.tar.gz; equal to RS's: r1.tar.gz, trial.tar.gz
+
+summary.txt in it (the trial's lines only in case on-time):
+  builds: RS build done 10 min after RS's boot; LG build done 10 min after RS's boot
+  bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (7 files); alone.txt: alone 1: the tick vCPU 3 is the room tick thread's alone
+  trial P1: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: P1: present at both edges
+  trial: report P0 (never judged): rise 0, up span excess -1 intervals, rise - excess 1
+  trial: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: report P2 (never judged): rise 0, up span excess 1 intervals, rise - excess -1
+  trial: report P3 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: report P4 (never judged): rise 0, up span excess 1 intervals, rise - excess -1
+  trial: report B1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: P1 l2_down_blocked_count 0
+  trial: P1 l2_down_burst_count 0
+  trial: P1 l2_down_delivered_count 89136
+  trial: P1 l2_down_err_msgsize_count 0
+  trial: P1 l2_down_err_nobufs_count 0
+  trial: P1 l2_down_err_other_count 0
+  trial: P1 l2_down_err_perm_count 0
+  trial: P1 l2_down_err_refused_count 0
+  trial: P1 l2_down_err_unreach_count 0
+  trial: P1 l2_down_lost_count 917
+  trial: P1 l2_down_oversize_count 0
+  trial: P1 l2_down_overtaken_count 471
+  trial: P1 l2_down_pool_drop_count 0
+  trial: P1 l2_down_queue_drop_count 0
+  trial: P1 l2_down_queued_bytes 372000
+  trial: P1 l2_down_reordered_count 77793
+  trial: P1 l2_down_send_err_count 0
+  trial: P1 l2_down_shaper_drop_count 0
+  trial: P1 l2_down_would_block_count 0
+  trial: P1 l2_fate_log_full_count 0
+  trial: P1 l2_late_down_count 89136
+  trial: P1 l2_late_down_excess_ns 4390
+  trial: P1 l2_late_down_max_ns 4572262
+  trial: P1 l2_late_down_over_count 758
+  trial: P1 l2_late_down_p50_ns 37494
+  trial: P1 l2_late_down_p999_ns 1572777
+  trial: P1 l2_late_down_p99_ns 253416
+  trial: P1 l2_late_up_count 89431
+  trial: P1 l2_late_up_excess_ns 12530
+  trial: P1 l2_late_up_max_ns 6008573
+  trial: P1 l2_late_up_over_count 1810
+  trial: P1 l2_late_up_p50_ns 39486
+  trial: P1 l2_late_up_p999_ns 3106822
+  trial: P1 l2_late_up_p99_ns 549056
+  trial: P1 l2_peer_evicted_count 0
+  trial: P1 l2_peer_overflow_count 0
+  trial: P1 l2_peers_count 1
+  trial: P1 l2_pool_free_count 7704
+  trial: P1 l2_recv_err_count 0
+  trial: P1 l2_release_cpu_ns 3373326626
+  trial: P1 l2_up_blocked_count 0
+  trial: P1 l2_up_burst_count 0
+  trial: P1 l2_up_delivered_count 89431
+  trial: P1 l2_up_lost_count 889
+  trial: P1 l2_up_oversize_count 0
+  trial: P1 l2_up_overtaken_count 457
+  trial: P1 l2_up_pool_drop_count 0
+  trial: P1 l2_up_queue_drop_count 0
+  trial: P1 l2_up_queued_bytes 360000
+  trial: P1 l2_up_reordered_count 78040
+  trial: P1 l2_up_shaper_drop_count 0
+  trial: P1 probe_down_count 59366
+  trial: P1 probe_down_excess_ns 4858
+  trial: P1 probe_down_excess_p50_ns 4517
+  trial: P1 probe_down_max_ns 4572262
+  trial: P1 probe_down_over_count 596
+  trial: P1 probe_down_p50_ns 37327
+  trial: P1 probe_down_p999_ns 1571874
+  trial: P1 probe_down_p99_ns 251165
+  trial: P1 probe_down_sent_count 90301
+  trial: P1 probe_down_unindexed_count 0
+  trial: P1 probe_down_window_count 60000
+  trial: P1 probe_down_window_ns 6000273288
+  trial: P1 probe_drain_hold_ns 4216888
+  trial: P1 probe_echo_records_left_count 0
+  trial: P1 probe_echo_repeat_count 0
+  trial: P1 probe_echo_unmatched_count 0
+  trial: P1 probe_other_source_count 0
+  trial: P1 probe_polled_count 89431
+  trial: P1 probe_records_dropped_count 0
+  trial: P1 probe_refused_count 466
+  trial: P1 probe_rtt_count 32967
+  trial: P1 probe_up_count 59426
+  trial: P1 probe_up_excess_ns 14309
+  trial: P1 probe_up_excess_p50_ns 13373
+  trial: P1 probe_up_max_ns 4978000
+  trial: P1 probe_up_over_count 1496
+  trial: P1 probe_up_p50_ns 40183
+  trial: P1 probe_up_p999_ns 3102454
+  trial: P1 probe_up_p99_ns 591254
+  trial: P1 probe_up_window_count 60000
+  trial: P1 probe_up_window_ns 5999978151
+  trial: P1 probe_window_ns 6000000000
+  trial: P1 reorder_down_permille 872
+  trial: P1 reorder_permille 872
+  trial: P1 reorder_up_permille 872
+  trial: P1 probe_start_timer_slack_ns 1
+  trial: P1 l2_timer_slack_ns 1
+  trial: P1 probe_start_sched_policy 0 0
+  trial: P1 l2_sched_policy 0 0
+  trial: P1 non_integer_fields 0
+  IPv6 fetch from LG: 000
+  s14 redaction: redact-check: 12 item(s) checked, 0 finding(s)
+
+check 1 PASS (on-time): Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0
+check 2 PASS (on-time): LG's real answer: exit 6, stdout '000'; summary.txt: 'IPv6 fetch from LG: 000'; the run went on
+check 3 PASS (on-time): back in: run 12 #2 0.13 s, run 14 #2 0.137 s, run 16 #2 0.141 s, run 18 #1 0.154 s, run 19 #1 0.135 s; each read said live, then ended; not so: none
+copies the walk does not have: scp npt-rs:/var/lib/npt/results/r1/s14/attempts
+
+r1.sh's lengths, each swapped once in RS's own copy, in every case:
+- PROBE_PACKETS=1000000 PROBE_WARMUP_S=10 PROBE_RATE=10000 PROBE_LEG_EXTRA_S=12 -> PROBE_PACKETS=60000 PROBE_WARMUP_S=2 PROBE_RATE=10000 PROBE_LEG_EXTRA_S=5
+- wt 1 $((PROBE_TOTAL_S + 60)) -> wt 1 $((PROBE_TOTAL_S + 15))
+- set=headers clients=48 warmup=1800 dur=300000 -> set=headers clients=48 warmup=900 dur=45000
+- set=calibrate clients=48 warmup=1800 -> set=calibrate clients=48 warmup=900
+- readonly CALIBRATE_S=300 -> readonly CALIBRATE_S=30
+- set=ds-selftest clients=48 warmup=1800 dur=420000 transport=ws profile=P2 mark=120 -> set=ds-selftest clients=48 warmup=1500 dur=100000 transport=ws profile=P2 mark=60
+
+==== case lost-before =========================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 da9903b112c0d2d25add4f2db9e5579c7af24c952eb8bb112065adaf801c1e04)
+a whole run; every retried call but 19 #2 is lost once before RS runs it; the short pass: r1.sh's lengths are cut (listed below)
+17:57 UTC, 23.5 min; Invoke-RunMode returned 0; the last row it was in: 25
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: passed; run 3 #1 x2 at most 0.2 s (1 gave 255), run 3 #3 x2 at most 0.2 s (1 gave 255), run 3 #2 x2 at most 0.2 s (1 gave 255)
+row 4: passed; run 4 #1 0.2 s
+row 5: passed; no call
+row 6: passed; run 6 #1 x2 at most 0.2 s (1 gave 255), run 6 #2 x2 at most 0.2 s (1 gave 255)
+row 7: passed; run 7 #1 x2 at most 0.2 s (1 gave 255)
+row 8: passed; run 8 #1 x2 at most 0.2 s (1 gave 255)
+row 9: passed; run 9 #1 0.2 s, run 9 #2 x2 at most 0.3 s (1 gave 255), run 9 #3 x2 at most 0.2 s (1 gave 255), run 9 #4 x2 at most 0.3 s (1 gave 255), run 9 #5 x2 at most 0.2 s (1 gave 255), run 9 #6 x2 at most 0.3 s (1 gave 255), run 9 #7 x2 at most 0.2 s (1 gave 255)
+row 10: passed; run 10 #1 x2 at most 0.1 s (1 gave 255), run 10 #2 x2 at most 0.3 s (1 gave 255), run 10 #3 x2 at most 0.1 s (1 gave 255), run 10r #1 0.1 s
+row 11: passed; run 11 #1 0.3 s
+row 12: passed; run 12r #1 x3 at most 0.1 s, run 12 #2 x2 at most 0.1 s (1 gave 255)
+row 13: passed; run 13 #1 x2 at most 0.3 s (1 gave 255), run 13r #1 x2 at most 0.2 s, run 13 #2 x2 at most 0.1 s (1 gave 255)
+row 14: passed; run 14r #1 x6 at most 0.2 s, run 14 #2 x2 at most 0.1 s (1 gave 255)
+row 15: passed; run 15 #1 x2 at most 0.1 s (1 gave 255), run 14r #1 0.2 s
+row 15b: passed; run 15b #1 x2 at most 0.8 s (1 gave 255), run 14r #1 0.1 s
+row 16: passed; run 16r #1 x13 at most 0.2 s, run 16 #2 x2 at most 0.1 s (1 gave 255), run 16 #3 x12 at most 0.2 s
+row 17: passed; ping 99.1 s
+row 17b: passed; no call
+row 18: passed; run 18r #1 x4 at most 0.2 s, run 18 #1 0.1 s
+row 19a: passed; run 14r #1 0.2 s
+row 19: passed; run 19r #1 x3 at most 0.2 s, run 19 #1 x2 at most 0.1 s (1 gave 255)
+row 20: passed; run 20 #1 0.1 s
+row 21: passed; scp x23 at most 0.2 s
+row 22: passed; redact-check 0.1 s
+row 23: passed; redact-check 0.1 s
+row 24: passed; no call
+row 25: passed; no call
+rows of 3 to 25 not passed: none
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+run 12 #2: sent 18:05:52.782, back after 0.002 s, exit 255 (this try was lost before); the reads after it: live, then ended
+run 12 #2: sent 18:06:22.788, back after 0.144 s, exit 0; the reads after it: live, then ended
+run 14 #2: sent 18:07:54.159, back after 0.002 s, exit 255 (this try was lost before); the reads after it: live, then ended, then moved
+run 14 #2: sent 18:08:24.164, back after 0.14 s, exit 0; the reads after it: live, then ended, then moved
+run 16 #2: sent 18:11:26.563, back after 0.002 s, exit 255 (this try was lost before); the reads after it: live, then ended
+run 16 #2: sent 18:11:56.568, back after 0.149 s, exit 0; the reads after it: live, then ended
+run 18 #1: sent 18:19:09.585, back after 0.147 s, exit 0; the reads after it: live, then ended
+run 19 #1: sent 18:20:10.516, back after 0.009 s, exit 255 (this try was lost before); the reads after it: live, then ended
+run 19 #1: sent 18:20:40.536, back after 0.144 s, exit 0; the reads after it: live, then ended
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: vRE pnpy yuyl 4uio fGON Y8TO jdxX qu6G seOK dX3n 2cgA
+  RS answers. You can go now; be back by the times of README step 12.
+  RS's delete-by estimate, from its boot: 21:42. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  LG's delete-by estimate, from its boot: 21:44. Be back by 21:14; your own L + 3 h 30 min wins if they differ.
+  LG is free
+  Your results file: <work>/laptop/clone/.gate/npt-results-raw/3e92ade5eb8293da/npt-r1-results.zip (SHA-256 1e43536f269e2c50db47008ebe0d39769e55f58455bf5fa4e3d075abc0597cd7).
+  Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.
+
+check-results.mjs on the results file: exit 0
+  RESULTS: PASS: 1e43536f269e2c50db47008ebe0d39769e55f58455bf5fa4e3d075abc0597cd7; sha256sum -c SHA256SUMS: 26 files OK; RAW-SHA256SUMS: r1.tar.gz, trial.tar.gz; equal to RS's: r1.tar.gz, trial.tar.gz
+
+summary.txt in it (the trial's lines only in case on-time):
+  builds: RS build done 10 min after RS's boot; LG build done 10 min after RS's boot
+  bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (7 files); alone.txt: alone 1: the tick vCPU 3 is the room tick thread's alone
+  trial P1: report P1 (never judged): rise 0, up span excess 1 intervals, rise - excess -1
+  IPv6 fetch from LG: 000
+  s14 redaction: redact-check: 12 item(s) checked, 0 finding(s)
+
+check 4 PASS (lost-before): Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0; 24 of 24 calls lost once before RS ran them, then answered at least 30 s later; not so: none; second tries that gave another exit than 0: none
+check 4 PASS (lost-before): on RS, r1.sh's own log of its starts: bringup 1, probe 2, chain server 1, chain-run server 1, headers 1, chain bites 1, chain-run bites 1, bites 1, collect 1; its attempts files: bites 1, bringup 1, calibrate 1, ds-selftest 1, headers 1, probe 2, s14 1, starts 1 (probe is the trial and the chain's own, two blocks)
+copies the walk does not have: scp npt-rs:/var/lib/npt/results/r1/s14/attempts
+
+==== case lost-after ==========================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e)
+a whole run; every retried call but 19 #2 is lost once after RS ran it; the short pass: r1.sh's lengths are cut (listed below)
+18:13 UTC, 21.5 min; Invoke-RunMode returned 0; the last row it was in: 25
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: passed; run 3 #1 x2 at most 0.1 s (1 gave 255), run 3 #3 x2 at most 0.1 s (1 gave 255), run 3 #2 x2 at most 0.1 s (1 gave 255)
+row 4: passed; run 4 #1 0.2 s
+row 5: passed; no call
+row 6: passed; run 6 #1 x2 at most 0.2 s (1 gave 255), run 6 #2 x2 at most 0.2 s (1 gave 255)
+row 7: passed; run 7 #1 x2 at most 0.2 s (1 gave 255)
+row 8: passed; run 8 #1 x2 at most 0.3 s (1 gave 255)
+row 9: passed; run 9 #1 0.2 s, run 9 #2 x2 at most 0.3 s (1 gave 255), run 9 #3 x2 at most 0.3 s (1 gave 255), run 9 #4 x2 at most 0.3 s (1 gave 255), run 9 #5 x2 at most 0.2 s (1 gave 255), run 9 #6 x2 at most 0.3 s (1 gave 255), run 9 #7 x2 at most 0.3 s (1 gave 255)
+row 10: passed; run 10 #1 x2 at most 0.2 s (1 gave 255), run 10 #2 x2 at most 0.3 s (1 gave 255), run 10 #3 x2 at most 0.2 s (1 gave 255), run 10r #1 0.1 s
+row 11: passed; run 11 #1 0.3 s
+row 12: passed; run 12r #1 x2 at most 0.1 s, run 12 #2 x2 at most 0.1 s (1 gave 255)
+row 13: passed; run 13 #1 x2 at most 0.3 s (1 gave 255), run 13r #1 x2 at most 0.2 s, run 13 #2 x2 at most 0.2 s (1 gave 255)
+row 14: passed; run 14r #1 x5 at most 0.2 s, run 14 #2 x2 at most 0.1 s (1 gave 255)
+row 15: passed; run 15 #1 x2 at most 0.1 s (1 gave 255), run 14r #1 0.2 s
+row 15b: passed; run 15b #1 x2 at most 0.9 s (1 gave 255), run 14r #1 0.2 s
+row 16: passed; run 16r #1 x12 at most 0.2 s, run 16 #2 x2 at most 0.2 s (1 gave 255), run 16 #3 x11 at most 0.2 s
+row 17: passed; ping 99.1 s
+row 17b: passed; no call
+row 18: passed; run 18r #1 x4 at most 0.2 s, run 18 #1 0.2 s
+row 19a: passed; run 14r #1 0.2 s
+row 19: passed; run 19r #1 x2 at most 0.2 s, run 19 #1 x2 at most 0.1 s (1 gave 255)
+row 20: passed; run 20 #1 0.2 s
+row 21: passed; scp x23 at most 0.2 s
+row 22: passed; redact-check 0.2 s
+row 23: passed; redact-check 0.2 s
+row 24: passed; no call
+row 25: passed; no call
+rows of 3 to 25 not passed: none
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+run 12 #2: sent 18:22:02.821, back after 0.143 s, exit 255 (this try was lost after); the reads after it: ended
+run 12 #2: sent 18:22:32.969, back after 0.142 s, exit 0; the reads after it: ended
+run 14 #2: sent 18:23:34.544, back after 0.146 s, exit 255 (this try was lost after); the reads after it: live, then ended, then moved
+run 14 #2: sent 18:24:04.693, back after 0.143 s, exit 0; the reads after it: live, then ended, then moved
+run 16 #2: sent 18:26:37.960, back after 0.16 s, exit 255 (this try was lost after); the reads after it: live, then ended
+run 16 #2: sent 18:27:08.123, back after 0.149 s, exit 1; the reads after it: live, then ended
+run 18 #1: sent 18:33:50.920, back after 0.165 s, exit 0; the reads after it: live, then ended
+run 19 #1: sent 18:34:51.884, back after 0.141 s, exit 255 (this try was lost after); the reads after it: ended
+run 19 #1: sent 18:35:22.027, back after 0.146 s, exit 0; the reads after it: ended
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: Uqs kk+G 63BU /3go lxir Ztgn oqXy q8tA 0ifl UYH3 2fS4
+  RS answers. You can go now; be back by the times of README step 12.
+  RS's delete-by estimate, from its boot: 21:58. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  LG's delete-by estimate, from its boot: 22:00. Be back by 21:30; your own L + 3 h 30 min wins if they differ.
+  LG is free
+  Your results file: <work>/laptop/clone/.gate/npt-results-raw/3127d7b717882fdf/npt-r1-results.zip (SHA-256 a4c8f2733cc1fc36f0f0cde7407f24d10be88dfca75dd2564eee0e804e2c6d31).
+  Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.
+
+check-results.mjs on the results file: exit 0
+  RESULTS: PASS: a4c8f2733cc1fc36f0f0cde7407f24d10be88dfca75dd2564eee0e804e2c6d31; sha256sum -c SHA256SUMS: 26 files OK; RAW-SHA256SUMS: r1.tar.gz, trial.tar.gz; equal to RS's: r1.tar.gz, trial.tar.gz
+
+summary.txt in it (the trial's lines only in case on-time):
+  builds: RS build done 10 min after RS's boot; LG build done 10 min after RS's boot
+  bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (7 files); alone.txt: alone 1: the tick vCPU 3 is the room tick thread's alone
+  trial P1: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  IPv6 fetch from LG: 000
+  s14 redaction: redact-check: 12 item(s) checked, 0 finding(s)
+
+check 4 PASS (lost-after): Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0; 24 of 24 calls lost once after RS ran them, then answered at least 30 s later; not so: none; second tries that gave another exit than 0: run 15 #1 exit 1, run 16 #2 exit 1
+check 4 PASS (lost-after): on RS, r1.sh's own log of its starts: bringup 1, probe 2, chain server 1, chain-run server 1, headers 1, chain bites 1, chain-run bites 1, bites 1, collect 1; its attempts files: bites 1, bringup 1, calibrate 1, ds-selftest 1, headers 1, probe 2, s14 1, starts 1 (probe is the trial and the chain's own, two blocks)
+copies the walk does not have: scp npt-rs:/var/lib/npt/results/r1/s14/attempts
+
+==== case rerun ===============================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e)
+a second start, after a real collect was cut on RS; the short pass: r1.sh's lengths are cut (listed below)
+18:25 UTC, 0.6 min; Invoke-RunMode returned 0; the last row it was in: 25
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: passed; run 3 #1 0.1 s, run 3 #3 0.2 s, run 3 #2 0.1 s
+row 4: passed; run 4 #1 0.1 s
+row 5: passed; no call
+row 6: passed; run 6 #1 0.2 s, run 6 #2 0.2 s
+row 7: passed; run 7 #1 0.2 s
+row 12: passed; run 12r #1 0.1 s
+row 14: passed; run 14r #1 0.2 s
+row 15: passed; no call
+row 15b: passed; run 14r #1 x2 at most 0.2 s, run 15b #1 0.9 s
+row 16: passed; run 16r #1 0.1 s, run 16 #3 0.2 s
+row 18: passed; run 18r #1 0.2 s
+row 19a: passed; run 14r #1 0.2 s
+row 19: passed; run 19r #1 x3 at most 0.2 s, run 19 #2 0.1 s
+row 20: passed; run 20 #1 0.1 s
+row 21: passed; scp x23 at most 0.2 s
+row 22: passed; redact-check 0.1 s
+row 23: passed; redact-check 0.1 s
+row 24: passed; no call
+row 25: passed; no call
+rows of 3 to 25 not passed: none
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+run 19 #2: sent 18:25:29.754, back after 0.14 s, exit 0; the reads after it: live, then ended
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: 6oj JKAm m1ZB sK48 eK5b WHFM hO2S r4Y8 zOxV MMiI foaQ
+  RS answers. You can go now; be back by the times of README step 12.
+  RS's delete-by estimate, from its boot: 21:58. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  Rows 8 to 11 and 13 skipped: an earlier start already started the server chain, so the laptop does not need LG again.
+  Your results file: <work>/laptop/clone/.gate/npt-results-raw/3f77ab7c57984f19/npt-r1-results.zip (SHA-256 baa2074cc95a8ad8750877f97a89a6ff57374f556ab1926626865bc3228c300b).
+  Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.
+
+check-results.mjs on the results file: exit 0
+  RESULTS: PASS: baa2074cc95a8ad8750877f97a89a6ff57374f556ab1926626865bc3228c300b; sha256sum -c SHA256SUMS: 26 files OK; RAW-SHA256SUMS: r1.tar.gz, trial.tar.gz; equal to RS's: r1.tar.gz, trial.tar.gz
+
+summary.txt in it (the trial's lines only in case on-time):
+  builds: RS build done 10 min after RS's boot; LG build: no build done line read
+  bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (7 files); alone.txt: alone 1: the tick vCPU 3 is the room tick thread's alone
+  trial P1: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  s14 redaction: redact-check: 12 item(s) checked, 0 finding(s)
+
+check 4 PASS (rerun): 19 #2, none of its tries lost: the first read said 'read 19r: cut'; its tries gave 0; collects started on RS after the cut one: 1; Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0 (rows 8 to 11 and 13 skipped by R75)
+copies the walk does not have: scp npt-rs:/var/lib/npt/results/r1/s14/attempts
+
+==== case rerun-before ========================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e)
+another start after a cut collect; 19 #2 is lost once before RS runs it; the short pass: r1.sh's lengths are cut (listed below)
+18:26 UTC, 1.1 min; Invoke-RunMode returned 0; the last row it was in: 25
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: passed; run 3 #1 0.1 s, run 3 #3 0.1 s, run 3 #2 0.2 s
+row 4: passed; run 4 #1 0.1 s
+row 5: passed; no call
+row 6: passed; run 6 #1 0.1 s, run 6 #2 0.1 s
+row 7: passed; run 7 #1 0.2 s
+row 12: passed; run 12r #1 0.1 s
+row 14: passed; run 14r #1 0.1 s
+row 15: passed; no call
+row 15b: passed; run 14r #1 x2 at most 0.1 s, run 15b #1 1.0 s
+row 16: passed; run 16r #1 0.1 s, run 16 #3 0.1 s
+row 18: passed; run 18r #1 0.1 s
+row 19a: passed; run 14r #1 0.2 s
+row 19: passed; run 19r #1 x3 at most 0.2 s, run 19 #2 x2 at most 0.1 s (1 gave 255)
+row 20: passed; run 20 #1 0.1 s
+row 21: passed; scp x23 at most 0.2 s
+row 22: passed; redact-check 0.1 s
+row 23: passed; redact-check 0.1 s
+row 24: passed; no call
+row 25: passed; no call
+rows of 3 to 25 not passed: none
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+run 19 #2: sent 18:26:09.128, back after 0.003 s, exit 255 (this try was lost before); the reads after it: live, then ended
+run 19 #2: sent 18:26:39.142, back after 0.13 s, exit 0; the reads after it: live, then ended
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: 6oj JKAm m1ZB sK48 eK5b WHFM hO2S r4Y8 zOxV MMiI foaQ
+  RS answers. You can go now; be back by the times of README step 12.
+  RS's delete-by estimate, from its boot: 21:58. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  Rows 8 to 11 and 13 skipped: an earlier start already started the server chain, so the laptop does not need LG again.
+  Your results file: <work>/laptop/clone/.gate/npt-results-raw/3f77ab7c57984f19/npt-r1-results.zip (SHA-256 e1870e1bfeeac913165227399163bb9b775f7ea22983708bfe8d0e57e76b1724).
+  Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.
+
+check-results.mjs on the results file: exit 0
+  RESULTS: PASS: e1870e1bfeeac913165227399163bb9b775f7ea22983708bfe8d0e57e76b1724; sha256sum -c SHA256SUMS: 26 files OK; RAW-SHA256SUMS: r1.tar.gz, trial.tar.gz; equal to RS's: r1.tar.gz, trial.tar.gz
+
+summary.txt in it (the trial's lines only in case on-time):
+  builds: RS build done 10 min after RS's boot; LG build: no build done line read
+  bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (7 files); alone.txt: alone 1: the tick vCPU 3 is the room tick thread's alone
+  trial P1: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  s14 redaction: redact-check: 12 item(s) checked, 0 finding(s)
+
+check 4 PASS (rerun-before): 19 #2, lost once before RS ran it: the first read said 'read 19r: cut'; its tries gave 255, 0; collects started on RS after the cut one: 1; Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0 (rows 8 to 11 and 13 skipped by R75)
+copies the walk does not have: scp npt-rs:/var/lib/npt/results/r1/s14/attempts
+
+==== case rerun-after =========================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e)
+another start after a cut collect; 19 #2 is lost once after RS ran it; the short pass: r1.sh's lengths are cut (listed below)
+18:27 UTC, 0.7 min; Invoke-RunMode returned 0; the last row it was in: 25
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: passed; run 3 #1 0.1 s, run 3 #3 0.1 s, run 3 #2 0.1 s
+row 4: passed; run 4 #1 0.1 s
+row 5: passed; no call
+row 6: passed; run 6 #1 0.2 s, run 6 #2 0.2 s
+row 7: passed; run 7 #1 0.2 s
+row 12: passed; run 12r #1 0.2 s
+row 14: passed; run 14r #1 0.2 s
+row 15: passed; no call
+row 15b: passed; run 14r #1 x2 at most 0.2 s, run 15b #1 1.0 s
+row 16: passed; run 16r #1 0.2 s, run 16 #3 0.2 s
+row 18: passed; run 18r #1 0.2 s
+row 19a: passed; run 14r #1 0.2 s
+row 19: passed; run 19r #1 x2 at most 0.2 s, run 19 #2 x2 at most 0.2 s (1 gave 255)
+row 20: passed; run 20 #1 0.1 s
+row 21: passed; scp x23 at most 0.2 s
+row 22: passed; redact-check 0.1 s
+row 23: passed; redact-check 0.1 s
+row 24: passed; no call
+row 25: passed; no call
+rows of 3 to 25 not passed: none
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+run 19 #2: sent 18:27:19.437, back after 0.179 s, exit 255 (this try was lost after); the reads after it: ended
+run 19 #2: sent 18:27:49.639, back after 0.137 s, exit 0; the reads after it: ended
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: 6oj JKAm m1ZB sK48 eK5b WHFM hO2S r4Y8 zOxV MMiI foaQ
+  RS answers. You can go now; be back by the times of README step 12.
+  RS's delete-by estimate, from its boot: 21:58. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  Rows 8 to 11 and 13 skipped: an earlier start already started the server chain, so the laptop does not need LG again.
+  Your results file: <work>/laptop/clone/.gate/npt-results-raw/3f77ab7c57984f19/npt-r1-results.zip (SHA-256 eeea73253752d2849eb2d294f4bdda6d1560b7cda0a995967bf4ab45519eca35).
+  Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.
+
+check-results.mjs on the results file: exit 0
+  RESULTS: PASS: eeea73253752d2849eb2d294f4bdda6d1560b7cda0a995967bf4ab45519eca35; sha256sum -c SHA256SUMS: 26 files OK; RAW-SHA256SUMS: r1.tar.gz, trial.tar.gz; equal to RS's: r1.tar.gz, trial.tar.gz
+
+summary.txt in it (the trial's lines only in case on-time):
+  builds: RS build done 10 min after RS's boot; LG build: no build done line read
+  bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (7 files); alone.txt: alone 1: the tick vCPU 3 is the room tick thread's alone
+  trial P1: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  s14 redaction: redact-check: 12 item(s) checked, 0 finding(s)
+
+check 4 PASS (rerun-after): 19 #2, lost once after RS ran it: the first read said 'read 19r: cut'; its tries gave 255, 0; collects started on RS after the cut one: 1; Invoke-RunMode returned 0, rows not passed: none, last line 'Done.', check-results.mjs exit 0 (rows 8 to 11 and 13 skipped by R75)
+copies the walk does not have: scp npt-rs:/var/lib/npt/results/r1/s14/attempts
+
+==== case rs-away =============================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 5e9a0023b5c02b3e101da920e276728c9d8ee7c6d7dfb9cf3f44c7e7bc4d368e)
+RS's sshd is stopped for 40 s as row 8 begins (check 5); then, not one of the six checks, npt-load is killed on LG 30 s after row 14 begins, so that the run ends there over the short path; the short pass: r1.sh's lengths are cut (listed below)
+18:21 UTC, 3.1 min; Invoke-RunMode returned 1; the last row it was in: 14
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: passed; run 3 #1 0.1 s, run 3 #3 0.1 s, run 3 #2 0.1 s
+row 4: passed; run 4 #1 0.1 s
+row 5: passed; no call
+row 6: passed; run 6 #1 0.1 s, run 6 #2 0.2 s
+row 7: passed; run 7 #1 0.2 s
+row 8: passed; run 8 #1 x3 at most 0.2 s (2 gave 255)
+row 9: passed; run 9 #1 0.2 s, run 9 #2 0.2 s, run 9 #3 0.3 s, run 9 #4 0.3 s, run 9 #5 0.2 s, run 9 #6 0.3 s, run 9 #7 0.2 s
+row 10: passed; run 10 #1 0.1 s, run 10 #2 0.3 s, run 10 #3 0.1 s, run 10r #1 0.1 s
+row 11: passed; run 11 #1 0.3 s
+row 12: passed; run 12r #1 x3 at most 0.2 s, run 12 #2 0.1 s
+row 13: passed; run 13 #1 0.2 s, run 13r #1 x2 at most 0.1 s, run 13 #2 0.1 s
+row 14: STOPPED; run 14r #1 x5 at most 0.2 s, run 14 #2 0.1 s
+row 14s: passed; run 14s #1 0.5 s
+row 20m: passed; run 20m #1 0.1 s
+row 21: passed; scp x5 at most 0.1 s
+row 22: passed; no call
+row 23: passed; redact-check 0.0 s
+row 24: passed; no call
+rows of 3 to 25 not passed: 14, 15, 15b, 16, 17, 17b, 18, 19a, 19, 20, 25
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+run 12 #2: sent 18:22:35.724, back after 0.139 s, exit 0; the reads after it: live, then ended
+run 14 #2: sent 18:23:07.004, back after 0.141 s, exit 0; the reads after it: live, then ended
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: jp3 BptR 5b0e ajbQ eKOv 6z1A iwM0 ELnd yfW/ 0Orp 0YrQ
+  RS answers. You can go now; be back by the times of README step 12.
+  RS's delete-by estimate, from its boot: 22:06. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  LG's delete-by estimate, from its boot: 22:08. Be back by 21:38; your own L + 3 h 30 min wins if they differ.
+  Your results file: <work>/laptop/clone/.gate/npt-results-raw/d1cd41dc4e4bed17/npt-r1-results.zip (SHA-256 725d4490328e95caaefe0badbd6168f3f07ddffd047e0e897f8397fc4212fdf4).
+  The trial probe failed; the counted run did not start. Delete LG, then RS.
+
+check-results.mjs on the results file: exit 0
+  RESULTS: PASS: 725d4490328e95caaefe0badbd6168f3f07ddffd047e0e897f8397fc4212fdf4; sha256sum -c SHA256SUMS: 6 files OK; RAW-SHA256SUMS: bringup.tar.gz, trial.tar.gz; equal to RS's: bringup.tar.gz, trial.tar.gz
+
+summary.txt in it (the trial's lines only in case on-time):
+  builds: RS build done 10 min after RS's boot; LG build done 10 min after RS's boot
+  bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (7 files); alone.txt: alone 1: the tick vCPU 3 is the room tick thread's alone
+  trial P1: report P1 (never judged): rise 0, up span excess 1 intervals, rise - excess -1
+  IPv6 fetch from LG: 000
+  s14 redaction: skipped, no s14/ was copied
+
+check 5 PASS (rs-away): RS's sshd away for 40 s: row 8's call gave 255, 255, 0 (the real ssh), row 8 passed and the run went on to row 14
+check extra PASS (rs-away): the short path after a stop at row 14: rows passed: 14s, 20m, 21, 22, 23, 24; the last line: 'The trial probe failed; the counted run did not start. Delete LG, then RS.'; check-results.mjs exit 0
+
+==== case no-key ==============================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 da9903b112c0d2d25add4f2db9e5579c7af24c952eb8bb112065adaf801c1e04)
+the laptop's key is one RS does not know; the short pass: r1.sh's lengths are cut (listed below)
+17:59 UTC, 0.5 min; Invoke-RunMode returned 1; the last row it was in: 3
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: STOPPED; run 3 #1 x2 at most 0.1 s (2 gave 255)
+rows of 3 to 25 not passed: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15b, 16, 17, 17b, 18, 19a, 19, 20, 21, 22, 23, 24, 25
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: lqL zndC Ldwr 4BSv qHjx GfAM X6dI 8nc/ 6sBU x1kr iHBw
+  This laptop could not log in to RS. If the line just above says 'Permission denied (publickey)', RS was not created with the key npt-r1: delete LG, then RS. If it says anything else, check the laptop's internet and start the run again with README step 10's command.
+
+check 6 PASS (no-key): the run ended in row 3 with x3-login's text: True; its first call's tries gave 255, 255 (R89's test 2 counts 3 tries, in a clock where a call takes no time); ssh said 'Permission denied (publickey)'
+
+==== case other-host-key ======================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 da9903b112c0d2d25add4f2db9e5579c7af24c952eb8bb112065adaf801c1e04)
+RS shows another host key from row 3 on; the short pass: r1.sh's lengths are cut (listed below)
+18:00 UTC, 0.5 min; Invoke-RunMode returned 1; the last row it was in: 3
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: STOPPED; run 3 #1 x2 at most 0.0 s (2 gave 255)
+rows of 3 to 25 not passed: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15b, 16, 17, 17b, 18, 19a, 19, 20, 21, 22, 23, 24, 25
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: lqL zndC Ldwr 4BSv qHjx GfAM X6dI 8nc/ 6sBU x1kr iHBw
+  This laptop could not log in to RS. If the line just above says 'Permission denied (publickey)', RS was not created with the key npt-r1: delete LG, then RS. If it says anything else, check the laptop's internet and start the run again with README step 10's command.
+
+check 6 PASS (other-host-key): the run ended in row 3 with x3-login's text: True; its first call's tries gave 255, 255 (R89's test 2 counts 3 tries, in a clock where a call takes no time); ssh said 'Host key verification failed'
+
+==== case lg-down =============================================================================================
+The rehearsal of r1-run.ps1 (SHA-256 da9903b112c0d2d25add4f2db9e5579c7af24c952eb8bb112065adaf801c1e04)
+LG's sshd is stopped for good as row 8 begins; the short pass: r1.sh's lengths are cut (listed below)
+18:00 UTC, 4.6 min; Invoke-RunMode returned 1; the last row it was in: 8
+
+One line per row: how it ended; its calls (seconds each took).
+row 3: passed; run 3 #1 0.1 s, run 3 #3 0.1 s, run 3 #2 0.1 s
+row 4: passed; run 4 #1 0.1 s
+row 5: passed; no call
+row 6: passed; run 6 #1 0.2 s, run 6 #2 0.2 s
+row 7: passed; run 7 #1 0.2 s
+row 8: STOPPED; run 8 #1 x10 at most 0.2 s (10 gave 255)
+rows of 3 to 25 not passed: 8, 9, 10, 11, 12, 13, 14, 15, 15b, 16, 17, 17b, 18, 19a, 19, 20, 21, 22, 23, 24, 25
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: lqL zndC Ldwr 4BSv qHjx GfAM X6dI 8nc/ 6sBU x1kr iHBw
+  RS answers. You can go now; be back by the times of README step 12.
+  RS's delete-by estimate, from its boot: 21:44. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  LG cannot be reached through RS. Delete LG, then RS.
+
+check 6 PASS (lg-down): the run ended in row 8 with row 8's text: True; its call was tried 10 times in 271 s, each 255 from the real ssh (R89's test 2 counts 11 tries, in a clock where a call takes no time)
+
+Stood in for, everywhere:
+- rows 0 to 2: row 0 checks the frozen files, reads vms.txt and takes the lock only (no Windows here); row 1's DNS answer and rows 1a and 2's typing are given; row 2's key read, its known_hosts and the journal are the script's own
+- ssh, scp, ssh-keygen and node: Linux's, not Windows'; ping.exe: a small stand-in that sends real ICMP echoes and prints in ping.exe's English form; PowerShell 7 on Linux, not 5.1
+- on RS and LG: ip, ping, tc, modprobe, dig, tcpdump, systemctl (it really reloads sshd and really moves the affinities) and systemd-run (it only runs the command): not in this container, so small files at the real paths
+- the first boot's two internet parts: the clone is this repository's commit Y (git archive), the build is the real binaries built here; the page's dist is a placeholder, its checksums the expected list's own
+- S14's probe (this kernel has no netem): s14.test.mjs's own fixture formulas; npt-s14 itself and compare.py are the real ones
+- r1.sh is the real one everywhere, with one added line: it writes each of its own starts into /var/lib/npt/r1-starts.log on RS
+- check 4's lost calls: an ssh stand-in takes the one try of each retried call; it gives 255 without calling RS (before), or runs the real ssh, drops its answer and gives 255 (after); the 30 s waits are the script's own and real

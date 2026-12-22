@@ -58,3 +58,27 @@ Worktree .gate/r1fix2, detached at 16d5c7a0dc48f8c5048d6928257b95112ed40ca2, cle
 - 16:06 The direct checks' drivers and output are in r1fix2/ (b1-*.mjs, b1-*-out.txt). One walk more: 13 #1 always 255
   makes 11 calls and stops with row 13's text; no retried call follows. b1.sha256 is written after this line; set B1
   ends here.
+
+# Set B2 (started by the coordinator's message; B1 is pushed at 7f38b952)
+Plan: (1) move what the 20 failing tests pin, from the ruling or the data; the base walk's row 11 answers 301; (2) the
+ruling's tests 1 to 12 by number, test 12 proved on a sample; (3) the mutants, each in a copy of the script, with the
+test that catches it; (4) b2-report.md, b2.sha256, the final checks, the whole set.
+- 17:43 back after the usage limit's cut. The shell now starts in A's worktree (r1fix2-rehearsal), so each command enters
+  mine first; git gets a command of its own, without a folder change.
+- 17:58 step (1) done: the 20 tests' pins moved (run-rows, frame, preflight), the base walk's row 11 answers 301, the
+  data regenerated: r1-run.ps1 is now 5e9a0023...4d368e (only replay.embed changed), --check `same` seven times.
+- (The step (1) line above was written at 17:49, not 17:58.)
+- 17:55 the whole preflight.test.mjs: 50 of 50. Step (2) done: tests 1 to 10 in run-rows.test.mjs, 11 in
+  preflight.test.mjs, 12 in coverage.test.mjs; test 12's answers.json half fails until A's file is in the tree
+  (b2-answers-proof.mjs: the draft misses three keys, the ones R88 and R89 changed; with those renamed it passes; with
+  one key out, or no file, it fails).
+- 17:58 step (3): b2-mutants.mjs makes the ruling's 19 mutants (23 forms) and 9 of mine, each in a copy of the script;
+  first run 31 of 32 caught, one not made (its place was found twice), and 16 #2's prefix caught by a helper's assertion,
+  not by the guard's own: both mended, all run again (b2-mutants-out.txt).
+- 18:00 all the mutants again: 32 of 32 caught, each on an assertion of its named test (b2-mutants-out.txt).
+- 18:01 the whole set started (scratchpad b2-full.tap). gen-data --check: `same` seven times. The frozen folder in this
+  worktree against its tree at d17acc97, by blob: 464 files, none differs, none too many. gate.mjs --no-smoke: GATE PASS
+  (the temporary tools/node_modules link again, removed after it). b2-report.md is written but for the counts.
+- 18:09 the whole set: 227 tests, 226 pass, 1 fails: test 12's answers.json, which waits for A's file (495 s). --check
+  after it: `same` seven times; the frozen folder again: nothing differs. b2-report.md is complete. b2.sha256 is written
+  after this line; set B2 ends here, unless the last read changes something.

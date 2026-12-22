@@ -1,0 +1,173 @@
+The rehearsal of r1-run.ps1 (SHA-256 c6ba4c1307f7231376152075e06308f6d82092308695cfae6f3ca66a5647bae4)
+the short pass: r1.sh's lengths are cut (listed below); 11 min; Invoke-RunMode returned 0; the last row it was in: 25
+
+One line per row: how it ended; its calls (seconds each took); what was not real in it.
+row 3: passed; run 3 #1 0.1 s, run 3 #3 0.1 s, run 3 #2 0.1 s; real: btime is the kernel's own for a machine booted minutes ago
+row 4: passed; run 4 #1 0.1 s; real: the frozen first boot's own log
+row 5: passed; no call
+row 6: passed; run 6 #1 0.1 s, run 6 #2 0.1 s; real wrapper and sudoers; the user data file is the frozen yaml put there by the harness
+row 7: passed; run 7 #1 0.2 s; real npt-ctl, sshd -T and nft; systemctl stood in for (it reloads the real sshd)
+row 8: passed; run 8 #1 0.2 s; real, through RS's sshd
+row 9: passed; run 9 #1 0.2 s, run 9 #2 0.2 s, run 9 #3 0.2 s, run 9 #4 0.2 s, run 9 #5 0.2 s, run 9 #6 0.3 s, run 9 #7 0.2 s; real wrappers and sudoers; the user data file as at row 6
+row 10: passed; run 10 #1 0.1 s, run 10 #2 0.3 s, run 10 #3 0.1 s, run 10r #1 0.1 s; real
+row 11: passed; run 11 #1 0.3 s; TYPED: the real call was made, its answer is below, then 200 was handed in
+row 12: passed; run 12r #1 x3 at most 0.1 s, run 12 #2 0.1 s; real r1.sh bringup with the real room; typed in it: dist.sha256; stood in for: ip, ping, systemctl, systemd-run
+row 13: passed; run 13 #1 0.2 s, run 13r #1 x2 at most 0.1 s, run 13 #2 0.1 s; real
+row 14: passed; run 14r #1 x6 at most 0.2 s, run 14 #2 0.1 s; real r1.sh probe: npt-server's probe mode on RS and npt-load on LG
+row 15: passed; run 15 #1 0.1 s, run 14r #1 0.1 s; real
+row 15b: passed; run 15b #1 0.9 s, run 14r #1 0.2 s; real
+row 16: passed; run 16r #1 x13 at most 0.2 s, run 16 #2 0.1 s, run 16 #3 x12 at most 0.2 s; real chain: headers, probe, calibrate, starts, ds-selftest (npt-load's 48 bots on LG); s14's data by formula
+row 17: passed; ping 99.1 s; real ICMP echoes; ping.exe's wording stood in for
+row 17b: passed; no call; the script's own line
+row 18: passed; run 18r #1 x4 at most 0.1 s, run 18 #1 0.1 s; real chain: the bites build of npt-server
+row 19a: passed; run 14r #1 0.1 s; real
+row 19: passed; run 19r #1 x3 at most 0.1 s, run 19 #1 0.1 s; real r1.sh collect with the real npt-judge
+row 20: passed; run 20 #1 0.1 s; real
+row 21: passed; scp x23 at most 0.2 s; real scp
+row 22: passed; redact-check 0.1 s; the frozen redact-check.mjs
+row 23: passed; redact-check 0.1 s; the frozen redact-check.mjs
+row 24: passed; no call; the script's own archive, checked with tools/check-results.mjs
+row 25: passed; no call; the script's own
+
+The detached starts: each must return at once while its block still runs (the next read says live).
+run 12 #2: sent 16:02:46.667, back after 0.14 s, exit 0; read at 16:02:46.814: read 12r: live
+run 14 #2: sent 16:03:17.925, back after 0.128 s, exit 0; read at 16:03:18.056: read 14r: live
+run 16 #2: sent 16:05:20.326, back after 0.147 s, exit 0; read at 16:05:20.476: read 16r: live
+run 18 #1: sent 16:12:33.311, back after 0.141 s, exit 0; read at 16:12:33.454: read 18r: live
+run 19 #1: sent 16:13:34.179, back after 0.141 s, exit 0; read at 16:13:34.323: read 19r: live
+
+Row 11's real answer:
+exit 6, its one line: 000
+
+What the screen showed:
+  LG's kept address in vms.txt: 198.51.100.20
+  RS's host key, SHA256: g6w vj85 JPWa DJi8 wpZP LA9Q ptmJ 75lz Gw/T MQyH ILGM
+  RS's delete-by estimate, from its boot: 19:47. Your README's time for RS stands: by S + 3 h 55 min at the latest.
+  LG's delete-by estimate, from its boot: 19:49. Be back by 19:19; your own L + 3 h 30 min wins if they differ.
+  LG is free
+  Your results file: <work>/laptop/clone/.gate/npt-results-raw/8507dfb7ae8e7263/npt-r1-results.zip (SHA-256 47fe3ed5afd14ec63a3fe3847699ff300c9c1b78e9b99891573cd879a59454e0).
+  Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.
+
+check-results.mjs on the results file: exit 0
+  RESULTS: PASS: 47fe3ed5afd14ec63a3fe3847699ff300c9c1b78e9b99891573cd879a59454e0; sha256sum -c SHA256SUMS: 26 files OK; RAW-SHA256SUMS: r1.tar.gz, trial.tar.gz; equal to RS's: r1.tar.gz, trial.tar.gz
+
+summary.txt in it:
+  builds: RS build done 10 min after RS's boot; LG build done 10 min after RS's boot
+  bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (7 files); alone.txt: alone 1: the tick vCPU 3 is the room tick thread's alone
+  trial P1: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: P1: present at both edges
+  trial: report P0 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: report P2 (never judged): rise 0, up span excess 1 intervals, rise - excess -1
+  trial: report P3 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: report P4 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+  trial: report B1 (never judged): rise 0, up span excess 1 intervals, rise - excess -1
+  trial: P1 l2_down_blocked_count 0
+  trial: P1 l2_down_burst_count 0
+  trial: P1 l2_down_delivered_count 89140
+  trial: P1 l2_down_err_msgsize_count 0
+  trial: P1 l2_down_err_nobufs_count 0
+  trial: P1 l2_down_err_other_count 0
+  trial: P1 l2_down_err_perm_count 0
+  trial: P1 l2_down_err_refused_count 0
+  trial: P1 l2_down_err_unreach_count 0
+  trial: P1 l2_down_lost_count 917
+  trial: P1 l2_down_oversize_count 0
+  trial: P1 l2_down_overtaken_count 470
+  trial: P1 l2_down_pool_drop_count 0
+  trial: P1 l2_down_queue_drop_count 0
+  trial: P1 l2_down_queued_bytes 367500
+  trial: P1 l2_down_reordered_count 77800
+  trial: P1 l2_down_send_err_count 0
+  trial: P1 l2_down_shaper_drop_count 0
+  trial: P1 l2_down_would_block_count 0
+  trial: P1 l2_fate_log_full_count 0
+  trial: P1 l2_late_down_count 89140
+  trial: P1 l2_late_down_excess_ns 2927
+  trial: P1 l2_late_down_max_ns 4829222
+  trial: P1 l2_late_down_over_count 257
+  trial: P1 l2_late_down_p50_ns 40502
+  trial: P1 l2_late_down_p999_ns 1474873
+  trial: P1 l2_late_down_p99_ns 128491
+  trial: P1 l2_late_up_count 89417
+  trial: P1 l2_late_up_excess_ns 3794
+  trial: P1 l2_late_up_max_ns 4814276
+  trial: P1 l2_late_up_over_count 434
+  trial: P1 l2_late_up_p50_ns 40499
+  trial: P1 l2_late_up_p999_ns 1590784
+  trial: P1 l2_late_up_p99_ns 157497
+  trial: P1 l2_peer_evicted_count 0
+  trial: P1 l2_peer_overflow_count 0
+  trial: P1 l2_peers_count 1
+  trial: P1 l2_pool_free_count 7702
+  trial: P1 l2_recv_err_count 0
+  trial: P1 l2_release_cpu_ns 4020882477
+  trial: P1 l2_up_blocked_count 0
+  trial: P1 l2_up_burst_count 0
+  trial: P1 l2_up_delivered_count 89417
+  trial: P1 l2_up_lost_count 889
+  trial: P1 l2_up_oversize_count 0
+  trial: P1 l2_up_overtaken_count 456
+  trial: P1 l2_up_pool_drop_count 0
+  trial: P1 l2_up_queue_drop_count 0
+  trial: P1 l2_up_queued_bytes 367500
+  trial: P1 l2_up_reordered_count 78022
+  trial: P1 l2_up_shaper_drop_count 0
+  trial: P1 probe_down_count 59366
+  trial: P1 probe_down_excess_ns 2409
+  trial: P1 probe_down_excess_p50_ns 2275
+  trial: P1 probe_down_max_ns 2975841
+  trial: P1 probe_down_over_count 203
+  trial: P1 probe_down_p50_ns 40844
+  trial: P1 probe_down_p999_ns 1359886
+  trial: P1 probe_down_p99_ns 130762
+  trial: P1 probe_down_sent_count 90302
+  trial: P1 probe_down_unindexed_count 0
+  trial: P1 probe_down_window_count 60000
+  trial: P1 probe_down_window_ns 6000068589
+  trial: P1 probe_drain_hold_ns 4280960
+  trial: P1 probe_echo_records_left_count 0
+  trial: P1 probe_echo_repeat_count 0
+  trial: P1 probe_echo_unmatched_count 0
+  trial: P1 probe_other_source_count 0
+  trial: P1 probe_polled_count 89417
+  trial: P1 probe_records_dropped_count 0
+  trial: P1 probe_refused_count 455
+  trial: P1 probe_rtt_count 34962
+  trial: P1 probe_up_count 59426
+  trial: P1 probe_up_excess_ns 3246
+  trial: P1 probe_up_excess_p50_ns 3018
+  trial: P1 probe_up_max_ns 2906715
+  trial: P1 probe_up_over_count 360
+  trial: P1 probe_up_p50_ns 40427
+  trial: P1 probe_up_p999_ns 1264220
+  trial: P1 probe_up_p99_ns 163451
+  trial: P1 probe_up_window_count 60000
+  trial: P1 probe_up_window_ns 6000029307
+  trial: P1 probe_window_ns 6000000000
+  trial: P1 reorder_down_permille 872
+  trial: P1 reorder_permille 872
+  trial: P1 reorder_up_permille 872
+  trial: P1 probe_start_timer_slack_ns 1
+  trial: P1 l2_timer_slack_ns 1
+  trial: P1 probe_start_sched_policy 0 0
+  trial: P1 l2_sched_policy 0 0
+  trial: P1 non_integer_fields 0
+  s14 redaction: redact-check: 12 item(s) checked, 0 finding(s)
+
+answers.json: 65 reply keys of the on-time walk from row 3 on: 47 rehearsal, 18 typed
+copies the walk does not have: scp npt-rs:/var/lib/npt/results/r1/s14/attempts
+
+Stood in for, everywhere:
+- rows 0 to 2: row 0 checks the frozen files, reads vms.txt and takes the lock only (no Windows here); row 1's DNS answer and rows 1a and 2's typing are given; row 2's key read, its known_hosts and the journal are the script's own
+- ssh, scp, ssh-keygen and node: Linux's, not Windows'; ping.exe: a small stand-in that sends real ICMP echoes and prints in ping.exe's English form; PowerShell 7 on Linux, not 5.1
+- on RS and LG: ip, ping, tc, modprobe, dig, tcpdump, systemctl (it really reloads sshd and really moves the affinities) and systemd-run (it only runs the command): not in this container, so small files at the real paths
+- the first boot's two internet parts: the clone is this repository's commit Y (git archive), the build is the real binaries built here; the page's dist is a placeholder, its checksums the expected list's own
+- S14's probe (this kernel has no netem): s14.test.mjs's own fixture formulas; npt-s14 itself and compare.py are the real ones
+r1.sh's lengths, each swapped once in RS's own copy:
+- PROBE_PACKETS=1000000 PROBE_WARMUP_S=10 PROBE_RATE=10000 PROBE_LEG_EXTRA_S=12 -> PROBE_PACKETS=60000 PROBE_WARMUP_S=2 PROBE_RATE=10000 PROBE_LEG_EXTRA_S=5
+- wt 1 $((PROBE_TOTAL_S + 60)) -> wt 1 $((PROBE_TOTAL_S + 15))
+- set=headers clients=48 warmup=1800 dur=300000 -> set=headers clients=48 warmup=900 dur=45000
+- set=calibrate clients=48 warmup=1800 -> set=calibrate clients=48 warmup=900
+- readonly CALIBRATE_S=300 -> readonly CALIBRATE_S=30
+- set=ds-selftest clients=48 warmup=1800 dur=420000 transport=ws profile=P2 mark=120 -> set=ds-selftest clients=48 warmup=1500 dur=100000 transport=ws profile=P2 mark=60
