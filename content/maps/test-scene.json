@@ -521,6 +521,24 @@
     },
     {
       "at": [
+        30,
+        0,
+        18
+      ],
+      "facing_deg": 90,
+      "id": "target_yard_a_walk"
+    },
+    {
+      "at": [
+        24.5,
+        0,
+        -7
+      ],
+      "facing_deg": 0,
+      "id": "target_yard_b_walk"
+    },
+    {
+      "at": [
         27,
         0,
         -9

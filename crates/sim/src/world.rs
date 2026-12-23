@@ -18,6 +18,7 @@ use crate::soldiers::{
 use crate::state_hash::Fnv1a64;
 use crate::time::UNITS_PER_TICK;
 use crate::vec::V3;
+use crate::walkers;
 use crate::weapon::{self, Fire, Weapon};
 
 /// Ticks per second: the one build-time constant, the same on the server and the client (ADR 0004 part 4; TICK-30).
@@ -433,6 +434,15 @@ fn stand(
     }
 }
 
+/// A command's move and its real aim into the row of the soldier it is for: the move becomes his held move, the aim his
+/// aim (`AimCm::NONE` leaves it). The one way a command reaches a row, the player's and a walker's alike.
+fn take(row: &mut Soldier, command: &PlayerCommand) {
+    row.held_move = [command.move_x, command.move_y];
+    if command.aim != AimCm::NONE {
+        row.aim_cm = command.aim;
+    }
+}
+
 impl World {
     /// A new match at the setup's start tick, with nothing held, and the player's soldier in his slot at the spawn
     /// table's first point (the table ranked by id; a build default until the barracks: netcode-architect's block 9.2,
@@ -488,9 +498,8 @@ impl World {
     }
 
     /// The fold of a tick's commands, the oldest first: the newest command's buttons and presses become the record;
-    /// each command's move becomes his soldier's held move, and each one with a real aim his aim (`AimCm::NONE`
-    /// leaves it); with none all three hold, so a held button stays held, and a slot with no soldier takes the record
-    /// and touches no row.
+    /// each command's move and real aim go into his soldier's row (`take`); with none all three hold, so a held button
+    /// stays held, and a slot with no soldier takes the record and touches no row.
     ///
     /// It answers whether the jump was pressed since the record before the fold, and the tick's fire value: the
     /// button as the record holds it, whether its press counter moved since the record before the fold (a press,
@@ -507,10 +516,7 @@ impl World {
             moves = moves.saturating_add(u32::from(command.presses[BUTTON_FIRE] != last));
             last = command.presses[BUTTON_FIRE];
             if let Some(row) = self.soldiers.occupied_mut(PLAYER_SLOT) {
-                row.held_move = [command.move_x, command.move_y];
-                if command.aim != AimCm::NONE {
-                    row.aim_cm = command.aim;
-                }
+                take(row, command);
                 if click.is_none() && command.presses[BUTTON_FIRE] != before.presses[BUTTON_FIRE] {
                     click = Some(row.aim_cm);
                 }
@@ -544,9 +550,9 @@ impl World {
     /// Runs one tick of the authority's phases with the player's commands for it, the oldest first, on the match's
     /// constants the room lends (rust-reviewer's 11.1; engine-architect's block 7): (1) the fold (`fold`); (2) the
     /// felled soldiers' counts down, each standing again on the tick that empties it (`count_down`); (3) each living
-    /// soldier's own step in slot order: his movement's, the player's with his record's intent (the sprint held,
-    /// unless he fires: in a match with a gun the fire button held, a press of it or a click his gun keeps ends the
-    /// sprint; the aiming held, with no press count read: a tap that begins and ends between two commands never
+    /// soldier's own step in slot order, a walking dummy's after it took its command (`walkers`): his movement's, the
+    /// player's with his record's intent (the sprint held, unless he fires: in a match with a gun the fire button held,
+    /// a press of it or a click his gun keeps ends the sprint; the aiming held, with no press count read: a tap that begins and ends between two commands never
     /// aims; a jump held, or pressed since the record before this tick's fold), then, in a match with a gun, his
     /// weapon's (`weapon::step`: the owner's part, handed this tick's sprint flag and, for the player, the fold's
     /// fire value), whose answer is kept by slot; a felled soldier neither moves nor his weapon counts; (4) the push
@@ -577,6 +583,9 @@ impl World {
             };
             if row.flags & ALIVE == 0 {
                 continue;
+            }
+            if let Some(spawn) = rules.targets.walker(slot) {
+                take(row, &walkers::command(spawn, row, statics.bounds_cm()));
             }
             let player = slot == PLAYER_SLOT;
             let fire = if player { fire } else { Fire::NONE };

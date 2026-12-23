@@ -10,6 +10,7 @@ use crate::collision::narrow;
 use crate::fmath::facing_of;
 use crate::ids::SoldierId;
 use crate::vec::V3;
+use crate::walkers::WALK_SUFFIX;
 use crate::weapon::Weapon;
 
 /// The soldiers one match holds: the block's 48 rows (the build plan's 6.2).
@@ -230,6 +231,8 @@ pub const MAX_TARGETS: usize = 15;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Targets {
     spawns: [SpawnPoint; MAX_TARGETS],
+    /// Which of them hold a dummy that walks (`walkers`).
+    walks: [bool; MAX_TARGETS],
     count: u8,
 }
 
@@ -237,6 +240,7 @@ impl Targets {
     /// No dummy: a match alone.
     pub const NONE: Self = Self {
         spawns: [SpawnPoint::NONE; MAX_TARGETS],
+        walks: [false; MAX_TARGETS],
         count: 0,
     };
 
@@ -252,6 +256,13 @@ impl Targets {
         usize::from(slot)
             .checked_sub(1)
             .and_then(|index| self.spawns().get(index))
+    }
+
+    /// The spawn of the dummy in `slot` if that dummy walks (`walkers::command`).
+    #[must_use]
+    pub fn walker(&self, slot: u16) -> Option<&SpawnPoint> {
+        let walks = *self.walks.get(usize::from(slot).checked_sub(1)?)?;
+        self.of_slot(slot).filter(|_| walks)
     }
 }
 
@@ -282,14 +293,18 @@ pub fn spawn_points(map: &MapDocument) -> Vec<SpawnPoint> {
 
 /// A map's dummies' spawns, built once when a match with dummies starts (the advisor agent's condition 26): every
 /// spawn whose id begins with `TARGET_PREFIX`, ranked as the spawn table is, but the table's first, which is his
-/// whatever its id. A map holds at most 16 spawns, so at most 15 are a dummy's.
+/// whatever its id. A map holds at most 16 spawns, so at most 15 are a dummy's. The one at a spawn whose id also ends
+/// with `walkers::WALK_SUFFIX` walks.
 #[must_use]
 pub fn target_spawns(map: &MapDocument) -> Targets {
     let mut targets = Targets::NONE;
     let others = ranked(map).into_iter().skip(1);
     for spawn in others.filter(|spawn| spawn.id.starts_with(TARGET_PREFIX)) {
-        if let Some(place) = targets.spawns.get_mut(usize::from(targets.count)) {
-            *place = point(spawn);
+        let index = usize::from(targets.count);
+        if let (Some(place), Some(walks)) =
+            (targets.spawns.get_mut(index), targets.walks.get_mut(index))
+        {
+            (*place, *walks) = (point(spawn), spawn.id.ends_with(WALK_SUFFIX));
             targets.count += 1;
         }
     }

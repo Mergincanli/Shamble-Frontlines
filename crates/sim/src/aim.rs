@@ -50,18 +50,19 @@ pub enum AimFrom {
 /// a half sees the true remainder, and from there on every float is whole. A number beyond `i32` becomes its nearest
 /// end (the clamp into the map's box follows it); one that is not finite gives nothing, because a cast would turn it
 /// into 0, a real point in the middle of a map.
-fn whole_cm(metres: f32) -> Option<i32> {
-    if !metres.is_finite() {
-        return None;
-    }
-    let scaled = metres * 100.0;
+pub(crate) fn whole_cm(metres: f32) -> Option<i32> {
+    metres.is_finite().then(|| nearest(metres * 100.0))
+}
+
+/// The nearest whole number, a half going away from zero (`whole_cm`).
+pub(crate) fn nearest(scaled: f32) -> i32 {
     let whole = scaled.trunc();
     let nearest = if (scaled - whole).abs() >= 0.5 {
         whole + 1.0_f32.copysign(scaled)
     } else {
         whole
     };
-    Some(nearest as i32)
+    nearest as i32
 }
 
 /// The point a cursor's ray aims at, and what it lies on: the first shape or body the ray meets within

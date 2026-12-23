@@ -317,10 +317,10 @@ test.describe("the dummy", () => {
     const fullTo = smg["falloff_start_m"] ?? Number.NaN;
     const start = await report(page);
     const hz = start.tickHz;
-    // The page holds the map's dummy from the first block, standing and whole.
-    expect(start.dummies).toEqual({ count: 1, down: 0, firstHealth: health, falls: 0, returns: 0 });
-    await expect(page.locator("#overlay pre")).toContainText(`soldiers: 2 · blend: `);
-    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 1 (0 down) · first's health: ${health.toFixed(2)} · falls: 0 · returns: 0`);
+    // The page holds the map's dummies from the first block, this one and the two that walk, up and whole.
+    expect(start.dummies).toEqual({ count: 3, down: 0, firstHealth: health, falls: 0, returns: 0 });
+    await expect(page.locator("#overlay pre")).toContainText(`soldiers: 4 · blend: `);
+    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 3 (0 down) · first's health: ${health.toFixed(2)} · falls: 0 · returns: 0`);
 
     // His place: five metres in front of the dummy as the camera looks (the table's turn), inside the SMG's full
     // damage. He walks there in the small picture the other walks have: a key reaches the match with a drawn frame, and
@@ -401,8 +401,8 @@ test.describe("the dummy", () => {
     // Down from its fall to its return, which comes on the down time's tick after the fall, standing and whole.
     expect(kept.filter((sample) => sample.tick >= fall.tick && sample.tick < back.tick && sample.dummies.down !== 1)).toEqual([]);
     expect(back.tick - fall.tick).toBe(Math.round(downS * hz));
-    expect([back.dummies.count, back.dummies.down, back.dummies.falls, back.dummies.returns]).toEqual([1, 0, 1, 1]);
-    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 1 (0 down) · first's health: ${health.toFixed(2)} · falls: 1 · returns: 1`);
+    expect([back.dummies.count, back.dummies.down, back.dummies.falls, back.dummies.returns]).toEqual([3, 0, 1, 1]);
+    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 3 (0 down) · first's health: ${health.toFixed(2)} · falls: 1 · returns: 1`);
     const end = await report(page);
     expect([end.errors, end.messages.refused]).toEqual([0, 0]);
     console.log(`the dummy: he stood ${off.toFixed(2)} m from it, the aim on its body at ${JSON.stringify(aimed.aim)}; the first hit ${(hits[0]?.tick ?? 0) - pressedAt} ticks after the press, ${hits.length} hits ${gaps.join(" ")} ticks apart, its fall at tick ${fall.tick} and its return ${back.tick - fall.tick} ticks after; ${end.shots.taken} shots taken, ${end.shots.drawn} drawn`);

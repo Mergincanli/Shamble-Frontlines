@@ -685,7 +685,8 @@ mod tests {
 
     /// DUMMY-SPAWN (c), a default for his veto: in local play with the map's targets a dummy stands at each `target_`
     /// spawn but his own, slots 1 onward, on the dummies' team, and the block holds every one of them from the first
-    /// snapshot; local play alone on the same map holds him alone. The game's own scene holds one, at `target_yard`.
+    /// snapshot; local play alone on the same map holds him alone. The game's own scene holds three: one stands at
+    /// `target_yard`, and two walk, one east along the lane and one south across the yard (`sim::walkers`).
     #[test]
     fn local_play_with_the_map_s_targets_holds_a_dummy_at_each_target_spawn() {
         let bundle = bundle_with_spawns(&[
@@ -715,9 +716,11 @@ mod tests {
             );
         }
         let game = first_block(MODE_LOCAL_TARGETS, &game_bundle());
-        assert_eq!(section_words(&game, "header", 3)[2], 2);
-        let dummy = game.local().room().world().soldiers().rows()[1];
-        assert_eq!(dummy.position.to_array(), [22.0, 0.0, 1.0]);
+        assert_eq!(section_words(&game, "header", 3)[2], 4);
+        let rows = game.local().room().world().soldiers().rows();
+        assert_eq!(rows[1].position.to_array(), [22.0, 0.0, 1.0]);
+        let ways = [1, 2, 3].map(|slot| rows[slot].held_move);
+        assert_eq!(ways, [[0, 0], [127, 0], [0, 127]]);
     }
 
     /// Local play with the map's targets refuses nothing local play takes, and takes nothing it refuses (the level
