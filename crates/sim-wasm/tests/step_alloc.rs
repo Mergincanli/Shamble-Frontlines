@@ -133,6 +133,7 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
             move_x,
             move_y,
             ray: PostRay::from_numbers(ray),
+            view: [number, number % 3 * 0x8000],
         });
         local.step(f64::from(number));
     };
@@ -249,6 +250,8 @@ fn a_tick_with_the_yard_s_dummy_falling_and_standing_again_takes_no_memory() {
             move_x: 0,
             move_y: 0,
             ray: PostRay::from_numbers([22.0, 20.0, -14.0, 0.0, -18.8, 15.0]),
+            // The view time of a page that draws a tick and a half in the past.
+            view: [number.saturating_sub(2), 0x8000],
         });
         local.step(f64::from(number));
     };

@@ -85,10 +85,16 @@ pub struct Post {
     pub move_x: i8,
     pub move_y: i8,
     pub ray: PostRay,
+    /// The view time of the frame the ray was made from (ADR 0001 part 5): the tick of the older block it was drawn
+    /// from, and how far toward the next tick, in parts of [`VIEW_PARTS`]. `[0, 0]` is no view time.
+    pub view: [u32; 2],
 }
 
+/// The parts of a tick a view time's fraction counts: a fraction is below this.
+pub const VIEW_PARTS: u32 = 65_536;
+
 impl Post {
-    /// Before the page's first post: nothing held, no press, no move, no ray.
+    /// Before the page's first post: nothing held, no press, no move, no ray, no view time.
     pub const NONE: Self = Self {
         number: 0,
         buttons: 0,
@@ -96,13 +102,15 @@ impl Post {
         move_x: 0,
         move_y: 0,
         ray: PostRay::None,
+        view: [0; 2],
     };
 
-    /// From the 13 plain numbers that cross the bindings: the post number; the held buttons in the low 16 bits (the
+    /// From the 15 plain numbers that cross the bindings: the post number; the held buttons in the low 16 bits (the
     /// rest is ignored); the 16 counts packed four to a word, button `k` in byte `k % 4` of word `k / 4`; the move in
     /// the low 16 bits of one word, x in bits 0 to 7 and y in bits 8 to 15, each a signed byte (the rest is ignored:
-    /// a recording packs it the same way), held to the reach here, where it enters (`clamp_move`); and the cursor
-    /// ray's six numbers (`PostRay::from_numbers`). Any 13 numbers are taken.
+    /// a recording packs it the same way), held to the reach here, where it enters (`clamp_move`); the cursor
+    /// ray's six numbers (`PostRay::from_numbers`); and the view time's tick and fraction, which the endpoint judges
+    /// (`Endpoint::cast_aim`). Any 15 numbers are taken.
     #[must_use]
     pub fn from_numbers(
         number: u32,
@@ -110,6 +118,7 @@ impl Post {
         counts: [u32; 4],
         movement: u32,
         ray: [f32; 6],
+        view: [u32; 2],
     ) -> Self {
         let mut presses = [0; BUTTONS];
         for (four, word) in presses.as_chunks_mut().0.iter_mut().zip(counts) {
@@ -125,6 +134,7 @@ impl Post {
             move_x,
             move_y,
             ray: PostRay::from_numbers(ray),
+            view,
         }
     }
 }
@@ -144,8 +154,9 @@ mod tests {
         let counts = [0x0403_0201, 0x0807_0605, 0, 0xFF00_0000];
         let ray = [1.0, 2.5, -3.0, 0.0, -1.0, 0.25];
         // The spare bits above the held buttons and above the move are ignored.
-        let post = Post::from_numbers(7, 0xFFFF_8001, counts, 0xFFFF_0000 | MOVE_WORD, ray);
-        assert_eq!(post.number, 7);
+        let movement = 0xFFFF_0000 | MOVE_WORD;
+        let post = Post::from_numbers(7, 0xFFFF_8001, counts, movement, ray, [90, 0x8000]);
+        assert_eq!((post.number, post.view), (7, [90, 0x8000]));
         assert_eq!(post.buttons, 0x8001);
         assert_eq!(
             post.presses,
@@ -154,7 +165,8 @@ mod tests {
         assert_eq!((post.move_x, post.move_y), (-100, 37));
         assert_eq!(post.ray, PostRay::from_numbers(ray));
         assert!(matches!(post.ray, PostRay::Ray(_)));
-        assert_eq!(Post::from_numbers(0, 0, [0; 4], 0, [0.0; 6]), Post::NONE);
+        let none = Post::from_numbers(0, 0, [0; 4], 0, [0.0; 6], [0; 2]);
+        assert_eq!(none, Post::NONE);
         // A move past the reach is held to it where it enters: (-128, -128), (-127, 1) and (90, 90) as words.
         for (word, held) in [
             (0x8080, (-89, -89)),
@@ -163,11 +175,12 @@ mod tests {
             (0x007F, (127, 0)),
             (0x8100, (0, -127)),
         ] {
-            let post = Post::from_numbers(1, 0, [0; 4], word, [0.0; 6]);
+            let post = Post::from_numbers(1, 0, [0; 4], word, [0.0; 6], [0; 2]);
             assert_eq!((post.move_x, post.move_y), held, "{word:#06x}");
         }
-        // Any 13 numbers are taken (netcode-architect's T2-2): the largest words, and a ray of numbers that are none.
-        let any = Post::from_numbers(u32::MAX, u32::MAX, [u32::MAX; 4], u32::MAX, [f32::NAN; 6]);
+        // Any 15 numbers are taken (netcode-architect's T2-2): the largest words, and a ray of numbers that are none.
+        let most = u32::MAX;
+        let any = Post::from_numbers(most, most, [most; 4], most, [f32::NAN; 6], [most; 2]);
         assert_eq!((any.buttons, any.presses), (0xFFFF, [255; BUTTONS]));
         assert_eq!(
             (any.move_x, any.move_y, any.ray),

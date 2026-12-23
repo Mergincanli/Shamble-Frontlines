@@ -70,6 +70,8 @@ export interface Replayable {
     dx: number,
     dy: number,
     dz: number,
+    viewTick: number,
+    viewFraction: number,
   ): void;
   step(nowMs: number): number;
   shared_hash(): bigint;
@@ -169,9 +171,7 @@ export function checkReplayable(recording: Recorded): void {
   if (recording.startTick !== 0) throw cannot("start tick: a match starts at tick 0");
   if (recording.firstSequence !== 0) throw cannot("first command sequence: a match starts at sequence 0");
   if (recording.contentHash.every((byte) => byte === 0) || recording.mapId === "") throw cannot("content: its header names none (a match runs on content and a map)");
-  if (recording.mapId !== LOCAL_MAP) throw cannot(`map: a local match is played on ${LOCAL_MAP} alone`);
-  if (recording.steps.some((step) => step.viewTick !== 0 || step.viewFraction !== 0)) throw cannot("view time: the input call does not take it yet");
-}
+  if (recording.mapId !== LOCAL_MAP) throw cannot(`map: a local match is played on ${LOCAL_MAP} alone`);}
 
 /**
  * Holds `bundle` to the content the recording's header names, by its sha256 (WebCrypto, the same in Node and in a
@@ -200,7 +200,7 @@ function rayOf(step: RecordedStep): Float32Array {
 export function replayStep(sim: Replayable, step: RecordedStep): bigint {
   const [p0, p1, p2, p3] = step.presses;
   const ray = rayOf(step);
-  sim.input(step.post, step.held, p0, p1, p2, p3, step.movement, ray[0] ?? 0, ray[1] ?? 0, ray[2] ?? 0, ray[3] ?? 0, ray[4] ?? 0, ray[5] ?? 0);
+  sim.input(step.post, step.held, p0, p1, p2, p3, step.movement, ray[0] ?? 0, ray[1] ?? 0, ray[2] ?? 0, ray[3] ?? 0, ray[4] ?? 0, ray[5] ?? 0, step.viewTick, step.viewFraction);
   sim.step(step.hostMs);
   return sim.shared_hash();
 }

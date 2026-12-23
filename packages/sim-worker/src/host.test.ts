@@ -101,16 +101,17 @@ function setUp(options: { transfer?: boolean; blockBytes?: number; copyMs?: numb
   return { host, sim, calls, tunes, posts, clock, delays, runTimer, blocks, tickOf, panicked, hasTimer: () => timer !== undefined };
 }
 
-/** No move and no cursor ray: seven zeros, as a post holds them and as the simulation is handed them. */
-const NO_WISH = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
-const NONE = [0, 0, 0, 0, 0, 0, 0];
+/** No move, no cursor ray and no view time: nine zeros, as a post holds them and as the simulation is handed them. */
+const NO_WISH = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0, viewTick: 0, viewFraction: 0 };
+const NONE = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 /**
  * The move (-100, 37) as its word, x's byte 0x9c below y's 0x25: the number the simulation's own test unpacks
  * (crates/client-endpoint/src/post.rs, MOVE_WORD), so a swap of the two parts or a lost sign on either side shows.
  */
 const MOVE_WORD = 0x259c;
-/** A move and a cursor ray, each of the seven numbers its own. */
-const WISH = { move: MOVE_WORD, ox: 1.5, oy: 12, oz: -3.25, dx: 0.25, dy: -1, dz: 0.5 };
+/** A move, a cursor ray and its view time, each of the nine numbers its own. */
+const WISH = { move: MOVE_WORD, ox: 1.5, oy: 12, oz: -3.25, dx: 0.25, dy: -1, dz: 0.5, viewTick: 88, viewFraction: 0x4000 };
+const RAY = [1.5, 12, -3.25, 0.25, -1, 0.5, 88, 0x4000];
 
 /** An input post with these numbers: the post's number, the held buttons, one press count in each word, and a wish. */
 function input(post: number, held = 0, count = 0, returned: ArrayBuffer[] = [], wish = NO_WISH) {
@@ -182,8 +183,8 @@ test("the newest input reaches the simulation, and returned buffers are used aga
   host.onMessage(input(41, 0x8001, 7, blocks().slice(0, 3).map((block) => block.buffer)));
   host.onMessage(input(42, 0x21, 9, [], WISH));
   for (let i = 0; i < 3; i += 1) runTimer();
-  // All 13 numbers, in the call's order: the move's word after the counts, then the ray's origin and direction.
-  expect(sim.newest()).toEqual([42, 0x21, 9, 10, 11, 12, MOVE_WORD, 1.5, 12, -3.25, 0.25, -1, 0.5]);
+  // All 15 numbers, in the call's order: the move's word after the counts, the ray's origin and direction, its view time.
+  expect(sim.newest()).toEqual([42, 0x21, 9, 10, 11, 12, MOVE_WORD, ...RAY]);
   expect((MOVE_WORD << 24) >> 24).toBe(-100);
   expect(MOVE_WORD >> 8).toBe(37);
   expect(host.stats()).toMatchObject({ poolMisses: 1, poolRefused: 0, stalePosts: 0 });
@@ -202,7 +203,7 @@ test("the newest post by its number is kept, never the last to arrive", () => {
   host.onMessage(input(0xffff_fffd, 2, 50, [blocks()[0]!.buffer]));
   host.onMessage(input(0xffff_fffe, 2, 50, [blocks()[1]!.buffer]));
   runTimer();
-  expect(sim.newest()).toEqual([0xffff_fffe, 1, 100, 101, 102, 103, MOVE_WORD, 1.5, 12, -3.25, 0.25, -1, 0.5]);
+  expect(sim.newest()).toEqual([0xffff_fffe, 1, 100, 101, 102, 103, MOVE_WORD, ...RAY]);
   // The number wraps: 0 is newer than 2^32 - 2, and half the circle further is not newer. The newer post's
   // move and ray are taken with it, whole: here none.
   host.onMessage(input(0, 3, 101));
@@ -233,8 +234,8 @@ test("a hidden tab runs no tick and sets no timer; shown again, the match goes o
   host.onMessage({ type: "visibility", hidden: false });
   for (let i = 0; i < 5; i += 1) runTimer();
   // No key is held after a hidden tab (the page gets no key-up there), and the move is let go with the keys: the
-  // first tick after the return carries none. The press counts and the cursor's ray stay.
-  expect(sim.newest()).toEqual([7, 0, 5, 6, 7, 8, 0, 1.5, 12, -3.25, 0.25, -1, 0.5]);
+  // first tick after the return carries none. The press counts, the cursor's ray and its view time stay.
+  expect(sim.newest()).toEqual([7, 0, 5, 6, 7, 8, 0, ...RAY]);
   expect(blocks().map((block) => tickOf(block.buffer))).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
   expect(host.stats()).toMatchObject({ ticks: 15, pauses: 1, drops: 0, maxTicksInOneWake: 1 });
 });

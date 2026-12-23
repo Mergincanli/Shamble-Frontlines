@@ -116,6 +116,9 @@ export class WorkerLink {
   #blend = new Blend(30);
   #older: DataView | null = null;
   #newer: DataView | null = null;
+  // The picked frame's view time, for the next post: its ray is made from the picture this frame draws.
+  #viewTick = 0;
+  #viewFraction = 0;
   #ownSoldier = 0xffff_ffff;
   #ownStamina = 0;
   #ownFlags = 0;
@@ -192,6 +195,19 @@ export class WorkerLink {
     const { older, newer } = this.#blend;
     this.#older = older < 0 ? null : (this.#heldView[(this.#first + older) % BLOCKS_HELD] ?? null);
     this.#newer = newer < 0 ? null : (this.#heldView[(this.#first + newer) % BLOCKS_HELD] ?? null);
+    // The frame's view time, now, as whole numbers: by the next frame's post the older block may have left.
+    this.#viewTick = 0;
+    this.#viewFraction = 0;
+    if (this.#older === null || this.#newer === null) return;
+    const share = this.#blend.share;
+    const tick = this.#newer.getUint32(TICK, true);
+    if (this.#older === this.#newer || share >= 1) {
+      this.#viewTick = tick;
+    } else if (this.#older.getUint32(TICK, true) === tick - 1) {
+      this.#viewTick = tick - 1;
+      // Never 0 between two blocks: that says the older one whole, without who only stands in the newer.
+      this.#viewFraction = Math.max(1, Math.floor(share * 65_536));
+    }
   }
 
   /** The older block of the picked pair; `null` until a block has arrived. Valid until the next block arrives. */
@@ -540,8 +556,9 @@ export class WorkerLink {
   }
 
   /**
-   * Once per drawn frame: the newest input (the buttons held, the running press counts four to a word, and the
-   * move and the cursor's ray as they are given), with the buffers the page is done with riding back to the pool.
+   * Once per drawn frame, before its pick: the newest input (the buttons held, the running press counts four to a
+   * word, the move and the cursor's ray as they are given, and the view time of the last picked frame, whose picture
+   * the ray was made from), with the buffers the page is done with riding back to the pool.
    * The post's number is the count of posts so far, around the 32-bit circle. The message and its list of buffers
    * are made here and given away with the post.
    */
@@ -577,6 +594,8 @@ export class WorkerLink {
       dx: wish.dx,
       dy: wish.dy,
       dz: wish.dz,
+      viewTick: this.#viewTick,
+      viewFraction: this.#viewFraction,
       returned,
     } as const;
     this.#port.postMessage(message, returned);

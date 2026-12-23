@@ -5,7 +5,8 @@
 
 use crate::collision::{RAY_REACH, StaticWorld};
 use crate::rules::Rules;
-use crate::shot::{self, Began, Bodies};
+use crate::shot::{self, Bodies, Stood};
+use crate::soldiers::Soldier;
 use crate::vec::V3;
 
 /// A world point in whole centimetres: x and z across the map, y up.
@@ -90,6 +91,22 @@ pub fn aim_point(
     origin: V3,
     direction: V3,
 ) -> Option<(AimCm, AimFrom)> {
+    aim_seen(world, bodies, &[], origin, direction)
+}
+
+/// [`aim_point`] for bodies `seen` where a frame drew them, a little in the past (ADR 0001 part 5; MOVING-AIM (a)): a
+/// point the ray meets on one of them goes along with that body to where it stands in `now`, the soldiers' rows by
+/// slot, before it is rounded, so the aim lies on the body as the room holds it. A point on anything else stays, and
+/// so does one on a body `now` has no row for. The part that moves it goes when the room rewinds the bodies to what he
+/// saw (Slice 3); the cast among them as they were drawn stays.
+#[must_use]
+pub fn aim_seen(
+    world: &StaticWorld,
+    seen: &Bodies<'_>,
+    now: &[Soldier],
+    origin: V3,
+    direction: V3,
+) -> Option<(AimCm, AimFrom)> {
     let [low, high] = world.bounds_cm()?;
     // A ray the cast would not look along (a number beyond its reach, or none at all) is no ray here either: no
     // shape would be found on it, so its floor crossing is not taken. Written out, so that a NaN fails it as well.
@@ -109,15 +126,15 @@ pub fn aim_point(
     }
     // The first shape and the first body: the nearer, and at one `t` the shape (`shot::shot_stop`'s order).
     let shape = world.cast_ray(origin, direction, reach).map(|hit| hit.t);
-    let body = bodies.first(origin, direction, reach).map(|(t, _)| t);
-    let met = match (shape, body) {
-        (Some(shape), Some(body)) if body < shape => Some((body, AimFrom::Body)),
-        (Some(shape), _) => Some((shape, AimFrom::Hit)),
-        (None, Some(body)) => Some((body, AimFrom::Body)),
+    let still = V3::new(0.0, 0.0, 0.0);
+    let met = match (shape, seen.first(origin, direction, reach)) {
+        (Some(shape), Some((body, _))) if shape <= body => Some((shape, AimFrom::Hit, still)),
+        (_, Some((body, slot))) => Some((body, AimFrom::Body, seen.way_to(now, slot))),
+        (Some(shape), None) => Some((shape, AimFrom::Hit, still)),
         (None, None) => None,
     };
-    let (at, from) = if let Some((t, from)) = met {
-        let point = origin + direction.scale(t);
+    let (at, from) = if let Some((t, from, way)) = met {
+        let point = origin + direction.scale(t) + way;
         (
             [whole_cm(point.x)?, whole_cm(point.y)?, whole_cm(point.z)?],
             from,
@@ -216,8 +233,8 @@ fn on_world(world: &StaticWorld, aim: AimCm) -> bool {
 
 /// The aim of a shot that leaves once the tick has moved everyone (MOVING-AIM (a), a default for his veto): a spot
 /// on a body goes where the tick took that body, so a shot at a soldier who walks meets the spot he aimed at and not
-/// the air it left. `began` says where each living soldier stood as the tick began (`shot::Began`), and `bodies` are
-/// the ones a shot of his can meet now. The way is taken in whole centimetres, so a body at rest changes no bit.
+/// the air it left. `began` says where each living soldier stood as the tick began, and `bodies` are the ones a shot
+/// of his can meet now. The way is taken in whole centimetres, so a body at rest changes no bit.
 ///
 /// It stays as it is with no aim yet, on the map's floor or on a face of a shape, also where a body stands against
 /// it (a wall does not walk), and on a body that is gone by now or stood again in this tick. A moved aim is held to
@@ -226,7 +243,7 @@ fn on_world(world: &StaticWorld, aim: AimCm) -> bool {
 /// It goes when the room rewinds the bodies to what he saw (Slice 3).
 pub(crate) fn carried(
     world: &StaticWorld,
-    began: &Began,
+    began: &Stood,
     bodies: &Bodies<'_>,
     aim: AimCm,
 ) -> AimCm {
@@ -1213,7 +1230,7 @@ mod tests {
             for (row, at) in rows[1..].iter_mut().zip(from) {
                 *row = standing(*at);
             }
-            let began = shot::began(&rows);
+            let began = shot::stood(&rows);
             for (row, at) in rows[1..].iter_mut().zip(to) {
                 row.position = *at;
             }
@@ -1286,7 +1303,7 @@ mod tests {
             .chain([(body, next, 200)])
         {
             rows[1] = before;
-            let began = shot::began(&rows);
+            let began = shot::stood(&rows);
             rows[1] = after;
             rows[1].position.x += 0.1;
             let bodies = Bodies::of(&rows, 0, &rules);

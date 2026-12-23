@@ -108,7 +108,7 @@ fn made(bundle: &[u8]) -> (String, [usize; 2], usize) {
         let (held, ray) = input(step);
         let post = step + 1;
         sim.input(
-            post, held, 0, 0, 0, 0, 0, ray[0], ray[1], ray[2], ray[3], ray[4], ray[5],
+            post, held, 0, 0, 0, 0, 0, ray[0], ray[1], ray[2], ray[3], ray[4], ray[5], 0, 0,
         );
         sim.step(0.0);
         let (count, answer) = shots_of(sim.local().block());

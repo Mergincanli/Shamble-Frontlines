@@ -166,6 +166,8 @@ test("it keeps the three newest blocks and sends the older ones back with the ne
       dx: 0.25,
       dy: -1,
       dz: 0.5,
+      viewTick: 0,
+      viewFraction: 0,
       returned: [blocks[0], blocks[1]],
     },
     transfer: [blocks[0], blocks[1]],
@@ -173,9 +175,9 @@ test("it keeps the three newest blocks and sends the older ones back with the ne
   // The three it keeps are whole: a block that went back was given away, and its buffer is the Worker's again.
   expect(blocks.slice(2).map((block) => block?.byteLength)).toEqual([BLOCK_BYTES, BLOCK_BYTES, BLOCK_BYTES]);
   // One message per frame, each with the next post number, and a returned buffer goes back once. Without a wish
-  // the post says no move and no ray: seven zeros.
+  // the post says no move and no ray, and before the first pick no view time: nine zeros.
   link.frame(NO_KEYS, NO_WISH);
-  const none = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
+  const none = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0, viewTick: 0, viewFraction: 0 };
   expect(sent.at(-1)?.message).toEqual({ type: "input", post: 2, held: 0, p0: 10, p1: 11, p2: 12, p3: 13, ...none, returned: [] });
   expect(link.posts).toBe(2);
   expect(link.delivery.count).toBe(5);
@@ -194,10 +196,16 @@ test("it keeps the three newest blocks and sends the older ones back with the ne
 test("each frame is drawn between two held blocks, picked by the times their ticks were due", () => {
   // The link's half of the blend (the rule itself is blend.ts's, and blend.test.ts holds it): `pick` gives the views
   // made when the blocks arrived, the pair by the due times on the block messages, and nothing before a block came.
-  const { link, clock, ready } = setUp();
+  // And each pick's view time, which the next post carries: its ray is made from the picture that frame drew.
+  const { link, clock, ready, sent } = setUp();
+  const viewTime = (): number[] => {
+    link.frame(NO_KEYS, WISH);
+    const post = sent.at(-1)?.message;
+    return post?.type === "input" ? [post.viewTick, post.viewFraction] : [];
+  };
   ready();
   link.pick();
-  expect([link.older, link.newer, link.blend]).toEqual([null, null, 0]);
+  expect([link.older, link.newer, link.blend, ...viewTime()]).toEqual([null, null, 0, 0, 0]);
   const period = 1000 / 30;
   // Three ticks due one period apart, each arriving the moment it is due: no allowance for late blocks.
   const due = (tick: number): number => 20_000 + tick * period;
@@ -212,6 +220,7 @@ test("each frame is drawn between two held blocks, picked by the times their tic
   link.pick();
   expect([tickOf(link.older), tickOf(link.newer)]).toEqual([2, 3]);
   expect(link.blend).toBeCloseTo(0.25, 9);
+  expect(viewTime()).toEqual([2, 0x4000]);
   // The views are the blocks' own, made once: two picks hand out the same two.
   const [older, newer] = [link.older, link.newer];
   link.pick();
@@ -221,16 +230,21 @@ test("each frame is drawn between two held blocks, picked by the times their tic
   clock.now = due(3) + period + 1;
   link.pick();
   expect([tickOf(link.older), tickOf(link.newer), link.blend]).toEqual([3, 3, 1]);
+  expect(viewTime()).toEqual([3, 0]);
   // A fourth block sends the oldest back, and with it the picked views are let go until the next pick: no view of
   // a block on its way back is kept.
   clock.now = due(4);
   link.onMessage({ type: "block", buffer: block(4), dueAt: due(4), startAt: due(4), doneAt: due(4) });
   expect([link.older, link.newer]).toEqual([null, null]);
+  // The post of the frame drawn before it still names that frame's view.
+  expect(viewTime()).toEqual([3, 0]);
   // The render time is exactly tick 3's due time now: the pair is 3 and 4, at tick 3. The frame before drew tick 3
   // whole, so nothing moved between the two frames.
   link.pick();
   expect([tickOf(link.older), tickOf(link.newer)]).toEqual([3, 4]);
   expect(link.blend).toBeCloseTo(0, 9);
+  // Between two blocks the fraction is never 0: that would be the older one whole.
+  expect(viewTime()).toEqual([3, 1]);
 });
 
 test("the owner's soldier, stamina and flags are read once from every block", () => {

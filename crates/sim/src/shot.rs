@@ -145,7 +145,7 @@ impl<'a> Bodies<'a> {
     /// The way the tick took the body that held `point` as it began, the lowest slot's where two did: from its feet
     /// then (`began`) to its feet now. None where no body held it, or where that one does not count now, or is
     /// another soldier in the same slot.
-    pub(crate) fn taken(&self, began: &Began, point: V3) -> Option<V3> {
+    pub(crate) fn taken(&self, began: &Stood, point: V3) -> Option<V3> {
         let cylinder = [self.radius, self.height];
         let mut rows = (0..=u16::MAX).zip(began.iter().zip(self.rows));
         rows.find_map(|(slot, (stood, row))| {
@@ -154,17 +154,52 @@ impl<'a> Bodies<'a> {
             (same && on_cylinder(feet, cylinder, point)).then(|| row.position - feet)
         })
     }
+
+    /// The way from the body in `slot` as it is here to its place among `now`: none at all where `now` has no such row.
+    pub(crate) fn way_to(&self, now: &[Soldier], slot: u16) -> V3 {
+        let place = |rows: &[Soldier]| rows.get(usize::from(slot)).map(|row| row.position);
+        match (place(self.rows), place(now)) {
+            (Some(here), Some(there)) => there - here,
+            _ => V3::new(0.0, 0.0, 0.0),
+        }
+    }
 }
 
-/// Where each living soldier stood as a tick began, by slot, with his generation (`began`).
-pub(crate) type Began = [Option<(V3, u16)>; MAX_SOLDIERS];
+/// Where each living soldier stood at one moment, by slot, with his generation.
+pub type Stood = [Option<(V3, u16)>; MAX_SOLDIERS];
 
-/// The living soldiers' places among `rows`, read before the tick stands, moves or fells anyone.
-pub(crate) fn began(rows: &[Soldier; MAX_SOLDIERS]) -> Began {
+/// The living soldiers' places among `rows`.
+#[must_use]
+pub fn stood(rows: &[Soldier; MAX_SOLDIERS]) -> Stood {
     rows.each_ref().map(|row| {
         let living = row.flags & (OCCUPIED | ALIVE) == (OCCUPIED | ALIVE);
         living.then_some((row.position, row.generation))
     })
+}
+
+/// The soldiers of `now` where a frame drew them that lies `share` (0 to 1) of the way from the moment `was` to the
+/// moment `is`: the page's own blend of two blocks (`blendRow`, packages/client/src/soldier/rows.ts), for a cast among
+/// the bodies a player saw. Each stands between his two places, and at the newer one where `was` had no such soldier
+/// in his slot: nobody slides from another's place. One who was not on his feet at `is` is no body in what comes back.
+#[must_use]
+pub fn drawn_between(
+    now: &[Soldier; MAX_SOLDIERS],
+    was: &Stood,
+    is: &Stood,
+    share: f32,
+) -> [Soldier; MAX_SOLDIERS] {
+    let mut rows = *now;
+    for (row, (was, is)) in rows.iter_mut().zip(was.iter().zip(is)) {
+        let his = |place: &Option<(V3, u16)>| {
+            place.and_then(|(feet, generation)| (generation == row.generation).then_some(feet))
+        };
+        match (his(was), his(is)) {
+            (Some(from), Some(to)) => row.position = to + (from - to).scale(1.0 - share),
+            (None, Some(to)) => row.position = to,
+            (_, None) => row.flags = 0,
+        }
+    }
+    rows
 }
 
 /// Where a ray from `start` along `direction` first meets an upright cylinder standing on `feet`, of `[radius, height,

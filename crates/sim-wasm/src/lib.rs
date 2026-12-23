@@ -242,15 +242,16 @@ impl Sim {
         self.local.block_len()
     }
 
-    /// The page's newest input, once per tick before `step`, as 13 plain numbers: the post's number; the held
+    /// The page's newest input, once per tick before `step`, as 15 plain numbers: the post's number; the held
     /// buttons in the low 16 bits; the 16 running press counts packed four to a word (button `k` in byte `k % 4` of
     /// word `k / 4`); the move in the low 16 bits of one word (x in bits 0 to 7 and y in bits 8 to 15, each a signed
-    /// byte: the wish across the map, held to a length of 127 where it enters); and the cursor's ray, in metres:
-    /// its origin's x, y and z, then its direction's (six zeros: no ray this post). Any 13 numbers are taken:
-    /// nothing here can panic on what the page sent, and six ray numbers of which one is not finite are counted and
-    /// aim at nothing. The post handed in last before a step is the one that step uses, whatever its number: keeping
-    /// the newest by number is the host's work (`packages/sim-worker/src/host.ts`). The view time joins with lag
-    /// compensation (change-set 8).
+    /// byte: the wish across the map, held to a length of 127 where it enters); the cursor's ray, in metres:
+    /// its origin's x, y and z, then its direction's (six zeros: no ray this post); and the view time of the frame the
+    /// ray was made from: the tick of the older of the two blocks it was drawn between, and how far toward the next,
+    /// in 65,536ths of a tick (two zeros: none, and the ray is cast among the others as they stand). Any 15 numbers
+    /// are taken: nothing here can panic on what the page sent, and six ray numbers of which one is not finite are
+    /// counted and aim at nothing. The post handed in last before a step is the one that step uses, whatever its
+    /// number: keeping the newest by number is the host's work (`packages/sim-worker/src/host.ts`).
     #[allow(
         clippy::too_many_arguments,
         reason = "one call of plain numbers per tick: the boundary's rule (no object, no buffer)"
@@ -270,11 +271,14 @@ impl Sim {
         dx: f32,
         dy: f32,
         dz: f32,
+        view_tick: u32,
+        view_fraction: u32,
     ) {
         let counts = [p0, p1, p2, p3];
         let ray = [ox, oy, oz, dx, dy, dz];
+        let view = [view_tick, view_fraction];
         self.local
-            .set_post(Post::from_numbers(post, held, counts, movement, ray));
+            .set_post(Post::from_numbers(post, held, counts, movement, ray, view));
     }
 
     /// Runs one tick, writes its block, and returns the time (the host's milliseconds) at which the next tick is
@@ -346,7 +350,9 @@ mod tests {
 
     /// The six numbers of the buttons, handed in with no move and no ray.
     fn keys(sim: &mut Sim, post: u32, held: u32, [p0, p1, p2, p3]: [u32; 4]) {
-        sim.input(post, held, p0, p1, p2, p3, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        sim.input(
+            post, held, p0, p1, p2, p3, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0,
+        );
     }
 
     /// The block's words, four bytes each.
@@ -433,7 +439,9 @@ mod tests {
             ([0, 0], AimCm::NONE)
         );
         // Straight down onto the step (x and z from 0 to 1 m, 0.55 m high).
-        sim.input(1, 0, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0);
+        sim.input(
+            1, 0, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0, 0, 0,
+        );
         sim.step(0.0);
         let on_the_step = AimCm {
             x: 50,
@@ -459,6 +467,8 @@ mod tests {
             0.0,
             -2.0,
             0.0,
+            0,
+            0,
         );
         sim.step(0.0);
         let on_the_floor = AimCm {
@@ -471,7 +481,23 @@ mod tests {
             ([-89, -89], on_the_floor)
         );
         // A number that is none in the ray, then the largest numbers there are: no trap, and his aim stays.
-        sim.input(3, 0, 0, 0, 0, 0, 0, 3.0, f32::NAN, -4.0, 0.0, -2.0, 0.0);
+        sim.input(
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3.0,
+            f32::NAN,
+            -4.0,
+            0.0,
+            -2.0,
+            0.0,
+            0,
+            0,
+        );
         sim.step(0.0);
         let most = u32::MAX;
         sim.input(
@@ -488,6 +514,8 @@ mod tests {
             f32::MIN,
             f32::MIN,
             f32::MIN,
+            most,
+            most,
         );
         sim.step(0.0);
         assert_eq!(
@@ -515,7 +543,7 @@ mod tests {
             let aiming = number > 20;
             let held = u32::from(aiming) << sim::BUTTON_AIM;
             sim.input(
-                number, held, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0,
+                number, held, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0, 0, 0,
             );
             sim.step(0.0);
             let room = sim.local().room().world().soldiers().rows()[0];
@@ -980,7 +1008,7 @@ mod tests {
         let mut held = |sim: &mut Sim, buttons: u32| {
             post += 1;
             sim.input(
-                post, buttons, 0, 0, 0, 0, 0x7F, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                post, buttons, 0, 0, 0, 0, 0x7F, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0,
             );
             sim.step(0.0);
         };

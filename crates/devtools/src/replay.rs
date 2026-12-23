@@ -88,13 +88,6 @@ fn check(recording: &Recording) -> Result<(), ReplayError> {
             header.map_id != LOCAL_MAP,
             "map: a local match is played on test-scene alone",
         ),
-        (
-            recording
-                .steps
-                .iter()
-                .any(|step| step.view_tick != 0 || step.view_fraction != 0),
-            "view time: the input call does not take it yet",
-        ),
     ];
     match cannot.into_iter().find(|(found, _)| *found) {
         Some((_, what)) => Err(ReplayError::Cannot(what)),
@@ -121,6 +114,8 @@ pub fn input(sim: &mut Sim, step: &Step) {
         dx,
         dy,
         dz,
+        step.view_tick,
+        step.view_fraction,
     );
 }
 
@@ -524,9 +519,9 @@ mod tests {
         assert_eq!(refused(&|r| r.steps[11].movement = 1), None);
         assert_eq!(refused(&|r| r.steps[0].ray_origin[2] = 1), None);
         assert_eq!(refused(&|r| r.steps[5].ray_direction[0] = 1), None);
-        let view = cannot("view time: the input call does not take it yet");
-        assert_eq!(refused(&|r| r.steps[3].view_tick = 1), view);
-        assert_eq!(refused(&|r| r.steps[3].view_fraction = 1), view);
+        // So is the view time, from the walkers on.
+        assert_eq!(refused(&|r| r.steps[3].view_tick = 1), None);
+        assert_eq!(refused(&|r| r.steps[3].view_fraction = 1), None);
         // A recording built in memory with a seed that is no test seed: refused like the bytes of one.
         assert_eq!(
             refused(&|r| r.header.seed = [7; 32]),

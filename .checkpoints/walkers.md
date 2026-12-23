@@ -20,6 +20,8 @@ Steps and symbols
 7. The hit cross rides (events.ts, effects.ts), if the count leaves room.
 8. Close: netcode-architect, rust-reviewer, art-director; one SMALL-FIX pass; CI; the advisor agent's look; READY.
 
-Done: nothing yet.
-Next: step 1.
+Done: steps 1 to 3, about 1,430 counted lines. Step 3's hit test (crates/sim-wasm/tests/walker_hits.rs): every shot at a spot 5 cm
+inside the walker he sees hits at 7, 20, 30, 60 and 144 frames a second, but those within 1.5 cm of the rim as the gun sees it (rounding);
+with no view time 12 to 86 % do. A cursor on the ground hits from about 0.4 m behind a crossing walker to 0.65 m ahead of it.
+Next: step 4. The allocation spec fails on this container for its speed alone (1.9 blocks a frame, it wants 2.5): CI decides.
 Open for Mustafa: nothing before the merge; his typed go on the exact head then.

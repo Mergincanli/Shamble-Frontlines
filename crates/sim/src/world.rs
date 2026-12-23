@@ -11,7 +11,7 @@ use crate::ids::SoldierId;
 use crate::movement::{Intent, push_pass, step_soldier};
 use crate::rng::{ChaCha8, SPREAD_STREAM};
 use crate::rules::Rules;
-use crate::shot::{self, Began, Bodies, Shot};
+use crate::shot::{self, Bodies, Shot, Stood};
 use crate::soldiers::{
     AIMING, ALIVE, GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint, TARGET_TEAM,
 };
@@ -571,7 +571,7 @@ impl World {
     ) {
         self.shot_count = 0;
         // Where everyone alive stands as the tick begins: what this tick's aims were made on (`aim::carried`).
-        let began = shot::began(self.soldiers.rows());
+        let began = shot::stood(self.soldiers.rows());
         let (jump_pressed, fire) = self.fold(commands);
         self.count_down(rules);
         let record = self.player;
@@ -684,7 +684,7 @@ impl World {
         &mut self,
         rules: &Rules,
         statics: &StaticWorld,
-        began: &Began,
+        began: &Stood,
         fired: &[Option<AimCm>; MAX_SOLDIERS],
     ) {
         let Some(gun) = &rules.gun else {
