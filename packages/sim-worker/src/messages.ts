@@ -51,9 +51,10 @@ export type PageToWorker =
    * of word `k / 4`), so a post that is skipped loses no press. `move` is the wish across the map as one word: x in
    * bits 0 to 7 and y in bits 8 to 15, each a signed byte, together no longer than 127 (the simulation holds a
    * longer one to that); 0 is no move. `ox`, `oy`, `oz` and `dx`, `dy`, `dz` are the cursor's ray in metres, its
-   * origin and its direction; six zeros are no ray. `returned` are the buffers the page is done with, which ride
-   * this post back to the pool (they are in its transfer list). The view time of the drawn frame joins with lag
-   * compensation (change-set 8), as a tick and a fraction, never as the page's milliseconds.
+   * origin and its direction; six zeros are no ray. `viewTick` and `viewFraction` are the view time of the frame the
+   * ray was made from, never the page's milliseconds: the tick of the older block it was drawn from, and how far to
+   * the next in 65,536ths of a tick (0: that block whole; both 0: no view time). `returned` are the buffers the page
+   * is done with, which ride this post back to the pool (they are in its transfer list).
    */
   | {
       readonly type: "input";
@@ -70,6 +71,8 @@ export type PageToWorker =
       readonly dx: number;
       readonly dy: number;
       readonly dz: number;
+      readonly viewTick: number;
+      readonly viewFraction: number;
       readonly returned: ArrayBuffer[];
     }
   /** The tab was hidden or shown: a hidden tab pauses the local match. */
@@ -224,6 +227,9 @@ export function isPageToWorker(value: unknown): value is PageToWorker {
         isCount(value["move"]) &&
         value["move"] <= 0xffff &&
         RAY_FIELDS.every((field) => isRayNumber(value[field])) &&
+        isCount(value["viewTick"]) &&
+        isCount(value["viewFraction"]) &&
+        value["viewFraction"] <= 0xffff &&
         Array.isArray(value["returned"]) &&
         value["returned"].every((buffer) => buffer instanceof ArrayBuffer)
       );

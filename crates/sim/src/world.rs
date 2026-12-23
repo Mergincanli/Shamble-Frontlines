@@ -3,7 +3,7 @@
 //! tick's shots and the felled soldiers' counts down to their return. The step reads no clock and takes no time: one
 //! call is one tick.
 
-use crate::aim::AimCm;
+use crate::aim::{self, AimCm};
 use crate::body::QueryCounts;
 use crate::collision::{MAX_SHAPES, StaticWorld};
 use crate::come_back::{ComeBack, come_back};
@@ -11,13 +11,14 @@ use crate::ids::SoldierId;
 use crate::movement::{Intent, push_pass, step_soldier};
 use crate::rng::{ChaCha8, SPREAD_STREAM};
 use crate::rules::Rules;
-use crate::shot::{self, Bodies, Shot};
+use crate::shot::{self, Bodies, Shot, Stood};
 use crate::soldiers::{
     AIMING, ALIVE, GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint, TARGET_TEAM,
 };
 use crate::state_hash::Fnv1a64;
 use crate::time::UNITS_PER_TICK;
 use crate::vec::V3;
+use crate::walkers;
 use crate::weapon::{self, Fire, Weapon};
 
 /// Ticks per second: the one build-time constant, the same on the server and the client (ADR 0004 part 4; TICK-30).
@@ -433,6 +434,15 @@ fn stand(
     }
 }
 
+/// A command's move and its real aim into the row of the soldier it is for: the move becomes his held move, the aim his
+/// aim (`AimCm::NONE` leaves it). The one way a command reaches a row, the player's and a walker's alike.
+fn take(row: &mut Soldier, command: &PlayerCommand) {
+    row.held_move = [command.move_x, command.move_y];
+    if command.aim != AimCm::NONE {
+        row.aim_cm = command.aim;
+    }
+}
+
 impl World {
     /// A new match at the setup's start tick, with nothing held, and the player's soldier in his slot at the spawn
     /// table's first point (the table ranked by id; a build default until the barracks: netcode-architect's block 9.2,
@@ -488,9 +498,8 @@ impl World {
     }
 
     /// The fold of a tick's commands, the oldest first: the newest command's buttons and presses become the record;
-    /// each command's move becomes his soldier's held move, and each one with a real aim his aim (`AimCm::NONE`
-    /// leaves it); with none all three hold, so a held button stays held, and a slot with no soldier takes the record
-    /// and touches no row.
+    /// each command's move and real aim go into his soldier's row (`take`); with none all three hold, so a held button
+    /// stays held, and a slot with no soldier takes the record and touches no row.
     ///
     /// It answers whether the jump was pressed since the record before the fold, and the tick's fire value: the
     /// button as the record holds it, whether its press counter moved since the record before the fold (a press,
@@ -507,10 +516,7 @@ impl World {
             moves = moves.saturating_add(u32::from(command.presses[BUTTON_FIRE] != last));
             last = command.presses[BUTTON_FIRE];
             if let Some(row) = self.soldiers.occupied_mut(PLAYER_SLOT) {
-                row.held_move = [command.move_x, command.move_y];
-                if command.aim != AimCm::NONE {
-                    row.aim_cm = command.aim;
-                }
+                take(row, command);
                 if click.is_none() && command.presses[BUTTON_FIRE] != before.presses[BUTTON_FIRE] {
                     click = Some(row.aim_cm);
                 }
@@ -544,10 +550,10 @@ impl World {
     /// Runs one tick of the authority's phases with the player's commands for it, the oldest first, on the match's
     /// constants the room lends (rust-reviewer's 11.1; engine-architect's block 7): (1) the fold (`fold`); (2) the
     /// felled soldiers' counts down, each standing again on the tick that empties it (`count_down`); (3) each living
-    /// soldier's own step in slot order: his movement's, the player's with his record's intent (the sprint held,
-    /// unless he fires: in a match with a gun the fire button held, a press of it or a click his gun keeps ends the
-    /// sprint; the aiming held, with no press count read: a tap that begins and ends between two commands never
-    /// aims; a jump held, or pressed since the record before this tick's fold), then, in a match with a gun, his
+    /// soldier's own step in slot order, a walking dummy's after it took its command (`walkers`): his movement's, the
+    /// player's with his record's intent (the sprint held, unless he fires: in a match with a gun the fire button held,
+    /// a press of it or a click his gun keeps ends the sprint; the aiming held, with no press count read: a tap that
+    /// begins and ends between two commands never aims; a jump held, or pressed since the record before this tick's fold), then, in a match with a gun, his
     /// weapon's (`weapon::step`: the owner's part, handed this tick's sprint flag and, for the player, the fold's
     /// fire value), whose answer is kept by slot; a felled soldier neither moves nor his weapon counts; (4) the push
     /// between the living; (5) the shots (`shoot`: the authority's part, each from where the push left its shooter,
@@ -564,6 +570,8 @@ impl World {
         commands: &[PlayerCommand],
     ) {
         self.shot_count = 0;
+        // Where everyone alive stands as the tick begins: what this tick's aims were made on (`aim::carried`).
+        let began = shot::stood(self.soldiers.rows());
         let (jump_pressed, fire) = self.fold(commands);
         self.count_down(rules);
         let record = self.player;
@@ -577,6 +585,9 @@ impl World {
             };
             if row.flags & ALIVE == 0 {
                 continue;
+            }
+            if let Some(spawn) = rules.targets.walker(slot) {
+                take(row, &walkers::command(spawn, row, statics.bounds_cm()));
             }
             let player = slot == PLAYER_SLOT;
             let fire = if player { fire } else { Fire::NONE };
@@ -593,7 +604,7 @@ impl World {
             }
         }
         push_pass(rules, statics, counts, &mut found, &mut self.soldiers);
-        self.shoot(rules, statics, &fired);
+        self.shoot(rules, statics, &began, &fired);
         self.tick = self
             .tick
             .checked_add(1)
@@ -661,8 +672,8 @@ impl World {
 
     /// The shots' phase, after the push (the authority's part; ADR 0004 part 8): in slot order, each soldier whose
     /// weapon answered a shot this tick fires it from where the tick leaves him, his feet and his facing after the
-    /// push, with the aim the answer carries and the spread of the sights while his row aims down them, among the
-    /// bodies the one rule counts (`shot::fire`, `shot::Bodies`: every living soldier but him, read in place). Every
+    /// push, with the aim the answer carries, taken along with the body it lay on as the tick began (`aim::carried`),
+    /// and the spread of the sights while his row aims down them, among the bodies the one rule counts (`shot::fire`, `shot::Bodies`: every living soldier but him, read in place). Every
     /// shot draws exactly one word of the spread's stream, before its row is written, a shot the cast refuses too, so
     /// the stream's place counts the shots. The stream is made on the stack from the seed and its place, and only the
     /// place is kept (C2). A shot a body stops takes its damage from that soldier's health at once (`hurt`), at the
@@ -672,6 +683,7 @@ impl World {
         &mut self,
         rules: &Rules,
         statics: &StaticWorld,
+        began: &Stood,
         fired: &[Option<AimCm>; MAX_SOLDIERS],
     ) {
         let Some(gun) = &rules.gun else {
@@ -691,14 +703,15 @@ impl World {
                 made
             });
             let word = random.next_u32();
+            let bodies = Bodies::of(self.soldiers.rows(), slot, rules);
             let (start, end, stop, met) = shot::fire(
                 statics,
-                &Bodies::of(self.soldiers.rows(), slot, rules),
+                &bodies,
                 rules,
                 gun,
                 row.position,
                 row.facing,
-                aim,
+                aim::carried(statics, began, &bodies, aim),
                 row.flags & AIMING != 0,
                 word,
             );

@@ -5,6 +5,7 @@
 // after a sprint and the one tick its kept shot leaves on. His gun is read tick by tick from each block's `ready`
 // byte, and the readout's gun row, which the page holds from every block, must count the same waits.
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { BLOCK_LAYOUT } from "../../../types/src/generated/block/layout.ts";
 import { builtText, drawn, needsBuild, type Point, postedRay, type Ray, type Report, report, running, type Soldier, soldier, type TickSample, ticks, watch } from "./report.ts";
 
 test.beforeAll(() => void needsBuild());
@@ -290,6 +291,61 @@ async function crossing(page: Page, at: { x: number; y: number }, y: number): Pr
   return { x: ray[0] + ray[3] * along, z: ray[2] + ray[5] * along, ray };
 }
 
+/** A soldier in a block: his id, whether he stands, and his feet. */
+type Body = [id: number, stands: boolean, x: number, y: number, z: number];
+/** What a block held for the walkers' test: the post its tick used, the aim the server held, the rows of slots 1 to 3. */
+interface Held {
+  used: number;
+  aim: Point;
+  others: Body[];
+}
+/** What the page posted for the walkers' test: the cursor's ray, and the view time of the frame it was made from. */
+interface Posted {
+  ray: Ray;
+  view: [tick: number, fraction: number];
+}
+type Kept = { __posted: Record<number, Posted>; __held: Record<number, Held> };
+
+/** Before the page opens: from then on every input post and every block is kept, by post number and by tick. */
+async function watchBodies(page: Page): Promise<void> {
+  await page.addInitScript(({ header, link, own, soldiers }) => {
+    const kept = window as unknown as Kept;
+    kept.__posted = {};
+    kept.__held = {};
+    const heard = new WeakSet<Worker>();
+    const read = (event: MessageEvent<{ type?: string; buffer?: ArrayBuffer }>): void => {
+      if (event.data.type !== "block" || event.data.buffer === undefined) return;
+      const block = new DataView(event.data.buffer);
+      const float = (at: number): number => block.getFloat32(at, true);
+      const [ax, ay, az] = [own.fields.aim_x, own.fields.aim_y, own.fields.aim_z].map((field) => float(own.offset + field.offset));
+      const others = [1, 2, 3].map((slot): Body => {
+        const at = soldiers.offset + slot * soldiers.stride;
+        const { id, flags, pos_x, pos_y, pos_z } = soldiers.fields;
+        return [block.getUint32(at + id.offset, true), (block.getUint8(at + flags.offset) & 3) === 3, float(at + pos_x.offset), float(at + pos_y.offset), float(at + pos_z.offset)];
+      });
+      kept.__held[block.getUint32(header.fields.tick.offset, true)] = { used: block.getUint32(link.offset + link.fields.post_used.offset, true), aim: [ax ?? 0, ay ?? 0, az ?? 0], others };
+    };
+    const send = Worker.prototype.postMessage as (this: Worker, message: unknown, transfer?: unknown) => void;
+    Worker.prototype.postMessage = function (this: Worker, message: unknown, transfer?: unknown): void {
+      if (!heard.has(this)) this.addEventListener("message", read);
+      heard.add(this);
+      const post = message as Record<"post" | "ox" | "oy" | "oz" | "dx" | "dy" | "dz" | "viewTick" | "viewFraction", number> & { type: string };
+      if (post.type === "input") kept.__posted[post.post] = { ray: [post.ox, post.oy, post.oz, post.dx, post.dy, post.dz], view: [post.viewTick, post.viewFraction] };
+      send.call(this, message, transfer);
+    };
+  }, BLOCK_LAYOUT);
+}
+
+/** Whether a ray meets an upright cylinder at (x, z) from height `low` to `high`, `radius` wide. */
+function meets([ox, oy, oz, dx, dy, dz]: Ray, x: number, z: number, radius: number, low: number, high: number): boolean {
+  const [fx, fz, flat] = [ox - x, oz - z, dx * dx + dz * dz];
+  const half = (fx * dx + fz * dz) ** 2 - flat * (fx * fx + fz * fz - radius * radius);
+  if (half <= 0) return false;
+  const middle = -(fx * dx + fz * dz) / flat;
+  const [one, two] = [middle - Math.sqrt(half) / flat, middle + Math.sqrt(half) / flat].map((along) => oy + dy * along);
+  return Math.min(one ?? 0, two ?? 0) < high && Math.max(one ?? 0, two ?? 0) > low;
+}
+
 // The dummy and the hit (his first hit): the test scene's dummy stands at its spawn, target_yard. He walks to five
 // metres in front of it as the camera looks, the cursor is put on its body by the page's own posted rays (the camera
 // resting, the cursor inside its dead zone, so the cursor alone moves the ray), and fire is held. Tick by tick, from
@@ -300,8 +356,9 @@ async function crossing(page: Page, at: { x: number; y: number }, y: number): Pr
 test.describe("the dummy", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
-  test("aimed at the dummy, held fire brings hits, a fall and a return within a window of ticks", async ({ page }) => {
+  test("aimed at the dummy, held fire brings hits, a fall and a return within a window of ticks; and the aim is on a walker whenever the cursor is", async ({ page }) => {
     test.setTimeout(180_000);
+    await watchBodies(page);
     const { walk } = await open(page);
     const map = JSON.parse(builtText("maps/test-scene.json")) as { bounds: { min: Point }; spawns: { id: string; at: Point }[] };
     const dummy = map.spawns.find((spawn) => spawn.id === "target_yard")?.at;
@@ -317,10 +374,10 @@ test.describe("the dummy", () => {
     const fullTo = smg["falloff_start_m"] ?? Number.NaN;
     const start = await report(page);
     const hz = start.tickHz;
-    // The page holds the map's dummy from the first block, standing and whole.
-    expect(start.dummies).toEqual({ count: 1, down: 0, firstHealth: health, falls: 0, returns: 0 });
-    await expect(page.locator("#overlay pre")).toContainText(`soldiers: 2 · blend: `);
-    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 1 (0 down) · first's health: ${health.toFixed(2)} · falls: 0 · returns: 0`);
+    // The page holds the map's dummies from the first block, this one and the two that walk, up and whole.
+    expect(start.dummies).toEqual({ count: 3, down: 0, firstHealth: health, falls: 0, returns: 0 });
+    await expect(page.locator("#overlay pre")).toContainText(`soldiers: 4 · blend: `);
+    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 3 (0 down) · first's health: ${health.toFixed(2)} · falls: 0 · returns: 0`);
 
     // His place: five metres in front of the dummy as the camera looks (the table's turn), inside the SMG's full
     // damage. He walks there in the small picture the other walks have: a key reaches the match with a drawn frame, and
@@ -401,10 +458,57 @@ test.describe("the dummy", () => {
     // Down from its fall to its return, which comes on the down time's tick after the fall, standing and whole.
     expect(kept.filter((sample) => sample.tick >= fall.tick && sample.tick < back.tick && sample.dummies.down !== 1)).toEqual([]);
     expect(back.tick - fall.tick).toBe(Math.round(downS * hz));
-    expect([back.dummies.count, back.dummies.down, back.dummies.falls, back.dummies.returns]).toEqual([1, 0, 1, 1]);
-    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 1 (0 down) · first's health: ${health.toFixed(2)} · falls: 1 · returns: 1`);
+    expect([back.dummies.count, back.dummies.down, back.dummies.falls, back.dummies.returns]).toEqual([3, 0, 1, 1]);
+    await expect(page.locator("#overlay pre")).toContainText(` · dummies: 3 (0 down) · first's health: ${health.toFixed(2)} · falls: 1 · returns: 1`);
     const end = await report(page);
     expect([end.errors, end.messages.refused]).toEqual([0, 0]);
     console.log(`the dummy: he stood ${off.toFixed(2)} m from it, the aim on its body at ${JSON.stringify(aimed.aim)}; the first hit ${(hits[0]?.tick ?? 0) - pressedAt} ticks after the press, ${hits.length} hits ${gaps.join(" ")} ticks apart, its fall at tick ${fall.tick} and its return ${back.tick - fall.tick} ticks after; ${end.shots.taken} shots taken, ${end.shots.drawn} drawn`);
+
+    // The walker: the cursor rests on the middle of the line target_yard_b_walk walks, and fire is held until something
+    // falls there and stands again. A hit proves little here: a resting cursor hits at every pass whatever the server
+    // aims at. So each tick's post is read: whenever its ray met the walker as its frame drew it, 5 cm inside the hit
+    // cylinder, the aim the server held after that tick lies on that walker, where the block before the tick has it.
+    // `late` are those of them whose ray misses it there: an aim cast among the bodies as they stand would be off it.
+    const line = map.spawns.find((spawn) => spawn.id === "target_yard_b_walk")?.at ?? dummy;
+    const middle = [line[0], line[2] + 4] as const;
+    for (let moves = 0; moves < 4; moves += 1) {
+      const [ex, ez] = [middle[0] - near.x, middle[1] - near.z];
+      at = { x: at.x + (d * ex - b * ez) / det, y: at.y + (-c * ex + a * ez) / det };
+      await page.mouse.move(at.x, at.y);
+      await restingRay(page);
+      near = await crossing(page, at, height);
+    }
+    const from = await tickNow(page);
+    const tall = movement["hit_cylinder_height_m"] ?? Number.NaN;
+    const onIt = async (): Promise<{ met: number; late: number; astray: string[] }> => {
+      const { posted, held } = await page.evaluate(() => ({ posted: (window as unknown as Kept).__posted, held: (window as unknown as Kept).__held }));
+      const found = { met: 0, late: 0, astray: [] as string[] };
+      for (let tick = from; held[tick] !== undefined; tick += 1) {
+        const { used, aim } = held[tick] ?? { used: 0, aim: [0, 0, 0] };
+        const post = posted[used];
+        const [older, share] = [post?.view[0] ?? 0, (post?.view[1] ?? 0) / 65_536];
+        // The endpoint keeps where the bodies stood for sixteen ticks; a frame from before them is cast as they stand.
+        const [was, is, now] = [held[older]?.others[2], held[share > 0 ? older + 1 : older]?.others[2], held[tick - 1]?.others[2]];
+        if (post === undefined || was === undefined || is === undefined || now === undefined || tick - older > 16) continue;
+        if (![was, is, now].every(([id, stands]) => stands && id === now[0])) continue;
+        const [x, z] = [was[2] + (is[2] - was[2]) * share, was[4] + (is[4] - was[4]) * share];
+        if (!meets(post.ray, x, z, radius - 0.05, floor + 0.05, floor + tall - 0.05)) continue;
+        found.met += 1;
+        if (!meets(post.ray, now[2], now[4], radius, floor, floor + tall)) found.late += 1;
+        if (!(aim[1] > floor && Math.hypot(aim[0] - now[2], aim[2] - now[4]) <= radius + 0.01)) found.astray.push(`tick ${tick}: the aim ${aim.join(", ")}, the walker at ${now.slice(2).join(", ")}`);
+      }
+      return found;
+    };
+    await page.mouse.down();
+    await expect.poll(async () => (await report(page)).dummies.falls, { message: "held fire fells the walker", timeout: 60_000, intervals: [100] }).toBe(2);
+    await page.mouse.up();
+    await expect.poll(async () => (await report(page)).dummies.returns, { message: "the walker stands again", timeout: 20_000, intervals: [100] }).toBe(2);
+    const felled = (await report(page)).tick - from;
+    // It walks through the resting cursor again until enough of the ticks that tell the two casts apart have come.
+    await expect.poll(async () => (await onIt()).late, { message: "ticks whose ray met the walker as drawn and misses it where it stands", timeout: 40_000, intervals: [1000] }).toBeGreaterThanOrEqual(6);
+    const { met, late, astray } = await onIt();
+    console.log(`the walker: felled and back ${felled} ticks after the press; the cursor's ray met it as drawn on ${met} ticks, on ${late} of them it had walked out of the ray, and the server's aim was off it on ${astray.length}`);
+    expect(astray).toEqual([]);
+    expect((await report(page)).errors).toBe(0);
   });
 });

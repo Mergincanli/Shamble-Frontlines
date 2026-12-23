@@ -71,7 +71,7 @@ fn bits(gun: &Gun) -> [u32; 10] {
 /// his left on it.
 fn step(sim: &mut Sim, number: u32, held: u32, movement: u32) -> bool {
     sim.input(
-        number, held, 0, 0, 0, 0, movement, 4.0, 12.0, 3.0, 0.1, -1.0, 0.05,
+        number, held, 0, 0, 0, 0, movement, 4.0, 12.0, 3.0, 0.1, -1.0, 0.05, 0, 0,
     );
     sim.step(f64::from(number));
     !sim.local().room().world().shots().is_empty()
@@ -270,6 +270,8 @@ fn a_gap_a_wait_and_a_kept_click_that_run_at_a_tune_end_as_they_were() {
             0.1,
             -1.0,
             0.05,
+            0,
+            0,
         );
         sim.step(f64::from(number));
         !sim.local().room().world().shots().is_empty()

@@ -1,7 +1,7 @@
 import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, castBodiesOf, facingToward, shotPath, shotPathOf } from "./cast.ts";
 import type { CastWorld } from "./world.ts";
 import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
-import { GUN_READY, NO_SOLDIER, POSE, ROWS, UP, ownAimCm, ownFacing, ownGun, ownId, ownPose, postUsed, standingOthers } from "../soldier/rows.ts";
+import { GUN_READY, NO_SOLDIER, POSE, ROWS, UP, ownAimCm, ownFacing, ownGun, drawnOthers, ownId, ownPose, postUsed } from "../soldier/rows.ts";
 import { AT_REST, gunTip } from "../soldier/stand-in.ts";
 
 // The sights' line and the page's own turn (change-set 4d, the aim line). Presentation, never authority: once a
@@ -92,8 +92,8 @@ export function floorUnder(world: CastWorld, point: Float32Array, out: Float32Ar
  * the match's gun's range as the simulation holds it (`Math.fround` of the table's `range_m`, as `Gun::take`'s
  * `as f32`; content.ts), or, in a match with no gun, the aim's own reach (`LINE_REACH_M`); and the movement table's
  * hit cylinder (its radius and height and a level shot's grace: the dummy and the hit), with which the aim and the
- * shot meet the other soldiers who stand in the newest block held (`standingOthers`), as the endpoint and the
- * server cast among them. Without it no body is met.
+ * shot meet the other soldiers who stand in the frame's picture (`drawnOthers`), as the endpoint casts among them.
+ * Without it no body is met.
  */
 export class AimLine {
   /** The turn the picture draws his figure at this frame, in radians (`PictureFrame.ownTurn`); no number for the server's. */
@@ -122,8 +122,9 @@ export class AimLine {
   readonly #tip = new Float32Array(3);
   readonly #under = new Float32Array(3);
   readonly #path = shotPathOf();
-  /** The bodies his aim and his shot meet, filled each frame from the newest block: room for every row but his. */
+  /** The bodies his aim and his shot meet, filled each frame as the picture draws them: room for every row but his. */
   readonly #bodies = castBodiesOf(ROWS - 1);
+  readonly #drawn = new Float32Array(POSE);
   readonly #meetsBodies: boolean;
 
   constructor(
@@ -148,11 +149,8 @@ export class AimLine {
    * `blend` are that pick; `ray` is the cursor's ray as the page posts it this frame (six zeros for none); `aiming`
    * is whether the page's own player holds the aim; `live` is whether the blocks are the match the page plays
    * (not a recording replayed in its place, whose soldier is no one's cursor to turn); `post` is the number of the
-   * post that carries this frame's ray, a whole 32-bit number; `newest` is the newest block held, whose other
-   * soldiers the aim and the shot meet, as the endpoint casts among the newest snapshot's (condition 18: up to two
-   * blocks after the frame's `newer` at a fall or a return; the review's NC-3), `newer` when not given; `jolt` is how
-   * far back his drawn gun stands (shot/kick.ts), which only the line's start follows. Writes `turn`, and the segments
-   * while he aims and stands.
+   * post that carries this frame's ray, a whole 32-bit number; `jolt` is how far back his drawn gun stands
+   * (shot/kick.ts), which only the line's start follows. Writes `turn`, and the segments while he aims and stands.
    */
   update(
     older: DataView | null,
@@ -162,7 +160,6 @@ export class AimLine {
     aiming: boolean,
     live: boolean,
     post: number,
-    newest: DataView | null = newer,
     jolt: Float32Array = AT_REST,
   ): void {
     this.turn = Number.NaN;
@@ -186,11 +183,13 @@ export class AimLine {
         aim[2] = 0;
       }
     }
-    // This frame's aim, as the server will cast it from the same ray, among the bodies as the newest block has them:
-    // a ray that aims at nothing leaves the aim he holds, as a command with no aim does. Then rule 2i from where he is
-    // drawn: an aim that does not turn him leaves his facing.
+    // This frame's aim, among the bodies as the picture has them, so the line ends on the one he sees: a ray that aims
+    // at nothing leaves the aim he holds, as a command with no aim does. The server's aim on a body that moves lies on
+    // the same spot of it a tick or two further on: while one passes him the two turns part, by up to 11 degrees at
+    // 3 m and up to 56 against his shoulder (line.test.ts measures both). Then rule 2i from where he is drawn: an aim
+    // that does not turn him leaves his facing.
     const bodies = this.#bodies;
-    bodies.count = this.#meetsBodies ? standingOthers(newest, bodies.slots, bodies.feet) : 0;
+    bodies.count = this.#meetsBodies ? drawnOthers(older, newer, blend, this.#drawn, bodies.slots, bodies.feet) : 0;
     aimPoint(world, bodies, ray, aim);
     this.#centre[0] = pose[0] ?? 0;
     this.#centre[1] = pose[2] ?? 0;

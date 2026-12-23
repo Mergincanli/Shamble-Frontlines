@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 import { readBundle, readMap, readMovement } from "../../client/src/app/content.ts";
 import { AIM_BODY, aimPoint, castBodiesOf } from "../../client/src/cast/cast.ts";
 import { buildCastWorld } from "../../client/src/cast/world.ts";
-import { ROWS, standingOthers } from "../../client/src/soldier/rows.ts";
+import { drawnOthers, POSE, ROWS } from "../../client/src/soldier/rows.ts";
 import { openLevel } from "../../editor/src/document/level.ts";
 import { playCopy } from "../../editor/src/document/play-copy.ts";
 import { RANGE_START, RANGE_TARGETS, rangeText } from "../../editor/src/document/range.ts";
@@ -74,8 +74,8 @@ test("the shooting range plays with a dummy at each of its 13 target spawns, and
 });
 
 test("one ray, one block, one aim: the endpoint and the page's copy aim at each dummy to the centimetre (condition 18)", () => {
-  // The page's copy casts among the others of the block it holds (`standingOthers`), as the endpoint casts among the
-  // newest snapshot's: for a ray from over his start toward each dummy's chest, the aim the copy gives from a block
+  // The page's copy casts among the others of a block drawn whole (`drawnOthers`), as the endpoint casts among the
+  // newest snapshot's for a post with no view time: for a ray from over his start toward each dummy's chest, the aim the copy gives from a block
   // is the aim the endpoint built the next command with, which the block after holds as his aim.
   const bundle = rangeBundle();
   const files = readBundle(bundle);
@@ -98,7 +98,7 @@ test("one ray, one block, one aim: the endpoint and the page's copy aim at each 
   let onBodies = 0;
   for (const [post, target] of RANGE_TARGETS.entries()) {
     const before = view();
-    bodies.count = standingOthers(before, bodies.slots, bodies.feet);
+    bodies.count = drawnOthers(null, before, 1, new Float32Array(POSE), bodies.slots, bodies.feet);
     expect(bodies.count).toBe(13);
     const [sx, , sz] = RANGE_START.at;
     const ray = Float32Array.of(sx - 3, 12, sz + 2, target.at[0] - (sx - 3), target.at[1] + 1.2 - 12, target.at[2] - (sz + 2));

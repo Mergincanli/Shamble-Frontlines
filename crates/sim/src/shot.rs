@@ -16,7 +16,7 @@ use crate::health::hundredths;
 use crate::ids::SoldierId;
 use crate::rng::signed_unit;
 use crate::rules::Rules;
-use crate::soldiers::{ALIVE, OCCUPIED, Soldier};
+use crate::soldiers::{ALIVE, MAX_SOLDIERS, OCCUPIED, Soldier};
 use crate::vec::V3;
 use crate::weapon::Gun;
 
@@ -141,14 +141,73 @@ impl<'a> Bodies<'a> {
         }
         first
     }
+
+    /// The way the tick took the body that held `point` as it began, the lowest slot's where two did: from its feet
+    /// then (`began`) to its feet now. Only a body that counts now and is the same soldier is asked; none where no
+    /// such body held it.
+    pub(crate) fn taken(&self, began: &Stood, point: V3) -> Option<V3> {
+        let cylinder = [self.radius, self.height];
+        let mut rows = (0..=u16::MAX).zip(began.iter().zip(self.rows));
+        rows.find_map(|(slot, (stood, row))| {
+            let (feet, generation) = (*stood)?;
+            let same = generation == row.generation && counts(row, slot, self.shooter);
+            (same && on_cylinder(feet, cylinder, point)).then(|| row.position - feet)
+        })
+    }
+
+    /// The way from the body in `slot` as it is here to its place among `now`: none at all where `now` has no such row.
+    pub(crate) fn way_to(&self, now: &[Soldier], slot: u16) -> V3 {
+        let place = |rows: &[Soldier]| rows.get(usize::from(slot)).map(|row| row.position);
+        match (place(self.rows), place(now)) {
+            (Some(here), Some(there)) => there - here,
+            _ => V3::new(0.0, 0.0, 0.0),
+        }
+    }
+}
+
+/// Where each living soldier stood at one moment, by slot, with his generation.
+pub type Stood = [Option<(V3, u16)>; MAX_SOLDIERS];
+
+/// The living soldiers' places among `rows`.
+#[must_use]
+pub fn stood(rows: &[Soldier; MAX_SOLDIERS]) -> Stood {
+    rows.each_ref().map(|row| {
+        let living = row.flags & (OCCUPIED | ALIVE) == (OCCUPIED | ALIVE);
+        living.then_some((row.position, row.generation))
+    })
+}
+
+/// The soldiers of `now` where a frame drew them that lies `share` (0 to 1) of the way from the moment `was` to the
+/// moment `is`: the page's own blend of two blocks (`blendRow`, packages/client/src/soldier/rows.ts), for a cast among
+/// the bodies a player saw. Each stands between his two places, and at the newer one where `was` had no such soldier
+/// in his slot: nobody slides from another's place. One who was not on his feet at `is` is no body in what comes back.
+#[must_use]
+pub fn drawn_between(
+    now: &[Soldier; MAX_SOLDIERS],
+    was: &Stood,
+    is: &Stood,
+    share: f32,
+) -> [Soldier; MAX_SOLDIERS] {
+    let mut rows = *now;
+    for (row, (was, is)) in rows.iter_mut().zip(was.iter().zip(is)) {
+        let his = |place: &Option<(V3, u16)>| {
+            place.and_then(|(feet, generation)| (generation == row.generation).then_some(feet))
+        };
+        match (his(was), his(is)) {
+            (Some(from), Some(to)) => row.position = to + (from - to).scale(1.0 - share),
+            (None, Some(to)) => row.position = to,
+            (_, None) => row.flags = 0,
+        }
+    }
+    rows
 }
 
 /// Where a ray from `start` along `direction` first meets an upright cylinder standing on `feet`, of `[radius, height,
 /// grace]`, as `t` in multiples of `direction` from 0 to `limit`; none where it does not. A level ray (its y exactly 0:
 /// a shot aimed at the floor or along his facing, which the spread keeps level) meets it `grace` higher above its top
-/// and lower below its feet too; a slanted one meets it as it stands. A start inside it meets it at once, at 0. The
-/// round is met where the ray enters it (a ray that grazes it meets it at the graze), the top from above and the
-/// bottom from below. Its arithmetic is `f32`, one operation at a time in this order, as the page repeats it.
+/// and lower below its feet too; a slanted one meets it as it stands, a shot's also where it passes the round by no
+/// more than `GRAZE`, at its nearest. A start inside it meets it at once, at 0. The round is met where the ray enters it
+/// (a ray that grazes it meets it at the graze), the top from above and the bottom from below. Its arithmetic is `f32`, one operation at a time in this order, as the page repeats it.
 #[must_use]
 pub fn cylinder_t(
     start: V3,
@@ -181,8 +240,10 @@ pub fn cylinder_t(
         // ulp behind a start just outside the round.
         let cross = ox * direction.z - oz * direction.x;
         let rest = a * r2 - cross * cross;
-        if rest >= 0.0 {
-            let entry = (-b - rest.sqrt()) / a;
+        let near = radius + if grace > 0.0 && !level { GRAZE } else { 0.0 };
+        if cross * cross <= a * (near * near) {
+            let root = if rest > 0.0 { rest.sqrt() } else { 0.0 };
+            let entry = (-b - root) / a;
             let t = if entry > 0.0 { entry } else { 0.0 };
             let y = start.y + direction.y * t;
             if t <= limit && y >= low && y <= high {
@@ -443,6 +504,10 @@ pub fn on_face(shape: &Solid, point: V3) -> bool {
 /// bodies the farthest honest aim lay 5.94 mm off a round, and from cameras up to 150 m back under the hold (`aim`'s
 /// tests).
 pub const BODY_HOLD: f32 = 0.0075;
+
+/// How far a slanted shot may pass a body's round and still meet it, in metres: the two roundings that take an aim off
+/// the round it lay on (the cast's and `aim::carried`'s, 7.07 mm each), which a gun sees whole where it looks along it.
+const GRAZE: f32 = 0.015;
 
 /// Whether a point lies on the upright cylinder standing on `feet`, of `[radius, height]`: on its round within
 /// [`BODY_HOLD`] across the map and between its feet and its top within [`HOLD`]; or on its top or its bottom within
@@ -1654,6 +1719,22 @@ mod tests {
         assert_eq!(met(v(10.5, 5.0, 0.6), down, 400.0), None);
         // Up from below the feet: the bottom, from below.
         assert_eq!(met(v(10.5, -2.0, 0.0), v(0.0, 1.0, 0.0), 400.0), Some(2.0));
+    }
+
+    /// A slanted shot beside the round by the two roundings of an aim meets it where it passes nearest, and by more than
+    /// `GRAZE` misses; a level shot and a cursor's ray (no grace) get none of it.
+    #[test]
+    fn a_slanted_shot_a_rounding_beside_the_round_meets_it_at_its_nearest() {
+        let met = |z: f32, y: f32, grace: f32| {
+            let round = [ROUND[0], ROUND[1], grace];
+            cylinder_t(v(0.0, 1.0, z), v(1.0, y, 0.0), FEET, round, 400.0)
+        };
+        for beside in [0.514, -0.514] {
+            assert_eq!(met(beside, -0.025, 0.5), Some(10.5));
+            assert_eq!(met(beside, 0.0, 0.5), None);
+            assert_eq!(met(beside, -0.025, 0.0), None);
+        }
+        assert_eq!(met(0.516, -0.025, 0.5), None);
     }
 
     /// The grace (the advisor agent's condition 13): a level ray, its y exactly 0, meets the cylinder up to the grace

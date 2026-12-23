@@ -10,6 +10,7 @@ use crate::collision::narrow;
 use crate::fmath::facing_of;
 use crate::ids::SoldierId;
 use crate::vec::V3;
+use crate::walkers::WALK_SUFFIX;
 use crate::weapon::Weapon;
 
 /// The soldiers one match holds: the block's 48 rows (the build plan's 6.2).
@@ -230,6 +231,8 @@ pub const MAX_TARGETS: usize = 15;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Targets {
     spawns: [SpawnPoint; MAX_TARGETS],
+    /// Which of them hold a dummy that walks (`walkers`).
+    walks: [bool; MAX_TARGETS],
     count: u8,
 }
 
@@ -237,6 +240,7 @@ impl Targets {
     /// No dummy: a match alone.
     pub const NONE: Self = Self {
         spawns: [SpawnPoint::NONE; MAX_TARGETS],
+        walks: [false; MAX_TARGETS],
         count: 0,
     };
 
@@ -252,6 +256,13 @@ impl Targets {
         usize::from(slot)
             .checked_sub(1)
             .and_then(|index| self.spawns().get(index))
+    }
+
+    /// The spawn of the dummy in `slot` if that dummy walks (`walkers::command`).
+    #[must_use]
+    pub fn walker(&self, slot: u16) -> Option<&SpawnPoint> {
+        let walks = *self.walks.get(usize::from(slot).checked_sub(1)?)?;
+        self.of_slot(slot).filter(|_| walks)
     }
 }
 
@@ -282,14 +293,18 @@ pub fn spawn_points(map: &MapDocument) -> Vec<SpawnPoint> {
 
 /// A map's dummies' spawns, built once when a match with dummies starts (the advisor agent's condition 26): every
 /// spawn whose id begins with `TARGET_PREFIX`, ranked as the spawn table is, but the table's first, which is his
-/// whatever its id. A map holds at most 16 spawns, so at most 15 are a dummy's.
+/// whatever its id. A map holds at most 16 spawns, so at most 15 are a dummy's. The one at a spawn whose id also ends
+/// with `walkers::WALK_SUFFIX` walks.
 #[must_use]
 pub fn target_spawns(map: &MapDocument) -> Targets {
     let mut targets = Targets::NONE;
     let others = ranked(map).into_iter().skip(1);
     for spawn in others.filter(|spawn| spawn.id.starts_with(TARGET_PREFIX)) {
-        if let Some(place) = targets.spawns.get_mut(usize::from(targets.count)) {
-            *place = point(spawn);
+        let index = usize::from(targets.count);
+        if let (Some(place), Some(walks)) =
+            (targets.spawns.get_mut(index), targets.walks.get_mut(index))
+        {
+            (*place, *walks) = (point(spawn), spawn.id.ends_with(WALK_SUFFIX));
             targets.count += 1;
         }
     }
@@ -547,5 +562,45 @@ mod tests {
         assert_eq!(most.spawns().len(), MAX_TARGETS);
         assert_eq!(most.spawns()[0].at.to_array()[0], 1.0);
         assert!(target_spawns(&map_with(&[])).spawns().is_empty());
+        // The one whose id also ends in `_walk` walks: never his own, never a spawn that is no target.
+        let walking = target_spawns(&map_with(&[
+            ("a_walk", [0.0, 0.0, 0.0], 0.0),
+            ("target_a", [1.0, 0.0, 0.0], 0.0),
+            ("target_b_walk", [2.0, 0.0, 0.0], 0.0),
+            ("target_walk_c", [3.0, 0.0, 0.0], 0.0),
+        ]));
+        assert_eq!(walking.spawns().len(), 3);
+        let who: Vec<u16> = (0..=u16::MAX)
+            .filter(|slot| walking.walker(*slot).is_some())
+            .collect();
+        assert_eq!(who, [2]);
+    }
+
+    /// The advisor agent's condition 6: in the game's own scene no spawn but its own lies within 2 m of the line a
+    /// walker walks, so nobody comes into the match in one's way.
+    #[test]
+    fn no_spawn_of_the_scene_lies_on_a_walker_s_line() {
+        let text = include_bytes!("../../../content/maps/test-scene.json");
+        let Ok(content::bundle::Document::Map(map)) =
+            content::bundle::load_file("maps/test-scene.json", text)
+        else {
+            panic!("the test scene loads");
+        };
+        let targets = target_spawns(&map);
+        let mut asked = 0;
+        for slot in 1..=16 {
+            let Some(line) = targets.walker(slot) else {
+                continue;
+            };
+            for other in spawn_points(&map).iter().filter(|other| *other != line) {
+                let (x, z) = (other.at.x - line.at.x, other.at.z - line.at.z);
+                let along = x * line.facing[0] + z * line.facing[1];
+                let on = crate::fmath::clamp_f32(along, 0.0, crate::walkers::WALK_M);
+                let (dx, dz) = (x - line.facing[0] * on, z - line.facing[1] * on);
+                assert!((dx * dx + dz * dz).sqrt() > 2.0, "{slot}: {other:?}");
+                asked += 1;
+            }
+        }
+        assert_eq!(asked, 20);
     }
 }

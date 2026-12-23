@@ -39,9 +39,32 @@ const SMG: Gun = Gun {
 /// The yard's dummy: the match's second soldier (slot 1, the first after his own), standing at its spawn, target_yard.
 const DUMMY: u16 = 1;
 const DUMMY_AT: [f32; 3] = [22.0, 0.0, 1.0];
+/// The yard's two walkers, the third and the fourth soldier. The first walks along z 18, the line the route's last
+/// shots cross.
+const WALKERS: [u16; 2] = [2, 3];
+
+/// The aim of a shot at `aim` once the tick has moved the walker it lies on (`sim`'s `aim::carried`, worked out anew
+/// here): along by the walker's way in whole centimetres; any other aim as it is.
+fn along_with(aim: AimCm, before: &[Soldier], after: &[Soldier]) -> AimCm {
+    let on = |slot: &&u16| {
+        let at = before[usize::from(**slot)].position;
+        let off = (f32::from(aim.x) / 100.0 - at.x).hypot(f32::from(aim.z) / 100.0 - at.z);
+        aim.y > 0 && (off - 0.3).abs() < 0.01
+    };
+    let Some(slot) = WALKERS.iter().find(on).map(|slot| usize::from(*slot)) else {
+        return aim;
+    };
+    let way = after[slot].position - before[slot].position;
+    let moved = |at: i16, way: f32| at + (way * 100.0).round() as i16;
+    AimCm {
+        x: moved(aim.x, way.x),
+        z: moved(aim.z, way.z),
+        ..aim
+    }
+}
 
 /// The route's named parts, in the route's order: each is read by the test below.
-const READ: [&str; 23] = [
+const READ: [&str; 25] = [
     "at rest",
     "one click",
     "held for a second",
@@ -65,6 +88,8 @@ const READ: [&str; 23] = [
     "firing at the dummy",
     "the dummy down",
     "the dummy stands again",
+    "firing across a walker's line",
+    "the walker walks on",
 ];
 
 /// Where the part named `name` lies in the route: the index of its first step and how many it has.
@@ -115,6 +140,15 @@ fn the_shoot_recording_fires_where_its_route_says() {
     let (mut every, mut listed, mut dummy, mut hits) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let (mut standing, mut ran_on, mut shared) = (0_usize, 0_usize, Vec::new());
+    let mut walkers: Vec<[Soldier; 2]> = Vec::new();
+    let mut before = replay
+        .sim()
+        .local()
+        .room()
+        .world()
+        .soldiers()
+        .rows()
+        .to_vec();
     while let Some(with) = replay.next() {
         let step = every.len() + 1;
         shared.push(with.shared);
@@ -126,7 +160,8 @@ fn the_shoot_recording_fires_where_its_route_says() {
         // among the bodies the tick's shots met (`Bodies::of`: the rows as the tick left them, but the one a shot
         // felled stood when it met him): start and stop by their bits, and what stopped it (PM-0004-54's tie, read
         // on every shot of the route; on his standing shots the page's line is drawn from that same place). Where
-        // the shot reaches the aimed point the line ends there and the shot runs on.
+        // the shot reaches the aimed point the line ends there and the shot runs on. An aim that lay on a walker as the
+        // tick began went along with it.
         let shots = room.world().shots();
         assert!(shots.len() <= 1, "step {step}: {} shots", shots.len());
         if let Some(Shot {
@@ -154,7 +189,7 @@ fn the_shoot_recording_fires_where_its_route_says() {
                 &rules,
                 his.position,
                 his.facing,
-                his.aim_cm,
+                along_with(his.aim_cm, &before, rows),
                 SMG.range_m,
             )
             .expect("a path");
@@ -207,7 +242,7 @@ fn the_shoot_recording_fires_where_its_route_says() {
             weapon.cooldown <= SMG.interval && weapon.raise <= SMG.raise,
             "step {step}: {weapon:?}"
         );
-        // Nobody else has a gun that moves; the match holds him and the yard's dummy and no one else.
+        // Nobody else has a gun that moves; the match holds him, the yard's dummy, its two walkers and no one else.
         let others = rows.iter().enumerate();
         let mut others = others.filter(|(slot, _)| *slot != usize::from(sim::PLAYER_SLOT));
         assert!(
@@ -217,15 +252,13 @@ fn the_shoot_recording_fires_where_its_route_says() {
         let held: Vec<usize> = (0..rows.len())
             .filter(|slot| rows[*slot].flags & OCCUPIED != 0)
             .collect();
-        assert_eq!(
-            held,
-            [usize::from(sim::PLAYER_SLOT), usize::from(DUMMY)],
-            "step {step}"
-        );
+        assert_eq!(held, [0, 1, 2, 3], "step {step}");
         every.push(his);
         dummy.push(rows[usize::from(DUMMY)]);
+        walkers.push(WALKERS.map(|slot| rows[usize::from(slot)]));
+        before = rows.to_vec();
     }
-    assert_eq!(every.len(), 1_396);
+    assert_eq!(every.len(), 1_496);
     // What the endpoint turned away of the page's clicks: eight of the ten made at once, and the count that went
     // backwards on each of the ten steps that held it.
     let pacer = replay.sim().local().endpoint().pacer();
@@ -403,14 +436,16 @@ fn the_shoot_recording_fires_where_its_route_says() {
     let at_it = steps("firing at the dummy");
     assert_eq!(at_it[0].aim_cm, aim(2200, 150, 130));
     assert_eq!(at_it[30].aim_cm, aim(2200, 0, 40));
-    let hit_steps: Vec<usize> = hits.iter().map(|(at, _, _)| at - firing).collect();
+    let (at_the_dummy, at_a_walker) = hits.split_at(13);
+    let hit_steps: Vec<usize> = at_the_dummy.iter().map(|(at, _, _)| at - firing).collect();
     assert_eq!(hit_steps, rhythm[..13]);
     let felled = SoldierId {
         slot: DUMMY,
         generation: 1,
     };
     assert!(
-        hits.iter()
+        at_the_dummy
+            .iter()
             .all(|(_, hit, damage)| *hit == felled && *damage == 800)
     );
     let healths: Vec<u16> = dummy[firing..firing + 27]
@@ -461,21 +496,67 @@ fn the_shoot_recording_fires_where_its_route_says() {
     assert_eq!(end("the dummy stands again").aim_cm, aim(2200, 150, 130));
     assert_eq!(fired("the dummy stands again"), none);
 
-    // Over the whole route: the shots of the named parts and no other, thirteen of them hits, all on the dummy.
+    // Firing across a walker's line: a held button's 42 shots at a spot it walks through, there and back. The two that
+    // left while the ray lay on its body, as the posts' frames drew it, hit it; so did three whose aim was the floor
+    // behind it and whose way it stood in. The first walker loses 8 points a hit, the second none, and both were
+    // whole until then.
+    let across = span("firing across a walker's line").0;
+    let rhythm: Vec<usize> = (0..42_usize)
+        .map(|shot| (216 * shot).div_ceil(100))
+        .collect();
+    let crossing = fired("firing across a walker's line");
+    assert_eq!(crossing, rhythm);
+    let on_it = |at: &usize| every[across + at].aim_cm.y > 0;
+    let on_it: Vec<usize> = crossing.into_iter().filter(on_it).collect();
+    assert_eq!(on_it, [35, 57]);
+    let walker_hits: Vec<usize> = at_a_walker.iter().map(|(at, _, _)| at - across).collect();
+    assert_eq!(walker_hits, [29, 31, 35, 57, 59]);
+    let walker = SoldierId {
+        slot: WALKERS[0],
+        generation: 1,
+    };
+    assert!(
+        at_a_walker
+            .iter()
+            .all(|(_, hit, damage)| *hit == walker && *damage == 800)
+    );
+    let healths = |at: usize| walkers[at].map(|row| row.health);
+    assert!((0..across + 29).all(|at| healths(at) == [whole, whole]));
+    assert_eq!(healths(every.len() - 1), [whole - 5 * 800, whole]);
+    assert_eq!(fired("the walker walks on"), none);
+
+    // Over the whole route: the shots of the named parts and no other, thirteen hits on the dummy and five on the
+    // walker.
     let all = shots(&every, 0, every.len());
     assert_eq!(
         all.len(),
-        1 + 14 + 2 + 2 + 14 + 7 + 1 + 9 + 14 + 3 + 278 + 19
+        1 + 14 + 2 + 2 + 14 + 7 + 1 + 9 + 14 + 3 + 278 + 19 + 42
     );
-    assert_eq!(hits.len(), 13);
+    assert_eq!(hits.len(), 13 + 5);
     // The tick's lists list exactly those shots: one on each step the gap shows, none on any other.
     let on: Vec<usize> = (0..listed.len()).filter(|at| listed[*at] == 1).collect();
     assert_eq!(on, all);
-    // The tie held on all 364: 321 fired standing (the first shot at the dummy left on the last tick of his easing to
+    // The tie held on all 406: 363 fired standing (the first shot at the dummy left on the last tick of his easing to
     // a stop), the rest walking, in the air or after a sprint. The 345 before the dummy run on past the point their
     // line ends at (their aims are spots on the floor: the street, the grass), and so do the six that pass where it
-    // lies, to their reach; the thirteen hits stop on its round, at the point his aim on it holds or before it.
-    assert_eq!((standing, ran_on), (321, 351));
+    // lies, to their reach; the thirteen hits stop on its round, at the point his aim on it holds or before it. Of the
+    // 42 across the walker's line the 37 that miss it run on, the three aimed at the floor meet it past their aim, and
+    // of the two aimed at its body one stops before the aim and one a rounding to whole centimetres past it.
+    assert_eq!((standing, ran_on), (363, 351 + 41));
+
+    // The view times count: the same posts without them play the same match up to the walker's line and another one
+    // on it, his aims then cast among the walkers as they stand and not as the frames drew them.
+    let mut unseen = recording.clone();
+    for step in &mut unseen.steps {
+        assert_eq!(step.view_tick != 0, step.view_fraction != 0);
+        (step.view_tick, step.view_fraction) = (0, 0);
+    }
+    let without: Vec<u64> = Replay::new(&unseen, &bundle)
+        .expect("it replays")
+        .map(|with| with.shared)
+        .collect();
+    let parted = (0..shared.len()).find(|at| without[*at] != shared[*at]);
+    assert!(parted.is_some_and(|at| (across..across + 90).contains(&at)));
 
     // The same route alone (mode 0): his row is the same on every step before he turns to the dummy, bit for bit, so
     // the dummy changed nothing for him there; the shared hashes part from the first step, its row being in them.

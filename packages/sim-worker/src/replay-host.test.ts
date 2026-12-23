@@ -15,7 +15,7 @@ const BUNDLE = new TextEncoder().encode('{"a made-up bundle": true}');
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 const sha256 = async (bytes: Uint8Array): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)));
 
-/** The 13 numbers step `index` of the made-up recording holds: every one its own, the ray six `f32` with fractions. */
+/** The 15 numbers step `index` of the made-up recording holds: every one its own, the ray six `f32` with fractions. */
 const numbersOf = (index: number): number[] => [
   1000 + index,
   0x8001 ^ index,
@@ -30,6 +30,8 @@ const numbersOf = (index: number): number[] => [
   0.25 * (index + 1),
   -1,
   0.5,
+  40 + index,
+  0x1000 + index,
 ];
 /** The host time the recording holds for step `index`: far from the test's clock, and not a multiple of a period. */
 const hostMsOf = (index: number): number => 700_000 + 33.5 * index;
@@ -54,17 +56,18 @@ async function recordingOf(steps: number, change: (view: DataView, bytes: Uint8A
     const numbers = numbersOf(index);
     view.setFloat64(at, hostMsOf(index), true);
     for (let word = 0; word < 7; word += 1) view.setUint32(at + 8 + 4 * word, numbers[word] ?? 0, true);
-    ray.set(numbers.slice(7));
+    ray.set(numbers.slice(7, 13));
     for (let word = 0; word < 6; word += 1) view.setUint32(at + 8 + 4 * (7 + word), bits[word] ?? 0, true);
+    for (let word = 13; word < 15; word += 1) view.setUint32(at + 8 + 4 * word, numbers[word] ?? 0, true);
   }
   change(view, bytes);
   return bytes;
 }
 
-/** The stand-in's hash after its input calls so far: every one of the 13 numbers counts, the ray by its `f32` bits. */
+/** The stand-in's hash after its input calls so far: every one of the 15 numbers counts, the ray by its `f32` bits. */
 function mixed(state: bigint, numbers: readonly number[]): bigint {
-  const ray = new Float32Array(numbers.slice(7));
-  const words = [...numbers.slice(0, 7), ...new Uint32Array(ray.buffer)];
+  const ray = new Float32Array(numbers.slice(7, 13));
+  const words = [...numbers.slice(0, 7), ...new Uint32Array(ray.buffer), ...numbers.slice(13)];
   let next = state;
   for (const word of words) next = BigInt.asUintN(64, (next ^ BigInt(word >>> 0)) * 0x100_0000_01b3n);
   return next;
@@ -150,7 +153,7 @@ async function setUp(options: { steps?: number; asked?: number; changeHash?: (sh
 
 /** A page's input post with numbers no recording holds, and the buffers it gives back. */
 const livePost = (post: number, returned: ArrayBuffer[] = []) =>
-  ({ type: "input", post, held: 0xffff, p0: 9, p1: 9, p2: 9, p3: 9, move: 0x7f7f, ox: 99, oy: 98, oz: 97, dx: 0.6, dy: -0.8, dz: 0, returned }) as const;
+  ({ type: "input", post, held: 0xffff, p0: 9, p1: 9, p2: 9, p3: 9, move: 0x7f7f, ox: 99, oy: 98, oz: 97, dx: 0.6, dy: -0.8, dz: 0, viewTick: 5, viewFraction: 6, returned }) as const;
 
 test("every tick takes the recording's 13 numbers and its host time, whatever the clock says and whatever the page posts", async () => {
   const { host, calls, posts, runTimer, blocks, verdicts, hasTimer, delays } = await setUp();

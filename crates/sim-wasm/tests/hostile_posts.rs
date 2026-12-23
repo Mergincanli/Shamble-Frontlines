@@ -1,8 +1,9 @@
-//! PM-0004-60, the post's half (netcode-architect's H3): `Sim::input` takes any 13 numbers. A local match on the
-//! repository's test scene is fed a hostile post before every step: post numbers in order, repeated, backwards and
-//! anywhere; any held bits; press counts that move by anything; any move word, the spare bits above its pair
-//! included; and rays whose six numbers hold NaN, infinities, the largest numbers, numbers just past the cast's reach
-//! (2^20), zeros of both signs, the smallest number there is, any bits at all, or an ordinary ray onto the scene.
+//! PM-0004-60, the post's half (netcode-architect's H3): `Sim::input` takes any 15 numbers. A local match on the
+//! repository's test scene, its dummies in it, is fed a hostile post before every step: post numbers in order,
+//! repeated, backwards and anywhere; any held bits; press counts that move by anything; any move word, the spare bits
+//! above its pair included; rays whose six numbers hold NaN, infinities, the largest numbers, numbers just past the
+//! cast's reach (2^20), zeros of both signs, the smallest number there is, any bits at all, or an ordinary ray onto the
+//! scene; and view times of now, of long ago, of a time to come, of no tick at all and with a fraction past a tick's.
 //!
 //! Held: no panic; the room refuses nothing, for the endpoint turns every post into a command a room takes (the move
 //! held to the reach, at most one press a button a command, an aim inside the map or none); after every step the
@@ -23,7 +24,7 @@ use sim::collision::RAY_REACH;
 use sim::soldiers::{AIMING, SPRINTING};
 use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, Weapon};
 use sim::{BUTTON_AIM, BUTTON_FIRE, PLAYER_SLOT, SEED_BYTES, Secret, StateSink, move_in_reach};
-use sim_wasm::{MODE_LOCAL, Sim};
+use sim_wasm::{MODE_LOCAL, MODE_LOCAL_TARGETS, Sim};
 
 const POSTS: u32 = if cfg!(debug_assertions) {
     10_000
@@ -50,6 +51,18 @@ impl Random {
     fn between(&mut self, low: i32, high: i32) -> f32 {
         let span = u64::from(high.abs_diff(low)) * 100;
         low as f32 + self.below(span) as f32 / 100.0
+    }
+
+    /// A post's view time in a match at `tick`: an honest one most often, else any two numbers.
+    fn view(&mut self, tick: u32) -> [u32; 2] {
+        let near = tick.wrapping_sub(20).wrapping_add(self.below(24) as u32);
+        match self.below(8) {
+            0 => [self.next() as u32, self.next() as u32],
+            1 => [near, 65_535 + self.below(2) as u32],
+            2 => [u32::MAX, self.below(65_536) as u32],
+            3 => [0, 0],
+            _ => [near, self.below(65_536) as u32],
+        }
     }
 
     /// One number of a hostile ray: what no honest page sends, or anything at all.
@@ -139,7 +152,9 @@ fn step_on(sim: &mut Sim, number: u32, held: u32, clicks: u8, ray: [f32; 6]) {
     assert_eq!((BUTTON_FIRE / 4, BUTTON_FIRE % 4), (1, 3));
     let counts = u32::from(clicks) << 24;
     let [ox, oy, oz, dx, dy, dz] = ray;
-    sim.input(number, held, 0, counts, 0, 0, 0, ox, oy, oz, dx, dy, dz);
+    sim.input(
+        number, held, 0, counts, 0, 0, 0, ox, oy, oz, dx, dy, dz, 0, 0,
+    );
     sim.step(f64::from(number) * 1000.0 / 30.0);
 }
 
@@ -168,7 +183,8 @@ impl StateSink for Finite {
 fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
     let started = std::time::Instant::now();
     let mut random = Random(0x62);
-    let mut sim = Sim::create(&[7; SEED_BYTES], MODE_LOCAL, 0, &bundle()).expect("a local match");
+    let mut sim =
+        Sim::create(&[7; SEED_BYTES], MODE_LOCAL_TARGETS, 0, &bundle()).expect("a local match");
     let [low, high] = sim
         .local()
         .room()
@@ -213,7 +229,10 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
         }
         let [p0, p1, p2, p3] = presses;
         let [ox, oy, oz, dx, dy, dz] = random.ray();
-        sim.input(post, held, p0, p1, p2, p3, movement, ox, oy, oz, dx, dy, dz);
+        let [view, part] = random.view(sim.local().room().world().tick());
+        sim.input(
+            post, held, p0, p1, p2, p3, movement, ox, oy, oz, dx, dy, dz, view, part,
+        );
         now += 1000.0 / 30.0;
         sim.step(now);
         let room = sim.local().room();

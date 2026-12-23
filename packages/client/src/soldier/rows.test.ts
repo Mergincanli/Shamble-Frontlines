@@ -1,6 +1,6 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, GUN_NONE, GUN_READY, GUN_SPRINTING, GUN_WAITING, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownGun, ownId, ownPose, ownSlot, POSE, postUsed, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, SOLDIER_SPRINTING, soldierCount, standingOthers, turnOwn, UP } from "./rows.ts";
+import { blendRows, DOWN, drawnOthers, GUN_NONE, GUN_READY, GUN_SPRINTING, GUN_WAITING, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownGun, ownId, ownPose, ownSlot, POSE, postUsed, readHealth, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, SOLDIER_SPRINTING, soldierCount, turnOwn, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
@@ -322,6 +322,17 @@ test("the page's own turn is written over the server's for his row alone, and on
 });
 
 // The dummy and the hit: the bodies the sights' copy casts among (the advisor agent's condition 18).
+test("every row's health comes from its own row in hundredths, and is 0 without a block", () => {
+  const view = block([{ slot: 2, at: [0, 0, 0] }, { slot: 47, at: [1, 0, 1] }]);
+  view.setUint32(SOLDIERS.offset + 2 * SOLDIERS.stride + FIELD.health.offset, 10_000, true);
+  view.setUint32(SOLDIERS.offset + 47 * SOLDIERS.stride + FIELD.health.offset, 4_321, true);
+  const health = new Uint32Array(ROWS).fill(7);
+  readHealth(view, health);
+  expect([health[2], health[47], health.reduce((sum, one) => sum + one, 0)]).toEqual([10_000, 4_321, 14_321]);
+  readHealth(null, health);
+  expect(health.every((one) => one === 0)).toBe(true);
+});
+
 test("the others who stand, for the sights' bodies: every occupied, living row but his own, in the rows' order, as many as the lists hold", () => {
   const slots = new Int32Array(ROWS - 1).fill(-1);
   const feet = new Float32Array(3 * (ROWS - 1)).fill(-1);
@@ -334,16 +345,22 @@ test("the others who stand, for the sights' bodies: every occupied, living row b
     ],
     idOf(7, 3),
   );
-  // His row (7) and the one who is down (5) are left out; the feet are the block's own bits.
-  expect(standingOthers(view, slots, feet)).toBe(2);
+  const scratch = new Float32Array(POSE);
+  const drawn = (newer: DataView | null, into = slots, places = feet, older: DataView | null = null, share = 1): number => drawnOthers(older, newer, share, scratch, into, places);
+  // His row (7) and the one who is down (5) are left out; of one block alone the feet are its own bits.
+  expect(drawn(view)).toBe(2);
   expect([...slots.slice(0, 3)]).toEqual([2, 9, -1]);
   expect([...feet.slice(0, 7)]).toEqual([1.5, 0, -2.25, Math.fround(7.1), Math.fround(0.55), Math.fround(-8.3), -1]);
   // Lists that hold one: the first only, and nothing written past them.
   const one = new Int32Array(1);
   const oneFeet = new Float32Array(3);
-  expect(standingOthers(view, one, oneFeet)).toBe(1);
+  expect(drawn(view, one, oneFeet)).toBe(1);
   expect([one[0], ...oneFeet]).toEqual([2, 1.5, 0, -2.25]);
+  // Between two blocks each stands where `blendRows` draws him: half-way here, and whole at his own place when new.
+  const before = block([{ slot: 2, at: [0.5, 0, -4.25] }, { slot: 9, generation: 8, at: [0, 0, 0] }]);
+  expect(drawn(view, slots, feet, before, 0.5)).toBe(2);
+  expect([...feet.slice(0, 4)]).toEqual([1, 0, -3.25, Math.fround(7.1)]);
   // With no soldier of his own, every standing row is another's; with no block, or one too short, none.
-  expect(standingOthers(block([{ slot: 2, at: [0, 0, 0] }, { slot: 7, at: [1, 0, 1] }]), slots, feet)).toBe(2);
-  expect([standingOthers(null, slots, feet), standingOthers(new DataView(new ArrayBuffer(8)), slots, feet)]).toEqual([0, 0]);
+  expect(drawn(block([{ slot: 2, at: [0, 0, 0] }, { slot: 7, at: [1, 0, 1] }]))).toBe(2);
+  expect([drawn(null), drawn(new DataView(new ArrayBuffer(8)))]).toEqual([0, 0]);
 });

@@ -151,6 +151,27 @@ const BEFORE_THE_SHOT: [(&str, &str); 4] = [
     ),
 ];
 
+/// The four recordings' hashes as they stood before the walkers (main 5890fdc2): the sha256 of each hashes file below
+/// its first line, taken from git.
+const BEFORE_THE_WALKERS: [(&str, &str); 4] = [
+    (
+        "first-loop",
+        "e077e013b3adc6faa2039f4889a90def03fb7370bf22dc01d2b36a1feea1d3e2",
+    ),
+    (
+        "lane-walk",
+        "629834b40f51f4d96d314816a4963d85b4f250c9330177b92dfdb52cd7ab65c0",
+    ),
+    (
+        "shoot",
+        "a2659a0e600e14a4441d7910c91c9d506361104200d50491b49d400108417d51",
+    ),
+    (
+        "walk",
+        "3e9e04e689c46a98b9aef2b65a5426fab83bde2de17475c6107116d9504a20ed",
+    ),
+];
+
 /// The shot's fields of the state: the spread stream's place, the tick's count of shots and each shot's fields (its
 /// hit and its damage since the dummy).
 fn the_shot(name: &str) -> bool {
@@ -353,6 +374,29 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
             ("walk", 0, false)
         ]
     );
+}
+
+/// The walkers, the aim taken along with a body and the view time changed no match of before: on the content of before
+/// (frozen beside `walk`, the same bytes for all four then) every tick's two hashes are main's, with nothing left
+/// out, for the whole of the three recordings with nobody else in them and for `shoot` up to its last part, the
+/// yard's dummy hit, felled and back among them.
+#[test]
+fn the_hashes_of_before_the_walkers_come_back() {
+    let before_them = frozen(&folder(), "walk").unwrap_or_else(|why| panic!("{why}"));
+    for (name, before) in BEFORE_THE_WALKERS {
+        let bytes = read(&format!("{name}.rec"));
+        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        recording.header.content_hash = sha256(&before_them);
+        if name == "shoot" {
+            recording.steps.truncate(1_396);
+        }
+        let replay = Replay::new(&recording, &before_them).expect("this build replays it");
+        let lines: Vec<TickHashes> = replay.collect();
+        assert_eq!(lines.len(), recording.steps.len());
+        let text = hashes_text(&bytes, &lines);
+        let (_, below) = text.split_once('\n').expect("a first line");
+        assert_eq!(hex(&sha256(below.as_bytes())), before, "{name}");
+    }
 }
 
 /// A copy of the recordings' folder with one thing done to it, in the test run's own scratch folder: the frozen

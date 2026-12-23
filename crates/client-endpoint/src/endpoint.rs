@@ -22,15 +22,15 @@ use protocol::messages::{
     PROTOCOL_VERSION, REDUNDANCY_CAP, RejectReason, ShotEvent, Snapshot, SnapshotAck, ViewTime,
 };
 use protocol::wrap::{press_edges, seq_newer, ticks_after};
-use sim::aim::{AimCm, aim_point};
+use sim::aim::{AimCm, aim_seen};
 use sim::collision::StaticWorld;
-use sim::shot::Bodies;
+use sim::shot::{Bodies, Stood, drawn_between, stood};
 use sim::soldiers::{MAX_SOLDIERS, Soldier};
 use sim::vec::V3;
 use sim::{BUTTONS, TICK_HZ};
 
 use crate::block::{BlockWriter, Own};
-use crate::post::{Post, PostRay};
+use crate::post::{Post, PostRay, VIEW_PARTS};
 use crate::press::PressPacer;
 
 /// How many sent commands the endpoint remembers, to check the room's echo against: a power of two, and more than
@@ -38,6 +38,14 @@ use crate::press::PressPacer;
 pub const SENT_RING: usize = 64;
 const RING_MASK: u16 = 63;
 const _: () = assert!(SENT_RING == RING_MASK as usize + 1 && SENT_RING > 2 * REDUNDANCY_CAP);
+
+/// How many ticks of the other soldiers' places the endpoint keeps, for the aim's cast at a post's view time: a power
+/// of two. A page draws a tick or two in the past, posts once a frame the view of the frame before, and a post is held
+/// until the next: half a second covers a page that draws five frames a second (and every shot the page still plays:
+/// `EVENT_AGE_TICKS`, 10, shot/events.ts).
+pub const VIEW_RING: usize = 16;
+const VIEW_MASK: u32 = 15;
+const _: () = assert!(VIEW_RING == VIEW_MASK as usize + 1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EndpointState {
@@ -137,9 +145,12 @@ pub struct Endpoint {
     /// The other soldiers the newest snapshot taken brought, the first `other_count`: the block's rows show them.
     others: [OtherSoldier; MAX_OTHERS],
     other_count: usize,
-    /// The same soldiers as rows of a soldier table, each at his slot, for the aim's cast among their bodies (the
-    /// advisor agent's condition 18: the newest snapshot's soldiers as the block shows them, never blended poses).
+    /// The same soldiers as rows of a soldier table, each at his slot: where the aim's point on a body goes, and the
+    /// bodies the aim is cast among when a post brings no view time that is kept.
     bodies: [Soldier; MAX_SOLDIERS],
+    /// Where the other soldiers stood at each of the newest snapshots taken, by their ticks (`VIEW_RING`): what a frame
+    /// was drawn from.
+    stood: [Option<(u32, Stood)>; VIEW_RING],
     /// The match's hit cylinder, its radius and height (the rules' `hit_radius` and `hit_height`).
     hit_size: [f32; 2],
 }
@@ -191,6 +202,7 @@ impl Endpoint {
             others: [OtherSoldier::NONE; MAX_OTHERS],
             other_count: 0,
             bodies: [Soldier::EMPTY; MAX_SOLDIERS],
+            stood: [None; VIEW_RING],
             hit_size,
         })
     }
@@ -307,7 +319,7 @@ impl Endpoint {
 
     /// Keeps the other soldiers `snapshot` brought, in place of those before: their records for the block, and each
     /// as a row of the aim's soldier table at his slot (his generation, flags, team, feet, facing and health; the rest
-    /// of the row empty). Every other row of the table is empty again.
+    /// of the row empty). Every other row of the table is empty again. Where they stand is kept by the snapshot's tick.
     fn take_others(&mut self, snapshot: &Snapshot) {
         let listed = snapshot.others.get(..usize::from(snapshot.other_count));
         let listed = listed.unwrap_or(&[]);
@@ -328,6 +340,40 @@ impl Endpoint {
                 };
             }
         }
+        let tick = snapshot.server_tick;
+        if let Some(place) = self.stood.get_mut((tick & VIEW_MASK) as usize) {
+            *place = Some((tick, stood(&self.bodies)));
+        }
+    }
+
+    /// Where the other soldiers stood at the snapshot of `tick`, while that is one of the newest `VIEW_RING` ticks: an
+    /// older one can lie in its place still, where the snapshot that would have taken it was lost.
+    fn stood_at(&self, tick: u32) -> Option<&Stood> {
+        let place = self.stood.get((tick & VIEW_MASK) as usize)?.as_ref();
+        let recent = self.newest_snapshot?.wrapping_sub(tick) <= VIEW_MASK;
+        place
+            .filter(|(kept, _)| recent && *kept == tick)
+            .map(|(_, stood)| stood)
+    }
+
+    /// The other soldiers as the frame the post's ray was made from drew them (its view time), for the aim's cast: the
+    /// newest snapshot's rows, each at the place the page's blend gives him between the view's two ticks
+    /// (`sim::shot::drawn_between`; one table of cases holds it equal to the page's, `seen_cases.txt`). None for a post
+    /// with no view time, and for one that is no time, or that this endpoint does not keep (too old, not come yet, or
+    /// never come): the aim is then cast among them as they stand.
+    fn seen(&self) -> Option<[Soldier; MAX_SOLDIERS]> {
+        let [tick, fraction] = self.post.view;
+        if self.post.view == [0, 0] || fraction >= VIEW_PARTS {
+            return None;
+        }
+        let older = self.stood_at(tick)?;
+        let newer = if fraction == 0 {
+            older
+        } else {
+            self.stood_at(tick.checked_add(1)?)?
+        };
+        let share = fraction as f32 / VIEW_PARTS as f32;
+        Some(drawn_between(&self.bodies, older, newer, share))
     }
 
     fn sent(&self, sequence: u16) -> Option<&Sent> {
@@ -336,16 +382,21 @@ impl Endpoint {
     }
 
     /// The aim of a command built from the post held now: the post's ray cast against the endpoint's world and the
-    /// other soldiers' bodies as the newest snapshot taken brought them (`sim::aim::aim_point`: the first shape or
-    /// body within the aim's reach, else the map's floor), and "no aim" for a post with no ray, for six numbers that
-    /// are no ray, and for a ray that meets nothing; the last two are counted.
+    /// other soldiers' bodies as the frame it was made from drew them (`seen`; the first shape or body within the aim's
+    /// reach, else the map's floor), a point on a body taken along to where the newest snapshot has that body
+    /// (`sim::aim::aim_seen`), and "no aim" for a post with no ray, for six numbers that are no ray, and for a ray that
+    /// meets nothing; the last two are counted. A post held over several ticks is cast anew in each, so its point goes
+    /// on with the body.
     fn cast_aim(&mut self) -> AimCm {
         let aimer = self.seat.map_or(u16::MAX, |(slot, _)| u16::from(slot));
-        let bodies = Bodies::standing(&self.bodies, aimer, self.hit_size);
+        let seen = self.seen();
+        let drawn = seen.as_ref().unwrap_or(&self.bodies);
+        let bodies = Bodies::standing(drawn, aimer, self.hit_size);
+        let (world, now) = (&self.world, &self.bodies);
         let count = match self.post.ray {
             PostRay::None => return AimCm::NONE,
             PostRay::Refused => &mut self.readout.rays_refused,
-            PostRay::Ray(ray) => match aim_point(&self.world, &bodies, ray.origin, ray.direction) {
+            PostRay::Ray(ray) => match aim_seen(world, &bodies, now, ray.origin, ray.direction) {
                 Some((aim, _)) => return aim,
                 None => &mut self.readout.rays_missed,
             },
@@ -1026,6 +1077,128 @@ mod tests {
         endpoint.write_block(0);
         assert_eq!((row(&endpoint, 1, 0), row(&endpoint, 1, 4)), (0, 0));
         assert_eq!(newest(&mut endpoint, &down_at(5, 15.0)), floor);
+    }
+
+    /// Another soldier in slot 1, of this generation, up or down, at this place.
+    fn other(generation: u16, up: bool, at: [f32; 3]) -> OtherSoldier {
+        OtherSoldier {
+            slot: 1,
+            generation,
+            flags: SOLDIER_OCCUPIED | if up { SOLDIER_ALIVE } else { 0 },
+            team: 1,
+            position: at.map(f32::to_bits),
+            facing: [1.0_f32, 0.0].map(f32::to_bits),
+            health: 10_000,
+        }
+    }
+
+    /// One list for the aim's cast and the page's picture: `seen_cases.txt`, which the page's blend reads too
+    /// (`packages/client/src/soldier/seen-cases.test.mjs`). A change to either blend fails its own test on the same
+    /// lines, so a player's aim is cast among the bodies he saw.
+    #[test]
+    fn the_aim_is_cast_among_the_bodies_the_page_drew_line_for_line_on_the_shared_list() {
+        let numbers = |words: &[&str]| -> [f32; 3] {
+            let read = |word: &&str| word.parse().expect("a number");
+            let all: Vec<f32> = words.iter().map(read).collect();
+            all.try_into().expect("a place is three numbers")
+        };
+        let mut read = 0;
+        for line in include_str!("seen_cases.txt").lines() {
+            if line.starts_with('#') {
+                continue;
+            }
+            let parts = line.replace("->", "|");
+            let parts: Vec<Vec<&str>> = parts
+                .split('|')
+                .map(|part| part.split_whitespace().collect())
+                .collect();
+            let [older, newer, part, drawn] = &parts[..] else {
+                panic!("{line}: four parts");
+            };
+            let mut endpoint = joined(0);
+            for (tick, soldier) in [(101, older), (102, newer)] {
+                let listed: Vec<OtherSoldier> = match soldier[..] {
+                    [generation, state, ..] => vec![other(
+                        generation.parse().expect("a generation"),
+                        state == "up",
+                        numbers(&soldier[2..]),
+                    )],
+                    _ => Vec::new(),
+                };
+                endpoint.on_datagram(&snapshot_among(tick, &listed));
+            }
+            endpoint.set_post(Post {
+                view: [101, part[0].parse().expect("a fraction")],
+                ..post(1, 0)
+            });
+            let row = endpoint.seen().expect("both ticks are kept")[1];
+            assert_eq!(row.flags & SOLDIER_ALIVE != 0, drawn[0] == "up", "{line}");
+            if drawn[0] == "up" {
+                let there = numbers(&drawn[1..]).into_iter();
+                let near = |(has, is): (f32, f32)| (has - is).abs() < 1e-4;
+                let mut parts = row.position.to_array().into_iter().zip(there);
+                assert!(parts.all(near), "{line}: {:?}", row.position);
+            }
+            read += 1;
+        }
+        assert!(read >= 12, "{read} lines");
+    }
+
+    /// MOVING-AIM (a), the endpoint's half: a ray down onto a body as a frame drew it aims at that body where the newest
+    /// snapshot has it, tick after tick while the post is held. A post with no view time, one of a tick that is no
+    /// longer kept, has not come or cannot be, and one whose fraction is no part of a tick are cast among the bodies as
+    /// they stand; and so is a view of a soldier who is another by now.
+    #[test]
+    fn an_aim_on_a_body_as_it_was_drawn_goes_along_to_where_it_stands() {
+        let at = |x: i16, y: u16| AimPoint { x, y, z: 0 };
+        let aim = |endpoint: &mut Endpoint, x: f32, view: [u32; 2]| {
+            let post = Post {
+                view,
+                ..down_at(1, x)
+            };
+            input(endpoint, &post).commands[0].aim.clone()
+        };
+        // He walks along x, a quarter of a metre a tick: at 11 m at tick 101.
+        let walk = |tick: u32| {
+            let x = 11.0 + 0.25 * (tick - 101) as f32;
+            snapshot_among(tick, &[other(1, true, [x, 0.0, 0.0])])
+        };
+        let mut endpoint = joined(0);
+        for tick in 101..=104 {
+            endpoint.on_datagram(&walk(tick));
+        }
+        // Drawn half way between ticks 101 and 102, at 11.125 m: the ray 20 cm behind his middle meets his top, and the
+        // aim lies 20 cm behind his middle at 11.75 m. The body as it stands is not under that ray.
+        let (half, behind) = ([101, 0x8000], 10.925);
+        assert_eq!(aim(&mut endpoint, behind, half), at(1_155, 170));
+        assert_eq!(aim(&mut endpoint, behind, [0, 0]), at(1_093, 0));
+        // A block drawn whole.
+        assert_eq!(aim(&mut endpoint, 11.0, [101, 0]), at(1_175, 170));
+        // Beside him as he was drawn is the floor, though he stands there now.
+        assert_eq!(aim(&mut endpoint, 11.75, half), at(1_175, 0));
+        assert_eq!(aim(&mut endpoint, 11.75, [0, 0]), at(1_175, 170));
+        // The same post, one tick on: the aim went on with him.
+        endpoint.on_datagram(&walk(105));
+        assert_eq!(aim(&mut endpoint, behind, half), at(1_180, 170));
+        // No view times: the newest tick with a part of the next, one to come, the last number there is, a fraction
+        // that is none, and once 16 newer ticks have come the first one kept.
+        let most = u32::MAX;
+        for view in [[105, 1], [106, 0], [most, 1], [101, 0x1_0000], [101, most]] {
+            assert_eq!(aim(&mut endpoint, 12.0, view), at(1_200, 170), "{view:?}");
+            assert_eq!(aim(&mut endpoint, behind, view), at(1_093, 0), "{view:?}");
+        }
+        for tick in 106..=117 {
+            endpoint.on_datagram(&walk(tick));
+        }
+        assert_eq!(aim(&mut endpoint, behind, half), at(1_093, 0));
+        assert_eq!(aim(&mut endpoint, 11.25, [102, 0]), at(1_500, 170));
+        // He fell and came back since: the one he saw is no body now, and nothing takes the aim along.
+        endpoint.on_datagram(&snapshot_among(118, &[other(2, true, [18.0, 0.0, 0.0])]));
+        assert_eq!(aim(&mut endpoint, 15.0, [117, 0]), at(1_500, 0));
+        // The snapshot sixteen ticks on was lost, so tick 118 lies in its place still: too old all the same.
+        assert_eq!(aim(&mut endpoint, 18.0, [118, 0]), at(1_800, 170));
+        endpoint.on_datagram(&snapshot_among(135, &[other(2, true, [20.0, 0.0, 0.0])]));
+        assert_eq!(aim(&mut endpoint, 18.0, [118, 0]), at(1_800, 0));
     }
 
     /// A snapshot at `tick` that carries these shots, and nothing else.

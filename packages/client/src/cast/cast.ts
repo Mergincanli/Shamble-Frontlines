@@ -51,6 +51,8 @@ export const FACING_NEAR = Math.fround(0.02);
 export const HOLD = Math.fround(0.0055);
 /** How far across the map off a body's round a point still counts as on it, in metres (shot.rs, `BODY_HOLD`). */
 export const BODY_HOLD = Math.fround(0.0075);
+/** How far a slanted shot may pass a body's round and still meet it, in metres (shot.rs, `GRAZE`). */
+const GRAZE = Math.fround(0.015);
 /** "No aim yet" is the aim (`NO_AIM_X`, 0, 0), in centimetres (aim.rs, `AimCm::NONE`). */
 export const NO_AIM_X = -32_768;
 
@@ -319,8 +321,10 @@ function cylinderMet(bodies: CastBodies, index: number, ray: Float32Array, grace
     // The root term as a r² - cross², `cylinder_t`'s, op for op; the entry held at the start.
     const cross = Math.fround(Math.fround(ox * dz) - Math.fround(oz * dx));
     const rest = Math.fround(Math.fround(a * r2) - Math.fround(cross * cross));
-    if (rest >= 0) {
-      const entry = Math.fround(Math.fround(-b - Math.fround(Math.sqrt(rest))) / a);
+    const near = grace > 0 && !level ? Math.fround(radius + GRAZE) : radius;
+    if (Math.fround(cross * cross) <= Math.fround(a * Math.fround(near * near))) {
+      const root = rest > 0 ? Math.fround(Math.sqrt(rest)) : 0;
+      const entry = Math.fround(Math.fround(-b - root) / a);
       const t = entry > 0 ? entry : 0;
       const y = Math.fround(sy + Math.fround(dy * t));
       if (t <= limit && y >= low && y <= high) {

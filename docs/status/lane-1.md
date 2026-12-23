@@ -14,9 +14,8 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries: AMMO-HALF, SHOOT and Shoot's seven, SHOOT-CUT to VISION-USE)
   stand in `docs/archive/DECISIONS-to-2026-12-02.md`, not in `docs/DECISIONS.md` (lane 1's main-in of 2026-12-10).
 - Shoot's first half, built so far: the trigger (#123); the shot (#130); the dummy and the hit (#131, 17 December: it
-  closes NC-6 for standing bodies, and D2).
-- Open: the gun tuning panel (#132): development builds tune the running match's gun; the view's kick and the gun's jolt.
-  The walkers and the punch follow once the first hit, the shooting range (lane 3) and the panel feel good to him.
+  closes NC-6 for standing bodies, and D2); the gun tuning panel (#132, 23 December).
+- Open: the walkers and the punch: two yard dummies walk; a shot goes where he sees a body; health bars; the hit cross rides.
 - Closed by the shot: N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
   tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
@@ -94,7 +93,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - TOUCH-AIM (Medium): A touch or pen pointer's buttons release the mouse's aim. old 77
 - (Low) No aimed tick in the simulation's allocation test. old 77
 - (Low) Aimed walk in the air tested only with air control 100. old 77
-- (Low) No test pins that first-loop and lane-walk keep every per-tick hash. old 77
 - (Low) Sights camera: no test fails on a wrong view aspect or body height. old 77
 - (Low) No-allocation in camera/sights.ts and follow.ts holds by reading only. old 77
 - (Low) content/camera.rs comments credit SIGHT-ENDS' answer incompletely. old 77
@@ -133,16 +131,17 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
   (30 feed only a comparison or an f32 store; 1, the squared radius, only at the round's edge). old 87
 - postUsed: a snapshot without his soldier keeps his row. old 88
 - Heap test: one run had two windows with bytes; cause not shown. old 89
-- NC-6-WALK (security): Moving bodies (walkers, a pushed dummy): the walkers' plan settles the aim check and puts AIM-REFERENCE's moving-target point
-  to him with options (view time pulled forward, or a hold grown by a body's move over the blend delay), not Lag.
+- NC-6-WALK (security): settled for local play (cast, check and shot share one tick, nothing lost). Open for any link with delay or loss: the room's
+  check and the shot's carry must use the body at the command's view time, bounded (ADR 0001 part 8); today such an aim is blanked, his last one stays.
 - NC-6-SEEN (security): No check that the camera could see the aim's point (any face, floor point or body side passes).
-  Once bodies are filtered, NC-6 must judge only those he is shown, or a kept or blanked aim tells where one stands.
+  Once bodies are filtered, NC-6 and the carry must judge only those he is shown, or a kept, blanked or moved aim tells where one stands.
 - (Low, security) NC-6 costs the room 9 µs a datagram of 8 aims on nothing, 19 µs lifted 1 cm (512 boxes, 15 dummies;
   0.23 µs with no aim): Slice 3's message rate limit must budget it.
 - M1: The double-click rule's two limits: a gun with no wait after a sprint, sprinted into a double click; a gap between
   keep + 1 and keep + 2 ticks. The pull request that brings such a gun picks, with netcode-architect, a refusal or a rule.
+- (Low) A level shot gets no graze: 3 % at a body's side miss there.
 - LAG-OWN: Until Lag every snapshot carries his own shots too (his item 9), against ADR 0001 part 6; room marks the place.
-- SHOT-DEPTH: Tracers and flashes draw over walls; before another soldier's shots are drawn they need a depth-tested object.
+- SHOT-DEPTH: Shots and hit crosses draw over walls; bars peek over, and cut by one read as full. Settle before another soldier's shots or a player's bar show.
 - SHOT-VIS (security): The room sends every shot, soldier and hit to every client, unfiltered (VISION-USE (a)); ADR 0001's
   visibility filter comes before a second shooter.
 - AD-M1 (Medium): Stand-in aim line has no lightness contrast on light tops. old 91

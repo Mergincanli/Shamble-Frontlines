@@ -25,6 +25,8 @@ export interface HostSim {
     dx: number,
     dy: number,
     dz: number,
+    viewTick: number,
+    viewFraction: number,
   ): void;
   step(nowMs: number): number;
   rebase(nowMs: number): number;
@@ -65,7 +67,7 @@ const COPY_SAMPLES = 600;
  * Of the page's posts it keeps the newest by its number, never the last to arrive: an older or repeated one is
  * ignored and counted, so a post that comes late cannot roll the running press counts back. When the tab is hidden
  * no key is held any more (the page gets no key-up there) and the move is let go with the keys, or he would walk
- * on from the first tick after the return; the press counts and the cursor's ray stay.
+ * on from the first tick after the return; the press counts, the cursor's ray and its view time stay.
  */
 export class SimHost {
   readonly #sim: HostSim;
@@ -91,6 +93,8 @@ export class SimHost {
   #dx = 0;
   #dy = 0;
   #dz = 0;
+  #viewTick = 0;
+  #viewFraction = 0;
   #stalePosts = 0;
   #timer: number | undefined;
   #undetached = 0;
@@ -121,6 +125,8 @@ export class SimHost {
             this.#dx,
             this.#dy,
             this.#dz,
+            this.#viewTick,
+            this.#viewFraction,
           );
           return sim.step(nowMs);
         },
@@ -175,6 +181,8 @@ export class SimHost {
           this.#dx = data.dx;
           this.#dy = data.dy;
           this.#dz = data.dz;
+          this.#viewTick = data.viewTick;
+          this.#viewFraction = data.viewFraction;
         } else {
           this.#stalePosts += 1;
         }

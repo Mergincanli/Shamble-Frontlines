@@ -797,6 +797,7 @@ mod tests {
                 move_x,
                 move_y,
                 ray: PostRay::from_numbers(ray),
+                view: [number.saturating_sub(3), number % 97 * 600],
             });
             local.step(f64::from(number));
             let room = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)];

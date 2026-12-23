@@ -166,14 +166,16 @@ test("his gun's tip as the frame draws it: his blended place, the page's turn, t
   expect(drawnTip(null, null, 1, 0, 1.8, tip)).toBe(false);
 });
 
-test("a shot that hit a soldier marks where it stopped with a cross for its time: across the shot's way and upright", () => {
+test("a shot that hit a soldier marks where it stopped with a cross for its time: across the view and upright, whichever way it ran", () => {
   const events = new ShotEvents();
   // His shot along +x into a body at x 10, and another's straight down onto one: a hit each, and a third that missed.
   events.take(blockOf(1, [[HIM, [0, 1.5, 0], [10, 1.5, 0], BODY], [OTHER, [20, 5, 0], [20, 1, 0], BODY], [OTHER, [30, 1, 0], [40, 1, 0]]]));
   const effects = new ShotEffects(FEEL);
   effects.start(events, 1, 0, HIM, null);
   expect([effects.started, effects.crosses]).toEqual([3, 2]);
-  // At 60 ms the flashes are over and the tracers still run; each hit shows its two strokes, the miss none.
+  // At 60 ms the flashes are over and the tracers still run; each hit shows its two strokes, the miss none. The camera
+  // is turned a quarter to the right, so the view's right is +z.
+  effects.yaw = -Math.PI / 2;
   effects.draw(60, NO_POINTS, NO_COLOURS, 0);
   expect(colours(effects)).toEqual([PLAIN_LINE_TRACER, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_TRACER]);
   // Each end lies half the stroke's reach (0.5 m over the square root of 2) off the middle on both axes it leans along,
@@ -182,17 +184,76 @@ test("a shot that hit a soldier marks where it stopped with a cross for its time
   const at = (n: number): number => Math.round(Math.fround(n) * 1e6) / 1e6;
   const strokes = segments(effects).filter((_, place) => colours(effects)[place] === PLAIN_LINE_HIT);
   expect(strokes).toEqual([
-    // His shot ran along +x: the strokes lean across it along z, one up and one down, through (10, 1.5, 0).
+    // Both lean along z, one stroke up and one down: his along +x through (10, 1.5, 0), the one straight down through
+    // (20, 1, 0).
     [10, at(1.5 - s), at(-s), 10, at(1.5 + s), at(s)],
     [10, at(1.5 + s), at(-s), 10, at(1.5 - s), at(s)],
-    // Straight down has no way across the ground: the strokes lean along x, through (20, 1, 0).
-    [at(20 - s), at(1 - s), 0, at(20 + s), at(1 + s), 0],
-    [at(20 - s), at(1 + s), 0, at(20 + s), at(1 - s), 0],
+    [20, at(1 - s), at(-s), 20, at(1 + s), at(s)],
+    [20, at(1 + s), at(-s), 20, at(1 - s), at(s)],
   ]);
+  // Turned back, they lean along x, the way his shot ran.
+  effects.yaw = 0;
+  effects.draw(60, NO_POINTS, NO_COLOURS, 0);
+  expect(segments(effects)[1]).toEqual([at(10 - s), at(1.5 - s), 0, at(10 + s), at(1.5 + s), 0]);
   // At 200 ms the crosses are over: only what is left of the miss's streak, then nothing alive.
   effects.draw(200, NO_POINTS, NO_COLOURS, 0);
   expect(colours(effects)).toEqual([]);
   expect(effects.alive).toBe(0);
+});
+
+/** `block` with a soldier `id` at `feet` in his row, up unless `flags` say otherwise, and every shot in it on him. */
+function withBody(block: DataView, id: number, feet: readonly [number, number, number], flags = SOLDIER_OCCUPIED | SOLDIER_ALIVE): DataView {
+  const row = SOLDIERS.offset + (id >>> 16) * SOLDIERS.stride;
+  const field = SOLDIERS.fields;
+  block.setUint32(row + field.id.offset, id, true);
+  [field.pos_x, field.pos_y, field.pos_z].forEach((place, n) => block.setFloat32(row + place.offset, feet[n] ?? 0, true));
+  block.setFloat32(row + field.facing_x.offset, 1, true);
+  block.setUint8(row + field.flags.offset, flags);
+  for (let at = 0; at < SHOTS.rows; at += 1) block.setUint32(SHOTS.offset + at * SHOTS.stride + SHOTS.fields.hit.offset, id, true);
+  return block;
+}
+
+test("a hit's cross goes along with the body it is on as the frame draws it, and stays where it was once that body falls or another has its row", () => {
+  const later = ((9 << 16) | 4) >>> 0;
+  /** The cross's middle: between its first stroke's two ends. */
+  const middle = (effects: ShotEffects): number[] => {
+    const stroke = segments(effects)[colours(effects).indexOf(PLAIN_LINE_HIT)] ?? [];
+    return [0, 1, 2].map((n) => Math.round(((stroke[n] ?? Number.NaN) + (stroke[n + 3] ?? Number.NaN)) * 5000) / 10_000);
+  };
+  // A walker at x 10 walks along z, 0.2 m a tick. A shot of tick 2 stops on its near side, 0.25 m before its middle and
+  // 1.5 m up. Another misses, and one hits nobody the block has standing: those two go nowhere.
+  const hit: Shot = [HIM, [0, 1.5, 0], [9.75, 1.5, 0.2], BODY];
+  const one = withBody(blockOf(1, []), OTHER, [10, 0, 0]);
+  const two = withBody(blockOf(2, [hit]), OTHER, [10, 0, 0.2]);
+  const three = withBody(blockOf(3, []), OTHER, [10, 0, 0.4]);
+  const begun = (block: DataView): ShotEffects => {
+    const events = new ShotEvents();
+    events.take(block);
+    const effects = new ShotEffects(FEEL);
+    effects.start(events, 2, 0, HIM, null);
+    return effects;
+  };
+  const at = (effects: ShotEffects, older: DataView, newer: DataView, share: number): number[] => {
+    effects.ride(older, newer, share);
+    effects.draw(60, NO_POINTS, NO_COLOURS, 0);
+    return middle(effects);
+  };
+  // A quarter of the way from tick 1 to tick 2 the walker is drawn at z 0.05, and the cross with it; then on.
+  const riding = begun(two);
+  expect([at(riding, one, two, 0.25), at(riding, two, three, 0.5)]).toEqual([[9.75, 1.5, 0.05], [9.75, 1.5, 0.3]]);
+  // It falls: the cross stays where it was last, though the same soldier were to stand again within its time.
+  const fallen = withBody(blockOf(4, []), OTHER, [10, 0, 0.6], SOLDIER_OCCUPIED);
+  expect([at(riding, three, fallen, 1), at(riding, two, three, 1)]).toEqual([[9.75, 1.5, 0.3], [9.75, 1.5, 0.3]]);
+  // Another generation in its row is another soldier.
+  const taken = begun(two);
+  expect([at(taken, one, two, 1), at(taken, two, withBody(blockOf(3, []), later, [20, 0, 5]), 1)]).toEqual([[9.75, 1.5, 0.2], [9.75, 1.5, 0.2]]);
+  // A shot whose block has the soldier it hit down (it felled him) keeps its place from the start.
+  const felled = begun(withBody(blockOf(2, [hit]), OTHER, [10, 0, 0.2], SOLDIER_OCCUPIED));
+  expect([felled.crosses, at(felled, two, three, 1)]).toEqual([1, [9.75, 1.5, 0.2]]);
+  // With an older effect gone from the list, the cross keeps its own body and spot: the first shot, a miss 1 m long, is
+  // over by 60 ms.
+  const moved = begun(withBody(blockOf(2, [[OTHER, [30, 1, 0], [31, 1, 0]], hit]), OTHER, [10, 0, 0.2]));
+  expect([at(moved, one, two, 1), moved.alive, at(moved, two, three, 1)]).toEqual([[9.75, 1.5, 0.2], 1, [9.75, 1.5, 0.4]]);
 });
 
 test("held fire at a dummy at his gun's rate, with the aim line, the tracers, the flashes and the crosses, fits the buffer: none dropped", () => {
@@ -224,8 +285,8 @@ test("held fire at a dummy at his gun's rate, with the aim line, the tracers, th
   expect(most).toBeLessThanOrEqual(PLAIN_LINES_MOST);
 });
 
-test("feel.json holds the effects' six numbers, the sound's five and the kick's six, each a positive number", () => {
-  // Typed as each reader takes it: a number missing or misnamed does not compile.
+test("feel.json holds the effects' six numbers, the sound's five, the kick's six and the health bar's four, each a positive number", () => {
+  // Typed as each reader takes it: a number missing or misnamed does not compile (the bar's: render/health-bars.test.ts).
   const effects: EffectFeel = feel;
   const sound: SoundFeel = feel;
   const kick: KickFeel = feel;
@@ -237,6 +298,10 @@ test("feel.json holds the effects' six numbers, the sound's five and the kick's 
   expect(Object.keys(feel).sort()).toEqual([
     "flash_size_m",
     "flash_time_s",
+    "health_bar_above_m",
+    "health_bar_edge_m",
+    "health_bar_height_m",
+    "health_bar_width_m",
     "hit_cross_size_m",
     "hit_cross_time_s",
     "jolt_back_m",

@@ -411,7 +411,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     kick.advance(timeMs, own === NO_SOLDIER ? 0 : link.shots.dueFrom(tick, own));
     let ownTurn = Number.NaN;
     if (sights !== null) {
-      sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0, link.newestView, kick.jolt);
+      sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0, kick.jolt);
       ownTurn = sights.turn;
     }
     // The shots due against the newer block begin their tracers, flashes and sound: his own from his gun as this
@@ -423,6 +423,8 @@ export async function startGame(source: ContentSource): Promise<void> {
       sound.play(effects.started);
       if (effects.ownStarted > 0) latency?.flash(performance.timeOrigin + timeMs, effects.ownStarted);
     }
+    effects.ride(link.older, link.newer, link.blend);
+    effects.yaw = picture.cameraYaw();
     if (sights !== null) effects.draw(timeMs, sights.points, sights.colours, sights.count);
     else effects.draw(timeMs, NO_POINTS, NO_COLOURS, 0);
     picture.plainLines(effects.points, effects.count, effects.colours);

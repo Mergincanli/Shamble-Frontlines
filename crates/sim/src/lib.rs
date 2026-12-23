@@ -2,7 +2,8 @@
 //! `content`, on the collision library and on the pinned maths routines only, with no transport, no async runtime and
 //! no clock. So far it holds the world (a tick counter, the one player's record, the soldier table and the match
 //! seed), its step, its state hash, the match's movement rules with a dummy's numbers, its gun's rules and trigger,
-//! the counts of health and the down time a felled soldier comes back after, and the generator of its random streams.
+//! the counts of health and the down time a felled soldier comes back after, the dummies that walk, and the generator
+//! of its random streams.
 
 // The simulation's native build runs on the instructions every x86-64 processor has. With the fused multiply-add or
 // the wide vector set switched on for a whole build, code in the collision library's tree would compile to other
@@ -35,6 +36,7 @@ pub mod soldiers;
 pub mod state_hash;
 pub mod time;
 pub mod vec;
+pub mod walkers;
 pub mod weapon;
 pub mod world;
 

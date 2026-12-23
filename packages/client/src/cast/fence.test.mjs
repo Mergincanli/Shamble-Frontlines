@@ -120,7 +120,7 @@ function handOverProblems(source) {
   if (posts.length !== 1 || updates.length !== 1) return ["app/boot.ts: the frame's one post and the line's one update are not there to read"];
   const found = [];
   if (updates[0].index < posts[0].index) found.push("app/boot.ts: the line is updated before the frame's post is made");
-  // The post's number is the seventh argument (the newest block, when given, follows it).
+  // The post's number is the seventh argument (the drawn gun's jolt follows it).
   if (updates[0][1].split(", ")[6] !== "link.posts | 0") found.push("app/boot.ts: the line is handed another number than the link's count of posts");
   return found;
 }
@@ -257,7 +257,7 @@ test("each way through the fence is found when planted", () => {
 test("the page's frame posts first and hands the line that post's number, held by its text", () => {
   expect(handOverProblems(readFileSync(new URL("../app/boot.ts", folder), "utf8"))).toEqual([]);
   const post = "link.frame(keys, wish);\n";
-  const update = (handed) => `sights.update(link.older, link.newer, link.blend, ray, aiming, true, ${handed}, link.newestView);\n`;
+  const update = (handed) => `sights.update(link.older, link.newer, link.blend, ray, aiming, true, ${handed}, kick.jolt);\n`;
   expect(handOverProblems(`${post}${update("link.posts | 0")}`)).toEqual([]);
   // Each wrong hand-over is found when planted: the two calls the other way round, the post the newest block's tick
   // ran, a fixed number, the post before, a second update, no update.

@@ -128,13 +128,13 @@ test("what the host hands in comes back in the block: each button's count in its
     // Sent and received climb with the ticks, nothing is refused, and this tick's command was built from this post.
     expect(wordsOf(block, "link")).toEqual({ sent: button + 1, received: button + 2, refused: 0, post_used: button + 1 });
   }
-  // Any 13 numbers are taken: nothing in `input` can trap on what a page sent, a cursor ray of numbers that are
+  // Any 15 numbers are taken: nothing in `input` can trap on what a page sent, a cursor ray of numbers that are
   // none, of infinities and of numbers no `f32` holds among them (netcode-architect's T2-15). The last post handed
   // in before a step counts, whatever its number: which post is the newest is the host's to say (host.ts), not the
   // Wasm's.
   sim.input(17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   const most = 0xffff_ffff;
-  sim.input(most, most, most, most, most, most, most, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1e300, -1e300, Number.NaN);
+  sim.input(most, most, most, most, most, most, most, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1e300, -1e300, Number.NaN, most, most);
   sim.step(0);
   expect(wordsOf(blockOf(sim), "echo").held).toBe(0xffff);
   expect(wordsOf(blockOf(sim), "link")).toMatchObject({ post_used: 0xffff_ffff, refused: 0 });
@@ -327,7 +327,7 @@ test("the glue exports what the Worker calls and nothing more", () => {
 test("in the glue, each per-tick call reaches exactly one export", () => {
   const glue = readFileSync(new URL("../pkg/sim_wasm.js", import.meta.url), "utf8");
   // The replay's one number too: no argument, one export, so its shape is pinned and not only its name.
-  const input = "input(post, held, p0, p1, p2, p3, movement, ox, oy, oz, dx, dy, dz)";
+  const input = "input(post, held, p0, p1, p2, p3, movement, ox, oy, oz, dx, dy, dz, view_tick, view_fraction)";
   for (const [method, exported] of [[input, "sim_input"], ["step(now_ms)", "sim_step"], ["shared_hash()", "sim_shared_hash"]]) {
     const from = glue.indexOf(`    ${method} {`);
     expect(from, method).toBeGreaterThan(-1);
@@ -395,7 +395,7 @@ test("the host on the real Wasm: two calls per tick, one transferred block per t
   );
   host.start();
   // A whole post: the keys, a move ((-100, 37) as its word) and a cursor ray down onto the map.
-  host.onMessage({ type: "input", post: 9, held: 0x21, p0: 1, p1: 0, p2: 0, p3: 0, move: 0x259c, ox: 0.5, oy: 10, oz: 0.25, dx: 0, dy: -1, dz: 0, returned: [] });
+  host.onMessage({ type: "input", post: 9, held: 0x21, p0: 1, p1: 0, p2: 0, p3: 0, move: 0x259c, ox: 0.5, oy: 10, oz: 0.25, dx: 0, dy: -1, dz: 0, viewTick: 1, viewFraction: 9, returned: [] });
   for (let i = 0; i < 30; i += 1) {
     // Half-way the memory grows: the host itself must copy through a fresh view from then on (PM-0002-6).
     if (i === 15) wasm.memory.grow(1);

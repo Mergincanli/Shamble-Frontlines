@@ -13,7 +13,7 @@ test("local play is mode 0, and with the map's targets mode 1", () => {
 /** The largest `f32`, as a double. */
 const F32_MAX = Math.fround(3.4028234663852886e38);
 /** No move and no cursor ray: seven zeros. */
-const NO_WISH = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
+const NO_WISH = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0, viewTick: 0, viewFraction: 0 };
 /** An input post with nothing held, no press, no move and no ray; a test changes what it is about. */
 const INPUT: PageToWorker = { type: "input", post: 1, held: 0, p0: 0, p1: 0, p2: 0, p3: 0, ...NO_WISH, returned: [] };
 /** A start with a bundle of `bytes` bytes (what they hold is the Wasm's loader's to judge, not this check's). */
@@ -30,7 +30,7 @@ test("every message the page may send is accepted", () => {
     // zero, the smallest doubles (an `f32` holds them as 0), the largest `f32` either way, and the last double that
     // still rounds to it.
     { ...INPUT, move: 0x259c },
-    { ...INPUT, move: 0xffff, ox: 1.5, oy: 12, oz: -3.25, dx: 0.25, dy: -1, dz: -0 },
+    { ...INPUT, move: 0xffff, ox: 1.5, oy: 12, oz: -3.25, dx: 0.25, dy: -1, dz: -0, viewTick: 0xffff_ffff, viewFraction: 0xffff },
     { ...INPUT, ox: F32_MAX, oy: -F32_MAX, oz: Number.MIN_VALUE, dx: 1e-300, dy: 3.4028235677973362e38, dz: 2 ** 53 },
     { type: "visibility", hidden: true },
     { type: "visibility", hidden: false },
@@ -67,7 +67,7 @@ test("anything else is refused", () => {
     // The old shape, a post without one of its numbers, and each number outside its range.
     { type: "input", sequence: 1, returned: [] },
     { ...INPUT, returned: undefined },
-    ...["post", "held", "p0", "p1", "p2", "p3"].flatMap((name) => [
+    ...["post", "held", "p0", "p1", "p2", "p3", "viewTick", "viewFraction"].flatMap((name) => [
       { ...INPUT, [name]: undefined },
       { ...INPUT, [name]: -1 },
       { ...INPUT, [name]: 1.5 },
@@ -75,6 +75,7 @@ test("anything else is refused", () => {
       { ...INPUT, [name]: "1" },
     ]),
     { ...INPUT, held: 0x1_0000 },
+    { ...INPUT, viewFraction: 0x1_0000 },
     // The move: missing, wider than its 16 bits, negative, a fraction, a number that is none, text.
     ...[undefined, 0x1_0000, 0xffff_ffff, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "1", null].map((move) => ({ ...INPUT, move })),
     // Each of the ray's six numbers: missing, a number that is none, an infinity either way, text, a big integer,

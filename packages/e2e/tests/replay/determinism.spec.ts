@@ -60,16 +60,16 @@ onmessage = async ({ data }) => {
   // A recorded ray is the bits of six f32: one pair of arrays over the same bytes turns them back into numbers.
   const bits = new Uint32Array(6);
   const ray = new Float32Array(bits.buffer);
-  const hashes = data.steps.map(([now, post, held, p0, p1, p2, p3, move, ...words]) => {
+  const hashes = data.steps.map(([now, post, held, p0, p1, p2, p3, move, view, part, ...words]) => {
     bits.set(words);
-    sim.input(post, held, p0, p1, p2, p3, move, ray[0], ray[1], ray[2], ray[3], ray[4], ray[5]);
+    sim.input(post, held, p0, p1, p2, p3, move, ray[0], ray[1], ray[2], ray[3], ray[4], ray[5], view, part);
     sim.step(now);
     return sim.shared_hash().toString(16);
   });
   postMessage({ tickHz: tick_hz(), hashes });
 };`;
 
-/** A step as the Worker takes it: the host's time, the six numbers of the buttons, the move's word, the ray's six words of bits. */
+/** A step as the Worker takes it: the host's time, the six numbers of the buttons, the move's word, the view time's two, the ray's six words of bits. */
 type Step = readonly number[];
 interface Outcome {
   tickHz: number;
@@ -121,7 +121,7 @@ test("every recording replays in the browser's WebAssembly, on the file players 
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)));
     expect(hashes.recordingSha256).toBe(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(""));
     const expected = hashes.lines;
-    const steps = recording.steps.map((step): Step => [step.hostMs, step.post, step.held, ...step.presses, step.movement, ...step.ray]);
+    const steps = recording.steps.map((step): Step => [step.hostMs, step.post, step.held, ...step.presses, step.movement, step.viewTick, step.viewFraction, ...step.ray]);
     const got = await replay([...recording.seed], recording.mode, steps, [...content]);
     expect(got.tickHz).toBe(recording.tickRate);
     expect(got.hashes).toHaveLength(expected.length);

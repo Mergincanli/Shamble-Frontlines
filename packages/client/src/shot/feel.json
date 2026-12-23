@@ -15,5 +15,9 @@
   "kick_fall_deg_per_s": 15,
   "kick_at_lens_deg": 52,
   "jolt_back_m": 0.06,
-  "jolt_time_s": 0.08
+  "jolt_time_s": 0.08,
+  "health_bar_width_m": 0.7,
+  "health_bar_height_m": 0.14,
+  "health_bar_edge_m": 0.025,
+  "health_bar_above_m": 0.25
 }

@@ -80,7 +80,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `crates/protocol/` | The messages, their wire codec (decoders that never panic), the transport interface, the loopback, the decoder test |
 | `crates/room/` | The room's match logic, no I/O and no clock: the join, command checks and queue, the world's step, snapshots |
 | `crates/sim-wasm/` | The bindings the Worker loads: local play's step (endpoint and room over the loopback) and the panic hook |
-| `crates/sim/` | The simulation: world state, step and hash, soldiers, movement, the weapon, collision, aim and shots, random streams, and its rule tests |
+| `crates/sim/` | The simulation: world state, step and hash, soldiers, movement, the walking dummies, the weapon, collision, aim and shots, random streams, and its rule tests |
 | `crates/sim/src/loop_rules/` | Core loop rules (economy, income, match, respawn, view, tuning), not in the match: called by tests and the economy bridge |
 | `docs/` | Status, decisions, vision, design, research, the decision drafts, reports and the archive (rows below) |
 | `docs/ANIMATION_PLAN.md` | The legacy animation system and its metrics |
@@ -137,7 +137,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `packages/client/src/look-page/` | The look test page (the picture track's): look.html and main.ts, in development builds only, no Worker, no WebAssembly |
 | `packages/client/src/overlay/` | The development readout, its Copy report button and the key diagram; cut from production builds |
 | `packages/client/src/picture.ts` | The interface between the app shell and the picture; engine-architect reviews every change to it |
-| `packages/client/src/render/` | The picture on three.js's WebGPU renderer with the WebGL 2 fallback: scene, floor, soldiers, plain lines, counts |
+| `packages/client/src/render/` | The picture on three.js's WebGPU renderer with the WebGL 2 fallback: scene, floor, soldiers, health bars, plain lines, counts |
 | `packages/client/src/shot/` | The shots on the page: the blocks' shots pooled, their stand-in tracers and flashes, the stand-in sound, the click-to-flash time; numbers in feel.json |
 | `packages/client/src/soldier/` | The soldiers as the page reads them from the blocks: rows, blending between ticks, the stand-in and its gun bar |
 | `packages/e2e/` | Playwright tests: playwright.config.ts (projects node, chromium, firefox) and the specs in tests/ |
