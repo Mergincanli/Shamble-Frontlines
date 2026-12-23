@@ -166,14 +166,16 @@ test("his gun's tip as the frame draws it: his blended place, the page's turn, t
   expect(drawnTip(null, null, 1, 0, 1.8, tip)).toBe(false);
 });
 
-test("a shot that hit a soldier marks where it stopped with a cross for its time: across the shot's way and upright", () => {
+test("a shot that hit a soldier marks where it stopped with a cross for its time: across the view and upright, whichever way it ran", () => {
   const events = new ShotEvents();
   // His shot along +x into a body at x 10, and another's straight down onto one: a hit each, and a third that missed.
   events.take(blockOf(1, [[HIM, [0, 1.5, 0], [10, 1.5, 0], BODY], [OTHER, [20, 5, 0], [20, 1, 0], BODY], [OTHER, [30, 1, 0], [40, 1, 0]]]));
   const effects = new ShotEffects(FEEL);
   effects.start(events, 1, 0, HIM, null);
   expect([effects.started, effects.crosses]).toEqual([3, 2]);
-  // At 60 ms the flashes are over and the tracers still run; each hit shows its two strokes, the miss none.
+  // At 60 ms the flashes are over and the tracers still run; each hit shows its two strokes, the miss none. The camera
+  // is turned a quarter to the right, so the view's right is +z.
+  effects.yaw = -Math.PI / 2;
   effects.draw(60, NO_POINTS, NO_COLOURS, 0);
   expect(colours(effects)).toEqual([PLAIN_LINE_TRACER, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_HIT, PLAIN_LINE_TRACER]);
   // Each end lies half the stroke's reach (0.5 m over the square root of 2) off the middle on both axes it leans along,
@@ -182,13 +184,17 @@ test("a shot that hit a soldier marks where it stopped with a cross for its time
   const at = (n: number): number => Math.round(Math.fround(n) * 1e6) / 1e6;
   const strokes = segments(effects).filter((_, place) => colours(effects)[place] === PLAIN_LINE_HIT);
   expect(strokes).toEqual([
-    // His shot ran along +x: the strokes lean across it along z, one up and one down, through (10, 1.5, 0).
+    // Both lean along z, one stroke up and one down: his along +x through (10, 1.5, 0), the one straight down through
+    // (20, 1, 0).
     [10, at(1.5 - s), at(-s), 10, at(1.5 + s), at(s)],
     [10, at(1.5 + s), at(-s), 10, at(1.5 - s), at(s)],
-    // Straight down has no way across the ground: the strokes lean along x, through (20, 1, 0).
-    [at(20 - s), at(1 - s), 0, at(20 + s), at(1 + s), 0],
-    [at(20 - s), at(1 + s), 0, at(20 + s), at(1 - s), 0],
+    [20, at(1 - s), at(-s), 20, at(1 + s), at(s)],
+    [20, at(1 + s), at(-s), 20, at(1 - s), at(s)],
   ]);
+  // Turned back, they lean along x, the way his shot ran.
+  effects.yaw = 0;
+  effects.draw(60, NO_POINTS, NO_COLOURS, 0);
+  expect(segments(effects)[1]).toEqual([at(10 - s), at(1.5 - s), 0, at(10 + s), at(1.5 + s), 0]);
   // At 200 ms the crosses are over: only what is left of the miss's streak, then nothing alive.
   effects.draw(200, NO_POINTS, NO_COLOURS, 0);
   expect(colours(effects)).toEqual([]);

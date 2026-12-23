@@ -552,8 +552,8 @@ impl World {
     /// felled soldiers' counts down, each standing again on the tick that empties it (`count_down`); (3) each living
     /// soldier's own step in slot order, a walking dummy's after it took its command (`walkers`): his movement's, the
     /// player's with his record's intent (the sprint held, unless he fires: in a match with a gun the fire button held,
-    /// a press of it or a click his gun keeps ends the sprint; the aiming held, with no press count read: a tap that begins and ends between two commands never
-    /// aims; a jump held, or pressed since the record before this tick's fold), then, in a match with a gun, his
+    /// a press of it or a click his gun keeps ends the sprint; the aiming held, with no press count read: a tap that
+    /// begins and ends between two commands never aims; a jump held, or pressed since the record before this tick's fold), then, in a match with a gun, his
     /// weapon's (`weapon::step`: the owner's part, handed this tick's sprint flag and, for the player, the fold's
     /// fire value), whose answer is kept by slot; a felled soldier neither moves nor his weapon counts; (4) the push
     /// between the living; (5) the shots (`shoot`: the authority's part, each from where the push left its shooter,
@@ -673,8 +673,7 @@ impl World {
     /// The shots' phase, after the push (the authority's part; ADR 0004 part 8): in slot order, each soldier whose
     /// weapon answered a shot this tick fires it from where the tick leaves him, his feet and his facing after the
     /// push, with the aim the answer carries, taken along with the body it lay on as the tick began (`aim::carried`),
-    /// and the spread of the sights while his row aims down them, among the
-    /// bodies the one rule counts (`shot::fire`, `shot::Bodies`: every living soldier but him, read in place). Every
+    /// and the spread of the sights while his row aims down them, among the bodies the one rule counts (`shot::fire`, `shot::Bodies`: every living soldier but him, read in place). Every
     /// shot draws exactly one word of the spread's stream, before its row is written, a shot the cast refuses too, so
     /// the stream's place counts the shots. The stream is made on the stack from the seed and its place, and only the
     /// place is kept (C2). A shot a body stops takes its damage from that soldier's health at once (`hurt`), at the

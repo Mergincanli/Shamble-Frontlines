@@ -8,7 +8,7 @@
 use client_endpoint::post::{Post, PostRay, VIEW_PARTS};
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
-use sim::shot::{Stood, drawn_between, stood};
+use sim::shot::{STOP_SOLDIER, Stood, drawn_between, stood};
 use sim::soldiers::{spawn_points, target_spawns};
 use sim::vec::V3;
 use sim::weapon::Gun;
@@ -21,8 +21,9 @@ const STEPS: u32 = 400;
 const LATE: f64 = 0.09;
 /// The hit cylinder: the committed movement table's.
 const HIT: [f32; 2] = [0.3, 1.8];
-/// The most two roundings to whole centimetres move a line sideways (the endpoint's and the shot's tick's), in metres.
-const ROUNDING: f32 = 0.015;
+/// Where he stands for each dummy: the standing one is at (22, 1); walker a goes along x at z 18, walker b along z at
+/// x 24.5.
+const HIM: [[f32; 2]; 4] = [[0.0; 2], [19.0, -8.0], [34.0, 8.0], [27.0, 12.0]];
 
 fn file(path: &str, text: &[u8]) -> content::Document {
     content::load_file(path, text).expect("it loads")
@@ -67,26 +68,24 @@ fn a_match([x, z]: [f32; 2]) -> LocalMatch {
     LocalMatch::new(&setup, 0, 0, loopback(), rules, statics, &spawns).expect("no padding")
 }
 
-/// How many shots left and how many of them met the dummy in `slot`, on a page of `fps` frames a second whose first
-/// frame comes `phase` of a frame in, the trigger held; then the same two for the shots whose line from his gun to the
-/// spot passes within a rounding of the cylinder's rim, or outside it. `spot` is where the cursor's ray passes, from
-/// the drawn dummy's feet: it is given the post's number, the level way from the camera to it, and the way it walks.
+/// How many shots left and how many of them met the dummy in `slot`, from where he stands (`him`), on a page of `fps`
+/// frames a second whose first frame comes `phase` of a frame in, the trigger held; a shot another dummy stopped on its
+/// way is not counted. `spot` is where the cursor's ray passes, from the drawn dummy's feet: it is given the post's
+/// number, the level way from the camera to it, and the way it walks.
 /// With `on_body` every spot lies on the body he sees, and the aim he then holds must be that spot of it. Without
 /// `seen` the posts carry no view time, as they did before.
 fn shots(
-    slot: u16,
+    (slot, him): (u16, [f32; 2]),
     [fps, phase]: [f64; 2],
     [seen, on_body]: [bool; 2],
     spot: &dyn Fn(u32, [f32; 2], [f32; 2]) -> V3,
-) -> [u32; 4] {
-    // The standing one is at (22, 1); walker a goes along x at z 18, walker b along z at x 24.5.
-    let him = [[0.0; 2], [19.0, -8.0], [34.0, 8.0], [27.0, 12.0]][usize::from(slot)];
+) -> [u32; 2] {
     let mut pointed = V3::new(0.0, 0.0, 0.0);
     let mut local = a_match(him);
     let mut places: Vec<Stood> = vec![[None; 48]];
     let per_frame = f64::from(TICK_HZ) / fps;
     let (mut frame, mut drawn, mut number) = (phase * per_frame, None::<[u32; 2]>, 0);
-    let mut counts = [0; 4];
+    let mut counts = [0; 2];
     for step in 1..=STEPS {
         while frame < f64::from(step) {
             number += 1;
@@ -141,13 +140,9 @@ fn shots(
         for shot in world.shots() {
             assert_eq!(shot.slot, PLAYER_SLOT);
             let rows = world.soldiers().rows();
-            // How far his gun's line to the spot passes from the walker's middle, seen from above.
-            let at = rows[usize::from(slot)].position + pointed;
-            let (way, off) = (at - shot.start, pointed);
-            let beside = (way.x * off.z - way.z * off.x) / (way.x * way.x + way.z * way.z).sqrt();
-            let rim = 2 * usize::from(beside.abs() > HIT[0] - ROUNDING);
-            counts[rim] += 1;
-            counts[rim + 1] += u32::from(shot.hit.slot == slot);
+            let met = shot.hit.slot == slot;
+            counts[0] += u32::from(met || shot.stop != STOP_SOLDIER);
+            counts[1] += u32::from(met);
             if on_body {
                 // The aim he holds is that spot of the walker as the last snapshot before this tick had it.
                 let (was, _) = places[step as usize - 1][usize::from(slot)].expect("it stands");
@@ -184,24 +179,24 @@ fn a_shot_at_any_spot_of_a_walker_he_sees_hits_it_at_every_frame_rate() {
     for slot in [1, 2, 3] {
         for fps in [7.0, 20.0, 30.0, 60.0, 144.0] {
             let run = |inside: f32, how: [bool; 2]| {
-                let mut all = [0; 4];
+                let mut all = [0; 2];
                 for phase in [0.1, 0.5, 0.9] {
-                    let some = shots(slot, [fps, phase], how, &|number, way, _| {
+                    let place = (slot, HIM[usize::from(slot)]);
+                    let some = shots(place, [fps, phase], how, &|number, way, _| {
                         on_him(number, inside, way)
                     });
                     all = std::array::from_fn(|at| all[at] + some[at]);
                 }
                 all
             };
-            let [left, met, rim, rim_met] = run(0.05, [true, true]);
-            let [edge, edge_met, ..] = run(0.005, [true, false]);
-            let [before, before_met, ..] = run(0.05, [false, false]);
+            let [left, met] = run(0.05, [true, true]);
+            let [edge, edge_met] = run(0.005, [true, false]);
+            let [before, before_met] = run(0.05, [false, false]);
             println!(
-                "dummy {slot}, {fps} frames a second: {met} of {left} shots hit, and {rim_met} of {rim} at its rim as \
-                 the gun sees it; 5 mm inside its edge {edge_met} of {edge}; with no view time {before_met} of \
-                 {before}"
+                "dummy {slot}, {fps} frames a second: {met} of {left} shots hit; 5 mm inside its edge {edge_met} of \
+                 {edge}; with no view time {before_met} of {before}"
             );
-            assert!(left > 350, "{left} shots");
+            assert!(left > 500, "{left} shots");
             assert_eq!(met, left, "dummy {slot} at {fps} frames a second");
             // The control: the standing one needs no view time, a walker does.
             assert_eq!(before_met * 10 > before * 9, slot == 1, "no view time");
@@ -209,20 +204,40 @@ fn a_shot_at_any_spot_of_a_walker_he_sees_hits_it_at_every_frame_rate() {
     }
 }
 
+/// The standing dummy from all round, 8 m off: the spot under the cursor faces the camera, so from the side the gun sees
+/// it at the body's very rim, where the aim's whole centimetres alone would take the shot past it (the review's
+/// finding: 57 % of them hit in the worst ten degrees).
+#[test]
+fn a_shot_at_any_spot_of_a_dummy_hits_it_from_every_side() {
+    let mut all = [0; 2];
+    for degrees in (0..360_u16).step_by(10) {
+        let turn = f32::from(degrees).to_radians();
+        let him = [22.0 + 8.0 * turn.sin(), 1.0 + 8.0 * turn.cos()];
+        let [left, met] = shots((1, him), [60.0, 0.5], [true, false], &|number, way, _| {
+            on_him(number, 0.05, way)
+        });
+        assert_eq!(met, left, "{degrees} degrees round");
+        all = [all[0] + left, all[1] + met];
+    }
+    println!("from all round: {} of {} shots hit", all[1], all[0]);
+    assert!(all[0] > 5_000);
+}
+
 /// How far ahead of a walker that crosses his view a cursor on the ground still hits, or behind it: the shot flies
 /// level over the point he aims at, and the walker is ahead of its picture by the time the shot leaves. A print for
-/// the pull request's words, and that a cursor behind it, or a metre and a half ahead, is a miss.
+/// the pull request's words, and that a cursor over half a metre behind it, or 0.8 m or more ahead, is a miss.
 #[test]
 fn a_cursor_on_the_ground_behind_a_walker_misses() {
     let mut line = String::new();
     for tenths in -15..=15_i16 {
         let ahead = f32::from(tenths) / 10.0;
-        let [left, met, more, also] = shots(2, [60.0, 0.5], [true, false], &|_, _, [x, z]| {
+        let place = (2, HIM[2]);
+        let [left, met] = shots(place, [60.0, 0.5], [true, false], &|_, _, [x, z]| {
             V3::new(x * ahead, 0.0, z * ahead)
         });
-        let share = (met + also) * 100 / (left + more);
+        let share = met * 100 / left;
         line.push_str(&format!(" {ahead}: {share}"));
-        assert!((-5..15).contains(&tenths) || share < 10, "{ahead}: {share}");
+        assert!((-5..8).contains(&tenths) || share < 10, "{ahead}: {share}");
     }
     println!("metres ahead: % of shots that hit:{line}");
 }

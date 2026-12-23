@@ -11,8 +11,11 @@ import { POSE, ROWS, UP } from "../soldier/rows.ts";
 // One draw call for all of them, over one buffer made once: two quads a bar, its back and its bright part. A frame
 // writes the corners of the bars it draws and makes nothing; with nobody hurt nothing is drawn or sent.
 
-/** The bright part's green and the back's near black: placeholders that decide nothing of the look. */
-export const BAR_LEFT = 0x7ac74f;
+/**
+ * The bright part's off-white and the back's near black: placeholders that decide nothing of the look. No green: a
+ * bright light green means a teammate (LOOK_V2 §13), and the bar's length says the health, never its colour.
+ */
+export const BAR_LEFT = 0xf2eee2;
 export const BAR_BACK = 0x161616;
 
 /** The bars' numbers (feel.json): stand-ins his Brave check decides. */

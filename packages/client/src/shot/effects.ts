@@ -7,8 +7,8 @@ import type { ShotEvents } from "./events.ts";
 // sights' aim line is (defaults for his veto, with their numbers in feel.json). Each shot the server fired starts,
 // on the first frame whose newer block is its tick's or later, a flash at the gun (a small star) and a tracer (a
 // short streak that runs from the gun to where the shot stopped); a shot that hit a soldier, a hit marker too (the
-// dummy and the hit): a small cross where it stopped, across the shot's way and upright, so it faces the shooter, which
-// goes along with the body it hit as the frame draws it, while that body stands (`ride`, the walkers). His
+// dummy and the hit): a small cross where it stopped, across the view and upright, which goes along with the body it
+// hit as the frame draws it, while that body stands (`ride`, the walkers). His
 // own shot leaves his gun where his figure holds it this frame, as his aim line does; any other soldier's leaves from
 // where the server started it, never from his gun. The frame's plain lines are one buffer: the aim line's segments
 // first, then the effects', oldest first; when they would pass the picture's most, the oldest effect is dropped, and
@@ -65,6 +65,8 @@ export class ShotEffects {
   readonly points = new Float32Array(PLAIN_LINES_MOST * 6);
   readonly colours = new Uint8Array(PLAIN_LINES_MOST);
   count = 0;
+  /** The drawn camera's turn, in radians (the picture's `cameraYaw`): a hit cross lies across its view, whichever way the shot ran. */
+  yaw = 0;
   /** The shots the last `start` began, and how many of them were the page's own soldier's. */
   started = 0;
   ownStarted = 0;
@@ -257,13 +259,10 @@ export class ShotEffects {
       }
     }
     if (this.#hit[at] !== MISS && age * 1000 < this.#crossMs) {
-      // The cross: two strokes through its middle (where the shot stopped, or `ride`), across its way on the ground and upright, each at 45
-      // degrees; a shot straight up or down crosses along x.
-      const dx = (this.#to[at * 3] ?? 0) - (this.#from[at * 3] ?? 0);
-      const dz = (this.#to[at * 3 + 2] ?? 0) - (this.#from[at * 3 + 2] ?? 0);
-      const flat = Math.sqrt(dx * dx + dz * dz);
-      const acrossX = flat > 0 ? -dz / flat : 1;
-      const acrossZ = flat > 0 ? dx / flat : 0;
+      // The cross: two strokes through its middle (where the shot stopped, or `ride`), across the view and upright, each
+      // at 45 degrees.
+      const acrossX = Math.cos(this.yaw);
+      const acrossZ = -Math.sin(this.yaw);
       const reach = this.#crossSize * Math.SQRT1_2;
       for (let stroke = 0; stroke < CROSS_SEGMENTS; stroke += 1) {
         const up = stroke === 0 ? 1 : -1;

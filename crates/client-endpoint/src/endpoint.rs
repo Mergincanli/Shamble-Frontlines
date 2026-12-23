@@ -346,11 +346,13 @@ impl Endpoint {
         }
     }
 
-    /// Where the other soldiers stood at the snapshot of `tick`, while it is kept.
+    /// Where the other soldiers stood at the snapshot of `tick`, while that is one of the newest `VIEW_RING` ticks: an
+    /// older one can lie in its place still, where the snapshot that would have taken it was lost.
     fn stood_at(&self, tick: u32) -> Option<&Stood> {
         let place = self.stood.get((tick & VIEW_MASK) as usize)?.as_ref();
+        let recent = self.newest_snapshot?.wrapping_sub(tick) <= VIEW_MASK;
         place
-            .filter(|(kept, _)| *kept == tick)
+            .filter(|(kept, _)| recent && *kept == tick)
             .map(|(_, stood)| stood)
     }
 
@@ -1193,6 +1195,10 @@ mod tests {
         // He fell and came back since: the one he saw is no body now, and nothing takes the aim along.
         endpoint.on_datagram(&snapshot_among(118, &[other(2, true, [18.0, 0.0, 0.0])]));
         assert_eq!(aim(&mut endpoint, 15.0, [117, 0]), at(1_500, 0));
+        // The snapshot sixteen ticks on was lost, so tick 118 lies in its place still: too old all the same.
+        assert_eq!(aim(&mut endpoint, 18.0, [118, 0]), at(1_800, 170));
+        endpoint.on_datagram(&snapshot_among(135, &[other(2, true, [20.0, 0.0, 0.0])]));
+        assert_eq!(aim(&mut endpoint, 18.0, [118, 0]), at(1_800, 0));
     }
 
     /// A snapshot at `tick` that carries these shots, and nothing else.

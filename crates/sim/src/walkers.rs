@@ -319,7 +319,7 @@ mod tests {
     /// A shot at any spot of a body that moves meets that body (`aim::carried`, in a whole match): the trigger held, the
     /// aim put each tick on the target as it stands then, from 5 cm inside one edge of what he sees of it to 5 cm
     /// inside the other. It walks across his view and turns, runs into another walker and pushes it, and walks off a
-    /// ledge and falls. Without the carry 214 of these 577 shots miss: a tick takes a walker 21 cm.
+    /// ledge and falls. Without the carry 207 of these 577 shots miss: a tick takes a walker 21 cm.
     #[test]
     fn a_shot_at_any_spot_of_a_moving_body_meets_it() {
         let ledge = Shape {
