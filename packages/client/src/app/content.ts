@@ -610,7 +610,7 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   const rangeM = weapon === null ? null : Math.fround(weapon.range_m);
   const hitSizeM = [movement.hit_cylinder_radius_m, movement.hit_cylinder_height_m, movement.level_shot_height_grace_m] as const;
   const sights = { gunHeightM: movement.gun_height_m, closeAimM: movement.aim_dead_zone_m, rangeM, hitSizeM };
-  return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, sights, gun: weapon, files } };
+  return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m, dummyHealth: movement.dummy_health }, sights, gun: weapon, files } };
 }
 
 /** What the content needs of the link: `WorkerLink`, or a stand-in in tests. */

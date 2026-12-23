@@ -212,6 +212,12 @@ export function drawnOthers(older: DataView | null, newer: DataView | null, shar
   return count;
 }
 
+/** Every row's health in a block, in hundredths of a point, into `out` (`ROWS` numbers); 0 in each without a block. */
+export function readHealth(block: DataView | null, out: Uint32Array): void {
+  const from = whole(block) ? block : null;
+  for (let row = 0; row < ROWS; row += 1) out[row] = from === null ? 0 : from.getUint32(at(row) + FIELD.health.offset, true);
+}
+
 /** How many soldiers a block says the match holds (its header's count), or 0 without a block. */
 export function soldierCount(block: DataView | null): number {
   return whole(block) ? block.getUint32(BLOCK_LAYOUT.header.fields.soldier_count.offset, true) : 0;

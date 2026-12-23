@@ -1,6 +1,6 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, drawnOthers,GUN_NONE, GUN_READY, GUN_SPRINTING, GUN_WAITING, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownGun, ownId, ownPose, ownSlot, POSE, postUsed, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, SOLDIER_SPRINTING, soldierCount, turnOwn, UP } from "./rows.ts";
+import { blendRows, DOWN, drawnOthers, GUN_NONE, GUN_READY, GUN_SPRINTING, GUN_WAITING, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownGun, ownId, ownPose, ownSlot, POSE, postUsed, readHealth, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, SOLDIER_SPRINTING, soldierCount, turnOwn, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
@@ -322,6 +322,17 @@ test("the page's own turn is written over the server's for his row alone, and on
 });
 
 // The dummy and the hit: the bodies the sights' copy casts among (the advisor agent's condition 18).
+test("every row's health comes from its own row in hundredths, and is 0 without a block", () => {
+  const view = block([{ slot: 2, at: [0, 0, 0] }, { slot: 47, at: [1, 0, 1] }]);
+  view.setUint32(SOLDIERS.offset + 2 * SOLDIERS.stride + FIELD.health.offset, 10_000, true);
+  view.setUint32(SOLDIERS.offset + 47 * SOLDIERS.stride + FIELD.health.offset, 4_321, true);
+  const health = new Uint32Array(ROWS).fill(7);
+  readHealth(view, health);
+  expect([health[2], health[47], health.reduce((sum, one) => sum + one, 0)]).toEqual([10_000, 4_321, 14_321]);
+  readHealth(null, health);
+  expect(health.every((one) => one === 0)).toBe(true);
+});
+
 test("the others who stand, for the sights' bodies: every occupied, living row but his own, in the rows' order, as many as the lists hold", () => {
   const slots = new Int32Array(ROWS - 1).fill(-1);
   const feet = new Float32Array(3 * (ROWS - 1)).fill(-1);

@@ -224,8 +224,8 @@ test("held fire at a dummy at his gun's rate, with the aim line, the tracers, th
   expect(most).toBeLessThanOrEqual(PLAIN_LINES_MOST);
 });
 
-test("feel.json holds the effects' six numbers, the sound's five and the kick's six, each a positive number", () => {
-  // Typed as each reader takes it: a number missing or misnamed does not compile.
+test("feel.json holds the effects' six numbers, the sound's five, the kick's six and the health bar's four, each a positive number", () => {
+  // Typed as each reader takes it: a number missing or misnamed does not compile (the bar's: render/health-bars.test.ts).
   const effects: EffectFeel = feel;
   const sound: SoundFeel = feel;
   const kick: KickFeel = feel;
@@ -237,6 +237,10 @@ test("feel.json holds the effects' six numbers, the sound's five and the kick's 
   expect(Object.keys(feel).sort()).toEqual([
     "flash_size_m",
     "flash_time_s",
+    "health_bar_above_m",
+    "health_bar_edge_m",
+    "health_bar_height_m",
+    "health_bar_width_m",
     "hit_cross_size_m",
     "hit_cross_time_s",
     "jolt_back_m",

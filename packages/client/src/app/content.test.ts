@@ -168,6 +168,7 @@ const MOVEMENT_TEXT = `${JSON.stringify(MOVEMENT, null, 2)}\n`;
 const MOVEMENT_FILE = { path: "movement/soldier.json", text: MOVEMENT_TEXT };
 /** The soldier's height in `MOVEMENT`: what the picture is handed. */
 const BODY_HEIGHT_M = 1 + MOVEMENT_NUMBERS.indexOf("body_height_m") / 8;
+const DUMMY_HEALTH = 1 + MOVEMENT_NUMBERS.indexOf("dummy_health") / 8;
 /** A whole weapon table with made-up values; its range is no number 32 bits hold exactly. */
 const WEAPON = {
   format: "shamble-weapon",
@@ -316,7 +317,7 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
   expect(content.afterMessage(link)).toBe("");
   expect([readings.length, delivered.length]).toEqual([1, 1]);
   expect(delivered[0]).toStrictEqual({
-    picture: { map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M },
+    picture: { map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M, dummyHealth: DUMMY_HEALTH },
     sights: SIGHTS,
     gun: null,
     files: [
@@ -672,7 +673,7 @@ test("the page needs its own camera table in the bundle, by its path, and says s
   expect(LOCAL_CAMERA).toBe("follow");
   const read = readContent(encode(bundleOf([CAMERA_FILE, mapFile, MOVEMENT_FILE])));
   if (!read.ok) throw new Error(read.problem);
-  expect(read.value.picture).toStrictEqual({ map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M });
+  expect(read.value.picture).toStrictEqual({ map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M, dummyHealth: DUMMY_HEALTH });
   // No camera at all (the simulation needs none, so the loader takes such a bundle), and one under another id only.
   expect(readContent(encode(bundleOf([mapFile])))).toEqual({ ok: false, problem: NO_CAMERA });
   const other = { path: "camera/aaa.json", text: `${JSON.stringify({ ...CAMERA, id: "aaa" }, null, 2)}\n` };

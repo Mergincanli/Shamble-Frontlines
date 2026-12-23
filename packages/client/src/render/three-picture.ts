@@ -2,8 +2,10 @@ import * as THREE from "three/webgpu";
 import type { Camera } from "@shamble/types";
 import { FollowCamera, yawOf } from "../camera/follow.ts";
 import { PLAIN_LINES_MOST, type Picture, type PictureInfo, type RenderCounters } from "../picture.ts";
+import feel from "../shot/feel.json";
 import { widenProjection } from "../shot/kick.ts";
-import { blendRows, NONE, ownSlot, POSE, ROWS, turnOwn } from "../soldier/rows.ts";
+import { blendRows, NONE, ownSlot, POSE, readHealth, ROWS, turnOwn } from "../soldier/rows.ts";
+import { buildHealthBars, type HealthBars } from "./health-bars.ts";
 import { readInventory } from "./inventory.ts";
 import { rayThrough } from "./ray.ts";
 import { buildEmptyScene, buildMapFloor, disposeFloor, type Floor } from "./scene.ts";
@@ -68,10 +70,12 @@ export function createThreePicture(): Picture {
   // from somewhere else for a few frames first (and what the renderer has drawn does not hang on when a block came).
   let waiting: Floor | null = null;
   let soldiers: Soldiers | null = null;
+  let bars: HealthBars | null = null;
   let table: Camera | null = null;
   /** His body's height above his feet, from the match's content: the sights keep his head on screen. */
   let bodyHeight = 0;
   const poses = new Float32Array(ROWS * POSE);
+  const health = new Uint32Array(ROWS);
   const follow = new FollowCamera();
   /** The row the camera follows: the page's own soldier's, or -1 while he has none. */
   let followed = -1;
@@ -128,6 +132,12 @@ export function createThreePicture(): Picture {
       soldiers = buildSoldiers(content.bodyHeightM);
       bodyHeight = content.bodyHeightM;
       scene.add(soldiers.group);
+      if (bars !== null) {
+        scene.remove(bars.mesh);
+        bars.dispose();
+      }
+      bars = buildHealthBars(feel, content.bodyHeightM, content.dummyHealth);
+      scene.add(bars.mesh);
       // The picture's own copy, presets and all: the development panel changes it in place.
       const own: Camera = { ...content.camera, presets: content.camera.presets.map((preset) => ({ ...preset })) };
       table = own;
@@ -196,7 +206,11 @@ export function createThreePicture(): Picture {
         }
         // No stand-in is drawn before the match's floor is: the soldiers come with the first frame of the match. His
         // own figure is grey, every other soldier's the second colour.
-        if (waiting === null) soldiers.place(poses, own, frame.jolt);
+        if (waiting === null) {
+          soldiers.place(poses, own, frame.jolt);
+          readHealth(frame.newer, health);
+          bars?.place(poses, health, own, camera);
+        }
       }
       // His gun's kick widens this one drawing, about the cursor. The camera has its own lens back before anything
       // else reads it: the next frame's cursor ray and the follow camera know no kick.
@@ -268,6 +282,8 @@ export function createThreePicture(): Picture {
       waiting = null;
       soldiers?.dispose();
       soldiers = null;
+      bars?.dispose();
+      bars = null;
       lines.dispose();
       void renderer?.setAnimationLoop(null);
       void renderer?.dispose();

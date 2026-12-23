@@ -9,12 +9,14 @@ import type { Camera, MapDocument } from "@shamble/types";
 /**
  * What the picture draws the match on, read by the page from the content the game's loader took (app/content.ts):
  * the map, the camera table the follow camera stands and frames by, and the soldier's height from the match's
- * movement table, so the figure drawn is as tall as the body the simulation moves.
+ * movement table, so the figure drawn is as tall as the body the simulation moves; and from the same table a dummy's
+ * full health, in points: a health bar stands over another soldier who has less.
  */
 export interface PictureContent {
   readonly map: MapDocument;
   readonly camera: Camera;
   readonly bodyHeightM: number;
+  readonly dummyHealth: number;
 }
 
 /**
