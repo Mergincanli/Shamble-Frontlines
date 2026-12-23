@@ -376,13 +376,34 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
     );
 }
 
-/// The walkers, the aim taken along with a body and the view time changed no match of before: on the content of before
-/// (frozen beside `walk`, the same bytes for all four then) every tick's two hashes are main's, with nothing left
-/// out, for the whole of the three recordings with nobody else in them and for `shoot` up to its last part, the
-/// yard's dummy hit, felled and back among them.
+/// The frozen content of `first-loop` with the yard's two walkers taken out of its map: each one's spawn, whole, which
+/// must stand there once.
+fn without_the_walkers() -> Vec<u8> {
+    let frozen = frozen(&folder(), "first-loop").unwrap_or_else(|why| panic!("{why}"));
+    let mut text = String::from_utf8(frozen).expect("the frozen content is text");
+    for ([x, y, z], facing, id) in [
+        (["30", "0", "18"], 90, "target_yard_a_walk"),
+        (["24.5", "0", "-7"], 0, "target_yard_b_walk"),
+    ] {
+        let spawn = format!(
+            "    {{\n      \"at\": [\n        {x},\n        {y},\n        {z}\n      ],\n      \
+             \"facing_deg\": {facing},\n      \"id\": \"{id}\"\n    }},\n"
+        );
+        // The map is a string inside the bundle: its quotes and its line ends are written escaped.
+        let written = spawn.replace('"', "\\\"").replace('\n', "\\n");
+        assert_eq!(text.matches(&written).count(), 1, "{id}");
+        text = text.replace(&written, "");
+    }
+    text.into_bytes()
+}
+
+/// The walkers, the aim taken along with a body and the view time changed no match of before: on the content without
+/// the walkers every tick's two hashes are main's, with nothing left out, for the whole of the three recordings with
+/// nobody else in them and for `shoot` up to its last part, the yard's dummy hit, felled and back among them. Nor did
+/// the slope limit: the table is version 6 here, and every hash is still that of before.
 #[test]
 fn the_hashes_of_before_the_walkers_come_back() {
-    let before_them = frozen(&folder(), "walk").unwrap_or_else(|why| panic!("{why}"));
+    let before_them = without_the_walkers();
     for (name, before) in BEFORE_THE_WALKERS {
         let bytes = read(&format!("{name}.rec"));
         let mut recording = Recording::decode(&bytes).expect("a committed recording reads");

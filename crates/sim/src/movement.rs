@@ -300,7 +300,7 @@ pub(crate) fn step_soldier_by(
     } else {
         max_f32(in_reach, y0 + CROSSING)
     };
-    let surface = body::standing_height(&near, (x, z), circle, limit);
+    let surface = body::standing_height(&near, rules, (x, z), circle, limit);
     if !grounded {
         if y <= surface {
             y = surface;

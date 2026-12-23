@@ -884,8 +884,10 @@ mod tests {
         assert_eq!(tiny, Some((RAY_REACH, ShotStop::Reach)));
     }
 
+    /// A shape as the cast reads it: its corners and its form, never its rise and run in millimetres.
+    #[rustfmt::skip]
     const fn solid(min: [f32; 3], max: [f32; 3], form: Form) -> Solid {
-        Solid { min, max, form }
+        Solid { min, max, form, rise_mm: 0, run_mm: 0 }
     }
 
     /// Each clause of [`on_shape`] on a box: the point within the hold of a face the start lies beyond, at the hold
@@ -1941,11 +1943,7 @@ mod tests {
     /// its high end are faces; its box top is none; a point a centimetre off a face, past the hold, is on none.
     #[test]
     fn a_face_is_a_face_from_wherever_it_is_seen() {
-        let wall = Solid {
-            min: [10.0, 0.0, -2.0],
-            max: [10.5, 3.0, 2.0],
-            form: Form::Box,
-        };
+        let wall = solid([10.0, 0.0, -2.0], [10.5, 3.0, 2.0], Form::Box);
         let top = v(10.25, 3.0, 0.0);
         assert!(on_face(&wall, top));
         assert!(!on_shape(&wall, v(0.0, 1.36, 0.0), top));
@@ -1956,13 +1954,10 @@ mod tests {
             !on_face(&wall, v(10.25, 1.5, 0.0)),
             "inside, far from every face"
         );
-        let slope = Solid {
-            min: [20.0, 0.0, -2.0],
-            max: [24.0, 1.0, 2.0],
-            form: Form::Ramp {
-                rises_toward: Toward::PlusX,
-            },
+        let up = Form::Ramp {
+            rises_toward: Toward::PlusX,
         };
+        let slope = solid([20.0, 0.0, -2.0], [24.0, 1.0, 2.0], up);
         assert!(on_face(&slope, v(22.0, 0.5, 0.0)));
         assert!(on_face(&slope, v(24.0, 0.5, 0.0)), "its high end");
         assert!(

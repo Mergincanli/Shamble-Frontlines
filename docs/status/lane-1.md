@@ -9,13 +9,15 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 ## State
 - Held by lane 1's builder chat: Builder V11 (before it Builder V10, old 22, and Builder V9, old 21).
 - Its order of work (his GUN-FIRST (a) and GUN-SIZE (a) of 2026-12-09, `docs/DECISIONS.md`): Shoot's first half, the SMG at
-  dummies (the trigger; the shot; the dummy and the hit; the walkers and the punch); then ROADS-ROOM (his Advisor's place
-  for it); then slopes and the end of Walk (its own step, his SLOPE-WHERE (b)); the link simulator; change-set 7.
+  dummies (merged, 23 December); slopes and the end of Walk (now; its own step, his SLOPE-WHERE (b)); then ROADS-ROOM (his
+  Advisor's place for it), the link simulator and change-set 7.
 - Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries: AMMO-HALF, SHOOT and Shoot's seven, SHOOT-CUT to VISION-USE)
   stand in `docs/archive/DECISIONS-to-2026-12-02.md`, not in `docs/DECISIONS.md` (lane 1's main-in of 2026-12-10).
-- Shoot's first half, built so far: the trigger (#123); the shot (#130); the dummy and the hit (#131, 17 December: it
-  closes NC-6 for standing bodies, and D2); the gun tuning panel (#132, 23 December).
-- Open: the walkers and the punch: two yard dummies walk; a shot goes where he sees a body; health bars; the hit cross rides.
+- Shoot's first half: the trigger (#123); the shot (#130); the dummy and the hit (#131: it closes NC-6 for standing bodies,
+  and D2); the gun tuning panel (#132); the walkers and the punch (#133).
+- The build plan's "kept out of the production build" (its line 225) no longer holds for the walkers: players' page has them too.
+- Open: slopes: a ramp over 45 degrees is no floor, he slides off it. For lane 3: the gym's ramps stand at the limit, and
+  `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn on a too-steep one.
 - Closed by the shot: N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
   tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
@@ -88,14 +90,12 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - F3 (Medium): Key-to-tick readout times a key change made during another timing to a later tick. old 75
 - FIREFOX-GL: Aim release untested and unprobed in Firefox; sights spec runs in Chromium only. old 76
 - (decision) Sights floor against the resting views of the file's camera and two presets: his look. old 76
-- PULL-ZERO: Pull share under ~5e-8 never shrinks a pull in f32; lower end open. old 77
 - EXPORT-NEW: New Testlines Export (2 December) not taken in; which pull request takes it in is open. old 77
 - TOUCH-AIM (Medium): A touch or pen pointer's buttons release the mouse's aim. old 77
 - (Low) No aimed tick in the simulation's allocation test. old 77
 - (Low) Aimed walk in the air tested only with air control 100. old 77
 - (Low) Sights camera: no test fails on a wrong view aspect or body height. old 77
 - (Low) No-allocation in camera/sights.ts and follow.ts holds by reading only. old 77
-- (Low) content/camera.rs comments credit SIGHT-ENDS' answer incompletely. old 77
 - (security) Owner-only sprint lock rides in the shared soldier flag mask. old 77
 - (security) Interest reach to come from server content and the aim flag. old 77
 - Unwritten snapshots counted per room: open question at 48 players. old 77

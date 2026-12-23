@@ -1111,8 +1111,8 @@ impl<'v, A: Answers> Vector<'v, A> {
     /// 50, 400 or 1,000 m or one past the cast's own, and his rules, one time in ten without the close aim. Then
     /// `count` facings from a centre anywhere on the scene's floor, on a grid of 10 micrometres (where he is drawn,
     /// between two ticks, is on no centimetre), to an aim within 30 m of him across the map, one time in five
-    /// within 35 cm, with the same rules: the named facings stand at whole centres, where the rule's differences are
-    /// exact and a step of it could be taken out unseen.
+    /// within 35 cm, with the same rules: the named facings stand at whole and quarter metres, where the rule's
+    /// differences are exact and a step of it could be taken out unseen.
     fn seeded(&mut self, count: u32) -> Result<(), String> {
         let scene = self.world("scene")?;
         let mut rng = Rng::new(SEED, 100);

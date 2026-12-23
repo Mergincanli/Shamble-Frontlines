@@ -8,7 +8,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   CAMERA_GROUPS, CAMERA_HEADER, CAMERA_HIS_WORD, CAMERA_LEFT_OUT, CAMERA_NOT_CHECKED, CAMERA_SANDBOX_ROWS, CAMERA_WORDS, cameraFills, cameraPresets, cameraText, checkProblems, compareOld,
-  contentText, EXPORT_SHA256, HEADER, MAX_READ_BYTES, PATHS, PRESET_SIGHTS, presetId, presetTurn, readPlain, readRows, readSource, run, tableMarkdown, WEAPON, WEAPON_HEADER, WEAPON_HIS_WORD,
+  contentText, EXPORT_SHA256, HEADER, MAX_READ_BYTES, MOVEMENT_HIS_WORD, PATHS, PRESET_SIGHTS, presetId, presetTurn, readPlain, readRows, readSource, run as tool, tableMarkdown, WEAPON, WEAPON_HEADER, WEAPON_HIS_WORD,
   WEAPON_LATER, weaponFills, weaponProblems, withFields, withPresets, writePlain,
 } from "./testlines.mjs";
 
@@ -42,7 +42,7 @@ const CONTENT = `{
   "id": "soldier",
   "sprint_multiplier": 1.5,
   "stamina_refill_time_s": 4,
-  "version": 5,
+  "version": 6,
   "walk_speed_m_per_s": 5.25
 }
 `;
@@ -50,6 +50,8 @@ const rows = (change) => ({ ...TABLE, rows: change(structuredClone(TABLE.rows)) 
 const fills = () => readRows(EXPORT, TABLE).fills;
 /** A hand-over with no gun: the made-up Export above holds no gun's group, and its tests are the movement table's. */
 const NO_GUN = { ...WEAPON, group: null };
+/** One mode on a made-up tree, whose movement table holds no number of his word alone; with no tree, the tool as it is. */
+const run = (mode, ...tree) => (tree.length === 0 ? tool(mode) : tool(mode, tree[0], tree[1], tree[2], tree[3], tree[4], []));
 
 describe("the hand-over's rules", () => {
   test("the content file is the header and one member per row, sorted, in the game writer's form", () => {
@@ -57,7 +59,7 @@ describe("the hand-over's rules", () => {
     expect(fills().map(({ field }) => field)).toEqual(["walk_speed_m_per_s", "sprint_multiplier", "body_radius_m", "stamina_refill_time_s"]);
     expect(contentText(fills())).toBe(CONTENT);
     expect(checkProblems(EXPORT, TABLE, CONTENT)).toEqual([]);
-    expect(HEADER).toEqual({ format: "shamble-movement", id: "soldier", version: 5 });
+    expect(HEADER).toEqual({ format: "shamble-movement", id: "soldier", version: 6 });
   });
 
   // The converter writes the movement kind's newest version, the one the loader's typed read takes (the advisor
@@ -282,11 +284,27 @@ describe("the hand-over's files", () => {
     expect(run("write", folder, PATHS, pinned)).toBe(`${PATHS.target}: 4 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 0 from his sandbox, written`);
     expect(readFileSync(path.join(folder, PATHS.target), "utf8")).toBe(CONTENT);
     expect(readdirSync(path.join(folder, "content/movement"))).toEqual(["soldier.json"]);
-    expect(run("--check", folder, PATHS, pinned, undefined, NO_GUN)).toBe(`${PATHS.target}: 4 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 0 from his sandbox, each as the table names it\n${CAMERA_NOT_CHECKED()}`);
+    expect(run("--check", folder, PATHS, pinned, undefined, NO_GUN)).toBe(`${PATHS.target}: 4 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 0 from his sandbox, each as the table and his word name it\n${CAMERA_NOT_CHECKED()}`);
     // The hand-over as the game runs it holds the gun's file too: an Export without the gun's group is refused by name.
     expect(() => run("--check", folder, PATHS, pinned)).toThrow(`his Export has no group ${WEAPON.group}`);
     run("write", folder, PATHS, pinned);
     expect(readFileSync(path.join(folder, PATHS.target), "utf8")).toBe(CONTENT);
+  });
+
+  // The slope limit has no place in his Export or his sandbox: his word is its one source (SLOPE-WHERE (b)).
+  test("a number of his word alone is written beside the table's rows and held to his word, and no row may fill its field too", () => {
+    const folder = tree("his-word");
+    const go = (mode, moves = MOVEMENT_HIS_WORD) => tool(mode, folder, PATHS, pinned, undefined, NO_GUN, moves);
+    const said = `5 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 0 from his sandbox, and 1 by his word alone`;
+    expect(MOVEMENT_HIS_WORD).toEqual([{ field: "slope_limit_deg", value: 45, word: "his answers of 2026-11-29, item 6 (SLOPE-WHERE)" }]);
+    expect(go("write")).toBe(`${PATHS.target}: ${said}, written`);
+    const text = readFileSync(path.join(folder, PATHS.target), "utf8");
+    expect(text).toBe(CONTENT.replace('  "sprint_multiplier"', '  "slope_limit_deg": 45,\n  "sprint_multiplier"'));
+    expect(go("--check")).toContain(`${said}, each as the table and his word name it`);
+    writeFileSync(path.join(folder, PATHS.target), text.replace('"slope_limit_deg": 45', '"slope_limit_deg": 46'));
+    expect(() => go("--check")).toThrow("slope_limit_deg is 46, and his word has 45 (his answers of 2026-11-29, item 6 (SLOPE-WHERE))");
+    const twice = [{ ...MOVEMENT_HIS_WORD[0], field: "sprint_multiplier" }];
+    for (const mode of ["write", "--check"]) expect(() => go(mode, twice)).toThrow("his word's sprint_multiplier: the field is filled twice");
   });
 
   test("the check, the comparison and the table write nothing, and the check names what differs", () => {
@@ -392,7 +410,7 @@ describe("his Export and the game's first movement table, the repository's own f
     // The camera file is left out of the check, and the check says so (his TUNE-HOME (b)): its home is the game.
     // The gun's file is held the same way, with his word since in its line (the gun's own tests are further down).
     expect(run("--check")).toBe(
-      `${PATHS.target}: 35 values, 23 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, each as the table names it\n` +
+      `${PATHS.target}: 36 values, 23 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, and 1 by his word alone, each as the table and his word name it\n` +
         `${PATHS.weapon}: 11 values, 10 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
         "content/camera/follow.json: left out of this check: its values started from his Export once and are tuned in the game from then on",
     );
@@ -438,8 +456,8 @@ describe("his Export and the game's first movement table, the repository's own f
   });
 
   // His NO-SOURCE (b) of 2026-11-28: the numbers his sandbox keeps in its code fill the twelve fields named here, each
-  // with its place in his sandbox, and no other; together with the twenty-three Export rows they are the movement
-  // kind's 35 fields, each filled once.
+  // with its place in his sandbox, and no other; together with the twenty-three Export rows they are all of the
+  // movement kind's 36 fields but the slope limit, his word's own, each filled once.
   test("the twelve sandbox rows fill the twelve fields his sandbox keeps in its code, each with its place there", () => {
     const SANDBOX_FIELDS = [
       "foot_radius_m", "pull_share_per_step", "pull_done_under_m", "pull_to_foot_pct", "step_allowance_m", "snap_down_m",
@@ -631,7 +649,7 @@ describe("the gun's hand-over", () => {
       expect(readFileSync(at(folder, "weapon"), "utf8")).toBe(GUN_TEXT);
       expect(readFileSync(at(folder, "target"), "utf8")).toBe(CONTENT);
       expect(readdirSync(path.join(folder, "content/weapons"))).toEqual(["smg.json"]);
-      expect(go("--check", folder)).toBe(`${PATHS.target}: ${said("4 values, 4 from his Export")}, each as the table names it\n${GUN_SAID}, each as the table and his word name it\n${CAMERA_NOT_CHECKED()}`);
+      expect(go("--check", folder)).toBe(`${PATHS.target}: ${said("4 values, 4 from his Export")}, each as the table and his word name it\n${GUN_SAID}, each as the table and his word name it\n${CAMERA_NOT_CHECKED()}`);
       go("write-weapon", folder);
       expect(readFileSync(at(folder, "weapon"), "utf8")).toBe(GUN_TEXT);
       // The gun's file alone, with the movement table's gone: the check still stops at the file it cannot read.

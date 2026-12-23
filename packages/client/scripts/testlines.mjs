@@ -48,7 +48,12 @@ export const EXPORT_SHA256 = "a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c
 
 /** The header of the file `write` makes: the movement kind's format and version, and the table's id. */
 // The version is the movement kind's newest (crates/content/src/movement.rs's VERSION; a test ties the two).
-export const HEADER = { format: "shamble-movement", id: "soldier", version: 5 };
+export const HEADER = { format: "shamble-movement", id: "soldier", version: 6 };
+/**
+ * His word for the movement table: a number he typed in the builder chat that has no place in his Export or his
+ * sandbox, so his word is its one source, as with the gun's below. "One tunable number, 45 degrees to start."
+ */
+export const MOVEMENT_HIS_WORD = [{ field: "slope_limit_deg", value: 45, word: "his answers of 2026-11-29, item 6 (SLOPE-WHERE)" }];
 /**
  * The gun's hand-over (Shoot's first half, "the trigger"). The SMG's rows stand in the one table: a row whose place
  * lies in his Export's group `smg` fills the gun's file, `content/weapons/smg.json`, and not the movement table.
@@ -575,7 +580,7 @@ export function tableMarkdown(exp, table, gun = WEAPON) {
 }
 
 /** One mode of the script on the files of `paths` under `base`. Returns what to print; throws what stops it. */
-export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hisWord = CAMERA_HIS_WORD, gun = WEAPON) {
+export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hisWord = CAMERA_HIS_WORD, gun = WEAPON, moves = MOVEMENT_HIS_WORD) {
   // Every folder from `base` down is held to be no link, the content folder included.
   const read = (name) => readPlain(path.join(base, paths[name]), base);
   const { exp, table } = readSource({ exportText: read("export"), manifestText: read("manifest"), tableText: read("table") }, pinned);
@@ -585,6 +590,7 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hi
   }
   if (mode === "table") return tableMarkdown(exp, table, gun);
   const { fills, problems } = readRows(exp, table, gun.group);
+  layHisWord(fills, moves, problems, HEADER);
   if (mode === "write") {
     if (problems.length > 0) throw new Error(`the table is refused, nothing is written:\n  ${problems.join("\n  ")}`);
     writePlain(path.join(base, paths.target), contentText(fills), base);
@@ -635,7 +641,7 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hi
   const made = gun.group === null ? null : weaponFills(exp, table, gun);
   if (made !== null && problems.length === 0) lines.push(...(made.problems.length > 0 ? made.problems : fileProblems(PATHS.weapon, gun.header, made.fills, read("weapon"), "write-weapon")));
   if (lines.length > 0) throw new Error(`the content is not his Export's and his sandbox's as the table names them:\n  ${lines.join("\n  ")}`);
-  const said = [`${paths.target}: ${counted(fills, pinned)}, each as the table names it`];
+  const said = [`${paths.target}: ${counted(fills, pinned)}, each as the table and his word name it`];
   if (made !== null) said.push(`${paths.weapon}: ${counted(made.fills, pinned)}, each as the table and his word name it`);
   return [...said, CAMERA_NOT_CHECKED(paths)].join("\n");
 }

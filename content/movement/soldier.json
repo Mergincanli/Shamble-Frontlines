@@ -26,6 +26,7 @@
   "push_radius_m": 0.4,
   "push_sideways_share": 0.7,
   "push_strength_per_s": 8,
+  "slope_limit_deg": 45,
   "snap_down_m": 0.2,
   "speed_up_time_to_90pct_s": 0.164,
   "sprint_multiplier": 1.52,
@@ -35,6 +36,6 @@
   "step_allowance_m": 0.005,
   "step_up_m": 0.55,
   "stop_time_to_10pct_s": 0.164,
-  "version": 5,
+  "version": 6,
   "walk_speed_m_per_s": 6.3
 }

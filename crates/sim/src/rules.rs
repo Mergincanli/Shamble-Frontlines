@@ -8,7 +8,7 @@ use content::time::{DurationError, units_from_seconds};
 
 use crate::TICK_HZ;
 use crate::come_back::down_units;
-use crate::fmath::share_per_tick;
+use crate::fmath::{facing_of, share_per_tick};
 use crate::health::hundredths;
 use crate::soldiers::Targets;
 use crate::time::UNITS_PER_TICK;
@@ -82,6 +82,8 @@ pub struct Rules {
     pub push_most_per_step: f32,
     pub push_head_on_gate: f32,
     pub push_keep_going_gate: f32,
+    /// The steepest slope he can stand on, as its rise over its run (`body::too_steep`): exactly 1 at 45 degrees.
+    pub slope_limit_tan: f32,
     /// How high above his feet his shots start (`shot::shot_start`).
     pub gun_height: f32,
     /// An aim nearer his centre than this, across the ground, turns neither him nor his shot (`aim::turn`).
@@ -303,6 +305,7 @@ impl Rules {
         let up_rate = core::f64::consts::LN_10 / m.speed_up_time_to_90pct_s;
         let stop_rate = core::f64::consts::LN_10 / m.stop_time_to_10pct_s;
         let air = m.air_control_pct / 100.0;
+        let [slope_sin, slope_cos] = facing_of(m.slope_limit_deg);
         let rules = Self {
             walk: m.walk_speed_m_per_s as f32,
             sprint: (m.walk_speed_m_per_s * m.sprint_multiplier) as f32,
@@ -336,6 +339,7 @@ impl Rules {
             push_most_per_step: m.push_most_m_per_step as f32,
             push_head_on_gate: m.push_head_on_gate_m_per_s as f32,
             push_keep_going_gate: m.push_keep_going_gate_m_per_s as f32,
+            slope_limit_tan: slope_sin / slope_cos,
             gun_height: m.gun_height_m as f32,
             aim_dead_zone: m.aim_dead_zone_m as f32,
             dummy_health,
@@ -376,8 +380,8 @@ impl Rules {
             g_dt, half_g_dt2, take_off, inv_two_g, stamina_full: _, drain: _, refill: _, returns_at: _, push_share,
             push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
             push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
-            gun_height, aim_dead_zone, dummy_health: _, dummy_down: _, hit_radius, hit_height, level_grace,
-            targets: _, headroom_feet: _, gun: _,
+            slope_limit_tan, gun_height, aim_dead_zone, dummy_health: _, dummy_down: _, hit_radius, hit_height,
+            level_grace, targets: _, headroom_feet: _, gun: _,
         } = *self;
         #[rustfmt::skip]
         let floats = [
@@ -389,9 +393,9 @@ impl Rules {
             ("step_allowance", step_allowance), ("snap_down", snap_down), ("push_height_gap", push_height_gap),
             ("push_sideways_share", push_sideways_share), ("push_keep_going_share", push_keep_going_share),
             ("push_most_per_step", push_most_per_step), ("push_head_on_gate", push_head_on_gate),
-            ("push_keep_going_gate", push_keep_going_gate), ("gun_height", gun_height),
-            ("aim_dead_zone", aim_dead_zone), ("hit_radius", hit_radius), ("hit_height", hit_height),
-            ("level_grace", level_grace),
+            ("push_keep_going_gate", push_keep_going_gate), ("slope_limit_tan", slope_limit_tan),
+            ("gun_height", gun_height), ("aim_dead_zone", aim_dead_zone), ("hit_radius", hit_radius),
+            ("hit_height", hit_height), ("level_grace", level_grace),
         ];
         let mut named = floats.into_iter();
         named
@@ -405,6 +409,17 @@ impl Rules {
     pub fn with_headroom_feet(self, headroom_feet: HeadroomFeet) -> Self {
         Self {
             headroom_feet,
+            ..self
+        }
+    }
+
+    /// The same rules with no slope limit (90 degrees' tangent, which no table can hold), for the yard's tests that
+    /// run a ramp steeper than his 45 degrees to measure another rule on it.
+    #[cfg(test)]
+    #[must_use]
+    pub fn with_no_slope_limit(self) -> Self {
+        Self {
+            slope_limit_tan: f32::INFINITY,
             ..self
         }
     }
@@ -457,6 +472,7 @@ mod tests {
             push_most_per_step,
             push_head_on_gate,
             push_keep_going_gate,
+            slope_limit_tan,
             gun_height,
             aim_dead_zone,
             dummy_health,
@@ -504,6 +520,7 @@ mod tests {
             ("push_most_per_step", float(push_most_per_step)),
             ("push_head_on_gate", float(push_head_on_gate)),
             ("push_keep_going_gate", float(push_keep_going_gate)),
+            ("slope_limit_tan", float(slope_limit_tan)),
             ("gun_height", float(gun_height)),
             ("aim_dead_zone", float(aim_dead_zone)),
             ("dummy_health", count(dummy_health)),
@@ -526,7 +543,7 @@ mod tests {
         ]
     }
 
-    /// Each of the 35 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
+    /// Each of the 36 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
     /// that use it (rust-reviewer 11.7 row 2; its plant, the stop's easing taken from the speed-up time, is red here).
     /// The gun's height reaches the shot's start alone (the refusal below holds it to his height), the close aim the
     /// keep of his facing alone, and each of a dummy's five its own count or measure.
@@ -534,7 +551,7 @@ mod tests {
     fn each_field_reaches_its_own_rules_and_no_other() {
         type Move = fn(&mut Movement);
         #[rustfmt::skip]
-        let moves: [(&str, Move, &[&str]); 35] = [
+        let moves: [(&str, Move, &[&str]); 36] = [
             ("walk_speed_m_per_s", |m| m.walk_speed_m_per_s *= 0.9, &["walk", "sprint", "ads"]),
             ("sprint_multiplier", |m| m.sprint_multiplier *= 0.9, &["sprint"]),
             ("speed_up_time_to_90pct_s", |m| m.speed_up_time_to_90pct_s *= 0.9, &["ease_up", "ease_up_air"]),
@@ -570,6 +587,7 @@ mod tests {
             ("hit_cylinder_radius_m", |m| m.hit_cylinder_radius_m *= 0.9, &["hit_radius"]),
             ("hit_cylinder_height_m", |m| m.hit_cylinder_height_m *= 0.9, &["hit_height"]),
             ("level_shot_height_grace_m", |m| m.level_shot_height_grace_m *= 0.9, &["level_grace"]),
+            ("slope_limit_deg", |m| m.slope_limit_deg *= 0.9, &["slope_limit_tan"]),
         ];
         let base = numbers(&Rules::take(&table()).expect("the test table plays"));
         let mut named: Vec<&str> = moves.iter().map(|(field, _, _)| *field).collect();
@@ -596,6 +614,23 @@ mod tests {
                 .collect();
             assert_eq!(changed, uses, "{field}");
         }
+    }
+
+    /// A slope limit of 90 degrees, which only a table built in code holds (a content file's ends at 89), has no
+    /// steepness as a number: it is refused by its rule's name. His 45 degrees are exactly a rise of the run's length.
+    #[test]
+    fn a_table_at_90_degrees_is_refused_by_name() {
+        let tan = |slope_limit_deg: f64| {
+            Rules::take(&Movement {
+                slope_limit_deg,
+                ..table()
+            })
+            .map(|rules| rules.slope_limit_tan)
+        };
+        assert_eq!(tan(90.0), Err(RulesError::NotFinite("slope_limit_tan")));
+        assert_eq!(tan(45.0), Ok(1.0));
+        assert!(tan(89.0).is_ok_and(|tan| (57.0..58.0).contains(&tan)));
+        assert!(tan(10.0).is_ok_and(|tan| (0.176..0.177).contains(&tan)));
     }
 
     /// What the ranges let through and no rule can use is refused, each by its own name; each limit itself plays.
