@@ -139,6 +139,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
   0.23 µs with no aim): Slice 3's message rate limit must budget it.
 - M1: The double-click rule's two limits: a gun with no wait after a sprint, sprinted into a double click; a gap between
   keep + 1 and keep + 2 ticks. The pull request that brings such a gun picks, with netcode-architect, a refusal or a rule.
+- (Low) A level shot gets no graze: 3 % at a body's side miss there.
 - LAG-OWN: Until Lag every snapshot carries his own shots too (his item 9), against ADR 0001 part 6; room marks the place.
 - SHOT-DEPTH: Shots and hit crosses draw over walls; bars peek over, and cut by one read as full. Settle before another soldier's shots or a player's bar show.
 - SHOT-VIS (security): The room sends every shot, soldier and hit to every client, unfiltered (VISION-USE (a)); ADR 0001's

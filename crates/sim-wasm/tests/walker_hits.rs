@@ -3,7 +3,8 @@
 //! keeps the cursor on a spot of the walker as its last frame drew it and posts that ray with that frame's view time;
 //! the bodies are drawn by `sim::shot::drawn_between`, which one list of cases ties to the page's own blend
 //! (`crates/client-endpoint/src/seen_cases.txt`). The bar, from PM-0002-77: every spot at least 5 cm inside the
-//! cylinder he sees is a hit. The scene's own two walkers, one across his view and one along it, on open ground.
+//! cylinder he sees is a hit (but, seen from the side, one at the gun's very height: a level shot gets no graze, and no
+//! height here is that one). The scene's own two walkers, one across his view and one along it, on open ground.
 
 use client_endpoint::post::{Post, PostRay, VIEW_PARTS};
 use sim::collision::StaticWorld;
