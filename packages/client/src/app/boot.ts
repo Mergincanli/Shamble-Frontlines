@@ -411,7 +411,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     kick.advance(timeMs, own === NO_SOLDIER ? 0 : link.shots.dueFrom(tick, own));
     let ownTurn = Number.NaN;
     if (sights !== null) {
-      sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0, link.newestView, kick.jolt);
+      sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0, kick.jolt);
       ownTurn = sights.turn;
     }
     // The shots due against the newer block begin their tracers, flashes and sound: his own from his gun as this

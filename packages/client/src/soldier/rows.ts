@@ -188,24 +188,25 @@ export function turnOwn(poses: Float32Array, slot: number, turn: number): void {
 }
 
 /**
- * The other soldiers who stand in one block, for the sights' cast among their bodies (cast.ts's `CastBodies`; the
- * advisor agent's condition 18: the newest block's rows as the endpoint casts among them, never a frame's blended
- * poses): every row that holds a soldier on his feet (occupied and alive) but the page's own (`ownSlot`), in the rows'
- * order, each one's slot into `slots` and his feet, x, y, z in metres, into `feet`, the bits the block brought. The
- * count, at most as many as `slots` holds; 0 without a block. Nothing is made.
+ * The other soldiers who stand in this frame's picture, for the sights' cast among their bodies (cast.ts's
+ * `CastBodies`; MOVING-AIM (a)): every row that `blendRows` draws on his feet from the same two blocks but the page's
+ * own (`ownSlot`), in the rows' order, each one's slot into `slots` and his feet as drawn, x, y, z in metres, into
+ * `feet`. The endpoint casts the posted ray among the same bodies (`seen_cases.txt`). The count, at most as many as
+ * `slots` holds; 0 without a block. `pose` is room for one pose's `POSE` numbers; nothing is made.
  */
-export function standingOthers(block: DataView | null, slots: Int32Array, feet: Float32Array): number {
-  if (!whole(block)) return 0;
-  const own = ownSlot(block);
-  const standing = SOLDIER_OCCUPIED | SOLDIER_ALIVE;
+export function drawnOthers(older: DataView | null, newer: DataView | null, share: number, pose: Float32Array, slots: Int32Array, feet: Float32Array): number {
+  if (!whole(newer)) return 0;
+  const from = whole(older) ? older : null;
+  const own = ownSlot(newer);
   let count = 0;
   for (let row = 0; row < ROWS && count < slots.length && 3 * count + 2 < feet.length; row += 1) {
-    const start = at(row);
-    if (row === own || (block.getUint8(start + FIELD.flags.offset) & standing) !== standing) continue;
+    if (row === own) continue;
+    blendRow(from, newer, share, row, pose, 0);
+    if (pose[4] !== UP) continue;
     slots[count] = row;
-    feet[3 * count] = block.getFloat32(start + FIELD.pos_x.offset, true);
-    feet[3 * count + 1] = block.getFloat32(start + FIELD.pos_y.offset, true);
-    feet[3 * count + 2] = block.getFloat32(start + FIELD.pos_z.offset, true);
+    feet[3 * count] = pose[0] ?? 0;
+    feet[3 * count + 1] = pose[1] ?? 0;
+    feet[3 * count + 2] = pose[2] ?? 0;
     count += 1;
   }
   return count;

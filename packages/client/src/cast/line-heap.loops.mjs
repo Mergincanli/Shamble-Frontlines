@@ -110,7 +110,7 @@ function standing(block, slot, at) {
 /**
  * A loop: a soldier half-way between two ticks, at `feet` in the older and a step on in the newer (0.1 m along x,
  * 0.06 m along z, so that where he is drawn is a whole number on neither), one ray a call, and `frame`, what every
- * call's frame must be; with `dummy`, another soldier stands there in both blocks, and the line meets bodies; with
+ * call's frame must be; with `dummy`, another soldier walks past there from block to block, and the line meets bodies; with
  * `kick`, every fifth call is a shot of his (shot/kick.ts) and the line starts at his jolted gun. A step
  * makes the frame and counts it: every call, the frames that were not of the kind, and the short ones. Nothing in a
  * step leaves an object, but what `plant` plants.
@@ -120,11 +120,15 @@ function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim, du
   const jolt = kick === null ? AT_REST : kick.jolt;
   const older = blockOf(feet, flags, aim);
   const newer = blockOf([feet[0] + 0.1, feet[1], feet[2] + 0.06], flags, aim);
-  if (dummy !== undefined) for (const block of [older, newer]) standing(block, SLOT + 1, dummy);
+  if (dummy !== undefined) {
+    // A walker: a step on in the newer block, so that where it is drawn is a whole number on neither axis.
+    standing(older, SLOT + 1, [dummy[0] - 0.05, dummy[1], dummy[2] - 0.03]);
+    standing(newer, SLOT + 1, [dummy[0] + 0.05, dummy[1], dummy[2] + 0.03]);
+  }
   const tally = new Uint32Array(3);
   const step = (n) => {
     if (kick !== null) kick.advance(TIMES[n & (RAYS - 1)], n % 5 === 0 ? 1 : 0);
-    line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true, n, newer, jolt);
+    line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true, n, jolt);
     tally[0] += 1;
     if (!frame(line)) tally[1] += 1;
     if (short(line)) tally[2] += 1;
@@ -200,7 +204,7 @@ const LOOPS = [
   loopOf("subject", "not aiming: his turn alone", { feet: [26, 0, 7], rays: circle, aiming: false }, (line) => line.count === 0 && !Number.isNaN(line.turn)),
   // The dummy and the hit: a dummy 4 m east of him down the open lane, the cursor on its top. The aim lies on its body,
   // the shot meets its round first and the line ends there, on what it aims at: the line and the upright mark.
-  loopOf("subject", "a dummy under the cursor: the aim on its body, the line ends on it", { feet: [10, 0, 16], rays: grid(14.07, 14.13, 16.02, 16.08), dummy: [14.1, 0, 16.05] }, (line) => line.count === 2 && line.points[3] < 14.1 - 0.29),
+  loopOf("subject", "a walker under the cursor: the aim on its body as drawn, the line ends on it", { feet: [10, 0, 16], rays: grid(14.07, 14.13, 16.02, 16.08), dummy: [14.1, 0, 16.05] }, (line) => line.count === 2 && line.points[3] < 14.1 - 0.29),
   // The gun tuning panel: held fire, the view kicked and the drawn gun jolted, both on their way back in most calls.
   loopOf("subject", "a shot every fifth call: the kick and the jolt, and the line from the jolted gun", { ...HIM, rays: grid(24, 25, 6, 8), kick: Object.assign(new ViewKick(feel), { strength: 5 }) }, (line) => line.count === 2),
   loopOf("planted-a", "planted A: the mixed circle, and a 64-byte array a call", HIM, open, () => {

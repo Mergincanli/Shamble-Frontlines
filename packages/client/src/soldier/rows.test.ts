@@ -1,6 +1,6 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, GUN_NONE, GUN_READY, GUN_SPRINTING, GUN_WAITING, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownGun, ownId, ownPose, ownSlot, POSE, postUsed, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, SOLDIER_SPRINTING, soldierCount, standingOthers, turnOwn, UP } from "./rows.ts";
+import { blendRows, DOWN, drawnOthers,GUN_NONE, GUN_READY, GUN_SPRINTING, GUN_WAITING, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownGun, ownId, ownPose, ownSlot, POSE, postUsed, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, SOLDIER_SPRINTING, soldierCount, turnOwn, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
@@ -334,16 +334,22 @@ test("the others who stand, for the sights' bodies: every occupied, living row b
     ],
     idOf(7, 3),
   );
-  // His row (7) and the one who is down (5) are left out; the feet are the block's own bits.
-  expect(standingOthers(view, slots, feet)).toBe(2);
+  const scratch = new Float32Array(POSE);
+  const drawn = (newer: DataView | null, into = slots, places = feet, older: DataView | null = null, share = 1): number => drawnOthers(older, newer, share, scratch, into, places);
+  // His row (7) and the one who is down (5) are left out; of one block alone the feet are its own bits.
+  expect(drawn(view)).toBe(2);
   expect([...slots.slice(0, 3)]).toEqual([2, 9, -1]);
   expect([...feet.slice(0, 7)]).toEqual([1.5, 0, -2.25, Math.fround(7.1), Math.fround(0.55), Math.fround(-8.3), -1]);
   // Lists that hold one: the first only, and nothing written past them.
   const one = new Int32Array(1);
   const oneFeet = new Float32Array(3);
-  expect(standingOthers(view, one, oneFeet)).toBe(1);
+  expect(drawn(view, one, oneFeet)).toBe(1);
   expect([one[0], ...oneFeet]).toEqual([2, 1.5, 0, -2.25]);
+  // Between two blocks each stands where `blendRows` draws him: half-way here, and whole at his own place when new.
+  const before = block([{ slot: 2, at: [0.5, 0, -4.25] }, { slot: 9, generation: 8, at: [0, 0, 0] }]);
+  expect(drawn(view, slots, feet, before, 0.5)).toBe(2);
+  expect([...feet.slice(0, 4)]).toEqual([1, 0, -3.25, Math.fround(7.1)]);
   // With no soldier of his own, every standing row is another's; with no block, or one too short, none.
-  expect(standingOthers(block([{ slot: 2, at: [0, 0, 0] }, { slot: 7, at: [1, 0, 1] }]), slots, feet)).toBe(2);
-  expect([standingOthers(null, slots, feet), standingOthers(new DataView(new ArrayBuffer(8)), slots, feet)]).toEqual([0, 0]);
+  expect(drawn(block([{ slot: 2, at: [0, 0, 0] }, { slot: 7, at: [1, 0, 1] }]))).toBe(2);
+  expect([drawn(null), drawn(new DataView(new ArrayBuffer(8)))]).toEqual([0, 0]);
 });

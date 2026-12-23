@@ -368,7 +368,7 @@ test("an aim on the floor: the line runs level from the gun's tip to the point o
   // On a shot his drawn gun jolts back 6 cm: the line's start goes with it, and nothing else of the line or of his turn.
   const [first = [], ...others] = segments(line);
   const turn = line.turn;
-  line.update(null, him, 1, down(5, 0), true, true, 1, him, Float32Array.of(0.06));
+  line.update(null, him, 1, down(5, 0), true, true, 1, Float32Array.of(0.06));
   const [jolted = [], ...rest] = segments(line);
   expect(jolted[0]).toBeCloseTo((first[0] ?? 0) - 0.06, 5);
   expect([jolted.slice(1), rest, line.turn]).toEqual([first.slice(1), others, turn]);
@@ -396,38 +396,63 @@ test("a kept facing: the line runs level along it to where the shot stops, with 
   expect(colours(higher)).toEqual([PLAIN, PLAIN]);
 });
 
-// Condition 18, as the review's NC-3 read it: the bodies the line meets are the newest block's, as the endpoint casts
-// among the newest snapshot's, and not the frame's newer block, which trails it by up to two blocks at a fall or a
-// return.
-test("the line meets the other soldiers of the newest block, not those of the frame's pair", () => {
-  /** His block with another soldier (slot 1) standing at `at`, or down. */
-  const among = (at: [number, number, number], standing: boolean): DataView => {
-    const view = blockOf({ at: [0, 0, 0] });
-    const start = SOLDIERS.offset + SOLDIERS.stride;
-    view.setUint32(start + FIELD.id.offset, ((1 << 16) | 1) >>> 0, true);
-    view.setFloat32(start + FIELD.pos_x.offset, at[0], true);
-    view.setFloat32(start + FIELD.pos_y.offset, at[1], true);
-    view.setFloat32(start + FIELD.pos_z.offset, at[2], true);
-    view.setUint8(start + FIELD.flags.offset, standing ? SOLDIER_OCCUPIED | SOLDIER_ALIVE : SOLDIER_OCCUPIED);
-    return view;
+/** His block with another soldier (slot 1) at `at`, standing or down, and the line that meets bodies. */
+function among(at: [number, number, number], standing = true): DataView {
+  const view = blockOf({ at: [0, 0, 0] });
+  const start = SOLDIERS.offset + SOLDIERS.stride;
+  view.setUint32(start + FIELD.id.offset, ((1 << 16) | 1) >>> 0, true);
+  view.setFloat32(start + FIELD.pos_x.offset, at[0], true);
+  view.setFloat32(start + FIELD.pos_y.offset, at[1], true);
+  view.setFloat32(start + FIELD.pos_z.offset, at[2], true);
+  view.setUint8(start + FIELD.flags.offset, standing ? SOLDIER_OCCUPIED | SOLDIER_ALIVE : SOLDIER_OCCUPIED);
+  return view;
+}
+const meeting = (): AimLine => new AimLine(EMPTY, GUN, CLOSE, BODY, LINE_REACH_M, [0.3, 1.8, 0.6]);
+
+// MOVING-AIM (a), the picture's half (it takes the place of the dummy plan's condition 18): the bodies the line meets
+// are the ones this frame draws, between its two blocks, so the line ends on what he sees.
+test("the line ends on another soldier where the frame draws him, not where a block has him", () => {
+  const ends = (older: DataView | null, newer: DataView, share: number, ray: Float32Array): number[] => {
+    const line = meeting();
+    line.update(older, newer, share, ray, true, true, 1);
+    return segments(line)[0]?.slice(3) ?? [];
   };
-  const stands = among([5, 0, 0], true);
-  const lies = among([5, 0, 0], false);
-  // The cursor straight down onto the other soldier's spot: on him while he stands, on the floor once he is down.
-  const pointsOf = (newer: DataView, newest: DataView): number[][] => {
-    const line = new AimLine(EMPTY, GUN, CLOSE, BODY, LINE_REACH_M, [0.3, 1.8, 0.6]);
-    line.update(null, newer, 1, down(5, 0), true, true, 1, newest);
-    return segments(line);
+  // He walks across the view, 0.8 m between the two blocks: half-way he is drawn at z 0.4, and the ray down onto him
+  // there meets his top, so the line rises to it and ends where it enters his near side, 0.3 m before his middle. The
+  // same ray over either block alone meets the floor: there the line runs level to the spot, at the gun's height.
+  const [from, to] = [among([5, 0, 0]), among([5, 0, 0.8])];
+  const [x = 0, y = 0, z = 0] = ends(from, to, 0.5, down(5, 0.4));
+  expect(y).toBeGreaterThan(1.7);
+  expect(Math.hypot(x - 5, z - 0.4)).toBeCloseTo(0.3, 2);
+  const onFloor = [5, Math.fround(GUN), Math.fround(0.4)];
+  for (const block of [from, to]) expect(ends(null, block, 1, down(5, 0.4))).toEqual(onFloor);
+  // Where he stands in the newer block is the floor in this frame's picture.
+  expect(ends(from, to, 0.5, down(5, 0.9))[1]).toBe(onFloor[1]);
+  // Down in the newer block, he is drawn down: no body.
+  expect(ends(from, among([5, 0, 0.8], false), 0.5, down(5, 0.4))).toEqual(onFloor);
+});
+
+test("beside a walker that brushes past him he turns to where it is drawn, and the server's turn parts from his only while it passes", () => {
+  // Bodies are pushed apart to 0.8 m, so a hit cylinder's near side is 0.5 m away at the closest: outside the 0.3 m
+  // within which an aim turns nobody. Drawn that close he turns to it; a body drawn closer still, he keeps his facing.
+  const turned = (z: number, x = 0): number => {
+    const line = meeting();
+    // The ray comes in level, 1.1 m up, from his side: it meets the near side of the body.
+    line.update(null, among([x, 0, z]), 1, Float32Array.of(x, 1.1, 0, 0, 0, 1), false, true, 1);
+    return line.turn;
   };
-  const onFloor = pointsOf(lies, lies);
-  const onHim = pointsOf(stands, stands);
-  expect(onHim).not.toEqual(onFloor);
-  // He fell after the frame's pair: the newest block has him down, so the line runs on as over the floor.
-  expect(pointsOf(stands, lies)).toEqual(onFloor);
-  // He stands again after the frame's pair: the line meets him already.
-  expect(pointsOf(lies, stands)).toEqual(onHim);
-  // With no newest block given, the frame's newer block stands in for it.
-  const line = new AimLine(EMPTY, GUN, CLOSE, BODY, LINE_REACH_M, [0.3, 1.8, 0.6]);
-  line.update(null, stands, 1, down(5, 0), true, true, 1);
-  expect(segments(line)).toEqual(onHim);
+  expect(turned(0.8, 0.2)).toBeCloseTo(turnOf(0.2, 0.5), 2);
+  expect(turned(0.6, 0.1)).toBeCloseTo(turnOf(0.1, 0.3), 2);
+  expect(turned(0.55, 0.1)).toBe(turnOf(0, 1));
+  // The server's aim lies on the same spot of the walker two ticks and a half further on (0.21 m a tick, the most a
+  // page of 60 frames a second lags): how far the two turns part, at the closest it passes him and 3 m off.
+  const parts = (z: number): number => {
+    let most = 0;
+    for (let x = -2; x <= 2; x += 0.05) most = Math.max(most, Math.abs(turned(z, x) - turned(z, x + 0.525)) * (180 / Math.PI));
+    return most;
+  };
+  const [close, far] = [parts(0.8), parts(3)];
+  console.log(`his drawn turn and the server's part by up to ${close.toFixed(0)} degrees at 0.8 m from a walker and ${far.toFixed(0)} at 3 m`);
+  expect(close).toBeLessThan(60);
+  expect(far).toBeLessThan(12);
 });
