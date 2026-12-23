@@ -6415,3 +6415,176 @@ Notes: for-advisor.md's entry of this review.
 - **Still pending:** the full-length pass on 5e9a0023 (started 18:57 UTC). Its result is read before the builder starts,
   and a fault it finds goes into this same ruling. Until it ends, nothing in the worktree .gate/r1fix2-rehearsal's
   spikes/netcode-proof-run is edited: the pass still reads from it.
+
+## Ruling: R1-FIX2's review pass (2026-12-22)
+The advisor agent's answer to "Ruling ask: R1-FIX2's review pass (2026-12-22)". Read at 6006add8 (r1-run.ps1
+5e9a0023). "Ran" means run by this agent on a scratch copy: the script's real functions in pwsh 7 on Linux, on the
+tests' fake clock. It adds R95 to R97 and wins over every earlier ruling where they differ. Change type: logic and
+netcode; risk tier 1. spikes/netcode-proof stays as it is at d17acc97.
+
+- **Verdict (the review pass): approved with changes.** Both Mediums are real: each fault was seen on 5e9a0023, and
+  each fix ends it (ran). What this ruling changes against the ask:
+  - R95: in row 15b the first line moves instead of being doubled.
+  - R96 (a): an unread results folder is an error no row handles, not row 23's own text. That text says "A finding in
+    the results", which would be false when nothing was read.
+  - L4 is fixed (R97), and is a Medium from here on: it has finding 1's shape, one lost read that stops a healthy run
+    with a false text, and it needs no outage. The ask leaves it by the LEAN RULES of 28 November. SMALL-FIX of 7
+    December (main's DECISIONS.md: his Advisor's words, his yes) asks for the same: "a real defect of at most 15 changed
+    lines is fixed in the one fix pass, whatever its severity". R97 changes 11.
+  - L3's two guards go in two places, because one of them would stop the harness itself.
+
+- **R95 (rows 13 and 15b count from after the send):** the five minutes of the read start when the send is over, as in
+  rows 10, 12, 14 and 15 and as reads.limits says ("this start's send").
+  - **Row 13:** add this line right after `$null = Invoke-RemoteRetry ... 'run 13 #2' ... -Send` (:1564). The line at
+    :1546 stays, for a start that finds the step already sent.
+    ```powershell
+      $deadline = (Get-RunClock).AddMinutes(5)
+    ```
+  - **Row 15b, first send:** move the line at :1807 to right after :1810 (`if ($c.Context -ceq 'A') { $sent = ... }`).
+    It then counts from the send, or from now when there was none.
+  - **Row 15b, second send:** add the same line right after `$sent = Invoke-RemoteRetry ... -Send` (:1823).
+  - Nothing else in the two rows changes. Gates 14a and 16a still check the time.
+
+- **R96 (nothing leaves unchecked):** row 23 passes only when the checker says that it checked at least one item, and
+  PF14 runs the run's own frozen copy.
+  - **(a) Row 23** (Invoke-Row23): the line at :2392 stays. Add right after it:
+    ```powershell
+      $ls = @($r.Lines)
+      $last = ''
+      if ($ls.Count -gt 0) { $last = [string]$ls[$ls.Count - 1] }
+      if ($last -cnotmatch '^redact-check: [1-9]\d* item\(s\) checked, 0 finding\(s\)$') {
+        throw 'redact-check exited 0 without its closing line: the results were not checked.'
+      }
+    ```
+    He then sees x-unexpected's text ("Send no file from the run folder") and "Last step: 23", which README step 13
+    already covers. Exit 1 keeps row 23's text. Row 22 stays as it is: an empty s14 folder has 0 items and may pass.
+  - **(b) PF14** (Invoke-PreflightPF14): add right after `$st = $from.PSObject.Copy()` (:3323):
+    ```powershell
+      $st.Paths = $from.Paths.PSObject.Copy()
+      $st.Paths.Frozen = $Pf.Paths.Frozen
+    ```
+    The narrow form is enough: of Paths, rows 22 to 24 read only `Frozen`. The journal, the run folder and the
+    known_hosts file stay the replay's. PF14 and row 23 then give node the same path (both from Get-RunPaths), so a
+    checker that would stay silent on the day fails PF14 first, with PF14's own text, free.
+
+- **R97 (a lost read at the build's limit):** in rows 4 and 9, a read of the build log that is lost (exit 255) at or
+  past T0 + 0:45 is tried again every 30 s, for 5 minutes at most. An answer that is not `build done` ends the wait at
+  once, as today.
+  - **Why:** the fault is wider than L4 says. No outage is needed. When RS's build is first seen at the last poll, one
+    lost read of LG's log stops a healthy run with "LG's build failed"; one lost read at row 4's own last poll does the
+    same with RS (ran). It is the fault R89 fixed everywhere else, and one place mends both rows.
+  - **Wait-BuildDone** (:1171): add `$late = $null` before the loop, and put these in place of its last two lines (:1179
+    and :1180):
+    ```powershell
+      $now = Get-RunClock
+      if ($now -lt $Deadline) { Wait-RunUntil -Deadline $Deadline -Seconds $Every; continue }
+      # R97: at the limit a lost read (255) is tried again every 30 s, for 5 minutes at most.
+      if ($null -eq $late) { $late = $now.AddMinutes(5) }
+      if ($r.Status -ne 255 -or $now.AddSeconds(30) -gt $late) {
+        return [pscustomobject]@{ Done = $false; Lines = $r.Lines }
+      }
+      Wait-RunSeconds -Seconds 30
+    ```
+  - **The price:** a machine that is really gone at that moment stops the run 5 minutes later than today.
+
+- **The comments above the functions:** one sentence each for row 13, row 15b, row 23, PF14 and Wait-BuildDone, with the
+  ruling's id. No text he reads changes, in the script or in README.md.
+
+- **The Lows:**
+  - L1, no. Not a defect: a laptop whose internet needs two tries should get them, he is still at the screen at row 3,
+    and step 12's times bound the money. This closes it as a security finding.
+  - L2, yes. In rehearse.ps1's `$Ours`, after the ` id -nG$` line:
+    ```powershell
+      @(' sudo -n -l$', 'the user npt was made by the harness, so there was no cloud-init sudo rule to take away'),
+    ```
+    The new rehearsal writes answers.json again: 34 `rehearsal` and 31 typed, not 35 and 30.
+  - L3, yes, in rehearse.sh. `first-boot` and `inside` run in the made machine's own first mount namespace, so the
+    namespace guard may not cover them. Before the `case ${1:-} in` block:
+    ```bash
+      case ${1:-} in
+        first-boot | inside)
+          [ -e "$KIT/laptop.pub" ] || { echo "$1: only inside a machine that this script made" >&2; exit 2; } ;;
+      esac
+    ```
+    On "this side", between the usage check and `W=$(mkdir ...)`:
+    ```bash
+      [ "$(readlink /proc/self/ns/mnt)" != "$(readlink /proc/1/ns/mnt)" ] \
+        || { echo 'run it as: unshare -m bash rehearse.sh <work folder> ...' >&2; exit 2; }
+    ```
+  - L4, yes: R97, as a Medium.
+
+- **Tests (the review pass),** on from test 12. Tests 13, 14 and 16 are walks in run-rows.test.mjs, run apart
+  (`runWalkList`), so WALKS stays as it is; test 15 is in preflight.test.mjs.
+  - **Test 4 changes:** its walk "13 #2 back after 5 minutes, then 13r lost" ends in Done with 3 calls of run 13r #1
+    (today a stop with 2). Its title's last sentence and the comment about the coordinator's reading go; R95 replaces
+    them. Its other three walks stay.
+  - **13 (R95):** four walks. (a) 13 #2 ran on RS while all 11 tries came back 255, then one lost 13r: Done. (b) 15b #1
+    back at try 11, then one lost 14r: Done. (c) from "resume: 15b sent before, moved": the second send back at try 11,
+    then one lost 14r: Done. (d) 13 #2 back at try 11, then 13r lost for good: x13 after 12 calls of 13r
+    (one before the send, 11 after it).
+  - **14 (R96 (a)):** x-unexpected, "Last step: 23" and no results file for: exit 0 with no output; exit 0 with
+    `redact-check: 0 item(s) checked, 0 finding(s)`; and the real checker behind a link (`.gate/npt-run` a link to the
+    real folder) with a planted address. With a real folder that address gives row 23's own text. The smallest
+    folders keep their results file: "4: not done by T0 + 45" (2 files at row 23) and "9: not done by T0 + 45" (1).
+  - **15 (R96 (b)):** `.gate/npt-run` a link, the on-time walk only: PF12 passes, PF14 fails with its own text, and no
+    SAMPLE is left. With a real folder PF14 passes, as its tests show today.
+  - **16 (R97):** four walks with RS's build first seen at the poll at T0 + 45. LG's first read lost once: Done. RS's
+    poll at T0 + 45 itself lost once: Done. LG's reads lost for good: row 9's first text after 11 reads. RS's poll
+    there lost once, then answered without `build done`: row 4's text at that answer.
+  - **Mutants:** R95's line gone in row 13 (13 a), in row 15b's first place (13 b), in its second (13 c); row 23's new
+    test gone (14); `[1-9]\d*` made `\d+` (14); PF14's `Frozen` line gone (15); R97's `$late` lines gone, so that the
+    first lost read stops (16); R97's `$r.Status -ne 255` gone (16).
+  - **Ran by this agent:** the walks of tests 13, 14 and 16 end as written here, and every mutant named above is
+    caught, PF14's by a small script of the reviewer's instead of test 15. The builder writes the tests and runs them.
+  - **The replay:** none of its 97 walks changes, and no data they carry. Ran: all 322 walks of WALKS on 5e9a0023 and on
+    the ruled script are equal in every field (the zip's own bytes aside). If one moves in the builder's run, that comes
+    back to the advisor agent before the data is made.
+
+- **Which text wins:** "Ruling: R1-FIX2's review pass", "Ruling: R1-FIX2, row 11, the one-try calls and the rehearsal",
+  "Ruling: R1-FIX's review pass", "Ruling: R1's first attempt, row 2's key read and PF15", "Ruling: U8's two reviews",
+  "Ruling: U5's readings", "Ruling: U5's five points", "Ruling: hand-back 3 set 1's two readings", "Ruling: R49's five
+  minutes", "Ruling: U4b2's readings", "Ruling: the saved outputs and row 23", "Ruling: U4b1's points", "Ruling: U4a's
+  four points", "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A" and "Ruling: U3m opens", then
+  R8-R20, then R1-R7, then U1, then C1-C12.
+- **The generator's precedence** comes from the bullet above from now on.
+- **How the generator reads it:** from this section, in place. No builder's addendum follows it.
+  - gen-data.mjs gets one more section, headed as this one, and asserts the two bullets above as it does R1-FIX2's: this
+    ruling's name, then R1-FIX2's list as it stands. commands.json's `precedence` comes from here. The addendum's own
+    two bullets stay as written and stay asserted.
+  - ruling_u8_changes gets four records after R93's: the precedence, R95, R96 and R97, each with its words read from its
+    bullet here. The test that keeps drive paths out of those records (R61) takes in R95 to R97 too.
+  - run-rows.test.mjs's two pins move: the precedence it starts with, and the plan's commit.
+  - Cells stay as written, and R95 to R97 win over them: runs 4 and 9's limit "T0 + 0:45", run 23's "exit 0".
+  - **No data block:** no embedded text and no data field changes. In the data files only the precedence, the four
+    records, the section hashes and the commit move. The script's generated block stays byte for byte, so its SHA-256
+    moves by the hand-written lines alone. Ran, on a copy of the plan with this section: the generator changed as above
+    reads it, and `--check` says `same` seven times.
+
+- **The order (the review pass):**
+  1. Done: the full-length pass on 5e9a0023 ended clean (rows 3 to 25 passed in 49.0 minutes, r1.sh's own lengths,
+     check-results PASS). It changes nothing here, and .gate/r1fix2-rehearsal may be edited again.
+  2. This section is appended and committed: the plan's final commit. The data is made at it.
+  3. One builder, one set: the script, the generator, the tests, the rehearsal's two files, then
+     `gen-data --commit <that commit>`.
+  4. The whole rehearsal on the final script, all ten cases (about 75 minutes, free): it loses 13 #2 and 15b #1, and it
+     runs row 23's new check on the real checker every time. Then answers.json is committed.
+  5. The advisor agent's look at the final head. No new review: SMALL-FIX. Then READY.
+- **Run again (the review pass):** all test files (`node --test --test-concurrency=1`), the parser check (ASCII, LF, no
+  byte-order mark), `gen-data --check` (`same` seven times), `node tools/gate.mjs --no-smoke`, the frozen folder clean
+  against d17acc97, and step 4's rehearsal. The full-length pass is not run again: these changes touch no wait that a
+  healthy run makes.
+- **READY names:** the new SHA-256; the diff of r1-run.ps1 from 818d87ac, holding only the lines above and their
+  comments; the test counts before and after; each mutant with the test that caught it; the ten cases'
+  result with the SHA it ran on; the full-length result, and that it ran on 5e9a0023; answers.json's counts; the gate,
+  `--check` and the frozen folder.
+
+- **Not proved (the review pass):**
+  - R95 and R97 on a real connection: walks only. The rehearsal loses each call once, and no read right after it.
+  - R96 on Windows: a link was tried on Linux, not a junction or any other way the checker can stay silent there. PF14
+    tries his own folder before the day.
+  - L3's second guard refusing in the first mount namespace: read, not run. The rehearsal shows that it lets a right
+    start through.
+  - The build's real length against 45 minutes, S14's own length (its data is made by formula in the rehearsal), and
+    everything after a login on Windows, as before.
+- **What needs Mustafa (the review pass):** nothing new. No money, no step or text of his, no rule, CI, gate or kit
+  file. His open question about the Windows workflow file stands as it is.

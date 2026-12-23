@@ -1,6 +1,22 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-23 17:1x UTC: the ruling is in: three repairs, not two; one builder set next
+- **The advisor agent approves with changes** (run-script-plan.md's last section, "Ruling: R1-FIX2's review pass"). It ran
+  each fault and each fix on a scratch copy; all 322 replayed walks stay the same.
+- **Repairs 1 and 2 as announced** (R95: rows 13 and 15b count their five minutes from after the send; R96: row 23 passes
+  only when the checker says that it checked something, and PF14 runs the run's own copy of the checker).
+- **Repair 3 is new (R97), against my own pick.** I had left the fourth Low alone. The agent found it wider than the review
+  said: when RS's build is first seen at the 45-minute limit, one lost read stops a healthy paid run with the false text
+  "LG's build failed", with no outage needed. Eleven lines in one function end it for rows 4 and 9. The price: a machine
+  that is really gone at that moment stops the run 5 minutes later.
+- **Lows:** the login text stays (closed in writing: not a defect); the rehearsal answer wrongly marked real and the
+  rehearsal script's two guards are fixed.
+- **Four calls of that agent were refused** by the guard or auto mode: a `sed -i` and a `cp` through a variable (both redone
+  the allowed way), a `git -C` (rerun without it), and an `nsenter` test, which it dropped. So the rehearsal script's
+  second guard was never seen refusing.
+- **A gap:** the session stood still from 12-22 20:0x to 12-23 17:1x UTC (its worker was restarted). Nothing was lost.
+
 ## 2026-12-22 19:5x UTC: the full-length rehearsal is clean: 49 minutes, every row to Done
 - **What ran:** the script at 5e9a0023 (not READY) against the two throwaway Linux machines, with r1.sh's own lengths, 18:57
   to 19:46 UTC. Rows 3 to 25 all passed, checks 1 to 3 PASS, check-results.mjs accepts the results file.
