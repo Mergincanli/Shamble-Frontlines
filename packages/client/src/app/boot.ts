@@ -13,6 +13,7 @@ import { buildCastWorld } from "../cast/world.ts";
 import { drawnTip, ShotEffects } from "../shot/effects.ts";
 import { tickOf } from "../shot/events.ts";
 import feel from "../shot/feel.json";
+import { ViewKick } from "../shot/kick.ts";
 import { ClickToFlash } from "../shot/latency.ts";
 import { ShotSound } from "../shot/sound.ts";
 import { NO_SOLDIER, OWN_SPRINT_LOCKED, ownId, readOwn, soldierCount } from "../soldier/rows.ts";
@@ -58,13 +59,20 @@ export async function startGame(source: ContentSource): Promise<void> {
   const errors = installErrorHook(window);
 
   const picture = createPicture();
-  // The live camera panel's place, in a development build: hidden until the backquote key shows it.
+  // The live panels' places, in a development build: the camera's, and the gun's once the match's gun is read. The
+  // backquote key shows and hides them together; they start hidden.
   let panelHost: HTMLElement | null = null;
+  let gunHost: HTMLElement | null = null;
   if (__SHAMBLE_DEVTOOLS__) {
-    panelHost = document.createElement("div");
-    panelHost.id = "camera-panel";
-    panelHost.hidden = true;
-    document.body.append(panelHost);
+    const place = (id: string): HTMLElement => {
+      const host = document.createElement("div");
+      host.id = id;
+      host.hidden = true;
+      document.body.append(host);
+      return host;
+    };
+    panelHost = place("camera-panel");
+    gunHost = place("gun-panel");
   }
   const info = await picture.start(canvas, { forceWebGL: flags.forceWebGL, panelHost }).catch((error: unknown) => {
     fail(`This page could not start drawing: ${error instanceof Error ? error.message : String(error)}`);
@@ -88,16 +96,43 @@ export async function startGame(source: ContentSource): Promise<void> {
   let delivered: { readonly files: readonly ContentFile[]; readonly scene: SceneRows } | null = null;
   let sights: AimLine | null = null;
   let bodyHeightM = 0;
+  // What his own shot does to the picture for a moment, in every build: the view's kick, his gun's own number, and
+  // the jolt of his drawn gun (shot/kick.ts).
+  const kick = new ViewKick(feel);
+  // Whether a development build's gun panel has the match play other numbers than its content's: the readout says so.
+  let gunTuned = false;
   const content = new PageContent((read) => {
     picture.setContent(read.picture);
     // The line reaches as far as the match's gun does; with no gun, as far as the aim does.
     const reach = read.sights.rangeM ?? LINE_REACH_M;
     sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM, reach, read.sights.hitSizeM);
     bodyHeightM = read.picture.bodyHeightM;
+    kick.strength = read.gun?.recoil_view_kick ?? 0;
     if (__SHAMBLE_DEVTOOLS__) {
       const drawn = picture.inventory() ?? [];
       const count = (kind: string): number => drawn.filter((object) => object.kind === kind).length;
       delivered = { files: read.files, scene: { map: read.picture.map.id, boxes: count("box"), ramps: count("ramp"), regions: count("region") } };
+      const { gun } = read;
+      if (gun !== null && gunHost !== null && panelHost !== null) {
+        const [host, neighbour] = [gunHost, panelHost];
+        // The live gun panel, in a chunk of its own that a production build never holds.
+        void import("../gun/gun-panel.ts").then(({ mountGunPanel }) =>
+          mountGunPanel(
+            host,
+            gun,
+            {
+              tune: (numbers, answered) => link.tuneGun(numbers, answered),
+              kick: (strength) => {
+                kick.strength = strength;
+              },
+              tuned: (live) => {
+                gunTuned = live;
+              },
+            },
+            neighbour,
+          ),
+        );
+      }
     }
   });
 
@@ -105,7 +140,7 @@ export async function startGame(source: ContentSource): Promise<void> {
   const clock = (): number => performance.timeOrigin + performance.now();
   const worker = new SimWorker();
   const link = new WorkerLink(worker, clock);
-  // The game's keys, wherever the focus is; in a text box, and in the camera panel's controls, only a key that comes
+  // The game's keys, wherever the focus is; in a text box, and in the live panels' controls, only a key that comes
   // up counts (`KeyboardInput.key`). When the window loses the focus or the tab is hidden, no key-up will come:
   // every key counts as let go.
   const keys = new KeyboardInput();
@@ -113,15 +148,17 @@ export async function startGame(source: ContentSource): Promise<void> {
   const at = (event: Event): number => (event.timeStamp > 0 ? performance.timeOrigin + event.timeStamp : clock());
   const onKey = (event: KeyboardEvent): void => {
     const target = event.target instanceof Element ? event.target : null;
-    const typing = target !== null && (target.closest("textarea, input") !== null || (panelHost?.contains(target) ?? false));
-    // The backquote key shows and hides the camera panel (a development build has one); it is no game key. A text
+    const inPanel = (element: Element): boolean => (panelHost?.contains(element) ?? false) || (gunHost?.contains(element) ?? false);
+    const typing = target !== null && (target.closest("textarea, input") !== null || inPanel(target));
+    // The backquote key shows and hides the live panels (a development build has them); it is no game key. A text
     // box keeps its backquote.
     const inText = target !== null && target.closest('textarea, input[type="text"]') !== null;
-    if (panelHost !== null && event.code === "Backquote" && event.type === "keydown" && !event.repeat && !inText) {
+    if (panelHost !== null && gunHost !== null && event.code === "Backquote" && event.type === "keydown" && !event.repeat && !inText) {
       panelHost.hidden = !panelHost.hidden;
+      gunHost.hidden = panelHost.hidden || gunHost.childElementCount === 0;
       // A hidden panel holds no focus: a key would otherwise still count as typed into one of its controls.
       const focused = document.activeElement;
-      if (panelHost.hidden && focused instanceof HTMLElement && panelHost.contains(focused)) focused.blur();
+      if (panelHost.hidden && focused instanceof HTMLElement && inPanel(focused)) focused.blur();
     }
     if (keys.key(event.code, event.type === "keydown", event.repeat, at(event), typing)) event.preventDefault();
   };
@@ -275,6 +312,8 @@ export async function startGame(source: ContentSource): Promise<void> {
       // From the newest block held, which is readable between frames too (the picked pair is a frame's own).
       soldier: readOwn(link.newestView),
       gun: link.gun?.rows() ?? { state: "none", waits: 0, lastWaitTicks: 0 },
+      // A replayed match keeps the gun it was recorded with.
+      gunTuned: gunTuned && link.replayState === "none",
       dummies: link.dummies?.rows() ?? { count: 0, down: 0, firstHealth: null, falls: 0, returns: 0 },
       shots: {
         taken: link.shots.taken,
@@ -292,6 +331,7 @@ export async function startGame(source: ContentSource): Promise<void> {
       cameraYaw: picture.cameraYaw(),
       drawnOwnTurn: picture.drawnOwnTurn(),
       drawnSegments: picture.drawnSegments(),
+      drawnLensDeg: picture.drawnLensDeg(),
       replay: link.replayState,
     });
     // The paced replay (ADR 0004's mark PM-0004-28): the committed lane recording, the frozen content it ran on and
@@ -364,18 +404,21 @@ export async function startGame(source: ContentSource): Promise<void> {
     // turn: nothing is turned or drawn over it.
     const aiming = (keys.held & aimBit) !== 0;
     const live = link.replayState === "none";
+    // His own shots this frame first: the view's kick and the jolt of his drawn gun, which his line and his tracers
+    // then start from.
+    const tick = tickOf(link.newer);
+    const own = live ? ownId(link.newer) : NO_SOLDIER;
+    kick.advance(timeMs, own === NO_SOLDIER ? 0 : link.shots.dueFrom(tick, own));
     let ownTurn = Number.NaN;
     if (sights !== null) {
-      sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0, link.newestView);
+      sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0, link.newestView, kick.jolt);
       ownTurn = sights.turn;
     }
     // The shots due against the newer block begin their tracers, flashes and sound: his own from his gun as this
     // frame draws it, any other from where the server started it. The frame's plain lines are one buffer, the aim
     // line's first, then the shots' (shot/effects.ts). A frame with no shot due works out no gun tip.
-    const tick = tickOf(link.newer);
     if (link.shots.due(tick) > 0) {
-      const own = live ? ownId(link.newer) : NO_SOLDIER;
-      const tipped = own !== NO_SOLDIER && drawnTip(link.older, link.newer, link.blend, ownTurn, bodyHeightM, tip);
+      const tipped = own !== NO_SOLDIER && drawnTip(link.older, link.newer, link.blend, ownTurn, bodyHeightM, tip, kick.jolt);
       effects.start(link.shots, tick, timeMs, own, tipped ? tip : null);
       sound.play(effects.started);
       if (effects.ownStarted > 0) latency?.flash(performance.timeOrigin + timeMs, effects.ownStarted);
@@ -383,7 +426,19 @@ export async function startGame(source: ContentSource): Promise<void> {
     if (sights !== null) effects.draw(timeMs, sights.points, sights.colours, sights.count);
     else effects.draw(timeMs, NO_POINTS, NO_COLOURS, 0);
     picture.plainLines(effects.points, effects.count, effects.colours);
-    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY, turnPixels: pointer.takeTurn(), aiming, ownTurn });
+    picture.draw({
+      older: link.older,
+      newer: link.newer,
+      blend: link.blend,
+      timeMs,
+      cursorX,
+      cursorY,
+      turnPixels: pointer.takeTurn(),
+      aiming,
+      ownTurn,
+      widen: kick.widen,
+      jolt: kick.jolt,
+    });
     frames?.push(timeMs);
     readout?.(timeMs);
   });

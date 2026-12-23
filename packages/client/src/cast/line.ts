@@ -2,7 +2,7 @@ import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, castBodiesOf, facing
 import type { CastWorld } from "./world.ts";
 import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
 import { GUN_READY, NO_SOLDIER, POSE, ROWS, UP, ownAimCm, ownFacing, ownGun, ownId, ownPose, postUsed, standingOthers } from "../soldier/rows.ts";
-import { gunTip } from "../soldier/stand-in.ts";
+import { AT_REST, gunTip } from "../soldier/stand-in.ts";
 
 // The sights' line and the page's own turn (change-set 4d, the aim line). Presentation, never authority: once a
 // frame the page asks its copy of the cast (cast.ts) where the cursor's ray aims, turns its own soldier's figure by
@@ -150,8 +150,9 @@ export class AimLine {
    * (not a recording replayed in its place, whose soldier is no one's cursor to turn); `post` is the number of the
    * post that carries this frame's ray, a whole 32-bit number; `newest` is the newest block held, whose other
    * soldiers the aim and the shot meet, as the endpoint casts among the newest snapshot's (condition 18: up to two
-   * blocks after the frame's `newer` at a fall or a return; the review's NC-3), `newer` when not given. Writes
-   * `turn`, and the segments while he aims and stands.
+   * blocks after the frame's `newer` at a fall or a return; the review's NC-3), `newer` when not given; `jolt` is how
+   * far back his drawn gun stands (shot/kick.ts), which only the line's start follows. Writes `turn`, and the segments
+   * while he aims and stands.
    */
   update(
     older: DataView | null,
@@ -162,6 +163,7 @@ export class AimLine {
     live: boolean,
     post: number,
     newest: DataView | null = newer,
+    jolt: Float32Array = AT_REST,
   ): void {
     this.turn = Number.NaN;
     this.count = 0;
@@ -215,7 +217,7 @@ export class AimLine {
     pose[3] = turn;
     const tip = this.#tip;
     const path = this.#path;
-    if (!gunTip(pose, this.#bodyHeightM, tip)) return;
+    if (!gunTip(pose, this.#bodyHeightM, tip, jolt)) return;
     if (!shotPath(world, bodies, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, this.#reachM, path)) return;
     const stop = path.stop;
     const aimed = path.aim;

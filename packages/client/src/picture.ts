@@ -84,6 +84,13 @@ export interface PictureFrame {
    * server has him, as every other soldier always is.
    */
   readonly ownTurn: number;
+  /**
+   * How much wider than its lens this frame is drawn, as a share of the lens' angle (his gun's view kick, shot/kick.ts);
+   * 0 is the lens. The view widens about the cursor, which keeps its spot, and `cursorRay` reads the lens without it.
+   */
+  readonly widen: number;
+  /** How far back his drawn gun stands, in metres at the figure's drawn height (one number; shot/kick.ts). */
+  readonly jolt: Float32Array;
 }
 
 /**
@@ -176,6 +183,11 @@ export interface Picture {
    * given: 0 while it draws none. In a production build always `null`.
    */
   drawnSegments(): number | null;
+  /**
+   * The angle from top to bottom the last frame was drawn at, in degrees, read back from the projection it was drawn
+   * with: the lens, and wider while his gun's kick widens it. In a production build always `null`.
+   */
+  drawnLensDeg(): number | null;
   counters(): RenderCounters;
   /** The canvas's size in CSS pixels and the display's own pixel ratio; how far it follows that ratio is the picture's call. */
   resize(width: number, height: number, devicePixelRatio: number): void;

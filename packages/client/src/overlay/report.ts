@@ -147,6 +147,8 @@ export interface ReportData {
   /** `null` until a block holds the page's own soldier. */
   readonly soldier: SoldierRows | null;
   readonly gun: GunRows;
+  /** Whether the match plays other gun numbers than its content's, by the live gun panel: a reading then says so. */
+  readonly gunTuned: boolean;
   readonly shots: ShotRows;
   readonly dummies: DummyRows;
   /** How many soldiers the newest block says the match holds. */
@@ -156,12 +158,14 @@ export interface ReportData {
   /** The drawn camera's turn about the soldier as the last frame eased it, in radians (the picture's `cameraYaw`). */
   readonly cameraYaw: number;
   /**
-   * What the picture reads back from what it draws (its `drawnOwnTurn` and `drawnSegments`): the turn the page's own
-   * soldier's figure stands at, in radians (`null` while he has none), and how many segments of the sights' line are
-   * drawn. The browser tests hold the page's turn and the line by them.
+   * What the picture reads back from what it draws (its `drawnOwnTurn`, `drawnSegments` and `drawnLensDeg`): the turn the
+   * page's own soldier's figure stands at, in radians (`null` while he has none), how many segments of the sights' line
+   * are drawn, and the angle the last frame was drawn at, his gun's kick in it. The browser tests hold the page's turn,
+   * the line and the kick by them.
    */
   readonly drawnOwnTurn: number | null;
   readonly drawnSegments: number | null;
+  readonly drawnLensDeg: number | null;
   readonly replay: ReplayRows;
 }
 
@@ -264,7 +268,7 @@ export function readoutLines(data: ReportData): string[] {
       : `scene: ${data.scene.map} · ${data.scene.boxes} boxes · ${data.scene.ramps} ramps · ${data.scene.regions} regions`,
     `soldier: ${soldierWords(data.soldier)}`,
     `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}${dummyWords(data.dummies)}`,
-    `gun: ${gunWords(data.gun)}`,
+    `gun: ${gunWords(data.gun)}${data.gunTuned ? " · tuned live" : ""}`,
     `shots: ${shotWords(data.shots)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
@@ -355,6 +359,7 @@ export function formatReport(data: ReportData): string {
     ["gun.state", data.gun.state],
     ["gun.waits", data.gun.waits],
     ["gun.lastWaitTicks", data.gun.waits === 0 ? "(none)" : data.gun.lastWaitTicks],
+    ["gun.tunedLive", data.gunTuned],
     ["shots.taken", data.shots.taken],
     ["shots.drawn", data.shots.drawn],
     ["shots.unplayed", data.shots.unplayed],
@@ -369,6 +374,7 @@ export function formatReport(data: ReportData): string {
     ["cameraYaw", fixed(data.cameraYaw, 3)],
     ["drawnOwnTurn", data.drawnOwnTurn === null ? "(none)" : fixed(data.drawnOwnTurn, 3)],
     ["drawnSegments", data.drawnSegments ?? "(none)"],
+    ["drawnLensDeg", data.drawnLensDeg === null ? "(none)" : fixed(data.drawnLensDeg, 3)],
     ["replay", replayWords(data.replay)],
     ["dummies.count", data.dummies.count],
     ["dummies.down", data.dummies.down],

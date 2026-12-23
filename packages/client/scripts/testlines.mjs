@@ -55,16 +55,14 @@ export const HEADER = { format: "shamble-movement", id: "soldier", version: 5 };
  * Unlike the camera's, the gun's file stays his Export's: `--check` holds it as it holds the movement table.
  */
 // The format and version are the weapon kind's own (crates/content/src/weapon.rs; a test ties the two).
-export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 2 };
+export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 3 };
 /**
  * The names of his Export's `smg` group that the game has no reader for yet: no row reads them, and each moves from
  * this list to a row of the table in the change that brings its reader. Every other name of the group has a row (a
  * field of the gun's file, or a value the game is built for), so no number of the gun changes in a later Export
  * unseen: a name with neither a row nor a place here is refused, and so is a name here that his Export lacks.
  */
-export const WEAPON_LATER = [
-  "magazine", "reload_time_s", "active_reload_window_start_pct", "active_reload_window_width_pct", "recoil_view_kick",
-];
+export const WEAPON_LATER = ["magazine", "reload_time_s", "active_reload_window_start_pct", "active_reload_window_width_pct"];
 /**
  * His word since for the gun: two numbers that stand in the gun's file in place of his Export's number or beside
  * it. Each was a recommendation put to him in the builder chat's words, which his one answer took as put ("all as

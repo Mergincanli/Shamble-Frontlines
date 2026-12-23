@@ -154,7 +154,8 @@ const masked = (urls: string[]): string[] =>
 const PLAYER_REQUESTS = [
   "/index.html", "/assets/index-[hash].js", "/assets/index-[hash].css", "/content.json", "/assets/worker-[hash].js", "/assets/overlay-[hash].js",
   "/assets/overlay-[hash].css", "/assets/report-[hash].js", "/assets/keys-[hash].js", "/assets/sim_wasm_bg-[hash].wasm", "/assets/panel-[hash].js",
-  "/assets/panel-[hash].css",
+  // The two live panels: the camera's and the gun's, and the pieces they share.
+  "/assets/gun-panel-[hash].js", "/assets/settings-[hash].js", "/assets/settings-[hash].css",
 ].sort();
 
 /**

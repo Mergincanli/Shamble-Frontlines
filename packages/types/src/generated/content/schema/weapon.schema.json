@@ -65,6 +65,12 @@
       "maximum": 1000,
       "type": "number"
     },
+    "recoil_view_kick": {
+      "description": "How strongly each of his own shots widens his view for a moment, on the old game's own scale: 0 is no kick. Drawn only: his aim does not move.",
+      "maximum": 20,
+      "minimum": 0,
+      "type": "number"
+    },
     "spread_rest_ads_rad": {
       "description": "How far a shot fired while he aims down the sights may scatter to either side, in radians.",
       "maximum": 1.5,
@@ -84,7 +90,7 @@
       "type": "number"
     },
     "version": {
-      "const": 2,
+      "const": 3,
       "description": "The version of the weapon format the file is written in."
     }
   },
@@ -98,6 +104,7 @@
     "format",
     "id",
     "range_m",
+    "recoil_view_kick",
     "spread_rest_ads_rad",
     "spread_rest_rad",
     "sprint_to_fire_delay_s",

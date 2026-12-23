@@ -230,6 +230,14 @@ export const DEV_MARKERS = [
   "How far behind the soldier the camera stands, along the ground, in metres.",
   "replay/lane-walk",
   "the bytes do not start with SHMBLREC",
+  // The gun panel's ask in the Worker (sim-worker's host.ts), the call itself and its refusal: a players' Worker asks
+  // the simulation for no other gun. Then the panel's element (app/boot.ts), a sentence of the weapon kind's schema
+  // its chunk reads, and the readout's mark.
+  ".tune_gun(",
+  "no gun the match can play has these numbers",
+  "gun-panel",
+  "The time between two shots while the trigger is held, in seconds.",
+  "tuned live",
 ];
 
 /**

@@ -3,4 +3,4 @@
 /**
  * One weapon table, read and checked.
  */
-export type Weapon = { id: string, fire_interval_s: number, spread_rest_rad: number, spread_rest_ads_rad: number, range_m: number, sprint_to_fire_delay_s: number, click_kept_within_s: number, damage: number, falloff_start_m: number, falloff_end_m: number, falloff_min_share: number, };
+export type Weapon = { id: string, fire_interval_s: number, spread_rest_rad: number, spread_rest_ads_rad: number, range_m: number, sprint_to_fire_delay_s: number, click_kept_within_s: number, damage: number, falloff_start_m: number, falloff_end_m: number, falloff_min_share: number, recoil_view_kick: number, };

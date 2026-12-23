@@ -72,12 +72,15 @@ test("a stand-in faces +z unturned and +x a quarter turn on: its gun bar reaches
 
 // The sights' aim line starts where the gun bar's tip is drawn: for one frame's pose, the start the line reads
 // (`gunTip`) is the far end of the bar the picture draws from that same pose, whatever his place, turn and height.
-test("the gun bar's tip as the app reads it is the far end of the bar as it is drawn, for the same pose", () => {
-  for (const height of [1.8, 2.25]) {
+test("the gun bar's tip as the app reads it is the far end of the bar as it is drawn, for the same pose and jolt", () => {
+  for (const [height, back] of [[1.8, 0], [2.25, 0], [1.8, 0.06], [2.25, 0.06]] as const) {
     const soldiers = buildSoldiers(height);
+    const jolt = Float32Array.of(back);
     for (const [x, y, z, turn] of [[0, 0, 0, 0], [3.5, 1.25, -7, Math.PI / 2], [-20, 0, -0.9, 2.2], [12, 4.3, 5, -0.7]] as const) {
-      const all = poses([[6, x, y, z, turn, UP]]);
-      soldiers.place(all);
+      const all = poses([[6, x, y, z, turn, UP], [7, x, y, z, turn, UP]]);
+      soldiers.place(all, 6, jolt);
+      // His alone jolts: the bar of the next soldier stands where it stood.
+      expect(soldiers.group.children.slice(6, 8).map((each) => each.children[1]?.position.z)).toEqual([-Math.fround(back), 0]);
       const root = soldiers.group.children[6] as THREE.Object3D;
       root.updateMatrixWorld(true);
       // The bar's own mesh, its second: the middle of its far face, through the transform it is drawn with.
@@ -88,7 +91,7 @@ test("the gun bar's tip as the app reads it is the far end of the bar as it is d
       expect([far.x, far.y, far.z].map((part) => Number(part.toFixed(6)))).toEqual(GUN_TIP.map((part) => Number(part.toFixed(6))));
       bar.localToWorld(far);
       const tip = new Float32Array(3);
-      expect(gunTip(all.subarray(6 * POSE, 7 * POSE), height, tip)).toBe(true);
+      expect(gunTip(all.subarray(6 * POSE, 7 * POSE), height, tip, jolt)).toBe(true);
       expect(Math.hypot(tip[0]! - far.x, tip[1]! - far.y, tip[2]! - far.z)).toBeLessThan(1e-5);
     }
     soldiers.dispose();

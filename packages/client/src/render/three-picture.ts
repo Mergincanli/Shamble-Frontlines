@@ -2,6 +2,7 @@ import * as THREE from "three/webgpu";
 import type { Camera } from "@shamble/types";
 import { FollowCamera, yawOf } from "../camera/follow.ts";
 import { PLAIN_LINES_MOST, type Picture, type PictureInfo, type RenderCounters } from "../picture.ts";
+import { widenProjection } from "../shot/kick.ts";
 import { blendRows, NONE, ownSlot, POSE, ROWS, turnOwn } from "../soldier/rows.ts";
 import { readInventory } from "./inventory.ts";
 import { rayThrough } from "./ray.ts";
@@ -76,6 +77,8 @@ export function createThreePicture(): Picture {
   let followed = -1;
   /** The row the last frame drew as the page's own soldier's, or -1: kept in a development build only, for `drawnOwnTurn`. */
   let ownRow = -1;
+  /** The angle the last frame was drawn at, in degrees: kept in a development build only, for `drawnLensDeg`. */
+  let lensDrawn = 0;
   let lastMs: number | null = null;
   let drawn = false;
   // The canvas's size in CSS pixels, at least one each way, for the cursor's place on it.
@@ -193,9 +196,18 @@ export function createThreePicture(): Picture {
         }
         // No stand-in is drawn before the match's floor is: the soldiers come with the first frame of the match. His
         // own figure is grey, every other soldier's the second colour.
-        if (waiting === null) soldiers.place(poses, own);
+        if (waiting === null) soldiers.place(poses, own, frame.jolt);
+      }
+      // His gun's kick widens this one drawing, about the cursor. The camera has its own lens back before anything
+      // else reads it: the next frame's cursor ray and the follow camera know no kick.
+      const kicked = frame.widen > 0;
+      if (kicked) {
+        widenProjection(camera.projectionMatrix.elements, frame.widen, (frame.cursorX / canvasWidth) * 2 - 1, 1 - (frame.cursorY / canvasHeight) * 2);
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       }
       renderer?.render(scene, camera);
+      if (__SHAMBLE_DEVTOOLS__) lensDrawn = (Math.atan(1 / camera.projectionMatrix.elements[5]) * 360) / Math.PI;
+      if (kicked) camera.updateProjectionMatrix();
     },
     cursorRay(x, y, out): boolean {
       return drawn && rayThrough(camera, (x / canvasWidth) * 2 - 1, 1 - (y / canvasHeight) * 2, out);
@@ -226,6 +238,9 @@ export function createThreePicture(): Picture {
     drawnSegments(): number | null {
       // The lines object as it stands in the scene: two vertices a segment of its draw range, none while it is hidden.
       return __SHAMBLE_DEVTOOLS__ ? (lineObject.visible ? lines.drawRange.count / 2 : 0) : null;
+    },
+    drawnLensDeg(): number | null {
+      return __SHAMBLE_DEVTOOLS__ ? lensDrawn : null;
     },
     counters(): RenderCounters {
       const info = renderer?.info;

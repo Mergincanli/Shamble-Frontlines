@@ -19,21 +19,26 @@ export const GUN_BAR: Box = [0.13, 1.32, -0.2, 0.19, 1.4, 0.92];
 /** The bar's tip at the drawn height: the middle of its far end, x, y, z from his feet while he faces +z. */
 export const GUN_TIP: readonly [number, number, number] = [(GUN_BAR[0] + GUN_BAR[3]) / 2, (GUN_BAR[1] + GUN_BAR[4]) / 2, GUN_BAR[5]];
 
+/** A gun that no shot has jolted. */
+export const AT_REST = new Float32Array(1);
+
 /**
  * Where the tip of a standing soldier's gun bar is drawn, x, y, z in metres into `out`. `pose` is the pose the frame
  * draws him by, as `soldier/rows.ts` writes it: his feet's x, y, z, his turn in radians (0 faces +z, a quarter turn
  * faces +x: the turn three gives an object about y) and his state. `heightM` is his own height, which scales the
- * figure. `false`, with nothing written, unless he is on his feet: a soldier who is down lies on his side, and his
- * gun points nowhere a line should start. Allocates nothing.
+ * figure. `jolt` holds how far back his gun stands this frame, in metres at the drawn height (shot/kick.ts; the
+ * picture draws the bar by the same number). `false`, with nothing written, unless he is on his feet: a soldier who is
+ * down lies on his side, and his gun points nowhere a line should start. Allocates nothing.
  */
-export function gunTip(pose: Float32Array, heightM: number, out: Float32Array): boolean {
+export function gunTip(pose: Float32Array, heightM: number, out: Float32Array, jolt: Float32Array = AT_REST): boolean {
   if (pose[4] !== UP) return false;
   const scale = heightM / DRAWN_HEIGHT_M;
   const turn = pose[3] ?? 0;
   const sin = Math.sin(turn);
   const cos = Math.cos(turn);
-  out[0] = (pose[0] ?? 0) + scale * (GUN_TIP[0] * cos + GUN_TIP[2] * sin);
+  const ahead = GUN_TIP[2] - (jolt[0] ?? 0);
+  out[0] = (pose[0] ?? 0) + scale * (GUN_TIP[0] * cos + ahead * sin);
   out[1] = (pose[1] ?? 0) + scale * GUN_TIP[1];
-  out[2] = (pose[2] ?? 0) + scale * (GUN_TIP[2] * cos - GUN_TIP[0] * sin);
+  out[2] = (pose[2] ?? 0) + scale * (ahead * cos - GUN_TIP[0] * sin);
   return true;
 }

@@ -30,6 +30,9 @@ export interface PreparedReplay {
 /** As many buffers as the live host's pool holds (host.ts, `POOL_SIZE`): the page's side is the same. */
 const POOL_SIZE = 16;
 
+/** The answer to the gun panel while a recording is replayed in the match's place. */
+const REPLAY_KEEPS_ITS_GUN = "a replayed match keeps the gun it was recorded with";
+
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /**
@@ -154,6 +157,10 @@ export class ReplayHost {
         return;
       case "report-request":
         // The Worker's numbers are the live match's last: a replay keeps none of its own.
+        return;
+      case "tune-gun":
+        // While it replays and after its last step: the match stays the recording's.
+        this.#env.post({ type: "gun-tuned", refusal: REPLAY_KEEPS_ITS_GUN }, []);
         return;
     }
   }

@@ -8,8 +8,9 @@
 //! a rule of his sandbox (SANDBOX-RULES in `docs/DECISIONS.md`), and the hand-over table names its source. Version 2
 //! adds the four a hit reads (the dummy and the hit): one shot's damage and its falloff with distance, by the old
 //! game's curve (`falloffMult`, legacy/shamble-game.js:1484): the full damage up to the falloff's start, then less in
-//! a straight line down to its least share at its end, and that share beyond. The magazine, the reload and the kick
-//! join the kind with their readers.
+//! a straight line down to its least share at its end, and that share beyond. Version 3 adds the view's kick (the gun
+//! tuning panel): how strongly a shot of his own widens his view for a moment. The page alone reads it; the
+//! simulation has no kick. The magazine and the reload join the kind with their readers.
 //!
 //! The ranges are wide bounds that keep a typing mistake out of the simulation; they are no tuning. The simulation
 //! works out the gun's own numbers from these once, when a match starts, and refuses there what a tick or a hit's
@@ -20,16 +21,17 @@ use crate::json::Node;
 use crate::read::{Field, Object, Range};
 
 /// The `format` of a weapon file, and its `version`: the one version the typed read takes (the advisor agent's
-/// VERSION-RULE: version 1, without the damage and the falloff, has no migration, as no such file exists outside the
-/// repository's history).
+/// VERSION-RULE: versions 1 and 2, without the damage and the falloff or without the kick, have no migration, as no
+/// such file exists outside the repository's history).
 pub const FORMAT: &str = "shamble-weapon";
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// The fields, in the order of [`Weapon`]'s own. A spread stays under a quarter turn, so its tangent is finite. The
 /// damage and the falloff's three are above 0: the old game read a 0 there as no falloff, or as a least share of
-/// 0.25 (`falloffMult`), and the game does neither, so a 0 is refused rather than read another way.
+/// 0.25 (`falloffMult`), and the game does neither, so a 0 is refused rather than read another way. The kick is on
+/// the old game's own scale (its guns' `recoil`, 0.3 to 4.5), and 0 is no kick.
 #[rustfmt::skip]
-pub const FIELDS: [Field; 10] = [
+pub const FIELDS: [Field; 11] = [
     Field { name: "fire_interval_s", unit: "s", range: Range::above(0.0, 10.0) },
     Field { name: "spread_rest_rad", unit: "rad", range: Range::closed(0.0, 1.5) },
     Field { name: "spread_rest_ads_rad", unit: "rad", range: Range::closed(0.0, 1.5) },
@@ -40,6 +42,7 @@ pub const FIELDS: [Field; 10] = [
     Field { name: "falloff_start_m", unit: "m", range: Range::above(0.0, 1000.0) },
     Field { name: "falloff_end_m", unit: "m", range: Range::above(0.0, 1000.0) },
     Field { name: "falloff_min_share", unit: "share", range: Range::above(0.0, 1.0) },
+    Field { name: "recoil_view_kick", unit: "kick", range: Range::closed(0.0, 20.0) },
 ];
 
 /// One weapon table, read and checked.
@@ -57,6 +60,7 @@ pub struct Weapon {
     pub falloff_start_m: f64,
     pub falloff_end_m: f64,
     pub falloff_min_share: f64,
+    pub recoil_view_kick: f64,
 }
 
 /// Reads a weapon file's tree: its header, each field inside its range, and no key beyond them.
@@ -79,6 +83,7 @@ pub fn read(top: &Node) -> Result<Weapon, Error> {
         falloff_start_m,
         falloff_end_m,
         falloff_min_share,
+        recoil_view_kick,
     ] = values;
     Ok(Weapon {
         id,
@@ -92,7 +97,31 @@ pub fn read(top: &Node) -> Result<Weapon, Error> {
         falloff_start_m,
         falloff_end_m,
         falloff_min_share,
+        recoil_view_kick,
     })
+}
+
+/// Whether every number of a table made in memory (a development build's tuned gun) is one a weapon file may hold:
+/// inside its field's range, and no minus zero, which a file's canonical form has none of. No number that is none is.
+#[must_use]
+pub fn checked(weapon: &Weapon) -> bool {
+    let values = [
+        weapon.fire_interval_s,
+        weapon.spread_rest_rad,
+        weapon.spread_rest_ads_rad,
+        weapon.range_m,
+        weapon.sprint_to_fire_delay_s,
+        weapon.click_kept_within_s,
+        weapon.damage,
+        weapon.falloff_start_m,
+        weapon.falloff_end_m,
+        weapon.falloff_min_share,
+        weapon.recoil_view_kick,
+    ];
+    values
+        .iter()
+        .zip(&FIELDS)
+        .all(|(value, field)| field.range.holds(*value) && value.is_sign_positive())
 }
 
 /// A valid weapon file's text with made-up values, for this crate's tests and the tools' (never a content file: no
@@ -100,7 +129,7 @@ pub fn read(top: &Node) -> Result<Weapon, Error> {
 /// durations are ones a match can count (0.09 s is 270 units, 0.2 s is 600 and 0.1 s is 300), and its falloff ends
 /// inside its range, after it starts.
 #[doc(hidden)]
-pub const TEST_TEXT: &str = "{\n  \"click_kept_within_s\": 0.1,\n  \"damage\": 12,\n  \"falloff_end_m\": 30,\n  \"falloff_min_share\": 0.3,\n  \"falloff_start_m\": 10,\n  \"fire_interval_s\": 0.09,\n  \"format\": \"shamble-weapon\",\n  \"id\": \"test-smg\",\n  \"range_m\": 40,\n  \"spread_rest_ads_rad\": 0.02,\n  \"spread_rest_rad\": 0.05,\n  \"sprint_to_fire_delay_s\": 0.2,\n  \"version\": 2\n}\n";
+pub const TEST_TEXT: &str = "{\n  \"click_kept_within_s\": 0.1,\n  \"damage\": 12,\n  \"falloff_end_m\": 30,\n  \"falloff_min_share\": 0.3,\n  \"falloff_start_m\": 10,\n  \"fire_interval_s\": 0.09,\n  \"format\": \"shamble-weapon\",\n  \"id\": \"test-smg\",\n  \"range_m\": 40,\n  \"recoil_view_kick\": 2.5,\n  \"spread_rest_ads_rad\": 0.02,\n  \"spread_rest_rad\": 0.05,\n  \"sprint_to_fire_delay_s\": 0.2,\n  \"version\": 3\n}\n";
 
 #[cfg(test)]
 mod tests {
@@ -121,7 +150,7 @@ mod tests {
     #[test]
     fn a_weapon_file_reads_each_field_into_its_own_member() {
         let weapon = read_text(TEST_TEXT).expect("a weapon table");
-        // Ten different numbers, so a field read into another's member shows.
+        // Eleven different numbers, so a field read into another's member shows.
         assert_eq!(
             weapon,
             Weapon {
@@ -136,6 +165,7 @@ mod tests {
                 falloff_start_m: 10.0,
                 falloff_end_m: 30.0,
                 falloff_min_share: 0.3,
+                recoil_view_kick: 2.5,
             }
         );
         // The text is the canonical writer's, as the loader asks of every file.
@@ -143,14 +173,14 @@ mod tests {
         assert_eq!(crate::write::canonical(&tree), TEST_TEXT);
     }
 
-    /// Version 2 holds ten numbers and no more: a key of his Export that has no reader yet (the magazine) is refused
-    /// as any unknown key is, and so are a missing field (the damage among them, which version 1 lacked), another
-    /// kind's format and every version but 2.
+    /// Version 3 holds eleven numbers and no more: a key of his Export that has no reader yet (the magazine) is
+    /// refused as any unknown key is, and so are a missing field (the damage, which version 1 lacked, and the kick,
+    /// which version 2 did), another kind's format and every version but 3.
     #[test]
     fn a_key_beyond_the_fields_a_missing_one_another_format_and_another_version_are_refused() {
         let kind = |find: &str, put: &str| with(find, put).expect_err("refused").kind;
         assert!(matches!(
-            kind("\"version\": 2", "\"version\": 2,\n  \"zoom\": 2"),
+            kind("\"version\": 3", "\"version\": 3,\n  \"zoom\": 2"),
             Kind::UnknownKey { .. }
         ));
         let magazine = "  \"id\": \"test-smg\",\n  \"magazine\": 36,";
@@ -166,23 +196,29 @@ mod tests {
             kind("  \"damage\": 12,\n", ""),
             Kind::MissingKey { key: "damage" }
         );
+        assert_eq!(
+            kind("  \"recoil_view_kick\": 2.5,\n", ""),
+            Kind::MissingKey {
+                key: "recoil_view_kick"
+            }
+        );
         assert!(matches!(
             kind("shamble-weapon", "shamble-movement"),
             Kind::WrongFormat { .. }
         ));
-        for version in ["0", "1", "3", "1.5", "-1"] {
+        for version in ["0", "1", "2", "4", "1.5", "-1"] {
             assert!(
                 matches!(
-                    kind("\"version\": 2", &format!("\"version\": {version}")),
-                    Kind::WrongVersion { newest: 2, .. }
+                    kind("\"version\": 3", &format!("\"version\": {version}")),
+                    Kind::WrongVersion { newest: 3, .. }
                 ),
                 "version {version}"
             );
         }
     }
 
-    /// Both sides of every bound: an interval, a range, the damage and the falloff's three must be above 0, a spread
-    /// and the two waits may be 0, and each top is taken while the next number written past it is refused, by the
+    /// Both sides of every bound: an interval, a range, the damage and the falloff's three must be above 0, a spread,
+    /// the two waits and the kick may be 0, and each top is taken while the next number written past it is refused, by the
     /// field's own name.
     #[test]
     fn each_field_is_taken_at_its_bounds_and_refused_past_them() {
@@ -198,6 +234,7 @@ mod tests {
             ("falloff_start_m", "10", [("1e-9", true), ("1000", true), ("0", false), ("1000.5", false), ("-10", false)]),
             ("falloff_end_m", "30", [("1e-9", true), ("1000", true), ("0", false), ("1000.5", false), ("-30", false)]),
             ("falloff_min_share", "0.3", [("1e-9", true), ("1", true), ("0", false), ("1.01", false), ("-0.3", false)]),
+            ("recoil_view_kick", "2.5", [("0", true), ("20", true), ("-0.1", false), ("20.1", false), ("1e+300", false)]),
         ];
         assert_eq!(cases.len(), FIELDS.len());
         for (name, written, puts) in cases {
@@ -214,6 +251,40 @@ mod tests {
                     );
                     assert_eq!(error.path, name);
                 }
+            }
+        }
+    }
+
+    /// A table made in memory is held to the file's own ranges, each number by its own field's: at each field's two
+    /// ends, just past them, and for the numbers no file can hold.
+    #[test]
+    fn a_table_made_in_memory_is_held_to_every_field_s_own_range() {
+        let table = read_text(TEST_TEXT).expect("a weapon table");
+        assert!(checked(&table));
+        let put: [fn(&mut Weapon, f64); FIELDS.len()] = [
+            |weapon, to| weapon.fire_interval_s = to,
+            |weapon, to| weapon.spread_rest_rad = to,
+            |weapon, to| weapon.spread_rest_ads_rad = to,
+            |weapon, to| weapon.range_m = to,
+            |weapon, to| weapon.sprint_to_fire_delay_s = to,
+            |weapon, to| weapon.click_kept_within_s = to,
+            |weapon, to| weapon.damage = to,
+            |weapon, to| weapon.falloff_start_m = to,
+            |weapon, to| weapon.falloff_end_m = to,
+            |weapon, to| weapon.falloff_min_share = to,
+            |weapon, to| weapon.recoil_view_kick = to,
+        ];
+        for (field, put) in FIELDS.iter().zip(put) {
+            let with = |to: f64| {
+                let mut weapon = table.clone();
+                put(&mut weapon, to);
+                checked(&weapon)
+            };
+            let (low, high) = (field.range.min, field.range.max);
+            assert_eq!(with(low), field.range.min_inclusive, "{}", field.name);
+            assert!(with(high) && !with(high.next_up()), "{}", field.name);
+            for never in [-0.0, -1e-9, f64::NAN, -f64::NAN, f64::INFINITY] {
+                assert!(!with(never), "{} at {never}", field.name);
             }
         }
     }

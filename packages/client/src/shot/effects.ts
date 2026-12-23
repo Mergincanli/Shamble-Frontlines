@@ -42,12 +42,13 @@ const DRAWN = new Float32Array(POSE);
 /**
  * Where the page's own soldier's gun tip is drawn this frame, x, y, z in metres into `out`: his pose as the frame
  * blends it (`older`, `newer`, `share`), turned as the page turns him (`turn`, cast/line.ts; no number keeps the
- * server's turn), on a figure `bodyHeightM` tall. `false`, with nothing written, while he has no row or is down.
+ * server's turn), on a figure `bodyHeightM` tall, his gun jolted back by `jolt` (kick.ts; none when not given).
+ * `false`, with nothing written, while he has no row or is down.
  */
-export function drawnTip(older: DataView | null, newer: DataView | null, share: number, turn: number, bodyHeightM: number, out: Float32Array): boolean {
+export function drawnTip(older: DataView | null, newer: DataView | null, share: number, turn: number, bodyHeightM: number, out: Float32Array, jolt?: Float32Array): boolean {
   if (!ownPose(older, newer, share, DRAWN)) return false;
   if (Number.isFinite(turn)) DRAWN[3] = turn;
-  return gunTip(DRAWN, bodyHeightM, out);
+  return gunTip(DRAWN, bodyHeightM, out, jolt);
 }
 
 /**

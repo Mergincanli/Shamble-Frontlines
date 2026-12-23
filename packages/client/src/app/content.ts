@@ -68,7 +68,8 @@ export const NO_CAMERA = "the content holds no camera for the page (camera/follo
  * Each content kind's `format` and newest `version`, as the loader writes and reads them (crates/content/src/camera.rs,
  * map.rs, movement.rs, weapon.rs; tied by `content-ties.test.mjs`), and the bundle's folder for each (bundle.rs, `FOLDERS`). The loader's
  * typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so does the page.
- * Of the match's weapon table the page uses one number, its range, which the sights' line reaches to.
+ * Of the match's weapon table the page uses two numbers: its range, which the sights' line reaches to, and its view
+ * kick (shot/kick.ts).
  */
 export const CAMERA_FORMAT = "shamble-camera";
 export const CAMERA_VERSION = 3;
@@ -77,7 +78,7 @@ export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
 export const MOVEMENT_VERSION = 5;
 export const WEAPON_FORMAT = "shamble-weapon";
-export const WEAPON_VERSION = 2;
+export const WEAPON_VERSION = 3;
 export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; readonly newest: number }> = new Map([
   ["camera", { format: CAMERA_FORMAT, newest: CAMERA_VERSION }],
   ["maps", { format: MAP_FORMAT, newest: MAP_VERSION }],
@@ -184,6 +185,7 @@ export const WEAPON_NUMBERS = [
   "falloff_start_m",
   "falloff_end_m",
   "falloff_min_share",
+  "recoil_view_kick",
 ] as const satisfies readonly (keyof Weapon)[];
 
 /** A file of the bundle as the readout names it: its path, its kind's format and its version. */
@@ -211,10 +213,12 @@ export interface SightsContent {
   readonly hitSizeM: readonly [number, number, number];
 }
 
-/** What the page's reading gives: the picture's content, the sights' two numbers, and the bundle's files for the readout. */
+/** What the page's reading gives: the picture's content, the sights' numbers, the gun, and the bundle's files for the readout. */
 export interface ReadContent {
   readonly picture: PictureContent;
   readonly sights: SightsContent;
+  /** The match's weapon table, for its view kick and a development build's gun panel; `null` for a bundle with none. */
+  readonly gun: Weapon | null;
   readonly files: readonly ContentFile[];
 }
 
@@ -536,6 +540,7 @@ export function readWeapon(tree: unknown): Outcome<Weapon> {
     falloff_start_m: number("falloff_start_m"),
     falloff_end_m: number("falloff_end_m"),
     falloff_min_share: number("falloff_min_share"),
+    recoil_view_kick: number("recoil_view_kick"),
   };
   return WEAPON_NUMBERS.some((key) => Number.isNaN(weapon[key])) ? fault : { ok: true, value: weapon };
 }
@@ -605,7 +610,7 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   const rangeM = weapon === null ? null : Math.fround(weapon.range_m);
   const hitSizeM = [movement.hit_cylinder_radius_m, movement.hit_cylinder_height_m, movement.level_shot_height_grace_m] as const;
   const sights = { gunHeightM: movement.gun_height_m, closeAimM: movement.aim_dead_zone_m, rangeM, hitSizeM };
-  return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, sights, files } };
+  return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, sights, gun: weapon, files } };
 }
 
 /** What the content needs of the link: `WorkerLink`, or a stand-in in tests. */

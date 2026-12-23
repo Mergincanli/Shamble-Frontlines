@@ -328,6 +328,13 @@
       "what": "the least share of its damage a shot does, at and beyond the falloff's end"
     },
     {
+      "export": "smg.recoil_view_kick",
+      "field": "recoil_view_kick",
+      "old_game": "WEAPONS.shabzon.recoil",
+      "unit": "kick",
+      "what": "how strongly each of his own shots widens his view for a moment: 0 is no kick"
+    },
+    {
       "export": "smg.spread_per_shot_rad",
       "must_be": 0,
       "old_game": "WEAPONS.shabzon.spreadPerShot",

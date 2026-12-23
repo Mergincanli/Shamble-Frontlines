@@ -48,6 +48,7 @@ const DATA: ReportData = {
   scene: { map: "test-scene", boxes: 17, ramps: 6, regions: 6 },
   soldier: { x: 12.345, y: 0, z: -5.5, facing: 1.5708, speed: 6.3, grounded: true, sprinting: false, aiming: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
   gun: { state: "ready", waits: 2, lastWaitTicks: 5 },
+  gunTuned: false,
   shots: { taken: 14, drawn: 13, unplayed: 1, cut: 0, heard: 12, unheard: 1, clickToFlash: 61.25, clickToFlashMedian: 58.5, clickToFlashCount: 9 },
   dummies: { count: 0, down: 0, firstHealth: null, falls: 0, returns: 0 },
   soldiers: 1,
@@ -55,16 +56,17 @@ const DATA: ReportData = {
   cameraYaw: 1.117,
   drawnOwnTurn: 1.5708,
   drawnSegments: 2,
+  drawnLensDeg: 13.85,
   replay: "none",
 };
 
 test("the replay has a line of its own only once it was asked for, and the report always says where it stands", () => {
   // Not asked for: the readout is as short as it was, and the report says so beside the camera's turn.
   expect(readoutLines(DATA)).toHaveLength(14);
-  expect(formatReport(DATA)).toContain("\nblend: 0.420\ncameraYaw: 1.117\ndrawnOwnTurn: 1.571\ndrawnSegments: 2\nreplay: not run\n");
+  expect(formatReport(DATA)).toContain("\nblend: 0.420\ncameraYaw: 1.117\ndrawnOwnTurn: 1.571\ndrawnSegments: 2\ndrawnLensDeg: 13.850\nreplay: not run\n");
   // What the picture reads back from what it draws is the report's alone too. Where the picture gives none (he has
   // no figure; a picture that reads nothing back), the report says so.
-  expect(formatReport({ ...DATA, drawnOwnTurn: null, drawnSegments: null })).toContain("\ncameraYaw: 1.117\ndrawnOwnTurn: (none)\ndrawnSegments: (none)\nreplay: not run\n");
+  expect(formatReport({ ...DATA, drawnOwnTurn: null, drawnSegments: null, drawnLensDeg: null })).toContain("\ncameraYaw: 1.117\ndrawnOwnTurn: (none)\ndrawnSegments: (none)\ndrawnLensDeg: (none)\nreplay: not run\n");
   expect(formatReport({ ...DATA, drawnOwnTurn: -0.0004, drawnSegments: 0 })).toContain("\ndrawnOwnTurn: 0.000\ndrawnSegments: 0\n");
   const lines = (replay: ReportData["replay"]): [string | undefined, string] => {
     const data = { ...DATA, replay };
@@ -134,7 +136,7 @@ test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no 
   // A place a hair under zero prints as zero.
   expect(lines({ ...own, x: -0.001, z: -0.004 })[0]).toContain("at 0.00, 0.00, 0.00 ·");
   const report = formatReport({ ...DATA, soldier: null });
-  expect(report).toContain("\nsoldier: (none yet)\ngun.state: ready\ngun.waits: 2\ngun.lastWaitTicks: 5\nshots.taken: 14\n");
+  expect(report).toContain("\nsoldier: (none yet)\ngun.state: ready\ngun.waits: 2\ngun.lastWaitTicks: 5\ngun.tunedLive: false\nshots.taken: 14\n");
   expect(report).toContain("\nshots.clickToFlashCount: 9\nsoldiers: 1\nblend: 0.420\n");
   expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.facing: 1.571\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.aiming: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\ngun.state: ready\n");
 });
@@ -149,8 +151,11 @@ test("the gun's line: its state now, the waits after a sprint the page saw end, 
   expect(line({ state: "none", waits: 0, lastWaitTicks: 0 })).toBe("gun: none yet · waits: 0 · last wait: none yet");
   // The report: one named value per line; before the first wait its length is none, never a 0 that reads as a wait.
   const rows = (gun: ReportData["gun"]): string[] => formatReport({ ...DATA, gun }).split("\n").filter((row) => row.startsWith("gun."));
-  expect(rows(DATA.gun)).toEqual(["gun.state: ready", "gun.waits: 2", "gun.lastWaitTicks: 5"]);
-  expect(rows({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toEqual(["gun.state: waiting", "gun.waits: 0", "gun.lastWaitTicks: (none)"]);
+  expect(rows(DATA.gun)).toEqual(["gun.state: ready", "gun.waits: 2", "gun.lastWaitTicks: 5", "gun.tunedLive: false"]);
+  expect(rows({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toEqual(["gun.state: waiting", "gun.waits: 0", "gun.lastWaitTicks: (none)", "gun.tunedLive: false"]);
+  // While the live gun panel has the match play other numbers than its content's, both say so.
+  expect(readoutLines({ ...DATA, gunTuned: true })[8]).toBe("gun: ready · waits: 2 · last wait: 5 ticks · tuned live");
+  expect(formatReport({ ...DATA, gunTuned: true })).toContain("\ngun.tunedLive: true\n");
 });
 
 // The shot: what the blocks brought and the page drew and played, and the click-to-flash time (latency.ts).

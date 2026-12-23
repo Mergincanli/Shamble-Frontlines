@@ -12,6 +12,7 @@ pub mod local_match;
 pub mod panic;
 
 use client_endpoint::post::Post;
+use content::weapon::{Weapon, checked};
 use local_match::{LocalMatch, loopback};
 use sim::collision::{StaticWorld, WorldError};
 use sim::rules::{Rules, RulesError};
@@ -128,10 +129,12 @@ impl CreateError {
 /// brings a second movement document, as one that names its map or its gun does. None of it is the match's state: the
 /// world's start reads the rules and the table, the room keeps the static world, and the match's rules carry its gun
 /// and its targets.
+///
+/// The weapon document comes back too: a development build's gun panel tunes it (`Sim::tune_gun`).
 fn local_constants(
     set: &content::ContentSet,
     targets: bool,
-) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>), CreateError> {
+) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>, Weapon), CreateError> {
     let map = set.map(LOCAL_MAP).ok_or(CreateError::MapMissing)?;
     let [movement] = set.movements() else {
         let found = set.movements().len();
@@ -153,7 +156,7 @@ fn local_constants(
         },
         ..rules
     };
-    Ok((rules, statics, spawn_points(map)))
+    Ok((rules, statics, spawn_points(map), weapon.clone()))
 }
 
 /// One local match in the Worker. Its state is the local match's (`local_match`): the client endpoint, the local
@@ -161,12 +164,16 @@ fn local_constants(
 #[wasm_bindgen]
 pub struct Sim {
     local: LocalMatch,
+    /// The match's weapon document as the content holds it: what `tune_gun` puts its four numbers into.
+    weapon: Weapon,
 }
 
 impl Sim {
     /// Checks what the host passed and builds the match at tick 0, its join already on its way. The block is whole
     /// from the start; the host's first `rebase` says when the first tick is due. `bundle` is the match's content
-    /// (`content.json`): it crosses once, here, so no call can swap it mid-match; the game's own loader judges it.
+    /// (`content.json`): it crosses once, here, and the game's own loader judges it. No call swaps it mid-match; the
+    /// one thing of it a later call changes is four numbers of its gun, between two steps (`tune_gun`, which a
+    /// development build's gun panel alone calls).
     /// The match is made on the content's map `LOCAL_MAP`, its one movement document and its one weapon document
     /// (`local_constants`): the room
     /// keeps the map's static world, whose bounds hold each command's aim (the endpoint casts the cursor's ray against
@@ -191,14 +198,14 @@ impl Sim {
             return Err(CreateError::Mode(mode));
         }
         let set = content::load(bundle).map_err(CreateError::Content)?;
-        let (rules, statics, spawns) = local_constants(&set, mode == MODE_LOCAL_TARGETS)?;
+        let (rules, statics, spawns, weapon) = local_constants(&set, mode == MODE_LOCAL_TARGETS)?;
         let setup = MatchSetup {
             seed,
             start_tick: 0,
         };
         let local = LocalMatch::new(&setup, 0, pad_bytes, loopback(), rules, statics, &spawns);
         local
-            .map(|local| Self { local })
+            .map(|local| Self { local, weapon })
             .ok_or(CreateError::PadBytes(pad_bytes))
     }
 
@@ -280,6 +287,37 @@ impl Sim {
     /// up) and returns when the next tick is due: one tick period later.
     pub fn rebase(&mut self, now_ms: f64) -> f64 {
         self.local.rebase(now_ms)
+    }
+
+    /// Puts four numbers into the match's gun from the next step on: the time between two shots and the wait after a
+    /// sprint, in seconds, and the two spreads, in radians. Every other number stays the content's, so the content's
+    /// own four give back the gun the match began with. Each is held to the content's own range, and the whole to
+    /// what a match can play (`Gun::take`): refused as one, with `false`, the match keeps the gun it has.
+    ///
+    /// Only a development build's gun panel calls it (his order of 11 December: the gun's numbers tuned live), and only
+    /// in local play: no message of the protocol leads here, and no code of a production build calls it.
+    pub fn tune_gun(
+        &mut self,
+        fire_interval_s: f64,
+        spread_rest_rad: f64,
+        spread_rest_ads_rad: f64,
+        sprint_to_fire_delay_s: f64,
+    ) -> bool {
+        let tuned = Weapon {
+            fire_interval_s,
+            spread_rest_rad,
+            spread_rest_ads_rad,
+            sprint_to_fire_delay_s,
+            ..self.weapon.clone()
+        };
+        if !checked(&tuned) {
+            return false;
+        }
+        let Ok(gun) = Gun::take(&tuned) else {
+            return false;
+        };
+        self.local.set_gun(gun);
+        true
     }
 
     /// The hash of the shared state as it stands, as one plain number (a JavaScript `BigInt`): what a replay of a

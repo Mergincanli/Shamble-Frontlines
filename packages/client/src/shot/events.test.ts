@@ -89,6 +89,16 @@ test("a full pool drops its oldest shot, and counts it; a block of another match
   expect(events.waiting).toBe(0);
 });
 
+test("the shots due of one shooter are counted, and stay in the pool: another's, and one not yet due, are not his", () => {
+  const events = new ShotEvents();
+  events.take(blockOf(1, [[7, 1], [9, 2], [7, 3]]));
+  events.take(blockOf(2, [[7, 4]]));
+  expect([events.dueFrom(1, 7), events.dueFrom(1, 9), events.dueFrom(1, 5), events.dueFrom(2, 7), events.dueFrom(0, 7)]).toEqual([2, 1, 0, 3, 0]);
+  expect(events.waiting).toBe(4);
+  // One too old to be played is no kick either.
+  expect(events.dueFrom(12, 7)).toBe(1);
+});
+
 // The shot's review (NA-2, EA-1): a block that repeats the newest tick is the same match, whose tick brought no
 // snapshot (the endpoint writes a block every step); it brings no shot, and the shots waiting stay.
 test("a block that repeats the newest tick keeps the shots that wait", () => {

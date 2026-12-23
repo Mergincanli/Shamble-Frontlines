@@ -24,6 +24,18 @@ export const MODE_LOCAL_TARGETS = 1;
  */
 export const MAX_BUNDLE_BYTES = 8 * 1024 * 1024;
 
+/**
+ * The four numbers of the match's gun a development build's gun panel may change while the match runs (sim-wasm's
+ * `Sim::tune_gun`), under his Export's meanings: seconds between two shots, radians of spread from the hip and at the
+ * sights, seconds of wait after a sprint.
+ */
+export interface TunedGun {
+  readonly fireIntervalS: number;
+  readonly spreadRestRad: number;
+  readonly spreadRestAdsRad: number;
+  readonly sprintToFireDelayS: number;
+}
+
 /** From the page to the Worker. */
 export type PageToWorker =
   /**
@@ -69,7 +81,12 @@ export type PageToWorker =
    * its place, at live pace. The three files' bytes are transferred: the recording, the frozen content it ran on and
    * its hashes file. `steps` is how many of its steps to replay, from the first; 0 is all of them.
    */
-  | { readonly type: "replay"; readonly recording: ArrayBuffer; readonly bundle: ArrayBuffer; readonly hashes: ArrayBuffer; readonly steps: number };
+  | { readonly type: "replay"; readonly recording: ArrayBuffer; readonly bundle: ArrayBuffer; readonly hashes: ArrayBuffer; readonly steps: number }
+  /**
+   * Development builds only (a production build's guard refuses it): put these numbers into the running match's gun
+   * from its next tick on. Each is answered by one `gun-tuned`, in the order they were asked.
+   */
+  | ({ readonly type: "tune-gun" } & TunedGun);
 
 /** From the Worker to the page. */
 export type WorkerToPage =
@@ -90,7 +107,9 @@ export type WorkerToPage =
    * first step (from 1) whose shared hash was not its hashes file's, or `null` when every one was; `ignoredPosts` is
    * how many of the page's input posts arrived meanwhile and were not used. No hash travels.
    */
-  | { readonly type: "replay-done"; readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number };
+  | { readonly type: "replay-done"; readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number }
+  /** Development builds only: the answer to one `tune-gun`. No `refusal` ("") is a gun the match now plays; else why it keeps its own. */
+  | { readonly type: "gun-tuned"; readonly refusal: string };
 
 /** The Worker's own numbers, for the readout and the copy report. Times are in milliseconds. */
 export interface WorkerStats {
@@ -161,6 +180,9 @@ function isTime(value: unknown): value is number {
 /** The six numbers of an input post's cursor ray: the origin, then the direction. */
 const RAY_FIELDS = ["ox", "oy", "oz", "dx", "dy", "dz"] as const;
 
+/** The four numbers of a `tune-gun`: any finite number passes here; which ones make a gun is the simulation's to say. */
+const TUNED_FIELDS = ["fireIntervalS", "spreadRestRad", "spreadRestAdsRad", "sprintToFireDelayS"] as const;
+
 /**
  * A number that is finite as an `f32`, which is how the simulation takes each of the ray's numbers: a double beyond
  * an `f32`'s range would arrive there as an infinity (`Math.fround` rounds as the bindings do).
@@ -214,6 +236,8 @@ export function isPageToWorker(value: unknown): value is PageToWorker {
       // replay as it answers any message it does not know). Each file is a plain buffer of 1 byte to the bundle's
       // cap: the longest recording the reader takes is under it, and so is its hashes file.
       return __SHAMBLE_DEVTOOLS__ && isBundle(value["recording"]) && isBundle(value["bundle"]) && isBundle(value["hashes"]) && isCount(value["steps"]);
+    case "tune-gun":
+      return __SHAMBLE_DEVTOOLS__ && TUNED_FIELDS.every((field) => Number.isFinite(value[field]));
     default:
       return false;
   }
@@ -254,6 +278,8 @@ export function isWorkerToPage(value: unknown): value is WorkerToPage {
       const first = value["firstDifference"];
       return __SHAMBLE_DEVTOOLS__ && isCount(value["steps"]) && isCount(value["ignoredPosts"]) && (first === null || (isCount(first) && first >= 1));
     }
+    case "gun-tuned":
+      return __SHAMBLE_DEVTOOLS__ && typeof value["refusal"] === "string" && value["refusal"].length <= ERROR_TEXT_UNITS;
     default:
       return false;
   }
