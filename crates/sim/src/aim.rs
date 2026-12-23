@@ -5,7 +5,7 @@
 
 use crate::collision::{RAY_REACH, StaticWorld};
 use crate::rules::Rules;
-use crate::shot::{self, Bodies};
+use crate::shot::{self, Began, Bodies};
 use crate::vec::V3;
 
 /// A world point in whole centimetres: x and z across the map, y up.
@@ -182,17 +182,24 @@ pub fn on_floor(world: &StaticWorld, aim: AimCm) -> bool {
 /// this only of a real aim.
 #[must_use]
 pub fn lies_on(world: &StaticWorld, bodies: &Bodies<'_>, aim: AimCm) -> bool {
-    if aim == AimCm::NONE {
-        return false;
-    }
-    if on_floor(world, aim) {
-        return true;
-    }
-    let point = V3::new(
+    aim != AimCm::NONE && (on_world(world, aim) || bodies.any_holds(point_of(aim)))
+}
+
+/// A real aim's point, in metres.
+fn point_of(aim: AimCm) -> V3 {
+    V3::new(
         f32::from(aim.x) / 100.0,
         f32::from(aim.y) / 100.0,
         f32::from(aim.z) / 100.0,
-    );
+    )
+}
+
+/// Whether a real aim lies on something that never moves: the map's floor, or a face of one of its shapes.
+fn on_world(world: &StaticWorld, aim: AimCm) -> bool {
+    if on_floor(world, aim) {
+        return true;
+    }
+    let point = point_of(aim);
     // A shape met within half a centimetre of the floor was lifted a centimetre (`aim_point`): a ramp's slope at its
     // foot, or a box under a centimetre tall, lies under the lift. So a lifted aim is also asked at the floor's own
     // height, as a shot from straight above sees it, which sees no bottom face (the review's NC-1 and RR-1).
@@ -205,7 +212,45 @@ pub fn lies_on(world: &StaticWorld, bodies: &Bodies<'_>, aim: AimCm) -> bool {
         .solids()
         .iter()
         .any(|shape| shot::on_face(shape, point) || (lifted && shot::on_shape(shape, over, floor)))
-        || bodies.any_holds(point)
+}
+
+/// The aim of a shot that leaves once the tick has moved everyone (MOVING-AIM (a), a default for his veto): a spot
+/// on a body goes where the tick took that body, so a shot at a soldier who walks meets the spot he aimed at and not
+/// the air it left. `began` says where each living soldier stood as the tick began (`shot::Began`), and `bodies` are
+/// the ones a shot of his can meet now. The way is taken in whole centimetres, so a body at rest changes no bit.
+///
+/// It stays as it is with no aim yet, on the map's floor or on a face of a shape, also where a body stands against
+/// it (a wall does not walk), and on a body that is gone by now or stood again in this tick. A moved aim is held to
+/// the map's box and never takes the floor's own centimetre, which would turn it into a level shot ([`on_floor`]).
+///
+/// It goes when the room rewinds the bodies to what he saw (Slice 3).
+pub(crate) fn carried(
+    world: &StaticWorld,
+    began: &Began,
+    bodies: &Bodies<'_>,
+    aim: AimCm,
+) -> AimCm {
+    let Some([low, high]) = world.bounds_cm() else {
+        return aim;
+    };
+    if aim == AimCm::NONE || on_world(world, aim) {
+        return aim;
+    }
+    let Some(way) = bodies.taken(began, point_of(aim)) else {
+        return aim;
+    };
+    let lowest = i32::min(low[1].saturating_add(1), high[1]);
+    let held = |at: i32, way: f32, low: i32, high: i32| {
+        i32::clamp(at.saturating_add(nearest(way * 100.0)), low, high)
+    };
+    let x = held(i32::from(aim.x), way.x, low[0], high[0]);
+    let y = held(i32::from(aim.y), way.y, lowest, high[1]);
+    let z = held(i32::from(aim.z), way.z, low[2], high[2]);
+    // The box lies inside the aim's reach, so each part fits its field.
+    match (i16::try_from(x), u16::try_from(y), i16::try_from(z)) {
+        (Ok(x), Ok(y), Ok(z)) => AimCm { x, y, z },
+        _ => aim,
+    }
 }
 
 /// The way across the map from his centre (x, z) to an aim that turns him, and its length; nothing where he keeps his
@@ -1141,5 +1186,112 @@ mod tests {
         }
         assert!(on_body > 50_000, "{on_body}");
         assert!(farthest <= shot::BODY_HOLD, "{farthest}");
+    }
+
+    /// The advisor agent's condition 3: a shot's aim goes with the body it lay on as the tick began, by whole
+    /// centimetres, and stays on everything else.
+    #[test]
+    fn a_shot_s_aim_goes_with_the_body_it_lay_on_and_stays_on_all_else() {
+        // A ledge 1.5 m high, a wall whose near face is at x -5, and a ceiling of the map at 10 m.
+        let world = bounded_world(
+            [-20.0, 0.0, -20.0],
+            [20.0, 10.0, 20.0],
+            &[
+                block([5.0, 0.0, -2.0], [9.0, 1.5, 2.0]),
+                block([-6.0, 0.0, -3.0], [-5.0, 3.0, 3.0]),
+            ],
+        );
+        let rules = Rules {
+            hit_radius: 0.35,
+            hit_height: 1.8,
+            ..his()
+        };
+        let him = standing(v(0.0, 0.0, -10.0));
+        let goes = |from: &[V3], to: &[V3], aim: AimCm| {
+            let mut rows = [crate::soldiers::Soldier::EMPTY; crate::soldiers::MAX_SOLDIERS];
+            rows[0] = him;
+            for (row, at) in rows[1..].iter_mut().zip(from) {
+                *row = standing(*at);
+            }
+            let began = shot::began(&rows);
+            for (row, at) in rows[1..].iter_mut().zip(to) {
+                row.position = *at;
+            }
+            carried(&world, &began, &Bodies::of(&rows, 0, &rules), aim)
+        };
+        let one = |from: V3, to: V3, aim: AimCm| goes(&[from], &[to], aim);
+        let at = v(2.0, 0.0, 0.0);
+        // Walking, pushed aside, and falling: the spot goes with it, on its round and on its top.
+        assert_eq!(one(at, v(2.21, 0.0, 0.0), cm(200, 120, -35)).x, 221);
+        let pushed = one(at, v(1.93, 0.0, 0.114), cm(165, 60, 0));
+        assert_eq!(pushed, cm(158, 60, 11));
+        let fell = one(v(2.0, 1.5, 0.0), v(2.1, 1.296, 0.0), cm(210, 330, 10));
+        assert_eq!(fell, cm(220, 310, 10));
+        // At rest, or moved by less than half a centimetre: the same bits.
+        for to in [at, v(2.004, 0.0, -0.004)] {
+            assert_eq!(one(at, to, cm(200, 120, -35)), cm(200, 120, -35));
+        }
+        // Never the floor's own centimetre, and never out of the map's box.
+        let low = v(2.0, 0.3, 0.0);
+        assert_eq!(one(low, at, cm(200, 30, -35)), cm(200, 1, -35));
+        assert_eq!(one(low, at, cm(200, 31, -35)), cm(200, 1, -35));
+        let corner = one(v(19.6, 8.0, 0.0), v(19.8, 8.4, 0.0), cm(1_990, 980, 0));
+        assert_eq!(corner, cm(2_000, 1_000, 0));
+        // On a ledge: its round goes, the ledge's top under its rim stays. So do the floor under a rim, a wall a body
+        // stands against, a spot beside the body, and no aim yet.
+        let (ledge, off) = (v(6.0, 1.5, 0.0), v(6.2, 1.5, 0.0));
+        assert_eq!(one(ledge, off, cm(600, 200, -35)), cm(620, 200, -35));
+        let wall = (v(-4.65, 0.0, 0.0), v(-4.65, 0.0, 0.2));
+        for (from, to, aim) in [
+            (ledge, off, cm(600, 150, -35)),
+            (at, v(2.2, 0.0, 0.0), cm(200, 0, -35)),
+            (wall.0, wall.1, cm(-500, 100, 0)),
+            (at, v(2.2, 0.0, 0.0), cm(300, 120, 0)),
+            (at, v(2.2, 0.0, 0.0), AimCm::NONE),
+        ] {
+            assert_eq!(one(from, to, aim), aim);
+        }
+        // Two that touch go apart: each takes its own spots along, and the spot both hold goes with the lower slot.
+        let from = [at, v(2.7, 0.0, 0.0)];
+        let to = [v(1.9, 0.0, 0.0), v(2.8, 0.0, 0.0)];
+        for (aim, x) in [
+            (cm(200, 120, -35), 190),
+            (cm(270, 120, -35), 280),
+            (cm(235, 120, 0), 225),
+        ] {
+            assert_eq!(goes(&from, &to, aim), AimCm { x, ..aim });
+        }
+    }
+
+    /// An aim stays where it is on a body that is felled by the time of the shot, on one that stood again in this very
+    /// tick (it was down as the tick began), and on another soldier in the same slot.
+    #[test]
+    fn a_shot_s_aim_stays_where_the_body_fell_or_another_stands() {
+        let world = bounded_world([-20.0, 0.0, -20.0], [20.0, 10.0, 20.0], &[]);
+        let rules = his();
+        let mut rows = [crate::soldiers::Soldier::EMPTY; crate::soldiers::MAX_SOLDIERS];
+        rows[0] = standing(v(0.0, 0.0, -10.0));
+        let body = standing(v(2.0, 0.0, 0.0));
+        let gone = crate::soldiers::Soldier {
+            flags: crate::soldiers::OCCUPIED,
+            ..body
+        };
+        let next = crate::soldiers::Soldier {
+            generation: 1,
+            ..body
+        };
+        let aim = cm(200, 100, (rules.hit_radius * -100.0) as i16);
+        for (before, after, x) in [(body, body, 210), (body, gone, 200), (gone, body, 200)]
+            .into_iter()
+            .chain([(body, next, 200)])
+        {
+            rows[1] = before;
+            let began = shot::began(&rows);
+            rows[1] = after;
+            rows[1].position.x += 0.1;
+            let bodies = Bodies::of(&rows, 0, &rules);
+            let taken = carried(&world, &began, &bodies, aim);
+            assert_eq!(taken, AimCm { x, ..aim }, "{before:?} {after:?}");
+        }
     }
 }

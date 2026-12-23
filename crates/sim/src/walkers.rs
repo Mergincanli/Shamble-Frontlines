@@ -80,7 +80,7 @@ mod tests {
     use crate::rules::Rules;
     use crate::soldiers::{ALIVE, spawn_points, target_spawns};
     use crate::vec::V3;
-    use crate::weapon::SMG;
+    use crate::weapon::{Gun, SMG};
     use crate::world::{BUTTON_FIRE, FULL_MOVE_SQ, MatchSetup, SEED_BYTES, TICK_HZ, World};
 
     /// A match on `map` with his SMG and his dummies' numbers, stepped with one command held.
@@ -314,5 +314,68 @@ mod tests {
         assert_eq!((back.generation, back.held_move), (2, [127, 0]));
         assert!(game.on_line(1)[0] < 0.25, "from its spawn");
         assert!(game.turns(10 * TICK_HZ, PlayerCommand::NONE).0 >= 5);
+    }
+
+    /// A shot at any spot of a body that moves meets that body (`aim::carried`, in a whole match): the trigger held, the
+    /// aim put each tick on the target as it stands then, from 5 cm inside one edge of what he sees of it to 5 cm
+    /// inside the other. It walks across his view and turns, runs into another walker and pushes it, and walks off a
+    /// ledge and falls. Without the carry 214 of these 577 shots miss: a tick takes a walker 21 cm.
+    #[test]
+    fn a_shot_at_any_spot_of_a_moving_body_meets_it() {
+        let ledge = Shape {
+            id: "ledge".to_owned(),
+            min: [-1.0, 0.0, -1.0],
+            max: [3.0, 1.0, 1.0],
+            form: Form::Box,
+        };
+        let (east, west) = (
+            ("target_a_walk", [0.0, 0.0], 90.0),
+            ("target_b_walk", [8.0, 0.1], 270.0),
+        );
+        let mut on_ledge = yard([4.0, -7.0], &[east], vec![ledge]);
+        on_ledge.spawns[1].at[1] = 1.0;
+        for (map, ticks) in [
+            (yard([4.0, -7.0], &[east], vec![]), 600),
+            (yard([4.0, -7.0], &[east, west], vec![]), 600),
+            (on_ledge, 45),
+        ] {
+            let mut game = Match::on(&map);
+            game.rules.gun = Some(Gun {
+                damage: 0.01,
+                ..SMG
+            });
+            let (mut shots, mut falling, mut pushed) = (0, 0, 0.0_f32);
+            for tick in 0..ticks {
+                let (him, body) = (game.row(0).position, game.row(1));
+                let (dx, dz) = (body.position.x - him.x, body.position.z - him.z);
+                let far = (dx * dx + dz * dz).sqrt();
+                // The spot on its near side, `aside` of its middle as he sees it.
+                let aside = [-0.25, -0.12, 0.0, 0.12, 0.25][tick % 5];
+                let radius = game.rules.hit_radius;
+                let near = (radius * radius - aside * aside).sqrt();
+                let spot = |middle: f32, along: f32, across: f32| {
+                    nearest((middle - along / far * near + across / far * aside) * 100.0) as i16
+                };
+                let aim = AimCm {
+                    x: spot(body.position.x, dx, dz),
+                    y: nearest((body.position.y + 1.1) * 100.0) as u16,
+                    z: spot(body.position.z, dz, -dx),
+                };
+                game.step(PlayerCommand {
+                    buttons: 1 << BUTTON_FIRE,
+                    aim,
+                    ..PlayerCommand::NONE
+                });
+                falling += i32::from(game.row(1).position.y < body.position.y);
+                for shot in game.world.shots() {
+                    shots += 1;
+                    assert_eq!(shot.hit.slot, 1, "{tick}: {aim:?} {shot:?}");
+                }
+                pushed = max_f32(pushed, game.on_line(1)[1].abs());
+            }
+            assert!(shots * 3 > ticks as i32, "{shots} shots");
+            assert_eq!(falling > 5, map.shapes.len() == 1, "{falling} falling");
+            assert_eq!(pushed > 0.05, map.spawns.len() == 3, "{pushed} m pushed");
+        }
     }
 }

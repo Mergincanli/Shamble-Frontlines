@@ -3,7 +3,7 @@
 //! tick's shots and the felled soldiers' counts down to their return. The step reads no clock and takes no time: one
 //! call is one tick.
 
-use crate::aim::AimCm;
+use crate::aim::{self, AimCm};
 use crate::body::QueryCounts;
 use crate::collision::{MAX_SHAPES, StaticWorld};
 use crate::come_back::{ComeBack, come_back};
@@ -11,7 +11,7 @@ use crate::ids::SoldierId;
 use crate::movement::{Intent, push_pass, step_soldier};
 use crate::rng::{ChaCha8, SPREAD_STREAM};
 use crate::rules::Rules;
-use crate::shot::{self, Bodies, Shot};
+use crate::shot::{self, Began, Bodies, Shot};
 use crate::soldiers::{
     AIMING, ALIVE, GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint, TARGET_TEAM,
 };
@@ -570,6 +570,8 @@ impl World {
         commands: &[PlayerCommand],
     ) {
         self.shot_count = 0;
+        // Where everyone alive stands as the tick begins: what this tick's aims were made on (`aim::carried`).
+        let began = shot::began(self.soldiers.rows());
         let (jump_pressed, fire) = self.fold(commands);
         self.count_down(rules);
         let record = self.player;
@@ -602,7 +604,7 @@ impl World {
             }
         }
         push_pass(rules, statics, counts, &mut found, &mut self.soldiers);
-        self.shoot(rules, statics, &fired);
+        self.shoot(rules, statics, &began, &fired);
         self.tick = self
             .tick
             .checked_add(1)
@@ -670,7 +672,8 @@ impl World {
 
     /// The shots' phase, after the push (the authority's part; ADR 0004 part 8): in slot order, each soldier whose
     /// weapon answered a shot this tick fires it from where the tick leaves him, his feet and his facing after the
-    /// push, with the aim the answer carries and the spread of the sights while his row aims down them, among the
+    /// push, with the aim the answer carries, taken along with the body it lay on as the tick began (`aim::carried`),
+    /// and the spread of the sights while his row aims down them, among the
     /// bodies the one rule counts (`shot::fire`, `shot::Bodies`: every living soldier but him, read in place). Every
     /// shot draws exactly one word of the spread's stream, before its row is written, a shot the cast refuses too, so
     /// the stream's place counts the shots. The stream is made on the stack from the seed and its place, and only the
@@ -681,6 +684,7 @@ impl World {
         &mut self,
         rules: &Rules,
         statics: &StaticWorld,
+        began: &Began,
         fired: &[Option<AimCm>; MAX_SOLDIERS],
     ) {
         let Some(gun) = &rules.gun else {
@@ -700,14 +704,15 @@ impl World {
                 made
             });
             let word = random.next_u32();
+            let bodies = Bodies::of(self.soldiers.rows(), slot, rules);
             let (start, end, stop, met) = shot::fire(
                 statics,
-                &Bodies::of(self.soldiers.rows(), slot, rules),
+                &bodies,
                 rules,
                 gun,
                 row.position,
                 row.facing,
-                aim,
+                aim::carried(statics, began, &bodies, aim),
                 row.flags & AIMING != 0,
                 word,
             );

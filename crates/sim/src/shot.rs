@@ -16,7 +16,7 @@ use crate::health::hundredths;
 use crate::ids::SoldierId;
 use crate::rng::signed_unit;
 use crate::rules::Rules;
-use crate::soldiers::{ALIVE, OCCUPIED, Soldier};
+use crate::soldiers::{ALIVE, MAX_SOLDIERS, OCCUPIED, Soldier};
 use crate::vec::V3;
 use crate::weapon::Gun;
 
@@ -141,6 +141,30 @@ impl<'a> Bodies<'a> {
         }
         first
     }
+
+    /// The way the tick took the body that held `point` as it began, the lowest slot's where two did: from its feet
+    /// then (`began`) to its feet now. None where no body held it, or where that one does not count now, or is
+    /// another soldier in the same slot.
+    pub(crate) fn taken(&self, began: &Began, point: V3) -> Option<V3> {
+        let cylinder = [self.radius, self.height];
+        let mut rows = (0..=u16::MAX).zip(began.iter().zip(self.rows));
+        rows.find_map(|(slot, (stood, row))| {
+            let (feet, generation) = (*stood)?;
+            let same = generation == row.generation && counts(row, slot, self.shooter);
+            (same && on_cylinder(feet, cylinder, point)).then(|| row.position - feet)
+        })
+    }
+}
+
+/// Where each living soldier stood as a tick began, by slot, with his generation (`began`).
+pub(crate) type Began = [Option<(V3, u16)>; MAX_SOLDIERS];
+
+/// The living soldiers' places among `rows`, read before the tick stands, moves or fells anyone.
+pub(crate) fn began(rows: &[Soldier; MAX_SOLDIERS]) -> Began {
+    rows.each_ref().map(|row| {
+        let living = row.flags & (OCCUPIED | ALIVE) == (OCCUPIED | ALIVE);
+        living.then_some((row.position, row.generation))
+    })
 }
 
 /// Where a ray from `start` along `direction` first meets an upright cylinder standing on `feet`, of `[radius, height,
