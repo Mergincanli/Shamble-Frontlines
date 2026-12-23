@@ -198,6 +198,9 @@ pub struct Stretch {
     pub taps: u8,
     pub clicks: u8,
     pub aim: Aim,
+    /// Whether the posts carry a view time: the ray is cast among the soldiers as a frame half-way between the last
+    /// two ticks the page can hold drew them. Without it, among the newest snapshot's.
+    pub viewed: bool,
     /// What the route means the soldier to have done by the end of this stretch, for the test that reads him
     /// there; empty for a stretch that only leads to the next.
     pub name: &'static str,
@@ -238,6 +241,14 @@ impl Stretch {
         Self { clicks, ..self }
     }
 
+    /// The same stretch with a view time in its posts.
+    const fn viewed(self) -> Self {
+        Self {
+            viewed: true,
+            ..self
+        }
+    }
+
     /// The same stretch, named for the test that reads the soldier at its end.
     const fn named(self, name: &'static str) -> Self {
         Self { name, ..self }
@@ -259,6 +270,7 @@ const fn go(steps: u32, x: i8, y: i8) -> Stretch {
         taps: 0,
         clicks: 0,
         aim: Aim::None,
+        viewed: false,
         name: "",
     }
 }
@@ -333,6 +345,10 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
                     movement: move_word(stretch.move_x, stretch.move_y),
                     ray_origin,
                     ray_direction,
+                    // Step `n` runs tick `n`: the page holds the blocks of the ticks before it. Half a tick is
+                    // 32,768 of 65,536 parts.
+                    view_tick: if stretch.viewed { step - 2 } else { 0 },
+                    view_fraction: if stretch.viewed { 0x8000 } else { 0 },
                     ..handed
                 };
             }
@@ -582,7 +598,8 @@ pub fn walk(content: &Content) -> Recording {
 
 /// The trigger's recording's route: the fire button, from the match's spawn on the street (street_1: x -20, z -0.9)
 /// and on the grass south of it, where nothing stands in his way; then (the dummy and the hit) east across the grass
-/// to the yard's dummy, which he fires at until it falls and stays by while it stands again. What the route does is
+/// to the yard's dummy, which he fires at until it falls and stays by while it stands again; last (the walkers) he
+/// fires at a spot in the line of the yard's first walker, which walks through his fire. What the route does is
 /// read in his row, his weapon's ten bytes, the tick's shots and the dummy's row: `tests/shoot_fires.rs` reads them
 /// after every step and holds what the comments here say. His SMG fires every 0.072 s, 2.16 ticks: held, its shots
 /// leave on the ticks 0, 3, 5, 7, 9, 11, 13, 16 and so on.
@@ -672,10 +689,22 @@ pub const SHOOT_ROUTE: &[Stretch] = &[
     stand(30)
         .at([22.0, 1.0, 1.0])
         .named("the dummy stands again"),
+    // The walkers. The button held for three seconds with the ray resting on a spot a metre up in the line of the
+    // yard's first walker (target_yard_a_walk: from x 30 to 38 along z 18), 13.5 m away: it walks through the ray
+    // and back, and the shots that leave while the ray is on its body hit it. The posts carry their view time.
+    stand(90)
+        .held(FIRE)
+        .at([32.0, 1.0, 18.0])
+        .viewed()
+        .named("firing across a walker's line"),
+    stand(10)
+        .at([32.0, 1.0, 18.0])
+        .viewed()
+        .named("the walker walks on"),
 ];
 
-/// The trigger's recording: 46 seconds of the fire button on an uneven page, in a match with the map's targets
-/// (`MODE_TARGETS`): its last part fells the yard's dummy and sees it stand again.
+/// The trigger's recording: 50 seconds of the fire button on an uneven page, in a match with the map's targets
+/// (`MODE_TARGETS`): near its end it fells the yard's dummy and sees it stand again, then fires across a walker's line.
 #[must_use]
 pub fn shoot(content: &Content) -> Recording {
     let mut recording = routed("shoot", SHOOT_ROUTE, true, content);
@@ -1034,30 +1063,30 @@ mod tests {
     fn the_shoot_recording_holds_what_its_description_says() {
         let recording = shoot(&test_content());
         let steps = &recording.steps;
-        assert_eq!(steps.len(), 1_396);
+        assert_eq!(steps.len(), 1_496);
         assert_eq!(
             SHOOT_ROUTE.iter().map(|stretch| stretch.steps).sum::<u32>(),
-            1_396
+            1_496
         );
         assert_eq!(recording.header.seed[..13], *b"TESTSEEDshoot");
         // A match with the map's targets, so the yard's dummy stands in it.
         assert_eq!(recording.header.mode, MODE_TARGETS);
         assert!(recording.encode().is_ok());
-        // The fire button is held on 770 steps (30, 30, 20, 20, 30, 600 and the dummy's 40), on 20 of them with Shift
-        // and on 20 with the aiming button; Shift alone is held too.
+        // The fire button is held on 860 steps (30, 30, 20, 20, 30, 600, the dummy's 40 and the walker's 90), on 20 of
+        // them with Shift and on 20 with the aiming button; Shift alone is held too.
         let holds = |buttons: u32| {
             let all = steps.iter().filter(|step| step.held & buttons == buttons);
             all.count()
         };
         assert_eq!(
             [holds(FIRE), holds(FIRE | SHIFT), holds(FIRE | AIM)],
-            [770, 20, 20]
+            [860, 20, 20]
         );
         assert!(steps.iter().any(|step| step.held == SHIFT));
         // The page's count of the button moves where the button goes down and where a stretch clicks, in the
         // route's order: one click; the held second; two, ten, 200 and the 56 that bring it back; the walk; the
         // hold and the click in a sprint; the sights (the jump's hold is the same hold: no new press); the three
-        // clicks with a ray that is none; the long hold; the hold on the dummy.
+        // clicks with a ray that is none; the long hold; the hold on the dummy; the hold across the walker's line.
         let count =
             |step: &Step| step.presses[sim::BUTTON_FIRE / 4].to_le_bytes()[sim::BUTTON_FIRE % 4];
         let moved: Vec<u8> = steps
@@ -1065,7 +1094,15 @@ mod tests {
             .map(|pair| count(&pair[1]).wrapping_sub(count(&pair[0])))
             .filter(|by| *by != 0)
             .collect();
-        assert_eq!(moved, [1, 1, 2, 10, 200, 56, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+        assert_eq!(moved, [1, 1, 2, 10, 200, 56, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+        // A view time in the 100 steps of the walker's line and in no other: half-way between two ticks the page can
+        // hold, one and a half before its own (a post handed in again keeps the one it was made with).
+        for (at, step) in steps.iter().enumerate() {
+            let lag = at as u32 + 1 - step.view_tick;
+            let viewed = (2..=3).contains(&lag) && step.view_fraction == 0x8000;
+            let none = (step.view_tick, step.view_fraction) == (0, 0);
+            assert!(if at < 1_396 { none } else { viewed }, "step {at}");
+        }
         // He stands, or walks south, north or (to the dummy) east at full length; Space is pressed once.
         let moves: std::collections::BTreeSet<u32> =
             steps.iter().map(|step| step.movement).collect();

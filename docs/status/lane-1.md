@@ -94,7 +94,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - TOUCH-AIM (Medium): A touch or pen pointer's buttons release the mouse's aim. old 77
 - (Low) No aimed tick in the simulation's allocation test. old 77
 - (Low) Aimed walk in the air tested only with air control 100. old 77
-- (Low) No test pins that first-loop and lane-walk keep every per-tick hash. old 77
 - (Low) Sights camera: no test fails on a wrong view aspect or body height. old 77
 - (Low) No-allocation in camera/sights.ts and follow.ts holds by reading only. old 77
 - (Low) content/camera.rs comments credit SIGHT-ENDS' answer incompletely. old 77
