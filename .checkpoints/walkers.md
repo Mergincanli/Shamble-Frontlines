@@ -20,12 +20,12 @@ Steps and symbols
 7. The hit cross rides (events.ts, effects.ts), if the count leaves room.
 8. Close: netcode-architect, rust-reviewer, art-director; one SMALL-FIX pass; CI; the advisor agent's look; READY.
 
-Done: steps 1 to 6, 2,118 counted lines. Step 3's hit test (crates/sim-wasm/tests/walker_hits.rs): every shot at a spot 5 cm
+Done: steps 1 to 7, 2,248 counted lines (step 7: rows.ts standingPose, events.ts body, effects.ts ride). Step 3's hit test (crates/sim-wasm/tests/walker_hits.rs): every shot at a spot 5 cm
 inside the walker he sees hits at 7, 20, 30, 60 and 144 frames a second, but those within 1.5 cm of the rim as the gun sees it (rounding);
 with no view time 12 to 86 % do. A cursor on the ground hits from about 0.4 m behind a crossing walker to 0.65 m ahead of it.
 Step 6: all four recordings give main's hashes on every tick of before (recordings.rs); shoot's new last part has five hits on a
 walker; in Chromium the server's aim was on the walker on every tick whose ray met it as drawn (fire.spec.ts, 36 s with the dummy's part).
 For the PR text: a health bar's edge can show over a wall that only just hides the soldier (settle before players have one).
-Next: step 7, about 120 lines, then step 8. The allocation spec fails on this container for its speed alone: CI decides.
+Next: step 8, the review pass on the pushed head. The allocation spec fails on this container for its speed alone: CI decides.
 The draft pull request is not open: messages to his Advisor's session are refused (not found), so no CI has run yet.
 Open for Mustafa: nothing before the merge; his typed go on the exact head then.

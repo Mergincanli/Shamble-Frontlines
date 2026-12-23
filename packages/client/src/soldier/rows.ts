@@ -212,6 +212,17 @@ export function drawnOthers(older: DataView | null, newer: DataView | null, shar
   return count;
 }
 
+/**
+ * The soldier `id` as this frame draws him, his pose's `POSE` numbers into `out`: the numbers `blendRows` gives his row.
+ * `false` while the newer block has nobody on his feet under that id, generation and all, and for `NO_SOLDIER`.
+ */
+export function standingPose(older: DataView | null, newer: DataView | null, share: number, id: number, out: Float32Array): boolean {
+  const slot = id >>> 16;
+  if (!whole(newer) || slot >= ROWS || newer.getUint32(at(slot) + FIELD.id.offset, true) !== id) return false;
+  blendRow(whole(older) ? older : null, newer, share, slot, out, 0);
+  return out[4] === UP;
+}
+
 /** Every row's health in a block, in hundredths of a point, into `out` (`ROWS` numbers); 0 in each without a block. */
 export function readHealth(block: DataView | null, out: Uint32Array): void {
   const from = whole(block) ? block : null;

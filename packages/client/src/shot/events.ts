@@ -1,4 +1,5 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
+import { NO_SOLDIER, POSE, standingPose } from "../soldier/rows.ts";
 
 // The shots the blocks bring (the shot, Shoot's first half). Each block's shots are copied once, when the block
 // arrives (the link's `#takeBlock`), into a fixed pool, so the frame's pick of two blocks never loses a shot that came
@@ -34,12 +35,16 @@ export const STOP_SOLDIER = 4;
 /**
  * The pool: a ring of the shots taken and not yet played, oldest first, each with its block's tick, its shooter (as
  * a soldiers' row's `id`), its start and end, x, y, z each in metres, the bits the block brought, and what stopped it.
+ * A shot that hit a soldier who still stands in that block has his `id` too, and its end as seen from his feet there.
  */
 export class ShotEvents {
   readonly #shooter = new Uint32Array(EVENTS_MOST);
   readonly #stop = new Uint8Array(EVENTS_MOST);
   readonly #tick = new Uint32Array(EVENTS_MOST);
-  readonly #points = new Float32Array(EVENTS_MOST * 6);
+  readonly #body = new Uint32Array(EVENTS_MOST);
+  readonly #points = new Float32Array(EVENTS_MOST * 9);
+  // Scratch: the soldier a shot hit, as its block has him.
+  readonly #pose = new Float32Array(POSE);
   /** The oldest shot's place in the ring, and how many shots it holds. */
   #first = 0;
   #count = 0;
@@ -92,7 +97,7 @@ export class ShotEvents {
       }
       const place = (this.#first + this.#count) % EVENTS_MOST;
       const row = SHOTS.offset + shot * SHOTS.stride;
-      const at = place * 6;
+      const at = place * 9;
       this.#shooter[place] = block.getUint32(row + FIELD.shooter.offset, true);
       this.#stop[place] = block.getUint8(row + FIELD.stop.offset);
       this.#tick[place] = tick;
@@ -102,6 +107,9 @@ export class ShotEvents {
       this.#points[at + 3] = block.getFloat32(row + FIELD.end_x.offset, true);
       this.#points[at + 4] = block.getFloat32(row + FIELD.end_y.offset, true);
       this.#points[at + 5] = block.getFloat32(row + FIELD.end_z.offset, true);
+      const hit = this.#stop[place] === STOP_SOLDIER ? block.getUint32(row + FIELD.hit.offset, true) : NO_SOLDIER;
+      this.#body[place] = standingPose(null, block, 1, hit, this.#pose) ? hit : NO_SOLDIER;
+      for (let n = 0; n < 3; n += 1) this.#points[at + 6 + n] = (this.#points[at + 3 + n] ?? 0) - (this.#pose[n] ?? 0);
       this.#count += 1;
       this.#taken += 1;
     }
@@ -141,10 +149,19 @@ export class ShotEvents {
     return this.#stop[(this.#first + k) % EVENTS_MOST] === STOP_SOLDIER;
   }
 
-  /** The `k`th oldest shot's start, then its end, x, y, z each, into `out`'s first six places. */
+  /** The id of the soldier the `k`th oldest shot hit and left standing, or `NO_SOLDIER`. */
+  body(k: number): number {
+    return this.#body[(this.#first + k) % EVENTS_MOST] ?? NO_SOLDIER;
+  }
+
+  /**
+   * The `k`th oldest shot's start, then its end, x, y, z each, then its end as seen from the feet of the soldier it hit
+   * (no meaning without a `body`), into `out`, as many of the nine numbers as it holds.
+   */
   points(k: number, out: Float32Array): void {
-    const at = ((this.#first + k) % EVENTS_MOST) * 6;
-    for (let n = 0; n < 6; n += 1) out[n] = this.#points[at + n] ?? 0;
+    const at = ((this.#first + k) % EVENTS_MOST) * 9;
+    const most = Math.min(out.length, 9);
+    for (let n = 0; n < most; n += 1) out[n] = this.#points[at + n] ?? 0;
   }
 
   /** The oldest `count` shots were played: they leave the pool. */

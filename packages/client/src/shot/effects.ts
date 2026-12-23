@@ -1,5 +1,5 @@
 import { PLAIN_LINES_MOST, PLAIN_LINE_FLASH, PLAIN_LINE_HIT, PLAIN_LINE_TRACER } from "../picture.ts";
-import { NO_SOLDIER, POSE, ownPose } from "../soldier/rows.ts";
+import { NO_SOLDIER, POSE, ownPose, standingPose } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
 import type { ShotEvents } from "./events.ts";
 
@@ -7,7 +7,8 @@ import type { ShotEvents } from "./events.ts";
 // sights' aim line is (defaults for his veto, with their numbers in feel.json). Each shot the server fired starts,
 // on the first frame whose newer block is its tick's or later, a flash at the gun (a small star) and a tracer (a
 // short streak that runs from the gun to where the shot stopped); a shot that hit a soldier, a hit marker too (the
-// dummy and the hit): a small cross where it stopped, across the shot's way and upright, so it faces the shooter. His
+// dummy and the hit): a small cross where it stopped, across the shot's way and upright, so it faces the shooter, which
+// goes along with the body it hit as the frame draws it, while that body stands (`ride`, the walkers). His
 // own shot leaves his gun where his figure holds it this frame, as his aim line does; any other soldier's leaves from
 // where the server started it, never from his gun. The frame's plain lines are one buffer: the aim line's segments
 // first, then the effects', oldest first; when they would pass the picture's most, the oldest effect is dropped, and
@@ -35,8 +36,12 @@ export const EFFECTS_MOST = PLAIN_LINES_MOST;
 const FLASH_SEGMENTS = 3;
 /** A hit cross's segments: its two strokes. */
 const CROSS_SEGMENTS = 2;
+/** What a shot did to a soldier: no hit, a hit whose cross stays where it is, a hit whose cross rides on his body. */
+const MISS = 0;
+const STAYS = 1;
+const RIDES = 2;
 
-/** Scratch for `drawnTip`: the page's own soldier's pose this frame. */
+/** Scratch for `drawnTip` and `ride`: a soldier's pose this frame. */
 const DRAWN = new Float32Array(POSE);
 
 /**
@@ -72,7 +77,8 @@ export class ShotEffects {
   readonly #crossSize: number;
   /**
    * The effects alive, oldest first: when each began, where its shot left from and stopped, how far that is, and
-   * whether it hit a soldier (1) or not (0).
+   * whether it hit a soldier (`MISS`, `STAYS`, `RIDES`); then its cross: the body it rides on, its spot as seen from
+   * that body's feet, and its middle.
    */
   #alive = 0;
   readonly #since = new Float64Array(EFFECTS_MOST);
@@ -80,11 +86,14 @@ export class ShotEffects {
   readonly #to = new Float32Array(EFFECTS_MOST * 3);
   readonly #reach = new Float64Array(EFFECTS_MOST);
   readonly #hit = new Uint8Array(EFFECTS_MOST);
+  readonly #body = new Uint32Array(EFFECTS_MOST);
+  readonly #spot = new Float32Array(EFFECTS_MOST * 3);
+  readonly #cross = new Float32Array(EFFECTS_MOST * 3);
   #crosses = 0;
   #shown = 0;
   #dropped = 0;
-  // Scratch: one shot's start and end, as the pool hands them.
-  readonly #shot = new Float32Array(6);
+  // Scratch: one shot's start, end and spot on the body it hit, as the pool hands them.
+  readonly #shot = new Float32Array(9);
 
   constructor(feel: EffectFeel) {
     this.#speed = feel.tracer_speed_m_per_s;
@@ -137,19 +146,37 @@ export class ShotEffects {
       for (let n = 0; n < 3; n += 1) {
         this.#from[at * 3 + n] = from[n] ?? 0;
         this.#to[at * 3 + n] = shot[3 + n] ?? 0;
+        this.#cross[at * 3 + n] = shot[3 + n] ?? 0;
+        this.#spot[at * 3 + n] = shot[6 + n] ?? 0;
       }
       const dx = (shot[3] ?? 0) - (from[0] ?? 0);
       const dy = (shot[4] ?? 0) - (from[1] ?? 0);
       const dz = (shot[5] ?? 0) - (from[2] ?? 0);
       this.#reach[at] = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const hit = events.hitSoldier(k);
-      this.#hit[at] = hit ? 1 : 0;
+      const body = events.body(k);
+      this.#body[at] = body;
+      this.#hit[at] = body !== NO_SOLDIER ? RIDES : hit ? STAYS : MISS;
       if (hit) this.#crosses += 1;
       this.#alive += 1;
       this.#shown += 1;
     }
     events.played(due);
     this.started = due;
+  }
+
+  /**
+   * The frame's crosses go along with the bodies they are on, as this frame draws them (`older`, `newer`, `share`: its
+   * two blocks), each at its spot. The cross of a body that fell or left stays where it was last, for good: whoever
+   * stands in that row next is another.
+   */
+  ride(older: DataView | null, newer: DataView | null, share: number): void {
+    for (let at = 0; at < this.#alive; at += 1) {
+      if (this.#hit[at] !== RIDES) continue;
+      if (standingPose(older, newer, share, this.#body[at] ?? NO_SOLDIER, DRAWN)) {
+        for (let n = 0; n < 3; n += 1) this.#cross[at * 3 + n] = (DRAWN[n] ?? 0) + (this.#spot[at * 3 + n] ?? 0);
+      } else this.#hit[at] = STAYS;
+    }
   }
 
   /**
@@ -191,7 +218,7 @@ export class ShotEffects {
     const age = this.#age(at, timeMs);
     const tracer = this.#speed * age < (this.#reach[at] ?? 0) ? 1 : 0;
     const flash = age * 1000 < this.#flashMs ? FLASH_SEGMENTS : 0;
-    const cross = this.#hit[at] === 1 && age * 1000 < this.#crossMs ? CROSS_SEGMENTS : 0;
+    const cross = this.#hit[at] !== MISS && age * 1000 < this.#crossMs ? CROSS_SEGMENTS : 0;
     return tracer + flash + cross;
   }
 
@@ -229,8 +256,8 @@ export class ShotEffects {
         this.count += 1;
       }
     }
-    if (this.#hit[at] === 1 && age * 1000 < this.#crossMs) {
-      // The cross: two strokes through where the shot stopped, across its way on the ground and upright, each at 45
+    if (this.#hit[at] !== MISS && age * 1000 < this.#crossMs) {
+      // The cross: two strokes through its middle (where the shot stopped, or `ride`), across its way on the ground and upright, each at 45
       // degrees; a shot straight up or down crosses along x.
       const dx = (this.#to[at * 3] ?? 0) - (this.#from[at * 3] ?? 0);
       const dz = (this.#to[at * 3 + 2] ?? 0) - (this.#from[at * 3 + 2] ?? 0);
@@ -242,7 +269,7 @@ export class ShotEffects {
         const up = stroke === 0 ? 1 : -1;
         const base = this.count * 6;
         for (let n = 0; n < 3; n += 1) {
-          const centre = this.#to[at * 3 + n] ?? 0;
+          const centre = this.#cross[at * 3 + n] ?? 0;
           const out = (n === 0 ? acrossX : n === 2 ? acrossZ : up) * reach;
           this.points[base + n] = centre - out;
           this.points[base + 3 + n] = centre + out;
@@ -265,7 +292,10 @@ export class ShotEffects {
     this.#since[to] = this.#since[from] ?? 0;
     this.#reach[to] = this.#reach[from] ?? 0;
     this.#hit[to] = this.#hit[from] ?? 0;
+    this.#body[to] = this.#body[from] ?? 0;
     for (let n = 0; n < 3; n += 1) {
+      this.#spot[to * 3 + n] = this.#spot[from * 3 + n] ?? 0;
+      this.#cross[to * 3 + n] = this.#cross[from * 3 + n] ?? 0;
       this.#from[to * 3 + n] = this.#from[from * 3 + n] ?? 0;
       this.#to[to * 3 + n] = this.#to[from * 3 + n] ?? 0;
     }

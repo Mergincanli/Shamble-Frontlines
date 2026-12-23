@@ -195,6 +195,61 @@ test("a shot that hit a soldier marks where it stopped with a cross for its time
   expect(effects.alive).toBe(0);
 });
 
+/** `block` with a soldier `id` at `feet` in his row, up unless `flags` say otherwise, and every shot in it on him. */
+function withBody(block: DataView, id: number, feet: readonly [number, number, number], flags = SOLDIER_OCCUPIED | SOLDIER_ALIVE): DataView {
+  const row = SOLDIERS.offset + (id >>> 16) * SOLDIERS.stride;
+  const field = SOLDIERS.fields;
+  block.setUint32(row + field.id.offset, id, true);
+  [field.pos_x, field.pos_y, field.pos_z].forEach((place, n) => block.setFloat32(row + place.offset, feet[n] ?? 0, true));
+  block.setFloat32(row + field.facing_x.offset, 1, true);
+  block.setUint8(row + field.flags.offset, flags);
+  for (let at = 0; at < SHOTS.rows; at += 1) block.setUint32(SHOTS.offset + at * SHOTS.stride + SHOTS.fields.hit.offset, id, true);
+  return block;
+}
+
+test("a hit's cross goes along with the body it is on as the frame draws it, and stays where it was once that body falls or another has its row", () => {
+  const later = ((9 << 16) | 4) >>> 0;
+  /** The cross's middle: between its first stroke's two ends. */
+  const middle = (effects: ShotEffects): number[] => {
+    const stroke = segments(effects)[colours(effects).indexOf(PLAIN_LINE_HIT)] ?? [];
+    return [0, 1, 2].map((n) => Math.round(((stroke[n] ?? Number.NaN) + (stroke[n + 3] ?? Number.NaN)) * 5000) / 10_000);
+  };
+  // A walker at x 10 walks along z, 0.2 m a tick. A shot of tick 2 stops on its near side, 0.25 m before its middle and
+  // 1.5 m up. Another misses, and one hits nobody the block has standing: those two go nowhere.
+  const hit: Shot = [HIM, [0, 1.5, 0], [9.75, 1.5, 0.2], BODY];
+  const one = withBody(blockOf(1, []), OTHER, [10, 0, 0]);
+  const two = withBody(blockOf(2, [hit]), OTHER, [10, 0, 0.2]);
+  const three = withBody(blockOf(3, []), OTHER, [10, 0, 0.4]);
+  const begun = (block: DataView): ShotEffects => {
+    const events = new ShotEvents();
+    events.take(block);
+    const effects = new ShotEffects(FEEL);
+    effects.start(events, 2, 0, HIM, null);
+    return effects;
+  };
+  const at = (effects: ShotEffects, older: DataView, newer: DataView, share: number): number[] => {
+    effects.ride(older, newer, share);
+    effects.draw(60, NO_POINTS, NO_COLOURS, 0);
+    return middle(effects);
+  };
+  // A quarter of the way from tick 1 to tick 2 the walker is drawn at z 0.05, and the cross with it; then on.
+  const riding = begun(two);
+  expect([at(riding, one, two, 0.25), at(riding, two, three, 0.5)]).toEqual([[9.75, 1.5, 0.05], [9.75, 1.5, 0.3]]);
+  // It falls: the cross stays where it was last, though the same soldier were to stand again within its time.
+  const fallen = withBody(blockOf(4, []), OTHER, [10, 0, 0.6], SOLDIER_OCCUPIED);
+  expect([at(riding, three, fallen, 1), at(riding, two, three, 1)]).toEqual([[9.75, 1.5, 0.3], [9.75, 1.5, 0.3]]);
+  // Another generation in its row is another soldier.
+  const taken = begun(two);
+  expect([at(taken, one, two, 1), at(taken, two, withBody(blockOf(3, []), later, [20, 0, 5]), 1)]).toEqual([[9.75, 1.5, 0.2], [9.75, 1.5, 0.2]]);
+  // A shot whose block has the soldier it hit down (it felled him) keeps its place from the start.
+  const felled = begun(withBody(blockOf(2, [hit]), OTHER, [10, 0, 0.2], SOLDIER_OCCUPIED));
+  expect([felled.crosses, at(felled, two, three, 1)]).toEqual([1, [9.75, 1.5, 0.2]]);
+  // With an older effect gone from the list, the cross keeps its own body and spot: the first shot, a miss 1 m long, is
+  // over by 60 ms.
+  const moved = begun(withBody(blockOf(2, [[OTHER, [30, 1, 0], [31, 1, 0]], hit]), OTHER, [10, 0, 0.2]));
+  expect([at(moved, one, two, 1), moved.alive, at(moved, two, three, 1)]).toEqual([[9.75, 1.5, 0.2], 1, [9.75, 1.5, 0.4]]);
+});
+
 test("held fire at a dummy at his gun's rate, with the aim line, the tracers, the flashes and the crosses, fits the buffer: none dropped", () => {
   // His SMG fires at its table's interval (content/weapons/smg.json: 0.072 s); the page draws at 60 frames a second;
   // each shot hits the dummy 12 m off and shows its tracer, its flash and its cross with feel.json's own numbers. The
