@@ -374,7 +374,8 @@ pub fn at_slope_head(near: &Near, rules: &Rules, solid: &Solid, x: f32, z: f32, 
 /// sandbox's yard.ts:300-357): not when it lies wholly above his head; under HEADROOM-FEET (a) only, not when its top
 /// near him is at or below his feet; not when its top near him is within the step (the step-up plus the allowance)
 /// with headroom over it and its bottom at his feet or lower; not at a slope's head. A too-steep ramp met from its
-/// slope's side has the height of the line it holds him to, and no step in it.
+/// slope's side has the height of the line it holds him to, and no step in it; nor has one from behind an open end,
+/// since it has no top to step onto.
 #[must_use]
 pub fn is_wall(near: &Near, rules: &Rules, solid: &Solid, x: f32, z: f32, feet: f32) -> bool {
     if solid.min[1] >= feet + rules.height - TINY {
@@ -382,6 +383,7 @@ pub fn is_wall(near: &Near, rules: &Rules, solid: &Solid, x: f32, z: f32, feet: 
     }
     let (top, step) = match steep_face(solid, rules, x, z) {
         Some(height) => (height, TINY),
+        None if solid.open_end && too_steep(solid, rules) => (height_near(solid, x, z), TINY),
         None => (
             height_near(solid, x, z),
             rules.step_up + rules.step_allowance,

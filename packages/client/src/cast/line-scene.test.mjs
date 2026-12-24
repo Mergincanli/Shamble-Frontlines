@@ -79,7 +79,7 @@ function expectShort({ segments, colours, tip }, stop, aim, floor, name) {
 }
 
 test("the game's own content is what these cases stand on: the scene's shapes, the gun at 1.36 m, the close aim at 0.3 m", () => {
-  expect(world?.count).toBe(27);
+  expect(world?.count).toBe(29);
   expect([GUN, CLOSE, BODY]).toEqual([1.36, 0.3, 1.8]);
   const corners = (id) => {
     const at = 3 * (world?.ids.indexOf(id) ?? -1);

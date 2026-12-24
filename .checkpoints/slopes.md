@@ -12,15 +12,18 @@ source, tests, content, docs or notes, rewrite the command in this form. A real 
 `slope_limit_deg` 45 in the movement table (version 6), his word alone (the Testlines tool's MOVEMENT_HIS_WORD; nothing in content/source
 changes). A ramp over it, judged in whole millimetres, is no top in seven places of body.rs; from its slope's side it is a wall whose line
 starts 0.4 m before its foot, so his body stops at the foot as at a wall's; in the air he comes down along that line. A kerb no higher than a
-step is still stepped over. From beyond its high end it is a ledge.
+step is still stepped over. From beyond its high end it is a ledge when one other shape goes on from it (`open_end` false), else a wall
+with no step in it, however low (`is_wall`).
 
 ## Steps
 - p1 done: the read of where he stops (six places, both ways round, three speeds): at the foot, never inside, no walk up, no jump.
-- s1 done but for one thing: the rule, version 6, the tests, the contents frozen again (no recording's hash moved), the ride-alongs.
-  Open in it: the three tests of `movement_eased` compare against an independent prototype, which runs again with the new rule (p2, a
-  rust-reviewer in the background; its output comes to `.gate/notes/slopes/p2/`). Until its tables are in, those three are red.
-- s2 next: one rule for a ramp's high end in the sweep and the wall pass (no hold at a roof's ridge; the back of a lone ramp is a wall).
-- s3: the steep piece in the yard, the walk recording's new end. s4: the count of unhandled query results.
+- p2 done: the independent prototype with the new rule; its tables are `movement_eased.rs`, and the game meets all of them bit for bit.
+  Its note (outside git, `.gate/notes/slopes/p2/note.md`) names two throws at a too-steep ramp's side edge: give both to the reviewers.
+- s1 done: the rule, version 6, the tests, the contents frozen again (no recording's hash moved), the ride-alongs.
+- s2 done: one rule for a ramp's high end in the sweep and the wall pass (no hold at a roof's ridge; the back of a lone ramp is a wall).
+- s3 done: the steep piece in the yard (`yard_ramp_slide`, `yard_platform_slide`), the walk recording's new end (3,521 steps), the low
+  steep ramp crossed from neither side. The sights' cases: 18 answers changed, each of them meets the new piece.
+- s4 next: the count of unhandled query results (PM-0004-35).
 - Then one review pass (rust-reviewer, netcode-architect, engine-architect), one fix pass, the end of Walk's planted breaks and its
   verifier, CI, the advisor agent's look at the final head, READY.
 

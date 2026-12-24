@@ -106,14 +106,14 @@ for (const [name, query] of [["the default backend", ""], ["the forced WebGL 2 f
     for (const one of solids) for (const other of solids) if (top(one.id) > top(other.id)) expect(one.grey & 0xff).toBeGreaterThanOrEqual(other.grey & 0xff);
     const tallest = Math.max(...map.shapes.map((shape) => shape.max[1]!));
     for (const object of solids) if (top(object.id) === tallest) expect(object.grey & 0xff).toBe(Math.max(...solids.map((one) => one.grey & 0xff)));
-    expect(data.scene).toEqual({ map: map.id, boxes: 21, ramps: 6, regions: 6 });
+    expect(data.scene).toEqual({ map: map.id, boxes: 22, ramps: 7, regions: 6 });
     expect(data.content).toEqual([
       { path: "camera/follow.json", format: "shamble-camera", version: 3 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
       { path: "movement/soldier.json", format: "shamble-movement", version: 6 },
       { path: "weapons/smg.json", format: "shamble-weapon", version: 3 },
     ]);
-    await expect(page.locator("#overlay pre")).toContainText("scene: test-scene · 21 boxes · 6 ramps · 6 regions");
+    await expect(page.locator("#overlay pre")).toContainText("scene: test-scene · 22 boxes · 7 ramps · 6 regions");
     // The test scene's render counts are the committed ones for this backend: a missed freeing of the empty floor
     // leaves the geometries two higher.
     if (baseline[backend] !== null && baseline[backend] !== undefined) expect(data.counters).toEqual(baseline[backend]);

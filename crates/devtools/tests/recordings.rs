@@ -11,7 +11,7 @@ use devtools::files::{
 };
 use devtools::recording::{MODE_ALONE, Recording, TickHashes, hashes_text, parse_hashes};
 use devtools::replay::{Replay, counts_text};
-use devtools::scripts::{RECORDINGS, SHOOT_ROUTE, VECTOR_TICK};
+use devtools::scripts::{RECORDINGS, SHOOT_ROUTE, VECTOR_TICK, WALK_STEPS_BEFORE_SLOPES};
 use devtools::sha256::{hex, sha256};
 use sim::state_hash::Fnv1a64;
 use sim::weapon::Weapon;
@@ -256,6 +256,18 @@ impl StateSink for Less {
     }
 }
 
+/// The committed recording `name` as the hashes of before have it: `walk` ends where its slopes' stretches begin, which
+/// came after them all.
+fn before_the_slopes(name: &str) -> Recording {
+    let bytes = read(&format!("{name}.rec"));
+    let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+    if name == "walk" {
+        assert!(recording.steps.len() > WALK_STEPS_BEFORE_SLOPES);
+        recording.steps.truncate(WALK_STEPS_BEFORE_SLOPES);
+    }
+    recording
+}
+
 /// The trigger made the soldier's row ten bytes longer and changed nothing a recording of before can see: no
 /// script of theirs touches the fire button. So with the weapon's six fields left out of the canonical bytes (and,
 /// since the shot, the shot's fields of the authority's part, which no shot of theirs fills; since the dummy, each
@@ -267,7 +279,7 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
     let mut waits = Vec::new();
     for (name, before) in BEFORE_THE_WEAPON {
         let bytes = read(&format!("{name}.rec"));
-        let recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let recording = before_the_slopes(name);
         let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
         let mut replay = Replay::new(&recording, &content).expect("this build replays it");
         let (mut lines, mut waiting) = (Vec::new(), 0_usize);
@@ -323,7 +335,7 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
     let mut fired = Vec::new();
     for (name, before) in BEFORE_THE_SHOT {
         let bytes = read(&format!("{name}.rec"));
-        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let mut recording = before_the_slopes(name);
         if name == "shoot" {
             recording.header.mode = MODE_ALONE;
             recording.steps.truncate(old_route);
@@ -398,15 +410,15 @@ fn without_the_walkers() -> Vec<u8> {
 }
 
 /// The walkers, the aim taken along with a body and the view time changed no match of before: on the content without
-/// the walkers every tick's two hashes are main's, with nothing left out, for the whole of the three recordings with
-/// nobody else in them and for `shoot` up to its last part, the yard's dummy hit, felled and back among them. Nor did
-/// the slope limit: the table is version 6 here, and every hash is still that of before.
+/// the walkers every tick's two hashes are main's, with nothing left out, for the three recordings with nobody else in
+/// them (`walk` up to its slopes) and for `shoot` up to its last part, the yard's dummy hit, felled and back among
+/// them. Nor did the slope limit: the table is version 6 here, and every hash is still that of before.
 #[test]
 fn the_hashes_of_before_the_walkers_come_back() {
     let before_them = without_the_walkers();
     for (name, before) in BEFORE_THE_WALKERS {
         let bytes = read(&format!("{name}.rec"));
-        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let mut recording = before_the_slopes(name);
         recording.header.content_hash = sha256(&before_them);
         if name == "shoot" {
             recording.steps.truncate(1_396);

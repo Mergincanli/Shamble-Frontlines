@@ -1513,7 +1513,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(ramps, 6);
+        assert_eq!(ramps, 7);
     }
 
     /// The millimetre lip (rust-reviewer's fourth case, a made map): a box 4 mm higher than the aimed one, 6 to 26 m

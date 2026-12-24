@@ -3255,3 +3255,33 @@ fn the_back_of_a_lone_ramp_is_a_wall() {
         }
     }
 }
+
+/// A too-steep ramp no higher than a step, with nothing behind it, has no top to step onto: walked at from behind he
+/// stops at its back as at a wall, and from its slope's side with his centre at its foot, from every start and at every
+/// speed; he is never run through it or thrown over it.
+#[test]
+fn a_low_steep_ramp_alone_is_crossed_from_neither_side() {
+    for (long, high) in [(0.3_f32, 0.5_f32), (0.2, 0.5), (0.1, 0.3), (0.5, 0.55)] {
+        let statics = world_of(&[ramp([60.0, 0.0, 8.0], [60.0 + long, high, 12.0], 0, true)]);
+        for speed in SPEEDS {
+            let rules = at_walk(speed);
+            for start in 0..100 {
+                let off = 1.0 + start as f32 * speed / 3_000.0;
+                for (from, way, stops) in [
+                    (60.0 + long + off, -1.0, 60.0 + long + rules.radius),
+                    (60.0 - off, 1.0, 60.0),
+                ] {
+                    let mut s = Walker::standing(&rules, from, 10.0, 0.0);
+                    for tick in 0..20 {
+                        let before = s.x();
+                        s.tick(&statics, &rules, (way, 0.0), false);
+                        let by = (s.x() - before) * way;
+                        let at = format!("{high} over {long} at {speed} from {from}, tick {tick}");
+                        assert!(by > -1e-4 && by < speed / 30.0 + 1e-4, "{at}: by {by}");
+                    }
+                    assert!((s.x() - stops).abs() < 1e-4 && s.y() == 0.0, "{}", s.x());
+                }
+            }
+        }
+    }
+}
