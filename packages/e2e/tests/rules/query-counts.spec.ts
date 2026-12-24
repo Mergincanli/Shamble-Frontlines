@@ -1,5 +1,5 @@
 // The recordings' query counts in the browser's own engine (4B-QUERY-RECORDING; change-set 4c-2, step 7): what each
-// committed recording's replay asks of the static world (tree queries, shapes found, sweeps) is, in this browser's
+// committed recording's replay asks of the static world (tree queries, shapes found, sweeps, and none unhandled) is, in this browser's
 // WebAssembly, the native replay's own count, which the recordings' manifest holds. So the same queries ran: a replay
 // whose hashes agreed by taking another path through the collision code would show here. The test-only module in its
 // release profile, as static-world.spec.ts runs it (its dev profile makes the same compare under Node:
@@ -58,14 +58,14 @@ test("each recording's replay asks the static world what the native replay asked
   const lines = NAMES.map((name) => manifest.filter((line) => line.startsWith(`${name} counts: `)));
   expect(lines.map((found) => found.length)).toEqual([1, 1, 1, 1]);
   expect(got.counts.map((counts, at) => `${NAMES[at]} counts: ${counts}`)).toEqual(lines.flat());
-  for (const counts of got.counts) expect(counts).toMatch(/^queries [1-9]\d* {2}candidates \d+ {2}sweeps \d+$/);
+  for (const counts of got.counts) expect(counts).toMatch(/^queries [1-9]\d* {2}candidates \d+ {2}sweeps \d+ {2}unhandled 0$/);
   // The compare can fail: one count of the manifest changed by one is no longer what this browser counted.
-  const changed = (lines[2]?.[0] ?? "").replace(/sweeps (\d+)$/, (_, sweeps: string) => `sweeps ${Number(sweeps) + 1}`);
+  const changed = (lines[2]?.[0] ?? "").replace(/sweeps (\d+)/, (_, sweeps: string) => `sweeps ${Number(sweeps) + 1}`);
   expect(changed).not.toBe(lines[2]?.[0]);
   expect(`walk counts: ${got.counts[2]}`).not.toBe(changed);
   // The movement recording really asks: it finds shapes and sweeps against them (a recording that met nothing would
   // compare zeros).
-  expect(got.counts[2]).toMatch(/candidates [1-9]\d* {2}sweeps [1-9]\d*$/);
+  expect(got.counts[2]).toMatch(/candidates [1-9]\d* {2}sweeps [1-9]\d* {2}/);
   expect(got.noRecording).toBe("error: the bytes end inside the recording's header");
   expect(got.tookMs).toBeLessThan(60_000);
   console.log(`the recordings' query counts in ${await page.evaluate(() => navigator.userAgent)}: ${got.counts.join(" | ")} (${got.tookMs} ms)`);

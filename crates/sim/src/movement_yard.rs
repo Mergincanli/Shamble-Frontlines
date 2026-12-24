@@ -761,7 +761,7 @@ const RAMP_HEAD: [(f32, f32, &str, &[[u32; 2]]); 6] = [
 /// onto it also fires from over a top, so standing reaches from the stepped feet and he stands on the box at its
 /// height when the slope's top is gained (at 9.576 on the 300 % ramp, tick 10: feet 3.0; without the clause 2.75, on
 /// the slope). Every tick's x and feet by bits, as the prototype's final form prints them, the tree and every shape
-/// equal.
+/// equal. Under no slope limit: the ramps are steeper than his 45 degrees, and the clause is about any ramp's head.
 #[test]
 fn a_steep_ramp_s_head_is_stood_on_from_the_stepped_feet() {
     for (length, speed, grounded, ends) in RAMP_HEAD {
@@ -769,7 +769,7 @@ fn a_steep_ramp_s_head_is_stood_on_from_the_stepped_feet() {
             ramp([61.0 - length, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true),
             block([61.0, 0.0, 12.0], [63.0, 3.0, 14.0]),
         ]);
-        let rules = at_walk(speed);
+        let rules = at_walk(speed).with_no_slope_limit();
         let mut s = Walker::standing(&rules, 58.0, 13.0, 0.0);
         for ((tick, end), stood) in ends.iter().enumerate().zip(grounded.chars()) {
             s.tick(&statics, &rules, (1.0, 0.0), false);
@@ -1238,7 +1238,7 @@ fn the_pull_carries_him_onto_the_step_and_never_into_a_wall() {
 
 /// The set-back (G6): beyond a ramp's exposed high end he stops 0.40 m out at every speed (the sweep's ramp rule); a
 /// fall from 8 to 16 m onto its slope lands on the slope 21 of 21; and walking up a 300 % ramp he rises at most
-/// 0.55 m a tick (row 10; block 9 H2).
+/// 0.55 m a tick (row 10; block 9 H2), under no slope limit, which measures the set-back's lift on a steep ramp.
 #[test]
 fn the_set_back_and_a_ramp_s_exposed_high_end() {
     let statics = world_of(&[
@@ -1276,7 +1276,7 @@ fn the_set_back_and_a_ramp_s_exposed_high_end() {
         );
     }
     for (speed, highest) in [(6.3_f32, 3.0_f32), (9.576, 2.75), (13.27, 2.75)] {
-        let rules = at_walk(speed);
+        let rules = at_walk(speed).with_no_slope_limit();
         let mut s = Walker::standing(&rules, 58.0, 13.0, 0.0);
         let mut top = 0.0_f32;
         for _ in 0..40 {
@@ -1612,11 +1612,12 @@ const THREE_ON_ONE_SPOT: [[u32; 2]; 4] = [
 /// onto the set-back's spot wherever the ramp is a wall for him there (0.3 m and more below), never past it; (2) by play,
 /// three standing on one spot of the slope, (60.1, 13.0), ticks 0 to 3: set back onto the spot on tick 0, where the push's
 /// sweep alone leaves him 3.9 mm past it. Every row's speed is untouched by the push; the tree and every shape agree.
+/// Under no slope limit: the spot is the walkable ramp's, with the step's lift.
 #[test]
 fn a_push_up_a_steep_ramp_s_slope_is_set_back_onto_its_spot() {
     use crate::movement::push_pass_by;
     use crate::soldiers::Soldiers;
-    let rules = his();
+    let rules = his().with_no_slope_limit();
     let statics = world_of(&[ramp([60.0, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true)]);
     let slope = statics.solids()[0];
     let (mut counts, mut found) = (QueryCounts::default(), [0; MAX_SHAPES]);
@@ -2840,4 +2841,675 @@ fn the_five_millimetre_line_and_the_snap_along_a_ramp_s_edge() {
         (0, 0.0, true),
         "along the steep ramp's edge"
     );
+}
+
+/// The steep piece (his SLOPE-SCENE (a)): a ramp 1 m long and 1.5 m high, 56.3 degrees, with its foot at `foot`, and
+/// the platform 3 m deep behind it; it rises toward +x (`up` 1) or -x (`up` -1).
+fn steep_piece(foot: f32, up: f32) -> StaticWorld {
+    let span = |a: f32, b: f32| if up > 0.0 { (a, b) } else { (b, a) };
+    let (r0, r1) = span(foot, foot + up);
+    let (p0, p1) = span(foot + up, foot + up * 4.0);
+    world_of(&[
+        ramp([r0, 0.0, 8.0], [r1, 1.5, 12.0], 0, up > 0.0),
+        block([p0, 0.0, 8.0], [p1, 1.5, 12.0]),
+    ])
+}
+
+/// Where the piece's foot stands in the tests below, and the way it rises: the rounding differs by place.
+const FEET: [(f32, f32); 6] = [
+    (57.0, 1.0),
+    (57.0, -1.0),
+    (9.0, 1.0),
+    (3.0, -1.0),
+    (-31.0, 1.0),
+    (120.0, -1.0),
+];
+
+/// His SLOPE-WHERE (b): "a steeper surface cannot be stood on". Walked at from below, straight, at a slant or at its
+/// corner, a ramp over the limit stops his body at its foot as a wall there would, to the bit and for as long as he
+/// presses on; he never rises, never leaves the ground and is never inside it. One no higher than a step is no wall:
+/// he steps over it onto what lies behind.
+#[test]
+fn a_ramp_over_the_limit_is_refused_at_its_foot() {
+    for (foot, up) in FEET {
+        let statics = steep_piece(foot, up);
+        for speed in SPEEDS {
+            let rules = at_walk(speed);
+            for (z, wish, stops) in [
+                (10.0, (up, 0.0), true),
+                (8.05, (up, 0.0), true),
+                (8.6, (up * 0.8, 0.6), false),
+                (7.75, (up, 0.0), false),
+            ] {
+                let mut s = Walker::standing(&rules, foot - up * 2.0, z, 0.0);
+                for tick in 0..120 {
+                    s.tick(&statics, &rules, wish, false);
+                    let at = format!("{foot} {up} at {speed} from z {z}, tick {tick}");
+                    assert!(!inside(&statics, &rules, &s.row), "{at}: inside");
+                    assert_eq!((s.y(), s.grounded()), (0.0, true), "{at}");
+                    if stops && tick >= 60 {
+                        assert_eq!(s.x(), foot - up * rules.radius, "{at}");
+                    }
+                }
+            }
+            for high in [0.3_f32, 0.55] {
+                let lip = world_of(&[
+                    ramp([59.8, 0.0, 8.0], [60.0, high, 12.0], 0, true),
+                    block([60.0, 0.0, 8.0], [70.0, high, 12.0]),
+                ]);
+                let mut s = Walker::standing(&rules, 57.0, 10.0, 0.0);
+                for _ in 0..30 {
+                    s.tick(&lip, &rules, (1.0, 0.0), false);
+                }
+                assert!(
+                    s.x() > 61.5 && s.y() == high,
+                    "a lip of {high} m: {}",
+                    s.x()
+                );
+            }
+        }
+    }
+}
+
+/// The limit is judged in whole millimetres of the map: a ramp 1 m long and exactly 1 m high is walked up wherever it
+/// stands and whichever way it rises, though its corners' own 32-bit numbers make it a hair steeper than 45 degrees
+/// where they lie on two sides of a power of two; one a millimetre higher is not.
+#[test]
+fn the_limit_holds_both_sides_of_45_in_millimetres() {
+    let rules = his();
+    let (mut hairs, mut walked) = (0, 0);
+    // Low corners in whole centimetres, up to 1 m before 1, 2, 4 ... 64 m from the middle, on both sides of it.
+    let places = (0..7).flat_map(|power| (1..100).step_by(7).map(move |by| (100 << power) - by));
+    for low_cm in places.flat_map(|cm: i32| [cm, -cm - 100]) {
+        let (low, high_end) = (low_cm as f32 / 100.0, (low_cm + 100) as f32 / 100.0);
+        for (axis, up) in [(0, true), (0, false), (2, true), (2, false)] {
+            let end = if up { high_end } else { low };
+            let way = if up { 1.0 } else { -1.0 };
+            for (high, walks) in [(0.999_f32, true), (1.0, true), (1.001, false)] {
+                let (mut min, mut max) = ([-3.0, 0.0, -3.0], [3.0, high, 3.0]);
+                (min[axis], max[axis]) = (low, high_end);
+                let statics = world_of(&[ramp(min, max, axis, up)]);
+                let from = end - way * 1.6;
+                let (x, z) = if axis == 0 { (from, 0.0) } else { (0.0, from) };
+                let mut s = Walker::standing(&rules, x, z, 0.0);
+                let wish = if axis == 0 { (way, 0.0) } else { (0.0, way) };
+                for _ in 0..6 {
+                    s.tick(&statics, &rules, wish, false);
+                }
+                let gained = s.y() > 0.3;
+                assert_eq!(
+                    gained,
+                    walks,
+                    "{high} m high from {low} on {axis}: {}",
+                    s.y()
+                );
+                walked += u32::from(gained);
+                hairs += u32::from(high == 1.0 && high_end - low < 1.0);
+            }
+        }
+    }
+    assert_eq!(walked, 7 * 15 * 2 * 4 * 2);
+    assert_eq!(hairs, 176, "of the 840 at 45 degrees, a hair steeper");
+}
+
+/// The box a too-steep ramp leads to is a wall like any other: with a ramp shorter than his radius before it, so that
+/// his body reaches the box itself, he stops at the ramp's foot and is neither let into the box nor lifted onto it.
+#[test]
+fn a_box_at_a_steep_ramp_s_head_is_a_wall() {
+    for length in [0.2_f32, 0.3] {
+        let statics = world_of(&[
+            ramp([60.0 - length, 0.0, 8.0], [60.0, 0.8, 12.0], 0, true),
+            block([60.0, 0.0, 8.0], [63.0, 0.8, 12.0]),
+        ]);
+        for speed in SPEEDS {
+            let rules = at_walk(speed);
+            let mut s = Walker::standing(&rules, 57.0, 10.0, 0.0);
+            for tick in 0..60 {
+                s.tick(&statics, &rules, (1.0, 0.0), false);
+                let at = format!("{length} m at {speed}, tick {tick}: x {}", s.x());
+                assert!(!inside(&statics, &rules, &s.row), "{at}");
+                assert_eq!((s.y(), s.grounded()), (0.0, true), "{at}");
+            }
+            assert!((s.x() - (60.0 - length - rules.radius)).abs() < 1e-4);
+        }
+    }
+}
+
+/// "... and the soldier slides off it." Slowly off the platform over its steep side, or dropped onto the slope, he
+/// comes down along it, never up, never held, never thrown, lands with his body at its foot and stands there. At a run
+/// he goes over the slope and lands beyond it; and from 1 m before it a jump gains the platform.
+#[test]
+fn a_too_steep_face_is_slid_down_to_its_foot() {
+    for (foot, up) in FEET {
+        let statics = steep_piece(foot, up);
+        let from_foot = |s: &Walker| (s.x() - foot) * up;
+        // Off its edge at a slow walk, letting go once he falls; then dropped onto it from 3 m, at rest.
+        let off_the_edge = [0.05_f32, 0.15, 0.3, 1.0, 2.0, 3.0].map(|slow| (slow, 1.1));
+        let dropped = [0.1_f32, 0.35, 0.5, 0.8].map(|part| (0.0, part));
+        for (slow, from) in off_the_edge.into_iter().chain(dropped) {
+            let (rules, x) = (at_walk(slow), foot + up * from);
+            let mut s = if slow > 0.0 {
+                Walker::standing(&rules, x, 10.0, 1.5)
+            } else {
+                Walker::falling(&rules, x, 10.0, 3.0)
+            };
+            let mut landed = false;
+            for tick in 0..400 {
+                let (before, stood) = (s.row.position, s.grounded());
+                let off = !stood || landed;
+                let wish = if off { 0.0 } else { -up };
+                s.tick(&statics, &rules, (wish, 0.0), false);
+                let at = format!("{foot} {up} at {slow}, tick {tick}: {:?}", s.row.position);
+                assert!(!inside(&statics, &rules, &s.row), "{at}: inside");
+                let along = (s.x() - before.x) * up;
+                // Along by no more than his fall takes him down the line he is held to (1.4 m along for 1.5 m down).
+                let most = (before.y - s.y()) * (1.4 / 1.5) + slow / 30.0 + 1e-4;
+                assert!((-most..=0.0).contains(&along), "{at}: moved {along}");
+                // The tick he leaves the edge in is level, as off any ledge.
+                let falls = s.y() < before.y || stood;
+                assert!(s.grounded() || falls, "{at}: held up");
+                landed |= !stood && s.grounded();
+                if landed {
+                    assert_eq!((s.x(), s.y()), (foot - up * rules.radius, 0.0), "{at}");
+                }
+            }
+            assert!(landed, "{foot} {up} at {slow}: he never lands");
+        }
+        for speed in SPEEDS {
+            let rules = at_walk(speed);
+            let mut s = Walker::standing(&rules, foot + up * 3.0, 10.0, 1.5);
+            while s.y() > 0.0 {
+                s.tick(&statics, &rules, (-up, 0.0), false);
+                assert!(!inside(&statics, &rules, &s.row));
+            }
+            assert!(from_foot(&s) < -1.5, "{speed}: he runs over it");
+        }
+        let rules = his();
+        let mut s = Walker::standing(&rules, foot - up * 1.4, 10.0, 0.0);
+        s.tick(&statics, &rules, (up, 0.0), true);
+        while !s.grounded() {
+            s.tick(&statics, &rules, (up, 0.0), false);
+        }
+        assert_eq!(s.y(), 1.5, "a jump gains the platform");
+    }
+}
+
+/// What stands at a too-steep ramp's foot, or nearer to it than his radius, stops him as he slides down to it: a wall
+/// or another ramp's high back, walked at off the platform or met in a fast fall onto the slope, never lets him through
+/// to its other side (netcode-architect's NA-SL-1: he was put a radius before the foot whatever stood there, and then
+/// out of the wall's far side). `Walker::tick` holds the tree's candidates to every shape's answer on the way.
+#[test]
+fn what_stands_at_a_steep_ramp_s_foot_stops_him() {
+    let rules = his();
+    let (mut through, mut runs) = (Vec::new(), 0);
+    for (gap, thick) in [(0.0_f32, 0.2_f32), (0.0, 0.75), (0.1, 0.2), (0.3, 0.3)] {
+        for (high, run) in [(1.5_f32, 1.0_f32), (6.0, 5.9), (12.0, 11.9)] {
+            let (min, max) = ([-gap - thick, 0.0, 6.0], [-gap, 50.0, 14.0]);
+            for wall in [block(min, max), ramp(min, max, 0, true)] {
+                let statics = world_of(&[
+                    wall,
+                    ramp([0.0, 0.0, 8.0], [run, high, 12.0], 0, true),
+                    block([run, 0.0, 8.0], [run + 3.0, high, 12.0]),
+                ]);
+                let walks = [-0.3_f32, -0.6, -1.0].map(|wish| (wish, run + 1.0, high));
+                let falls = [0.4_f32, 0.5, 0.6].into_iter().flat_map(|part| {
+                    [2.0_f32, 10.0, 30.0].map(|drop| (0.0, run * part, high + drop))
+                });
+                for (wish, x, y) in walks.into_iter().chain(falls) {
+                    let mut s = if wish == 0.0 {
+                        Walker::falling(&rules, x, 10.0, y)
+                    } else {
+                        Walker::standing(&rules, x, 10.0, y)
+                    };
+                    s.instant = false;
+                    for _ in 0..120 {
+                        s.tick(&statics, &rules, (wish, 0.0), false);
+                    }
+                    runs += 1;
+                    if s.x() < -gap || s.y() != 0.0 {
+                        through.push((high, gap, thick, wall.form, x, y, s.row.position));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        through.is_empty(),
+        "{} of {runs}: {:?}",
+        through.len(),
+        through.first()
+    );
+}
+
+/// On a low box whose edge is nearer than his width to a too-steep ramp's foot, or before a ramp's open high end across
+/// such a gap, there is no room for him to come down: with the key held at the ramp he waits on the edge, or slides
+/// along it at a slant, and is not lifted back onto it tick after tick (netcode-architect's NA-SL-2). Where there is
+/// room, he comes down and stands before the ramp.
+#[test]
+fn he_waits_on_a_box_s_edge_where_a_steep_ramp_leaves_no_room() {
+    let rules = his();
+    let mut shakes = Vec::new();
+    let mut settled = |name: String, statics: &StaticWorld, high: f32, wish: (f32, f32)| {
+        let mut s = Walker::standing(&rules, -2.0, 0.0, high);
+        s.instant = false;
+        let mut seen = Vec::new();
+        for tick in 0..150 {
+            s.tick(statics, &rules, wish, false);
+            if tick >= 90 {
+                seen.push((s.y(), s.grounded()));
+            }
+        }
+        if seen.iter().any(|now| *now != seen[0]) {
+            shakes.push(name);
+        }
+        s
+    };
+    for step in 0..=10_u8 {
+        let gap = f32::from(step) * 0.1;
+        for (high, run) in [(1.5_f32, 1.0_f32), (3.0, 2.5), (5.0, 4.0)] {
+            for low in [0.25_f32, 0.55, 0.75, 1.0] {
+                let statics = world_of(&[
+                    block([-4.0, 0.0, -60.0], [0.0, low, 60.0]),
+                    ramp([gap, 0.0, -60.0], [gap + run, high, 60.0], 0, true),
+                ]);
+                let at = |way: &str| format!("{low} high, {gap} before {high} over {run}, {way}");
+                let straight = settled(at("straight"), &statics, low, (1.0, 0.0));
+                let stands = match step {
+                    0 | 1 => low,
+                    8.. => 0.0,
+                    // Between the two he waits on the edge, or slid down off a high box into the gap.
+                    _ => straight.y(),
+                };
+                assert_eq!(straight.y(), stands, "{}", at("where he stands"));
+                let slant = settled(at("at a slant"), &statics, low, (0.6, 0.8));
+                assert!(slant.z() > 20.0, "{}: {}", at("held back"), slant.z());
+            }
+        }
+        // A step off, then an open high end as high as the box.
+        let statics = world_of(&[
+            block([-4.0, 0.0, -4.0], [0.0, 1.5, 4.0]),
+            ramp([gap, 0.0, -4.0], [gap + 1.0, 1.5, 4.0], 0, false),
+        ]);
+        settled(format!("open end, {gap}"), &statics, 1.5, (1.0, 0.0));
+    }
+    assert!(shakes.is_empty(), "{} shake: {shakes:?}", shakes.len());
+}
+
+/// The pull's share at the lower end of its range (one in a million; C6): the pull shrinks at every tick all the same,
+/// down to the least odd bit, where a share under 2^-25 would leave it as it is for ever.
+#[test]
+fn a_least_pull_shrinks_at_the_lower_end() {
+    let statics = world_of(&[]);
+    let least = Rules {
+        pull_share: 1e-6,
+        ..his()
+    };
+    for pull in [0.0625_f32, 0.125, 0.25, 0.3, 0.5, 1.0] {
+        for bits in [0, 1] {
+            let pull = f32::from_bits(pull.to_bits() + bits);
+            let mut s = Walker::standing(&least, 0.0, 0.0, 0.0);
+            s.row.pull = [pull, 0.0];
+            for _ in 0..3 {
+                let before = s.row.pull[0];
+                s.tick(&statics, &least, (1.0, 0.0), false);
+                assert!((0.0..before).contains(&s.row.pull[0]), "{before} stays");
+            }
+        }
+    }
+}
+
+/// Over a roof's ridge he keeps his pace (status line Q5): the far slope's high end goes on in the near one, so it is no
+/// wall. From 200 starts a way, on both roofs, both ways over, walking and at a sprint, no tick takes him less than a
+/// whole step, and none more than the step's pull always did (0.402 m).
+#[test]
+fn the_ridge_of_each_roof_is_a_full_step_at_every_start() {
+    let statics = world_of(&yard());
+    // Where he walks, the roof's two eaves and its ridge.
+    for (x, eaves, ridge) in [(-9.0, [-8.0, -3.6], -5.8), (-2.0, [-7.4, -3.6], -5.5)] {
+        for speed in [6.3, 9.576] {
+            let rules = at_walk(speed);
+            let step = speed * crate::movement::DT;
+            let (mut least, mut most) = (f32::INFINITY, 0.0_f32);
+            for (eave, way) in [(eaves[0], 1.0_f32), (eaves[1], -1.0)] {
+                for start in 0..200 {
+                    let z = eave + way * (0.1 + start as f32 * step / 200.0);
+                    let roof = height_at(&statics.solids()[usize::from(x > -5.0) * 3 + 1], x, z);
+                    let other = height_at(&statics.solids()[usize::from(x > -5.0) * 3 + 2], x, z);
+                    let feet = if way > 0.0 { roof } else { other };
+                    let mut s = Walker::standing(&rules, x, z, feet);
+                    while (s.z() - ridge) * way < 1.0 {
+                        let before = s.z();
+                        s.tick(&statics, &rules, (0.0, way), false);
+                        let by = (s.z() - before) * way;
+                        (least, most) = (crate::fmath::min_f32(least, by), max_f32(most, by));
+                    }
+                    assert_eq!((s.airborne_ticks, s.x()), (0, x), "from {z}");
+                }
+            }
+            assert!(least > step - 1e-5, "{x} at {speed}: least {least}");
+            assert!(most < 0.402, "{x} at {speed}: most {most}");
+        }
+    }
+}
+
+/// When a ramp's high end is no wall from behind: one other shape goes on from it at its height, over its whole width
+/// and down to its bottom. Every other end stands open, as the table has it; and there he is stopped 0.4 m behind it as
+/// at a box, under a floating landing and past a neighbour half as wide too, never inside the ramp.
+#[test]
+fn a_ramp_s_end_goes_on_only_in_one_whole_shape() {
+    let up = ramp([4.0, 0.0, 0.0], [8.0, 1.0, 4.0], 0, true);
+    let box_behind = |min: [f32; 3], max: [f32; 3]| vec![up, block(min, max)];
+    #[rustfmt::skip]
+    let cases: [(&str, bool, Vec<Block>); 13] = [
+        ("alone", true, vec![up]),
+        ("a box as high", false, box_behind([8.0, 0.0, 0.0], [11.0, 1.0, 4.0])),
+        ("a wider box it runs into", false, box_behind([7.5, 0.0, -1.0], [11.0, 1.0, 5.0])),
+        ("the other half of a roof", false, vec![up, ramp([8.0, 0.0, 0.0], [12.0, 1.0, 4.0], 0, false)]),
+        ("a box a centimetre higher", false, box_behind([8.0, 0.0, 0.0], [11.0, 1.01, 4.0])),
+        ("a box two centimetres higher", true, box_behind([8.0, 0.0, 0.0], [11.0, 1.02, 4.0])),
+        ("a box two centimetres lower", true, box_behind([8.0, 0.0, 0.0], [11.0, 0.98, 4.0])),
+        ("a box a centimetre away", true, box_behind([8.01, 0.0, 0.0], [11.0, 1.0, 4.0])),
+        ("a box flush with its end", true, box_behind([6.0, 0.0, 0.0], [8.0, 1.0, 4.0])),
+        ("a floating landing", true, box_behind([8.0, 0.9, 0.0], [11.0, 1.0, 4.0])),
+        ("a box half as wide", true, box_behind([8.0, 0.0, 0.0], [11.0, 1.0, 2.0])),
+        ("two boxes side by side", true,
+            vec![up, block([8.0, 0.0, 0.0], [11.0, 1.0, 2.0]), block([8.0, 0.0, 2.0], [11.0, 1.0, 4.0])]),
+        ("a ramp across it", true, vec![up, ramp([8.0, 0.0, 0.0], [12.0, 1.0, 4.0], 2, true)]),
+    ];
+    for (name, open, blocks) in cases {
+        // In either order of the two, and mirrored: the same answer for the ramp, and a box never has an open end.
+        let mirrored = |b: &Block| {
+            let form = match b.form {
+                Form::Ramp {
+                    rises_toward: Toward::PlusX,
+                } => Form::Ramp {
+                    rises_toward: Toward::MinusX,
+                },
+                Form::Ramp {
+                    rises_toward: Toward::MinusX,
+                } => Form::Ramp {
+                    rises_toward: Toward::PlusX,
+                },
+                form => form,
+            };
+            Block {
+                min: [-b.max[0], b.min[1], b.min[2]],
+                max: [-b.min[0], b.max[1], b.max[2]],
+                form,
+            }
+        };
+        let turned: Vec<Block> = blocks.iter().rev().copied().collect();
+        let mirror: Vec<Block> = blocks.iter().map(mirrored).collect();
+        let last = blocks.len() - 1;
+        for (blocks, at) in [(blocks, 0), (turned, last), (mirror, 0)] {
+            let statics = world_of(&blocks);
+            assert_eq!(statics.solids()[at].open_end, open, "{name}");
+            let boxes = statics
+                .solids()
+                .iter()
+                .filter(|solid| solid.form == Form::Box);
+            assert!(boxes.into_iter().all(|solid| !solid.open_end), "{name}");
+        }
+    }
+    let rules = his();
+    let behind = [
+        // 2.0 m of room under the landing.
+        (
+            vec![
+                ramp([4.0, 0.0, 0.0], [9.0, 2.2, 4.0], 0, true),
+                block([9.0, 2.0, 0.0], [12.0, 2.2, 4.0]),
+            ],
+            2.0,
+        ),
+        (
+            vec![
+                ramp([4.0, 0.0, 0.0], [9.0, 2.2, 4.0], 0, true),
+                block([9.0, 0.0, 0.0], [12.0, 2.2, 2.0]),
+            ],
+            3.0,
+        ),
+    ];
+    for (blocks, z) in behind {
+        let statics = world_of(&blocks);
+        let mut s = Walker::standing(&rules, 10.8, z, 0.0);
+        for tick in 0..30 {
+            s.tick(&statics, &rules, (-1.0, 0.0), false);
+            assert!(!inside(&statics, &rules, &s.row), "from z {z}, tick {tick}");
+        }
+        assert_eq!((s.x(), s.y()), (9.0 + rules.radius, 0.0), "from z {z}");
+    }
+}
+
+/// A roof with one side he can walk and one too steep (62 degrees; C3): over the ridge no tick holds or throws him, at
+/// a walk and at a sprint, he falls clear of the steep side or comes down along it to the ground; and from the steep
+/// side he stops at its foot.
+#[test]
+fn a_too_steep_far_side_is_a_ledge_from_the_ridge() {
+    let statics = world_of(&[
+        ramp([0.0, 0.0, 0.0], [4.0, 1.5, 4.0], 0, true),
+        ramp([4.0, 0.0, 0.0], [4.8, 1.5, 4.0], 0, false),
+    ]);
+    assert!(statics.solids().iter().all(|solid| !solid.open_end));
+    for speed in [0.3, 1.0, 6.3, 9.576] {
+        let rules = at_walk(speed);
+        let step = speed * crate::movement::DT;
+        for start in 0..100 {
+            let x = 3.0 + start as f32 * step / 100.0;
+            let mut s = Walker::standing(&rules, x, 2.0, height_at(&statics.solids()[0], x, 2.0));
+            while s.y() > 0.0 {
+                let (before, up_there) = (s.row.position, s.grounded());
+                s.tick(&statics, &rules, (1.0, 0.0), false);
+                let (by, at) = (
+                    s.x() - before.x,
+                    format!("{speed} from {x}: {:?}", s.row.position),
+                );
+                assert!(!inside(&statics, &rules, &s.row), "{at}");
+                // On his feet a whole step, never back, and no more than the step's pull adds over the ridge of the same
+                // roof with a far side he can walk (0.4517 m a tick at a sprint).
+                assert!(!up_there || by > step - 1e-5, "{at}: by {by}");
+                assert!((0.0..0.4517).contains(&by), "{at}: by {by}");
+            }
+            let clear = s.x() >= 4.8 + rules.radius - 1e-4;
+            assert!(clear, "{speed} from {x}: {}", s.x());
+        }
+        let mut s = Walker::standing(&rules, 6.0, 2.0, 0.0);
+        for _ in 0..200 {
+            s.tick(&statics, &rules, (-1.0, 0.0), false);
+        }
+        assert_eq!((s.x(), s.y()), (4.8 + rules.radius, 0.0), "from its foot");
+    }
+}
+
+/// A ramp's high end that stands open is a wall like a box's side, and he is pushed out of it, never set through it: he
+/// stops 0.4 m behind it wherever it stands (at x 9 the sum of the end and his radius rounds a hair short in 32 bits,
+/// and he was thrown the ramp's whole length through it), on both axes and both ways round.
+#[test]
+fn the_back_of_a_lone_ramp_is_a_wall() {
+    let rules = his();
+    for place in 0..160 {
+        let end = 9.0 + (place * 53 % 6_400) as f32 / 100.0 - 32.0 * (place % 2) as f32;
+        for (axis, up) in [(0, true), (0, false), (2, true), (2, false)] {
+            let way = if up { 1.0 } else { -1.0 };
+            let (mut min, mut max) = ([-3.0, 0.0, -3.0], [3.0, 1.0, 3.0]);
+            let low = end - way * 3.0;
+            (min[axis], max[axis]) = if up { (low, end) } else { (end, low) };
+            let statics = world_of(&[ramp(min, max, axis, up)]);
+            let on = |along: f32| {
+                if axis == 0 {
+                    (along, 0.0)
+                } else {
+                    (0.0, along)
+                }
+            };
+            let ((x, z), wish) = (on(end + way * 1.5), on(-way));
+            let mut s = Walker::standing(&rules, x, z, 0.0);
+            for tick in 0..20 {
+                s.tick(&statics, &rules, wish, false);
+                assert!(!inside(&statics, &rules, &s.row), "{end} tick {tick}");
+            }
+            let along = if axis == 0 { s.x() } else { s.z() };
+            assert_eq!(
+                (along, s.y()),
+                (end + way * rules.radius, 0.0),
+                "{axis} {end}"
+            );
+        }
+    }
+}
+
+/// The step has an answer for every shape its queries find, on every face of every form (PM-0004-35's counter): a box,
+/// a floating box, and a ramp he can stand on and one he cannot, each rising all four ways, walked and jumped at from
+/// eight sides at the three speeds.
+#[test]
+fn the_unhandled_count_stays_0_on_every_face() {
+    let (min, low, high) = ([-1.0, 0.0, -1.0], [1.0, 1.0, 1.0], [1.0, 2.5, 1.0]);
+    let mut shapes = vec![block(min, high), block([-1.0, 1.5, -1.0], high)];
+    for (axis, up) in [(0, true), (0, false), (2, true), (2, false)] {
+        shapes.extend([ramp(min, low, axis, up), ramp(min, high, axis, up)]);
+    }
+    for (at, shape) in shapes.into_iter().enumerate() {
+        let statics = world_of(&[shape]);
+        for speed in SPEEDS {
+            let rules = at_walk(speed);
+            for way in 0..16 {
+                let (x, z) = [
+                    (1.0, 0.1),
+                    (-1.0, 0.1),
+                    (0.1, 1.0),
+                    (0.1, -1.0),
+                    (0.7, 0.7),
+                    (0.7, -0.7),
+                    (-0.7, 0.7),
+                    (-0.7, -0.7),
+                ][way % 8];
+                let mut s = Walker::standing(&rules, -3.0 * x, -3.0 * z, 0.0);
+                for tick in 0..40 {
+                    s.tick(&statics, &rules, (x, z), way >= 8 && tick % 8 == 0);
+                }
+                let met = s.counts.candidates > 0 && s.counts.sweeps > 0;
+                assert!(met && s.counts.unhandled == 0, "{at} {way}: {:?}", s.counts);
+            }
+        }
+    }
+}
+
+/// A too-steep ramp no higher than a step, with nothing behind it, has no top to step onto: walked at from behind he
+/// stops at its back as at a wall, and from its slope's side with his centre at its foot, from every start and at every
+/// speed; he is never run through it or thrown over it.
+#[test]
+fn a_low_steep_ramp_alone_is_crossed_from_neither_side() {
+    for (long, high) in [(0.3_f32, 0.5_f32), (0.2, 0.5), (0.1, 0.3), (0.5, 0.55)] {
+        let statics = world_of(&[ramp([60.0, 0.0, 8.0], [60.0 + long, high, 12.0], 0, true)]);
+        for speed in SPEEDS {
+            let rules = at_walk(speed);
+            for start in 0..100 {
+                let off = 1.0 + start as f32 * speed / 3_000.0;
+                for (from, way, stops) in [
+                    (60.0 + long + off, -1.0, 60.0 + long + rules.radius),
+                    (60.0 - off, 1.0, 60.0),
+                ] {
+                    let mut s = Walker::standing(&rules, from, 10.0, 0.0);
+                    for tick in 0..20 {
+                        let before = s.x();
+                        s.tick(&statics, &rules, (way, 0.0), false);
+                        let by = (s.x() - before) * way;
+                        let at = format!("{high} over {long} at {speed} from {from}, tick {tick}");
+                        assert!(by > -1e-4 && by < speed / 30.0 + 1e-4, "{at}: by {by}");
+                    }
+                    assert!((s.x() - stops).abs() < 1e-4 && s.y() == 0.0, "{}", s.x());
+                }
+            }
+        }
+    }
+}
+
+/// Over the side edge of a too-steep slope he leaves it at his own pace: off the platform and down along the face at a
+/// slant, or on foot across a low one, no tick throws him sideways further than a box does that he comes to stand
+/// beside (0.346 m at the sprint's speed), and he is never inside it (rust-reviewer's RR-1: the slope let go of him
+/// as his centre crossed its edge, and he was pushed out by a whole radius, 0.7 m in the worst tick).
+#[test]
+fn he_leaves_a_steep_slope_s_side_at_his_own_pace() {
+    let piece = [
+        ramp([60.0, 0.0, 8.0], [61.0, 1.5, 12.0], 0, true),
+        block([61.0, 0.0, 8.0], [64.0, 1.5, 12.0]),
+    ];
+    let low = [ramp([60.0, 0.0, 8.0], [60.3, 0.5, 12.0], 0, true)];
+    let from: [(&[Block], f32, f32, f32); 2] = [(&piece, 61.3, 1.5, -1.0), (&low, 59.0, 0.0, 1.0)];
+    for (blocks, x, y, way) in from {
+        let statics = world_of(blocks);
+        for speed in [2.0, 6.3, 9.576] {
+            let rules = at_walk(speed);
+            for start in 0..40 {
+                let z = 10.0 + start as f32 * 0.04;
+                for (dx, dz) in [(0.2_f32, 0.98_f32), (0.4, 0.916), (0.6, 0.8), (0.8, 0.6)] {
+                    let mut s = Walker::standing(&rules, x, z, y);
+                    for tick in 0..40 {
+                        let before = s.z();
+                        s.tick(&statics, &rules, (way * dx, dz), false);
+                        let by = s.z() - before;
+                        let at = format!("{x} {z} at {speed} toward {dx} {dz}, tick {tick}: {by}");
+                        assert!(by < 0.35, "{at}");
+                        assert!(!inside(&statics, &rules, &s.row), "{at}: inside");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A steep lip no higher than a step and shorter than his radius, with a floor of its height behind it, is stepped over
+/// from every start and at every speed, eased from rest too (rust-reviewer's RR-2: it took his speed, and only the
+/// starts that brought him near enough in one tick got over).
+#[test]
+fn a_low_steep_lip_is_stepped_over_from_every_start() {
+    for long in [0.1_f32, 0.2, 0.3, 0.39] {
+        let statics = world_of(&[
+            ramp([60.0, 0.0, 8.0], [60.0 + long, 0.5, 12.0], 0, true),
+            block([60.0 + long, 0.0, 8.0], [90.0, 0.5, 12.0]),
+        ]);
+        for (speed, instant) in SPEEDS.into_iter().flat_map(|v| [(v, true), (v, false)]) {
+            let rules = at_walk(speed);
+            for start in 0..50 {
+                let x = 58.0 + start as f32 * speed / 1_500.0;
+                let mut s = Walker::standing(&rules, x, 10.0, 0.0);
+                s.instant = instant;
+                for _ in 0..40 {
+                    s.tick(&statics, &rules, (1.0, 0.0), false);
+                    assert!(
+                        !inside(&statics, &rules, &s.row),
+                        "{long} from {x} at {speed}"
+                    );
+                }
+                assert_eq!(
+                    (s.y(), s.x() > 60.0 + long),
+                    (0.5, true),
+                    "{long} from {x} at {speed}"
+                );
+            }
+        }
+    }
+}
+
+/// A drop beside the platform behind a too-steep ramp, near that ramp's head, never ends a tick in the platform: the
+/// ramp's head leads onto no box (rust-reviewer's RR-3, the slope's head in `is_wall`).
+#[test]
+fn a_drop_by_a_steep_ramp_s_head_is_kept_out_of_its_platform() {
+    let statics = world_of(&[
+        ramp([60.0, 0.0, 8.0], [61.0, 1.5, 12.0], 0, true),
+        block([61.0, 0.0, 8.0], [64.0, 1.5, 12.0]),
+    ]);
+    let rules = at_walk(6.3);
+    for (along, off) in (0..35).flat_map(|along| (16..40).map(move |off| (along, off))) {
+        let (x, z) = (61.0 + along as f32 / 100.0, 12.0 + off as f32 / 100.0);
+        let mut s = Walker::falling(&rules, x, z, 3.0);
+        for _ in 0..60 {
+            s.tick(&statics, &rules, (0.0, 0.0), false);
+            assert!(
+                !inside(&statics, &rules, &s.row),
+                "from {x} {z}: {:?}",
+                s.row.position
+            );
+        }
+        assert!(s.grounded(), "from {x} {z}");
+    }
 }

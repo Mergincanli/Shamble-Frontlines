@@ -11,7 +11,7 @@ use devtools::files::{
 };
 use devtools::recording::{MODE_ALONE, Recording, TickHashes, hashes_text, parse_hashes};
 use devtools::replay::{Replay, counts_text};
-use devtools::scripts::{RECORDINGS, SHOOT_ROUTE, VECTOR_TICK};
+use devtools::scripts::{RECORDINGS, SHOOT_ROUTE, VECTOR_TICK, WALK_STEPS_BEFORE_SLOPES};
 use devtools::sha256::{hex, sha256};
 use sim::state_hash::Fnv1a64;
 use sim::weapon::Weapon;
@@ -25,17 +25,17 @@ fn read(name: &str) -> Vec<u8> {
     read_plain(&folder(), name).unwrap_or_else(|why| panic!("{why}"))
 }
 
-/// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps. Each is
-/// half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii; for `shoot`, the
+/// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps, and the
+/// found shapes the step had no answer for, which must be none (PM-0004-35). Each of the others is half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii; for `shoot`, the
 /// trigger's step 6), rounded down; a zero stands where the recording asks nothing of that kind (in `first-loop` he
 /// never moves; the lane holds no shape near him, and neither does the grass `shoot` crosses), and is held as
 /// "none", exactly. A route edited so that it stops going near the shapes, or stops moving, fails here and is not
 /// committed as the new truth.
-const COUNTS_AT_LEAST: [(&str, [u32; 3]); 4] = [
-    ("first-loop", [900, 0, 0]),
-    ("lane-walk", [600, 0, 595]),
-    ("walk", [1_200, 430, 1_073]),
-    ("shoot", [491, 0, 91]),
+const COUNTS_AT_LEAST: [(&str, [u32; 4]); 4] = [
+    ("first-loop", [900, 0, 0, 0]),
+    ("lane-walk", [600, 0, 595, 0]),
+    ("walk", [1_200, 430, 1_073, 0]),
+    ("shoot", [491, 0, 91, 0]),
 ];
 
 #[test]
@@ -99,10 +99,13 @@ fn every_recording_replays_to_its_hashes() {
             .into_iter()
             .find(|(recorded, _)| *recorded == name)
             .unwrap_or_else(|| panic!("{name}: no minimum for its counts"));
-        for (got, least) in [counts.queries, counts.candidates, counts.sweeps]
-            .into_iter()
-            .zip(least)
-        {
+        let got = [
+            counts.queries,
+            counts.candidates,
+            counts.sweeps,
+            counts.unhandled,
+        ];
+        for (got, least) in got.into_iter().zip(least) {
             let holds = if least == 0 { got == 0 } else { got >= least };
             assert!(holds, "{name}: {counts:?}, and at least {least}");
         }
@@ -256,6 +259,18 @@ impl StateSink for Less {
     }
 }
 
+/// The committed recording `name` as the hashes of before have it: `walk` ends where its slopes' stretches begin, which
+/// came after them all.
+fn before_the_slopes(name: &str) -> Recording {
+    let bytes = read(&format!("{name}.rec"));
+    let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+    if name == "walk" {
+        assert!(recording.steps.len() > WALK_STEPS_BEFORE_SLOPES);
+        recording.steps.truncate(WALK_STEPS_BEFORE_SLOPES);
+    }
+    recording
+}
+
 /// The trigger made the soldier's row ten bytes longer and changed nothing a recording of before can see: no
 /// script of theirs touches the fire button. So with the weapon's six fields left out of the canonical bytes (and,
 /// since the shot, the shot's fields of the authority's part, which no shot of theirs fills; since the dummy, each
@@ -267,7 +282,7 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
     let mut waits = Vec::new();
     for (name, before) in BEFORE_THE_WEAPON {
         let bytes = read(&format!("{name}.rec"));
-        let recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let recording = before_the_slopes(name);
         let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
         let mut replay = Replay::new(&recording, &content).expect("this build replays it");
         let (mut lines, mut waiting) = (Vec::new(), 0_usize);
@@ -323,7 +338,7 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
     let mut fired = Vec::new();
     for (name, before) in BEFORE_THE_SHOT {
         let bytes = read(&format!("{name}.rec"));
-        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let mut recording = before_the_slopes(name);
         if name == "shoot" {
             recording.header.mode = MODE_ALONE;
             recording.steps.truncate(old_route);
@@ -376,16 +391,37 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
     );
 }
 
-/// The walkers, the aim taken along with a body and the view time changed no match of before: on the content of before
-/// (frozen beside `walk`, the same bytes for all four then) every tick's two hashes are main's, with nothing left
-/// out, for the whole of the three recordings with nobody else in them and for `shoot` up to its last part, the
-/// yard's dummy hit, felled and back among them.
+/// The frozen content of `first-loop` with the yard's two walkers taken out of its map: each one's spawn, whole, which
+/// must stand there once.
+fn without_the_walkers() -> Vec<u8> {
+    let frozen = frozen(&folder(), "first-loop").unwrap_or_else(|why| panic!("{why}"));
+    let mut text = String::from_utf8(frozen).expect("the frozen content is text");
+    for ([x, y, z], facing, id) in [
+        (["30", "0", "18"], 90, "target_yard_a_walk"),
+        (["24.5", "0", "-7"], 0, "target_yard_b_walk"),
+    ] {
+        let spawn = format!(
+            "    {{\n      \"at\": [\n        {x},\n        {y},\n        {z}\n      ],\n      \
+             \"facing_deg\": {facing},\n      \"id\": \"{id}\"\n    }},\n"
+        );
+        // The map is a string inside the bundle: its quotes and its line ends are written escaped.
+        let written = spawn.replace('"', "\\\"").replace('\n', "\\n");
+        assert_eq!(text.matches(&written).count(), 1, "{id}");
+        text = text.replace(&written, "");
+    }
+    text.into_bytes()
+}
+
+/// The walkers, the aim taken along with a body and the view time changed no match of before: on the content without
+/// the walkers every tick's two hashes are main's, with nothing left out, for the three recordings with nobody else in
+/// them (`walk` up to its slopes) and for `shoot` up to its last part, the yard's dummy hit, felled and back among
+/// them. Nor did the slope limit: the table is version 6 here, and every hash is still that of before.
 #[test]
 fn the_hashes_of_before_the_walkers_come_back() {
-    let before_them = frozen(&folder(), "walk").unwrap_or_else(|why| panic!("{why}"));
+    let before_them = without_the_walkers();
     for (name, before) in BEFORE_THE_WALKERS {
         let bytes = read(&format!("{name}.rec"));
-        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let mut recording = before_the_slopes(name);
         recording.header.content_hash = sha256(&before_them);
         if name == "shoot" {
             recording.steps.truncate(1_396);

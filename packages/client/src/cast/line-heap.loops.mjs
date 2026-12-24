@@ -37,7 +37,7 @@ const movement = readMovement(content("movement/soldier.json"));
 if (!map.ok || !movement.ok) throw new Error("the page does not read the game's own content");
 const world = buildCastWorld(map.value);
 const { gun_height_m: GUN, aim_dead_zone_m: CLOSE, body_height_m: BODY } = movement.value;
-if (world === null || world.count !== 27 || GUN !== 1.36 || CLOSE !== 0.3 || BODY !== 1.8) throw new Error("the loops' places stand on the test scene's 27 shapes, a gun at 1.36 m, a close aim of 0.3 m and a body of 1.8 m");
+if (world === null || world.count !== 29 || GUN !== 1.36 || CLOSE !== 0.3 || BODY !== 1.8) throw new Error("the loops' places stand on the test scene's 29 shapes, a gun at 1.36 m, a close aim of 0.3 m and a body of 1.8 m");
 /** The hit cylinder, as the page hands it to the line (app/content.ts): a radius of 0.3 m, 1.8 m tall. */
 const HIT = [movement.value.hit_cylinder_radius_m, movement.value.hit_cylinder_height_m, movement.value.level_shot_height_grace_m];
 if (HIT[0] !== 0.3 || HIT[1] !== 1.8) throw new Error("the body loop's rays come down inside a cylinder 0.3 m wide and 1.8 m tall");

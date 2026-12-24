@@ -114,9 +114,9 @@
       "type": "number"
     },
     "pull_share_per_step": {
-      "description": "After a step-up, the share of the carry onto the step left that he gets each step, from 0 to 1.",
-      "exclusiveMinimum": 0,
+      "description": "After a step-up, the share of the carry onto the step left that he gets each step, from 0.000001 to 1.",
       "maximum": 1,
+      "minimum": 0.000001,
       "type": "number"
     },
     "pull_to_foot_pct": {
@@ -171,6 +171,12 @@
       "description": "How stiffly two soldiers push apart, per second.",
       "maximum": 100,
       "minimum": 0,
+      "type": "number"
+    },
+    "slope_limit_deg": {
+      "description": "The steepest slope he can stand on, in degrees: he slides off a steeper one.",
+      "maximum": 89,
+      "minimum": 10,
       "type": "number"
     },
     "snap_down_m": {
@@ -228,7 +234,7 @@
       "type": "number"
     },
     "version": {
-      "const": 5,
+      "const": 6,
       "description": "The version of the movement format the file is written in."
     },
     "walk_speed_m_per_s": {
@@ -266,6 +272,7 @@
     "push_radius_m",
     "push_sideways_share",
     "push_strength_per_s",
+    "slope_limit_deg",
     "snap_down_m",
     "speed_up_time_to_90pct_s",
     "sprint_multiplier",

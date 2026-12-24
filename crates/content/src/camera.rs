@@ -7,9 +7,10 @@
 //! its word `ads_camera`, what the camera does while he aims. Two fields are not from his Export, numbers his sandbox
 //! keeps in its code (his NO-SOURCE (b), 2026-11-28: "not from his Export"): `look_height_m` and `ads_view_margin`.
 //! The ranges are his sandbox's slider limits, so a panel built from the schema offers what his sandbox offers; they
-//! are no tuning. The four sights sliders' ends are his own drag of them in his sandbox's panel, each fully left and
-//! fully right (his answer to SIGHT-ENDS, 2026-12-02): "Flatten: no flatter than" 5 to 89 degrees, "Slide: reach at
-//! the screen edge" 0 to 40 m, "Dead zone while aiming" 0 to 1, "Camera eases into aiming at" 1 to 30 per second.
+//! are no tuning. The four sights sliders' ends (SIGHT-ENDS, 2026-12-02) are his Advisor's read of his sandbox's panel
+//! and then his own drag of each, fully left and fully right, the same ends both times: "Flatten: no flatter than" 5
+//! to 89 degrees, "Slide: reach at the screen edge" 0 to 40 m, "Dead zone while aiming" 0 to 1, "Camera eases into
+//! aiming at" 1 to 30 per second.
 //! The view margin is no slider of his: a share of the screen's half, so its range is the whole of that, 0 to 1.
 //! The simulation reads none of this: the camera is the page's.
 
@@ -43,9 +44,9 @@ pub const ANGLE_OVERRIDE: Field = Field {
 
 /// The number fields, in the order of [`Camera`]'s own (the angle override, a word or a number, and the sights' word
 /// are read beside them). `look_height_m` stays under the lowest `height_m`: the camera is always above the point it
-/// looks at. The last five are the sights camera's: the first four of them his sliders, each with its two ends as he
-/// dragged them on 2026-12-02 (the header says which), and `ads_view_margin`, his sandbox's 0.92 (its
-/// `src/camera.ts`, line 10), how much of the screen's half his feet and his head stay inside.
+/// looks at. The last five are the sights camera's: the first four of them his sliders, each with its two ends as his
+/// Advisor read them and he then dragged them on 2026-12-02 (the header says which), and `ads_view_margin`, his
+/// sandbox's 0.92 (its `src/camera.ts`, line 10), how much of the screen's half his feet and his head stay inside.
 #[rustfmt::skip]
 pub const FIELDS: [Field; 27] = [
     Field { name: "height_m", unit: "m", range: Range::closed(2.0, 120.0) },
@@ -726,9 +727,9 @@ mod tests {
         assert!(range("look_height_m").max < range("height_m").min);
         let held = range(ANGLE_OVERRIDE.name);
         assert!(held.min > 0.0 && held.max < 90.0);
-        // The sights camera's four sliders, each with the two ends he dragged it to (his answer to SIGHT-ENDS,
-        // 2026-12-02), and each range holds his Export's value for it; the reach's holds the old game's 16 too,
-        // which every preset carries. The sights' floor, like the override, keeps a level view out.
+        // The sights camera's four sliders, each with its two ends (SIGHT-ENDS, 2026-12-02: his Advisor's read, then
+        // his drag, the same), and each range holds his Export's value for it; the reach's holds the old game's 16
+        // too, which every preset carries. The sights' floor, like the override, keeps a level view out.
         for (name, low, high, his) in [
             ("ads_flatten_floor_deg", 5.0, 89.0, 36.0),
             ("ads_slide_reach_m", 0.0, 40.0, 9.8),

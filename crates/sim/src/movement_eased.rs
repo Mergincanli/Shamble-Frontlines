@@ -21,6 +21,143 @@
 //! trace: the yard's made cases pin them (ONE-PASS's slot, the ramp push's unchanged speeds). Block 6's printed lines
 //! 340 and 565 (a landing at the thin wall's corner; the corner push case) are the cases whose trace tells the
 //! pass-over from the earlier by-bits form of the corner-stall fix.
+//!
+//! The slope rule (2026-12-24): the tables B21_EASED, B21_PUSHED, B9_EASED, B9_SANDBOX and B5_EASED come from that
+//! source with the patch below, which rust-reviewer wrote from the rule's words and not from this crate's code, run by
+//! the same script's stages "5" and "g5" with `SLOPE_LIMIT=1 HIGH_END=1` added to their switches; the other six tables
+//! are the same with it and without it, and with both switches off every trace is the earlier one. `SLOPE_LIMIT` is the
+//! limit: a ramp steeper than 45 degrees is no top, and from its slope's side it holds his centre to a line that starts
+//! one body radius before its foot. `HIGH_END` is a ramp's high end: an exposed one pushes him out unless he came up
+//! over the slope in that move, one that another shape continues is no wall, and from beyond an exposed high end a
+//! too-steep ramp's wall test has no step. Two sentences came with the review, and the prototype was run again for them
+//! (they move printed line 52 of B21_EASED and B21_PUSHED): a too-steep ramp that held him goes on holding him until his
+//! circle, less 1 cm, is off its side; and a low one that another shape continues leaves him his speed (no table has
+//! such a ramp: `a_low_steep_lip_is_stepped_over_from_every_start` pins it). The patch is `diff -U0` from
+//! `proto22.rs.txt`: each line without its first "// ".
+
+// The patch begins.
+// --- proto22.rs
+// +++ proto24.rs
+// @@ -144 +144 @@
+// -    tk: u32,
+// +    tk: u32, from: (f32, f32),
+// @@ -158,0 +159,2 @@
+// +static SLOPE_LIMIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+// +static HIGH_END: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+// @@ -331,0 +334,37 @@
+// +/// Rule 1: a ramp whose rise is more than its run, each corner a whole millimetre (the limit's tangent is 1).
+// +fn too_steep(b: &Block) -> bool {
+// +    let mm = |v: f32| (f64::from(v) * 1000.0).round() as f32;
+// +    on(&SLOPE_LIMIT) && b.ramp.is_some_and(|(a, _)| mm(b.max[1]) - mm(b.min[1]) > (mm(b.max[a]) - mm(b.min[a])) * 1.0)
+// +}
+// +/// His centre at or beyond a ramp's high end, along the rise.
+// +fn beyond_high(b: &Block, x: f32, z: f32) -> bool {
+// +    b.ramp.is_some_and(|(a, up)| { let p = if a == 0 { x } else { z }; if up { p >= b.max[a] } else { p <= b.min[a] } })
+// +}
+// +/// Rule 3: a too-steep ramp's held line: where it starts, its length, its height at his centre.
+// +fn held_line(b: &Block, x: f32, z: f32) -> Option<(f32, f32, f32)> {
+// +    let (a, up) = b.ramp.filter(|_| too_steep(b))?;
+// +    let before = if b.max[1] - b.min[1] <= STEP + 0.005 { 0.0 } else { R };
+// +    let start = if up { b.min[a] - before } else { b.max[a] + before };
+// +    let length = b.max[a] - b.min[a] + before;
+// +    let along = if a == 0 { x } else { z };
+// +    let gone = if up { along - start } else { start - along };
+// +    Some((start, length, b.min[1] + (b.max[1] - b.min[1]) * clampf(gone / length, 0.0, 1.0)))
+// +}
+// +/// Rule 3: his centre `c` within a ramp's width; a too-steep ramp that holds him already at `was` has a wider one.
+// +fn within(b: &Block, c: (f32, f32), was: (f32, f32)) -> bool {
+// +    let Some((a, _)) = b.ramp else { return false };
+// +    let (o, h) = (2 - a, R - 0.01);
+// +    let side = if a == 0 { c.1 } else { c.0 };
+// +    let held = too_steep(b) && !beyond_high(b, was.0, was.1) && overlaps(b, was.0, was.1, h);
+// +    let w = if held { h } else { 0.0 };
+// +    side > b.min[o] - w && side < b.max[o] + w
+// +}
+// +/// The wall test's height, and whether it has no step: a too-steep ramp's held line from its slope's side (rule 3), and
+// +/// from beyond its high end, when that is exposed, the height near him (rule 6); any other shape as before.
+// +fn wall_top(world: &[Block], b: &Block, x: f32, z: f32) -> (f32, bool) {
+// +    match held_line(b, x, z) {
+// +        Some(l) if !beyond_high(b, x, z) => (l.2, true),
+// +        l => (height_near(b, x, z), l.is_some() && on(&HIGH_END) && exposed_high_end(world, b)),
+// +    }
+// +}
+// +
+// @@ -342 +381 @@
+// -        if !overlaps(r, x, z, R) { return false; }
+// +        if too_steep(r) || !overlaps(r, x, z, R) { return false; }
+// @@ -378 +417 @@
+// -        let h = height_near(b, s.x, s.z);
+// +        let (h, no_step) = wall_top(world, b, s.x, s.z);
+// @@ -382 +421 @@
+// -        let no_wall = h <= test_feet + STEP + 0.005 && headroom(world, h, s.x, s.z) && b.min[1] <= test_feet + TINY;
+// +        let no_wall = h <= if no_step { test_feet + TINY } else { test_feet + STEP + 0.005 } && headroom(world, h, s.x, s.z) && b.min[1] <= test_feet + TINY;
+// @@ -391 +430 @@
+// -            let within_width = q > b.min[o] && q < b.max[o];
+// +            let within_width = within(b, (s.x, s.z), s.from);
+// @@ -395 +434,5 @@
+// -            if within_width && (!guard || over_slope) {
+// +            // He came up over the slope when his move began within the width, short of the high end: set back.
+// +            let came_up = within(b, s.from, s.from) && !beyond_high(b, s.from.0, s.from.1);
+// +            let high_end = on(&HIGH_END) && within_width && beyond_high(b, s.x, s.z) && !came_up;
+// +            if high_end && !exposed_high_end(world, b) { n -= 1; continue; }
+// +            if within_width && !high_end && (!guard || over_slope) {
+// @@ -397,3 +440,3 @@
+// -                let t = clampf((test_feet + STEP - b.min[1]) / (b.max[1] - b.min[1]), 0.0, 1.0);
+// -                let len = b.max[a] - b.min[a];
+// -                let c = if up { b.min[a] + t * len } else { b.max[a] - t * len };
+// +                let (lift, from, len) = held_line(b, s.x, s.z).map_or((STEP, if up { b.min[a] } else { b.max[a] }, b.max[a] - b.min[a]), |l| (0.0, l.0, l.1));
+// +                let t = clampf((test_feet + lift - b.min[1]) / (b.max[1] - b.min[1]), 0.0, 1.0);
+// +                let c = if up { from + t * len } else { from - t * len };
+// @@ -405 +448,3 @@
+// -                    if !OLD_SETBACK.load(std::sync::atomic::Ordering::Relaxed) {
+// +                    // A too-steep ramp no higher than a step, its high end continued, leaves him his speed.
+// +                    let low_lip = too_steep(b) && b.max[1] - b.min[1] <= STEP + 0.005 && !exposed_high_end(world, b);
+// +                    if !low_lip && !OLD_SETBACK.load(std::sync::atomic::Ordering::Relaxed) {
+// @@ -458 +503 @@
+// -    world.iter().filter(|b| b.ramp.is_some() && overlaps(b, x, z, FOOT)).inspect(|b| near_chk(b)).map(grade).fold(0.0, f32::max)
+// +    world.iter().filter(|b| b.ramp.is_some() && !too_steep(b) && overlaps(b, x, z, FOOT)).inspect(|b| near_chk(b)).map(grade).fold(0.0, f32::max)
+// @@ -506 +551 @@
+// -                if overlaps(b, s.x, s.z, FOOT) && h <= y0 + 1e-4 && h > s.y && h > hit { hit = h; near_chk(b); }
+// +                if !too_steep(b) && overlaps(b, s.x, s.z, FOOT) && h <= y0 + 1e-4 && h > s.y && h > hit { hit = h; near_chk(b); }
+// @@ -551 +596 @@
+// -        if !overlaps(b, s.x, s.z, R) { continue; }
+// +        if too_steep(b) || !overlaps(b, s.x, s.z, R) { continue; }
+// @@ -593 +638 @@
+// -        if !overlaps(b, s.x, s.z, rad) { continue; }
+// +        if too_steep(b) || !overlaps(b, s.x, s.z, rad) { continue; }
+// @@ -637,0 +683 @@
+// +    s.from = (s.x, s.z);
+// @@ -648 +694 @@
+// -            let h = height_near(b, s.x, s.z);
+// +            let (h, no_step) = wall_top(world, b, s.x, s.z);
+// @@ -650 +696 @@
+// -            let no_wall = h <= test_feet + STEP + 0.005 && headroom(world, h, s.x, s.z) && b.min[1] <= test_feet + TINY;
+// +            let no_wall = h <= if no_step { test_feet + TINY } else { test_feet + STEP + 0.005 } && headroom(world, h, s.x, s.z) && b.min[1] <= test_feet + TINY;
+// @@ -655,3 +701,2 @@
+// -                let o = 2 - ax;
+// -                let (p, q) = if ax == 0 { (s.x, s.z) } else { (s.z, s.x) };
+// -                let within_width = q > b.min[o] && q < b.max[o];
+// +                let p = if ax == 0 { s.x } else { s.z };
+// +                let within_width = within(b, (s.x, s.z), (s.x, s.z));
+// @@ -664,3 +709 @@
+// -                    // The ridge fix (switch): a high end that another shape continues at its height (within 1 cm) is no
+// -                    // exposed end, so it is left to the set-back and the push-out, as the sandbox reads it.
+// -                    if within_width && beyond_high && RIDGE_FIX.load(std::sync::atomic::Ordering::Relaxed) && !exposed_high_end(world, b) { continue; }
+// +                    if within_width && beyond_high && on(&HIGH_END) && !exposed_high_end(world, b) { continue; }
+// @@ -714,2 +757,2 @@
+// -/// Whether a ramp's high end is exposed: no other shape whose top lies within 1 cm of the ramp's top meets the
+// -/// high-end edge along its width.
+// +/// Rule 5: a ramp's high end is exposed unless one other shape meets it at its height (within 1 cm), covers the
+// +/// ramp's whole width there and reaches down to the ramp's bottom.
+// @@ -723 +766 @@
+// -        let meets = b.min[a] <= edge + TINY && b.max[a] >= edge - TINY && b.min[o] < r.max[o] && b.max[o] > r.min[o];
+// +        let meets = b.min[a] <= edge && b.max[a] >= edge && b.min[o] <= r.min[o] && b.max[o] >= r.max[o] && b.min[1] <= r.min[1];
+// @@ -809 +852 @@
+// -        pullv: None, pull_carry: 0.0, setbacks: 0, max_setback: 0.0, max_rise: 0.0, pen_after_sweep: 0.0, tk: 0 }
+// +        pullv: None, pull_carry: 0.0, setbacks: 0, max_setback: 0.0, max_rise: 0.0, pen_after_sweep: 0.0, tk: 0, from: (x, z) }
+// @@ -1544,0 +1588 @@
+// +    for (k, f) in [("SLOPE_LIMIT", &SLOPE_LIMIT), ("HIGH_END", &HIGH_END)] { if std::env::var(k).is_ok() { f.store(true, Relaxed); } }
+// The patch ends.
 
 use crate::body::QueryCounts;
 use crate::collision::MAX_SHAPES;
@@ -769,10 +906,10 @@ const B20_EASED: [(u32, u32, u64); 72] = [
     (70, 1, 0x1b469cbbfca4d7bb), (71, 1, 0x1b469cbbfca4d7bb), (72, 1, 0x1b469cbbfca4d7bb),
 ];
 
-/// b21: 151 printed cases, 195471 trace lines, from the trace of sha256
-/// 5c21d572ff7ad30632a97db88740061ce1c75833a488d3727805539647fa8b5f
+/// b21: 291 printed cases, 195611 trace lines, from the trace of sha256
+/// 2f02e9e51e19e2042b9a20369a532736cf154dc51e7cc5dcacb6490a417f0403
 #[rustfmt::skip]
-const B21_EASED: [(u32, u32, u64); 151] = [
+const B21_EASED: [(u32, u32, u64); 291] = [
     (1, 2, 0x702a066214d1d189), (2, 1, 0x5c50fad906433802), (3, 1, 0x5c50fad906433802),
     (4, 1, 0x5c50fad906433802), (5, 1, 0x5c50fad906433802), (6, 1, 0x5c50fad906433802),
     (7, 1, 0x5c50fad906433802), (8, 1, 0x5c50fad906433802), (9, 1, 0x5c50fad906433802),
@@ -788,42 +925,88 @@ const B21_EASED: [(u32, u32, u64); 151] = [
     (37, 2, 0x248a5378fd6fbe67), (38, 1, 0xe3741b86c493ad4a), (39, 1, 0x3ca678a3ae91b816),
     (40, 1, 0x886a93761be341aa), (41, 1, 0xd4da99081dc26a73), (42, 1, 0xd4da99081dc26a73),
     (43, 1, 0xd4da99081dc26a73), (44, 1, 0xd4da99081dc26a73), (45, 1, 0xd4da99081dc26a73),
-    (48, 78120, 0x0772881a668d7207), (52, 117180, 0xf578ec8a51975a17), (58, 6, 0x216c64f328337805),
-    (59, 3, 0xf3d287ed7f4a9151), (60, 3, 0xffd757c06b5bc7f7), (61, 3, 0x71d50c0cb8413d11),
+    (48, 78120, 0xab9e4c5e24bca228), (52, 117180, 0x1812e4f57f16a0f7), (58, 6, 0xb7194cfc93c9c34b),
+    (59, 3, 0xb7d2ec2e43524a9a), (60, 3, 0xb4e4734ed9d41974), (61, 3, 0x37f8fda736a0d584),
     (62, 2, 0x6667c9f0f024e54b), (63, 1, 0x8da3a4175c757fde), (64, 1, 0x98d54ff742a960d8),
     (65, 1, 0x9362556842577c4a), (66, 1, 0x89b1d13d05717cc8), (67, 1, 0xafc8b3a6870efe6d),
-    (68, 1, 0xc541b1a322af254e), (69, 1, 0x15d5663c92c52ed6), (70, 1, 0x8c3473eb2680a12c),
-    (71, 1, 0x45fa7cb3d451c404), (72, 1, 0xa878dc93e82cc238), (73, 1, 0xffdbbfd2722f6984),
-    (74, 1, 0x09a7536106d89185), (75, 1, 0xaa2ef76985960476), (76, 1, 0x7346a7273d419478),
-    (77, 1, 0xced42ab1b51e410a), (78, 1, 0x34183ccc1f542689), (79, 1, 0x51166e1a6e5b682a),
-    (80, 1, 0xad8874bb964ab6ef), (81, 1, 0xd3a07b8d2a95fb6d), (82, 1, 0xf670ee4a323582ac),
-    (83, 2, 0xc593d5e618c86207), (84, 1, 0x8f7f4e44046fcbb3), (85, 1, 0x4627ba77102e4ed1),
-    (86, 1, 0x3c9364d1f45b1bd8), (87, 1, 0xbf893f3959767c8a), (88, 1, 0xcbabdaa9a31108ba),
-    (89, 1, 0x8789dc24b3ddd2a3), (90, 1, 0xee2d8335631d5b67), (91, 1, 0xf5a08186e32de381),
-    (92, 1, 0x013c008bb9ac06ee), (93, 1, 0x46da03bbbe5b594a), (94, 1, 0x33d5feff81686562),
-    (95, 1, 0x4be040dc6e89b0ba), (96, 1, 0xd324f9fb7368b8e0), (97, 1, 0x438f378dc0cddc8f),
-    (98, 1, 0xff09d51dbab16095), (99, 1, 0xe1ad56f7d1f2879b), (100, 2, 0xcda8fca1e3613eb4),
-    (101, 1, 0xde43760cee8b9740), (102, 1, 0x6034ff8f66d1fb2a), (103, 1, 0xbeaaf5c81073c0fe),
-    (104, 1, 0xc83e2f354bffc615), (105, 1, 0x0781354332864d86), (106, 1, 0xbf0561046d6a196a),
-    (107, 1, 0xb0846e4f40028ef4), (108, 1, 0xee6fa39724f5a85e), (109, 1, 0x5b0b28512e6ade74),
-    (110, 1, 0xa79728f97d460121), (111, 1, 0xe5cf8cbb1f444a87), (112, 1, 0x5f658d01bbe1a3b9),
-    (113, 2, 0x6667c9f0f024e54b), (114, 1, 0x8da3a4175c757fde), (115, 1, 0x98d54ff742a960d8),
-    (116, 1, 0x9362556842577c4a), (117, 1, 0x89b1d13d05717cc8), (118, 1, 0xafc8b3a6870efe6d),
-    (119, 1, 0xc541b1a322af254e), (120, 1, 0x2d8b6d2437e3139b), (121, 1, 0xfe089b509ee9b383),
-    (122, 1, 0xe39fc221d0447f88), (123, 1, 0x3caee478aab4bf97), (124, 1, 0xdd3f575431101821),
-    (125, 1, 0x564276fd694744ea), (126, 1, 0xd94d92ec46c220e2), (127, 1, 0x3cc69d76abab6662),
-    (128, 1, 0x1a13b14afb37c96a), (129, 1, 0x3abe1d798ed35362), (130, 1, 0x9983249bc2cb4fd2),
-    (131, 1, 0x5dc5a185d8d2ffc2), (132, 1, 0x3f480a59701e69c2), (133, 2, 0xc593d5e618c86207),
-    (134, 1, 0x8f7f4e44046fcbb3), (135, 1, 0x4627ba77102e4ed1), (136, 1, 0x3c9364d1f45b1bd8),
-    (137, 1, 0x5690ab001d751b99), (138, 1, 0x83d345157970bddb), (139, 1, 0x0d3ab214c2385199),
-    (140, 1, 0xe2f90b56bb673a62), (141, 1, 0xbcaa3fb135b112b7), (142, 1, 0x9befe052c0685d41),
-    (143, 1, 0xf910b73bc1c9ac42), (144, 1, 0xe0fcae11d1a67044), (145, 1, 0xea1c849605e41734),
-    (146, 1, 0x8e9dd45328e8dcd8), (147, 1, 0xa5f4e7f5a2e1891a), (148, 1, 0xab9645f570373ebb),
-    (149, 2, 0xcda8fca1e3613eb4), (150, 1, 0xde43760cee8b9740), (151, 1, 0x6034ff8f66d1fb2a),
-    (152, 1, 0xc689dc8349248049), (153, 1, 0x212e47a31d1126dc), (154, 1, 0x1dee291c7737c639),
-    (155, 1, 0x4d6103796c288648), (156, 1, 0x40af6f85faad9235), (157, 1, 0x8b4a8b5117e27ee2),
-    (158, 1, 0xdbd8bef686404c23), (159, 1, 0x0782938432c349fb), (160, 1, 0x2877df6e3f1b345a),
-    (161, 1, 0xb0a6d387d7fb537c),
+    (68, 1, 0xc541b1a322af254e), (69, 1, 0xfc0b29d206f34f9f), (70, 1, 0xfc0b29d206f34f9f),
+    (71, 1, 0xfc0b29d206f34f9f), (72, 1, 0xfc0b29d206f34f9f), (73, 1, 0xfc0b29d206f34f9f),
+    (74, 1, 0xfc0b29d206f34f9f), (75, 1, 0xfc0b29d206f34f9f), (76, 1, 0xfc0b29d206f34f9f),
+    (77, 1, 0xfc0b29d206f34f9f), (78, 1, 0xfc0b29d206f34f9f), (79, 1, 0xfc0b29d206f34f9f),
+    (80, 1, 0xfc0b29d206f34f9f), (81, 1, 0xfc0b29d206f34f9f), (82, 1, 0xfc0b29d206f34f9f),
+    (83, 1, 0xfc0b29d206f34f9f), (84, 1, 0xfc0b29d206f34f9f), (85, 1, 0xfc0b29d206f34f9f),
+    (86, 1, 0xfc0b29d206f34f9f), (87, 1, 0xfc0b29d206f34f9f), (88, 1, 0xfc0b29d206f34f9f),
+    (89, 1, 0xfc0b29d206f34f9f), (90, 1, 0xfc0b29d206f34f9f), (91, 1, 0xfc0b29d206f34f9f),
+    (92, 1, 0xfc0b29d206f34f9f), (93, 1, 0xfc0b29d206f34f9f), (94, 1, 0xfc0b29d206f34f9f),
+    (95, 1, 0xfc0b29d206f34f9f), (96, 1, 0xfc0b29d206f34f9f), (97, 1, 0xfc0b29d206f34f9f),
+    (98, 1, 0xfc0b29d206f34f9f), (99, 1, 0xfc0b29d206f34f9f), (100, 1, 0xfc0b29d206f34f9f),
+    (101, 1, 0xfc0b29d206f34f9f), (102, 2, 0xc593d5e618c86207), (103, 1, 0x8f7f4e44046fcbb3),
+    (104, 1, 0x4627ba77102e4ed1), (105, 1, 0x3c9364d1f45b1bd8), (106, 1, 0xbf893f3959767c8a),
+    (107, 1, 0xf70256a81bf4dd8d), (108, 1, 0xf70256a81bf4dd8d), (109, 1, 0xf70256a81bf4dd8d),
+    (110, 1, 0xf70256a81bf4dd8d), (111, 1, 0xf70256a81bf4dd8d), (112, 1, 0xf70256a81bf4dd8d),
+    (113, 1, 0xf70256a81bf4dd8d), (114, 1, 0xf70256a81bf4dd8d), (115, 1, 0xf70256a81bf4dd8d),
+    (116, 1, 0xf70256a81bf4dd8d), (117, 1, 0xf70256a81bf4dd8d), (118, 1, 0xf70256a81bf4dd8d),
+    (119, 1, 0xf70256a81bf4dd8d), (120, 1, 0xf70256a81bf4dd8d), (121, 1, 0xf70256a81bf4dd8d),
+    (122, 1, 0xf70256a81bf4dd8d), (123, 1, 0xf70256a81bf4dd8d), (124, 1, 0xf70256a81bf4dd8d),
+    (125, 1, 0xf70256a81bf4dd8d), (126, 1, 0xf70256a81bf4dd8d), (127, 1, 0xf70256a81bf4dd8d),
+    (128, 1, 0xf70256a81bf4dd8d), (129, 1, 0xf70256a81bf4dd8d), (130, 1, 0xf70256a81bf4dd8d),
+    (131, 1, 0xf70256a81bf4dd8d), (132, 1, 0xf70256a81bf4dd8d), (133, 1, 0xf70256a81bf4dd8d),
+    (134, 1, 0xf70256a81bf4dd8d), (135, 1, 0xf70256a81bf4dd8d), (136, 1, 0xf70256a81bf4dd8d),
+    (137, 1, 0xf70256a81bf4dd8d), (138, 1, 0xf70256a81bf4dd8d), (139, 1, 0xf70256a81bf4dd8d),
+    (140, 1, 0xf70256a81bf4dd8d), (141, 1, 0xf70256a81bf4dd8d), (142, 2, 0xcda8fca1e3613eb4),
+    (143, 1, 0xde43760cee8b9740), (144, 1, 0x6034ff8f66d1fb2a), (145, 1, 0x87645f4bd7422a1f),
+    (146, 1, 0x87645f4bd7422a1f), (147, 1, 0x87645f4bd7422a1f), (148, 1, 0x87645f4bd7422a1f),
+    (149, 1, 0x87645f4bd7422a1f), (150, 1, 0x87645f4bd7422a1f), (151, 1, 0x87645f4bd7422a1f),
+    (152, 1, 0x87645f4bd7422a1f), (153, 1, 0x87645f4bd7422a1f), (154, 1, 0x87645f4bd7422a1f),
+    (155, 1, 0x87645f4bd7422a1f), (156, 1, 0x87645f4bd7422a1f), (157, 1, 0x87645f4bd7422a1f),
+    (158, 1, 0x87645f4bd7422a1f), (159, 1, 0x87645f4bd7422a1f), (160, 1, 0x87645f4bd7422a1f),
+    (161, 1, 0x87645f4bd7422a1f), (162, 1, 0x87645f4bd7422a1f), (163, 1, 0x87645f4bd7422a1f),
+    (164, 1, 0x87645f4bd7422a1f), (165, 1, 0x87645f4bd7422a1f), (166, 1, 0x87645f4bd7422a1f),
+    (167, 1, 0x87645f4bd7422a1f), (168, 1, 0x87645f4bd7422a1f), (169, 1, 0x87645f4bd7422a1f),
+    (170, 1, 0x87645f4bd7422a1f), (171, 1, 0x87645f4bd7422a1f), (172, 1, 0x87645f4bd7422a1f),
+    (173, 1, 0x87645f4bd7422a1f), (174, 1, 0x87645f4bd7422a1f), (175, 1, 0x87645f4bd7422a1f),
+    (176, 1, 0x87645f4bd7422a1f), (177, 1, 0x87645f4bd7422a1f), (178, 1, 0x87645f4bd7422a1f),
+    (179, 1, 0x87645f4bd7422a1f), (180, 1, 0x87645f4bd7422a1f), (181, 1, 0x87645f4bd7422a1f),
+    (182, 2, 0x6667c9f0f024e54b), (183, 1, 0x8da3a4175c757fde), (184, 1, 0x98d54ff742a960d8),
+    (185, 1, 0x9362556842577c4a), (186, 1, 0x89b1d13d05717cc8), (187, 1, 0x00381c67ea76a3fd),
+    (188, 1, 0x00381c67ea76a3fd), (189, 1, 0x00381c67ea76a3fd), (190, 1, 0x00381c67ea76a3fd),
+    (191, 1, 0x00381c67ea76a3fd), (192, 1, 0x00381c67ea76a3fd), (193, 1, 0x00381c67ea76a3fd),
+    (194, 1, 0x00381c67ea76a3fd), (195, 1, 0x00381c67ea76a3fd), (196, 1, 0x00381c67ea76a3fd),
+    (197, 1, 0x00381c67ea76a3fd), (198, 1, 0x00381c67ea76a3fd), (199, 1, 0x00381c67ea76a3fd),
+    (200, 1, 0x00381c67ea76a3fd), (201, 1, 0x00381c67ea76a3fd), (202, 1, 0x00381c67ea76a3fd),
+    (203, 1, 0x00381c67ea76a3fd), (204, 1, 0x00381c67ea76a3fd), (205, 1, 0x00381c67ea76a3fd),
+    (206, 1, 0x00381c67ea76a3fd), (207, 1, 0x00381c67ea76a3fd), (208, 1, 0x00381c67ea76a3fd),
+    (209, 1, 0x00381c67ea76a3fd), (210, 1, 0x00381c67ea76a3fd), (211, 1, 0x00381c67ea76a3fd),
+    (212, 1, 0x00381c67ea76a3fd), (213, 1, 0x00381c67ea76a3fd), (214, 1, 0x00381c67ea76a3fd),
+    (215, 1, 0x00381c67ea76a3fd), (216, 1, 0x00381c67ea76a3fd), (217, 1, 0x00381c67ea76a3fd),
+    (218, 1, 0x00381c67ea76a3fd), (219, 1, 0x00381c67ea76a3fd), (220, 1, 0x00381c67ea76a3fd),
+    (221, 1, 0x00381c67ea76a3fd), (222, 2, 0xc593d5e618c86207), (223, 1, 0x8f7f4e44046fcbb3),
+    (224, 1, 0x4627ba77102e4ed1), (225, 1, 0xac34c75921d09aaf), (226, 1, 0xac34c75921d09aaf),
+    (227, 1, 0xac34c75921d09aaf), (228, 1, 0xac34c75921d09aaf), (229, 1, 0xac34c75921d09aaf),
+    (230, 1, 0xac34c75921d09aaf), (231, 1, 0xac34c75921d09aaf), (232, 1, 0xac34c75921d09aaf),
+    (233, 1, 0xac34c75921d09aaf), (234, 1, 0xac34c75921d09aaf), (235, 1, 0xac34c75921d09aaf),
+    (236, 1, 0xac34c75921d09aaf), (237, 1, 0xac34c75921d09aaf), (238, 1, 0xac34c75921d09aaf),
+    (239, 1, 0xac34c75921d09aaf), (240, 1, 0xac34c75921d09aaf), (241, 1, 0xac34c75921d09aaf),
+    (242, 1, 0xac34c75921d09aaf), (243, 1, 0xac34c75921d09aaf), (244, 1, 0xac34c75921d09aaf),
+    (245, 1, 0xac34c75921d09aaf), (246, 1, 0xac34c75921d09aaf), (247, 1, 0xac34c75921d09aaf),
+    (248, 1, 0xac34c75921d09aaf), (249, 1, 0xac34c75921d09aaf), (250, 1, 0xac34c75921d09aaf),
+    (251, 1, 0xac34c75921d09aaf), (252, 1, 0xac34c75921d09aaf), (253, 1, 0xac34c75921d09aaf),
+    (254, 1, 0xac34c75921d09aaf), (255, 1, 0xac34c75921d09aaf), (256, 1, 0xac34c75921d09aaf),
+    (257, 1, 0xac34c75921d09aaf), (258, 1, 0xac34c75921d09aaf), (259, 1, 0xac34c75921d09aaf),
+    (260, 1, 0xac34c75921d09aaf), (261, 1, 0xac34c75921d09aaf), (262, 2, 0xcda8fca1e3613eb4),
+    (263, 1, 0xde43760cee8b9740), (264, 1, 0x8b9151e1bac57e7d), (265, 1, 0x8b9151e1bac57e7d),
+    (266, 1, 0x8b9151e1bac57e7d), (267, 1, 0x8b9151e1bac57e7d), (268, 1, 0x8b9151e1bac57e7d),
+    (269, 1, 0x8b9151e1bac57e7d), (270, 1, 0x8b9151e1bac57e7d), (271, 1, 0x8b9151e1bac57e7d),
+    (272, 1, 0x8b9151e1bac57e7d), (273, 1, 0x8b9151e1bac57e7d), (274, 1, 0x8b9151e1bac57e7d),
+    (275, 1, 0x8b9151e1bac57e7d), (276, 1, 0x8b9151e1bac57e7d), (277, 1, 0x8b9151e1bac57e7d),
+    (278, 1, 0x8b9151e1bac57e7d), (279, 1, 0x8b9151e1bac57e7d), (280, 1, 0x8b9151e1bac57e7d),
+    (281, 1, 0x8b9151e1bac57e7d), (282, 1, 0x8b9151e1bac57e7d), (283, 1, 0x8b9151e1bac57e7d),
+    (284, 1, 0x8b9151e1bac57e7d), (285, 1, 0x8b9151e1bac57e7d), (286, 1, 0x8b9151e1bac57e7d),
+    (287, 1, 0x8b9151e1bac57e7d), (288, 1, 0x8b9151e1bac57e7d), (289, 1, 0x8b9151e1bac57e7d),
+    (290, 1, 0x8b9151e1bac57e7d), (291, 1, 0x8b9151e1bac57e7d), (292, 1, 0x8b9151e1bac57e7d),
+    (293, 1, 0x8b9151e1bac57e7d), (294, 1, 0x8b9151e1bac57e7d), (295, 1, 0x8b9151e1bac57e7d),
+    (296, 1, 0x8b9151e1bac57e7d), (297, 1, 0x8b9151e1bac57e7d), (298, 1, 0x8b9151e1bac57e7d),
+    (299, 1, 0x8b9151e1bac57e7d), (300, 1, 0x8b9151e1bac57e7d), (301, 1, 0x8b9151e1bac57e7d),
 ];
 
 /// b21w: 135 printed cases, 20385 trace lines, from the trace of sha256
@@ -1060,15 +1243,15 @@ const B6_PUSHED: [(u32, u32, u64); 16] = [
 ];
 
 /// b21: 6 printed cases, 189012 trace lines, from the trace of sha256
-/// a46b8b6cfba7ca738a56498f3a7d8c079db78873707837742201b04e1b42047e
+/// ddd1b35f45d225a1c81163f1208cf76691535178ea37a6dd87eceff22559e254
 #[rustfmt::skip]
 const B21_PUSHED: [(u32, u32, u64); 6] = [
-    (48, 75600, 0x1335a36137699c42), (52, 113400, 0x2e04cdc66b22e3b2), (58, 3, 0xa8dfad7376990f60),
-    (59, 3, 0x66425b206ba29e63), (60, 3, 0x8ad3d3e472bfd344), (61, 3, 0xae30f207921db907),
+    (48, 75600, 0x7e02f60497f20a03), (52, 113400, 0xf004831cfd4fa3dc), (58, 3, 0x32a9fe7f1a9df42b),
+    (59, 3, 0x78290aee675a9f01), (60, 3, 0x04a2fd261585ff77), (61, 3, 0x103f542b94253156),
 ];
 
-/// b9: 48 printed cases, 5177 trace lines, from the trace of sha256
-/// 1cc21b3af810a87976d8626e84d535ab9d1ec412ef9343efa57504b93a202f56
+/// b9: 48 printed cases, 5258 trace lines, from the trace of sha256
+/// a4e25284d13960e0387be78ff79f2bfe929ae9409d83c1db21169ec053a071ca
 #[rustfmt::skip]
 const B9_SANDBOX: [(u32, u32, u64); 48] = [
     (2, 13, 0x5899f5716a9a37fc), (3, 13, 0x2ab4106d482f4a0d), (4, 13, 0xd8471d918fe79cc0),
@@ -1078,8 +1261,8 @@ const B9_SANDBOX: [(u32, u32, u64); 48] = [
     (14, 41, 0x2340820d540ee927), (15, 41, 0x48df880f1d8a9025), (16, 41, 0xf4068a0a56dd52aa),
     (17, 41, 0x124c25f768d4d18a), (18, 41, 0x7b3f71d36ad10df6), (19, 41, 0x62fc9e37c18ebfd6),
     (21, 21, 0x87d2c7a34e1f1997), (22, 21, 0x30bbeb738cf00c07), (23, 21, 0xb82132a1352dd041),
-    (24, 623, 0xda80cca237747fca), (25, 17, 0xc1f1e68909ec5512), (26, 14, 0x2643214f0a7e31bd),
-    (27, 11, 0x8c6a9cf83d7524c1), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),
+    (24, 623, 0xda80cca237747fca), (25, 41, 0x8523ee8d3712ba78), (26, 41, 0x2c3abbd990dde001),
+    (27, 41, 0x83b695a033909a80), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),
     (31, 41, 0x6176bd8d2810d654), (32, 41, 0x31a91dc448dab558), (33, 41, 0x5b3193943c66abe1),
     (34, 41, 0xd85f82d030c0e094), (35, 41, 0x9455cfb9ab09864d), (36, 41, 0x69d030d546dd482f),
     (37, 41, 0x8983133e57a26f0f), (39, 41, 0xdda57e245255dd4f), (40, 41, 0xb3b6344a434a59b0),
@@ -1440,8 +1623,8 @@ fn b5(instant: bool) -> Runs {
     runs
 }
 
-/// b9: 48 printed cases, 5119 trace lines, from the trace of sha256
-/// dc7f1d9d66d08e7da7b2e0ca2e3abb95e56467b3d2a90d84d63b5a2b2fa18773
+/// b9: 48 printed cases, 5200 trace lines, from the trace of sha256
+/// d65b584db3881354f725f9501b3c252e6700ca383a541269c9c8514906e37615
 #[rustfmt::skip]
 const B9_EASED: [(u32, u32, u64); 48] = [
     (2, 13, 0x5899f5716a9a37fc), (3, 13, 0x2ab4106d482f4a0d), (4, 13, 0xd8471d918fe79cc0),
@@ -1451,8 +1634,8 @@ const B9_EASED: [(u32, u32, u64); 48] = [
     (14, 41, 0x2340820d540ee927), (15, 41, 0x48df880f1d8a9025), (16, 41, 0xf4068a0a56dd52aa),
     (17, 41, 0x124c25f768d4d18a), (18, 41, 0x7b3f71d36ad10df6), (19, 41, 0x62fc9e37c18ebfd6),
     (21, 21, 0x87d2c7a34e1f1997), (22, 21, 0x30bbeb738cf00c07), (23, 21, 0xb82132a1352dd041),
-    (24, 623, 0xda80cca237747fca), (25, 17, 0xc1f1e68909ec5512), (26, 14, 0x2643214f0a7e31bd),
-    (27, 11, 0x8c6a9cf83d7524c1), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),
+    (24, 623, 0xda80cca237747fca), (25, 41, 0x8523ee8d3712ba78), (26, 41, 0x2c3abbd990dde001),
+    (27, 41, 0x83b695a033909a80), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),
     (31, 41, 0x6176bd8d2810d654), (32, 41, 0x31a91dc448dab558), (33, 41, 0x5b3193943c66abe1),
     (34, 41, 0xd85f82d030c0e094), (35, 41, 0x9455cfb9ab09864d), (36, 41, 0x69d030d546dd482f),
     (37, 41, 0x8983133e57a26f0f), (39, 35, 0x1d842d40cc965357), (40, 35, 0x07ab38633612b305),
@@ -1462,8 +1645,8 @@ const B9_EASED: [(u32, u32, u64); 48] = [
     (51, 716, 0xe3f9c780ce03eb75), (52, 322, 0x19c3ef6fa32158fc), (53, 241, 0x9423e523b9bb7c6e),
 ];
 
-/// b5: 94 printed cases, 23809 trace lines, from the trace of sha256
-/// 990d66cd0e37a43bebbec0639de2f38ae6369d0f17ca452fbdc51bb3b320e8bd
+/// b5: 94 printed cases, 23806 trace lines, from the trace of sha256
+/// 67ac4d9428ba3fed3cb71af9e6238ca312f004ea34dc854bc1fc15019e269626
 #[rustfmt::skip]
 const B5_EASED: [(u32, u32, u64); 94] = [
     (1, 13, 0x5899f5716a9a37fc), (2, 13, 0x2ab4106d482f4a0d), (3, 13, 0xd8471d918fe79cc0),
@@ -1494,7 +1677,7 @@ const B5_EASED: [(u32, u32, u64); 94] = [
     (76, 16, 0x46341f8c67c959f1), (77, 16, 0x8f31f24909446cc0), (78, 16, 0xe16c31868f223dee),
     (79, 20, 0x70295671d8fc1bf5), (80, 20, 0xf2ddae1eaa9971d7), (81, 19, 0x9f730d4eba5f7afa),
     (82, 18, 0x15db498dd5f7b53f), (83, 18, 0xdf9dde35f0c52b19), (84, 18, 0x8cd5640af8badd2b),
-    (85, 17, 0xc732218588797fbb), (86, 17, 0x946d751d07755619), (87, 17, 0xa1d5cab4c44a12d2),
+    (85, 16, 0x58990f619e3264a5), (86, 16, 0x4cc69e67efbac9b7), (87, 16, 0xeb9d1b8ab3140f32),
     (88, 20000, 0xc86f5c6184780007), (89, 18, 0x48aad30ba0e53763), (90, 12, 0x4ea307ee49ab7a11),
     (91, 9, 0x29b81f773f296a46), (92, 13, 0xef05f7ae5b4d2066), (93, 9, 0x43cabcd764dc4cf8),
     (94, 7, 0xe8005009b7963967),

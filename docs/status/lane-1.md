@@ -9,22 +9,28 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 ## State
 - Held by lane 1's builder chat: Builder V11 (before it Builder V10, old 22, and Builder V9, old 21).
 - Its order of work (his GUN-FIRST (a) and GUN-SIZE (a) of 2026-12-09, `docs/DECISIONS.md`): Shoot's first half, the SMG at
-  dummies (the trigger; the shot; the dummy and the hit; the walkers and the punch); then ROADS-ROOM (his Advisor's place
-  for it); then slopes and the end of Walk (its own step, his SLOPE-WHERE (b)); the link simulator; change-set 7.
-- Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries: AMMO-HALF, SHOOT and Shoot's seven, SHOOT-CUT to VISION-USE)
+  dummies (merged, 23 December); slopes and the end of Walk (his SLOPE-WHERE (b)); then ROADS-ROOM (his
+  Advisor's place for it), the link simulator and change-set 7.
+- Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries, AMMO-HALF to VISION-USE)
   stand in `docs/archive/DECISIONS-to-2026-12-02.md`, not in `docs/DECISIONS.md` (lane 1's main-in of 2026-12-10).
-- Shoot's first half, built so far: the trigger (#123); the shot (#130); the dummy and the hit (#131, 17 December: it
-  closes NC-6 for standing bodies, and D2); the gun tuning panel (#132, 23 December).
-- Open: the walkers and the punch: two yard dummies walk; a shot goes where he sees a body; health bars; the hit cross rides.
+- Shoot's first half: the trigger (#123); the shot (#130); the dummy and the hit (#131: it closes NC-6 for standing bodies,
+  and D2); the gun tuning panel (#132); the walkers and the punch (#133).
+- The build plan's "kept out of the production build" (its line 225) no longer holds for the walkers: players' page has them too.
+- Slopes: a ramp over 45 degrees is no floor, he slides off it. For lane 3: the gym has no ramps at the limit yet, and
+  `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn, a placed spawn and "Play from here" on a too-steep one.
 - Closed by the shot: N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
-  tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
+  tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page (#115).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
+- (Low) Two steep ramps back to back: over their ridge he is set down up to 0.97 m in one tick (slopes' review; none on the map).
+- (Low) In a V of two steep ramps, or a gap before one narrower than he is, he can rest partly in the slope; a V throws him up to 1.1 m.
+- (Low) A platform 2 cm or more under a steep ramp's top cannot be left over its face; a rise of 0.555 m plays by its base's height.
+- (Low) A steep lip up to 0.55 m high but 0.4 m long or longer is a wall; before slopes he walked up it.
+- (Low) A walkable ramp before a steep one upon a box: thrown up to 0.72 m at its side, as before slopes.
 - ROADS-ROOM (decision): Map file's next version (room for roads) unbuilt; timing on his veto. old 19
 - VISION-4D (decision): Sight check's eye height (1.65 m or 1.85 m): asked when it is built. old 21
-- SIZE-84: Queued work for Slice 1's end, not built. old 21
-- EASED-FOLLOWS: Queued for slopes' plan, not built. old 21
+- SIZE-84: Queued work for Slice 1's end, not built. Also: planted breaks for Shoot's first half's tests (Walk's are done). old 21
 - UPRIGHT-MARK (decision): Upright mark's start values wait on his Brave check. old 21
 - ALLOC-FLAKE (Medium): Per-frame allocation limit failed once in CI; cause not found. old 21
 - Aim line: ADR 0001's two reasons (Q4, Q7) name part 7's copy; his ADR-WORDS (a) of 2026-12-09 answers ADR 0004 only: his to change.
@@ -88,24 +94,19 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - F3 (Medium): Key-to-tick readout times a key change made during another timing to a later tick. old 75
 - FIREFOX-GL: Aim release untested and unprobed in Firefox; sights spec runs in Chromium only. old 76
 - (decision) Sights floor against the resting views of the file's camera and two presets: his look. old 76
-- PULL-ZERO: Pull share under ~5e-8 never shrinks a pull in f32; lower end open. old 77
 - EXPORT-NEW: New Testlines Export (2 December) not taken in; which pull request takes it in is open. old 77
 - TOUCH-AIM (Medium): A touch or pen pointer's buttons release the mouse's aim. old 77
 - (Low) No aimed tick in the simulation's allocation test. old 77
 - (Low) Aimed walk in the air tested only with air control 100. old 77
 - (Low) Sights camera: no test fails on a wrong view aspect or body height. old 77
 - (Low) No-allocation in camera/sights.ts and follow.ts holds by reading only. old 77
-- (Low) content/camera.rs comments credit SIGHT-ENDS' answer incompletely. old 77
 - (security) Owner-only sprint lock rides in the shared soldier flag mask. old 77
 - (security) Interest reach to come from server content and the aim flag. old 77
 - Unwritten snapshots counted per room: open question at 48 players. old 77
 - Shift toggled every tick: an older stamina-arithmetic question. old 77
 - Ack check is a high-water mark; delta baselines need ticks written. old 77
 - (decision) Tab comes back while D is still held: does the soldier stop or walk on?. old 78
-- PM-0004-21 (mark): Divergence caught at its tick: the plant half, at the end of Walk. old 79
-- PM-0004-31 (mark): Its 48-soldier runs not run (PM-0004-35 counts over them). old 79
-- PM-0004-35 (mark): Shape pairs (with PM-0004-31): unsupported-result counter not built. old 79
-- Q5: Ridge: two ramps' high ends read as a wall; a one-tick hold. old 80
+- PM-0004-31 and -35 (marks): The 48-soldier runs not run; the counter of unhandled results is built, 0 over the four recordings. old 79
 - P5: Readout cannot show the endpoint's rays_refused and rays_missed. old 80
 - EASED (a): Re-measure of every yard row eased from rest: not made. old 80
 - ruling 11 (Low): Spawn check: a start between faces 0.7 m apart stays in a wall. old 80
@@ -119,7 +120,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - F-c (Low): the camera's and the gun's panel import their schemas by a path past @shamble/types' one export. old 81
 - F-d (Low): paced.spec.ts:68-69's comment claims more than its assert checks. old 81
 - REPLAY-HIDE (Low): A tab hidden between Replay's press and the Worker's post runs the replay unpaused (= F-C). old 81
-- WASM-BRANCHES (Low): Pointer for the Walk plant run: branches no recording compares; where tests do not bite. old 81
+- WASM-BRANCHES (Low): no recording compares a head bump or a landing on a top between the players' file and native. old 81
 - its 4 (Low, security): Source scan follows no alias of the window, nor the bare global name. old 82
 - its 6 (Low): Door's runtime check cannot fail alone; only the type check pins it. old 82
 - (Low, security) Source scan: a member key in parentheses passes (a stated limit). old 82
@@ -127,8 +128,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - RR-AL-5: Shot aimed from near a ramp's plane can meet it before the aim, no red. old 84
 - NC-5: While he moves, the line stands up to 0.35 m from the server's place. old 85
 - NC-3: No Safari runs the sights' cases; ADR 0004 part 7 says every target. old 86
-- EA-H1: 34 of the copy's 78 narrowings removable unseen by the committed text; the bodies' cast adds 49, 31 of them unseen
-  (30 feed only a comparison or an f32 store; 1, the squared radius, only at the round's edge). old 87
 - postUsed: a snapshot without his soldier keeps his row. old 88
 - Heap test: one run had two windows with bytes; cause not shown. old 89
 - NC-6-WALK (security): settled for local play (cast, check and shot share one tick, nothing lost). Open for any link with delay or loss: the room's
@@ -185,7 +184,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - 4A-EA-4B: When the players' file computes the bundle's sha256 (change-set 8), sha256.rs moves whole. old 97
 - 4A-HASH-REVISIT: Revisit FNV-1a 64 when the hash runs on a live tick or the shared state passes 64 KiB. old 97
 - 4A-NA-4C: Met in part: shared length still a constant (SHARED_STATE_BYTES); header mode for Slice 2. old 97
-- 4A-TE-4C: Known answer's all-fields-non-zero unconfirmed; sine search, movement plants at Walk's end. old 97
 - C1 (security): Once authority is elsewhere the shared hash covers only the client's own world, tested. old 97
 - C3 (security): The server refuses to start a live match on a test seed. old 97
 - PM-0002-31 (mark): How content files reach the Worker in development: after Shoot's first half. old 106

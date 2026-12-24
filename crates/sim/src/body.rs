@@ -41,6 +41,9 @@ pub struct QueryCounts {
     pub candidates: u32,
     /// Sweeps of the body circle (each slide is one).
     pub sweeps: u32,
+    /// Shapes a query found that the step has no answer for: what `Near::shapes` leaves out, since the index names no
+    /// shape of the world (PM-0004-35's counter). None, by construction: every run must hold 0.
+    pub unhandled: u32,
 }
 
 impl QueryCounts {
@@ -119,6 +122,98 @@ fn grade(solid: &Solid) -> f32 {
         None => 0.0,
         Some((axis, _)) => (solid.max[1] - solid.min[1]) / (solid.max[axis] - solid.min[axis]),
     }
+}
+
+/// Whether a shape is a ramp steeper than the table's slope limit (his SLOPE-WHERE (b): "a steeper surface cannot be
+/// stood on and the soldier slides off it"), judged in whole millimetres, so that a ramp drawn at exactly the limit is
+/// walkable. Its top is then no top to stand on, to step onto, to land on, to keep to going down, or to lead onto a
+/// box; from its slope's side it is a wall with no step in it ([`steep_face`]), and in the air he comes down along it.
+fn too_steep(solid: &Solid, rules: &Rules) -> bool {
+    solid.rise_mm as f32 > solid.run_mm as f32 * rules.slope_limit_tan
+}
+
+/// Whether his centre is at a ramp's high end or past it, along its rise.
+fn beyond_high(solid: &Solid, (axis, up): (usize, bool), x: f32, z: f32) -> bool {
+    let along = if axis == 0 { x } else { z };
+    if up {
+        along >= solid.max[axis]
+    } else {
+        along <= solid.min[axis]
+    }
+}
+
+/// Whether a ramp's high end stands open: false for a box, and for a ramp that one other shape goes on from. That shape
+/// is as high as the end (within a centimetre, with room for rounding) over the ramp's whole width, reaches on past it,
+/// and goes down to the ramp's bottom, so that nobody can stand under it behind the ramp. Worked out once, while the
+/// static world is built.
+pub(crate) fn high_end_is_open(solids: &[Solid], ramp: &Solid) -> bool {
+    const LEVEL: f32 = 0.0101;
+    let Some((axis, up)) = ramp_of(ramp) else {
+        return false;
+    };
+    let across = 2 - axis;
+    let end = if up { ramp.max[axis] } else { ramp.min[axis] };
+    !solids.iter().any(|solid| {
+        let goes_past = if up {
+            solid.min[axis] <= end && solid.max[axis] > end
+        } else {
+            solid.max[axis] >= end && solid.min[axis] < end
+        };
+        let level = |side: f32| {
+            let (x, z) = if axis == 0 { (end, side) } else { (side, end) };
+            (height_at(solid, x, z) - ramp.max[1]).abs() <= LEVEL
+        };
+        goes_past
+            && solid.min[across] <= ramp.min[across]
+            && solid.max[across] >= ramp.max[across]
+            && solid.min[1] <= ramp.min[1]
+            && level(ramp.min[across])
+            && level(ramp.max[across])
+    })
+}
+
+/// Whether his centre is within a ramp's width, seen along its rise: not beside it. A too-steep one that he `was` over,
+/// by more than a touch, holds him until his circle is off its side, so that it never pushes him out by a whole radius.
+fn within_width(solid: &Solid, rules: &Rules, axis: usize, [was, (x, z)]: [(f32, f32); 2]) -> bool {
+    let across = 2 - axis;
+    let side = if axis == 0 { z } else { x };
+    let r = rules.radius - 0.01;
+    let held = steep_face(solid, rules, was.0, was.1).is_some() && overlaps(solid, was.0, was.1, r);
+    let wider = if held { r } else { 0.0 };
+    side > solid.min[across] - wider && side < solid.max[across] + wider
+}
+
+/// The line a ramp holds his centre to: where along its rise it starts and how long it is. A walkable ramp's is its own
+/// slope. A too-steep one's starts one radius before the ramp's foot, so that his body stops at the foot as at a
+/// wall's, and ends at its head; but one no higher than a step holds him to its own slope, so that, where it is shorter
+/// than his radius, he still steps onto what lies behind it.
+fn held_line(solid: &Solid, (axis, up): (usize, bool), rules: &Rules) -> (f32, f32) {
+    let step = rules.step_up + rules.step_allowance;
+    let before = if too_steep(solid, rules) && solid.max[1] - solid.min[1] > step {
+        rules.radius
+    } else {
+        0.0
+    };
+    let length = solid.max[axis] - solid.min[axis] + before;
+    if up {
+        (solid.min[axis] - before, length)
+    } else {
+        (solid.max[axis] + before, length)
+    }
+}
+
+/// The height a too-steep ramp has for his centre at (x, z), on the line it holds him to, when he meets it from its
+/// slope's side; none for any other shape, and none from its high end, where it is a ledge like any other.
+fn steep_face(solid: &Solid, rules: &Rules, x: f32, z: f32) -> Option<f32> {
+    let (axis, up) = ramp_of(solid)?;
+    if !too_steep(solid, rules) || beyond_high(solid, (axis, up), x, z) {
+        return None;
+    }
+    let (start, length) = held_line(solid, (axis, up), rules);
+    let along = if axis == 0 { x } else { z };
+    let on = if up { along - start } else { start - along };
+    let share = clamp_f32(on / length, 0.0, 1.0);
+    Some(solid.min[1] + (solid.max[1] - solid.min[1]) * share)
 }
 
 /// The shapes near one soldier: the static world's shapes by the indices of the tree's candidates for a column on x
@@ -200,6 +295,8 @@ impl<'w> Near<'w> {
         (self.low, self.high) = (low, high);
         QueryCounts::add(&mut counts.queries, 1);
         QueryCounts::add(&mut counts.candidates, self.count as u32);
+        let handled = self.shapes().count();
+        QueryCounts::add(&mut counts.unhandled, (self.count - handled) as u32);
     }
 
     /// Asks the tree again around (x, z) unless the column already holds everything within `reach` of it.
@@ -265,7 +362,8 @@ pub fn at_slope_head(near: &Near, rules: &Rules, solid: &Solid, x: f32, z: f32, 
         return false;
     }
     near.shapes().any(|(_, ramp)| {
-        if ramp_of(ramp).is_none() || !overlaps(ramp, x, z, rules.radius) {
+        if ramp_of(ramp).is_none() || too_steep(ramp, rules) || !overlaps(ramp, x, z, rules.radius)
+        {
             return false;
         }
         let height = height_near(ramp, x, z);
@@ -284,19 +382,27 @@ pub fn at_slope_head(near: &Near, rules: &Rules, solid: &Solid, x: f32, z: f32, 
 /// Whether a shape is a wall for him with his feet at `feet` and his centre at (x, z) (game-designer's N20, G5, the
 /// sandbox's yard.ts:300-357): not when it lies wholly above his head; under HEADROOM-FEET (a) only, not when its top
 /// near him is at or below his feet; not when its top near him is within the step (the step-up plus the allowance)
-/// with headroom over it and its bottom at his feet or lower; not at a slope's head.
+/// with headroom over it and its bottom at his feet or lower; not at a slope's head. A too-steep ramp met from its
+/// slope's side has the height of the line it holds him to, and no step in it; nor has one from behind an open end,
+/// since it has no top to step onto.
 #[must_use]
 pub fn is_wall(near: &Near, rules: &Rules, solid: &Solid, x: f32, z: f32, feet: f32) -> bool {
     if solid.min[1] >= feet + rules.height - TINY {
         return false;
     }
-    let top = height_near(solid, x, z);
+    let (top, step) = match steep_face(solid, rules, x, z) {
+        Some(height) => (height, TINY),
+        None if solid.open_end && too_steep(solid, rules) => (height_near(solid, x, z), TINY),
+        None => (
+            height_near(solid, x, z),
+            rules.step_up + rules.step_allowance,
+        ),
+    };
     if rules.headroom_feet == HeadroomFeet::OwnTopNeverWall && top <= feet + TINY {
         return false;
     }
-    let walkable = top <= feet + rules.step_up + rules.step_allowance
-        && headroom(near, rules, top, x, z)
-        && solid.min[1] <= feet + TINY;
+    let walkable =
+        top <= feet + step && headroom(near, rules, top, x, z) && solid.min[1] <= feet + TINY;
     !walkable && !at_slope_head(near, rules, solid, x, z, feet)
 }
 
@@ -433,8 +539,8 @@ type SlidOn = Option<u32>;
 
 /// The first contact of his circle moving by (mx, mz) from (x, z) with the walls (`is_wall` at `feet` and at the
 /// start) and the bounds' four sides: its share of the move, its normal and what it is. Ties go to the lower shape
-/// index, and a side only wins a tie against no shape. A ramp met within its width is left to the set-back, unless
-/// he comes from beyond its high end; its sides are swept like any wall (block 10).
+/// index, and a side only wins a tie against no shape. A ramp's sides are swept like any wall (block 10), and so is its
+/// high end when it stands open and he comes from behind it; else, within its width, it is left to the set-back.
 fn first_contact(
     near: &Near,
     rules: &Rules,
@@ -448,18 +554,11 @@ fn first_contact(
         if slid_on == Some(at) || !is_wall(near, rules, solid, x, z, feet) {
             continue;
         }
-        if let Some((axis, up)) = ramp_of(solid) {
-            let across = 2 - axis;
-            let (along, side) = if axis == 0 { (x, z) } else { (z, x) };
-            let within_width = side > solid.min[across] && side < solid.max[across];
-            let beyond_high = if up {
-                along >= solid.max[axis]
-            } else {
-                along <= solid.min[axis]
-            };
-            if within_width && !beyond_high {
-                continue;
-            }
+        if let Some(rise) = ramp_of(solid)
+            && within_width(solid, rules, rise.0, [(x, z); 2])
+            && !(solid.open_end && beyond_high(solid, rise, x, z))
+        {
+            continue;
         }
         let (low, high) = ([solid.min[0], solid.min[2]], [solid.max[0], solid.max[2]]);
         if let Some((t, nx, nz)) = sweep_footprint(low, high, rules.radius, (x, z), (mx, mz))
@@ -602,39 +701,56 @@ pub fn sweep_circle(
 /// The set-back (game-designer's N20 and G6, the sandbox's movement.ts:147-157 and yard.ts:325-332) on one ramp that
 /// is a wall for him at `feet`: with his centre within its width, he is set back along the slope to where its height
 /// is `feet` plus the step-up (from its own low height; no allowance), only if he is further up, and his speed up the
-/// slope is removed; otherwise he is left where he is. A ramp is never pushed out of from within its width: that is
-/// the form the prototype's blocks 10, 12, 13 and 19 measured (its set-back guard off; rust-reviewer's block 20,
-/// B20-2b: with a push-out off the low end's face, a running jump never gains a roof or a raised ramp). Beyond an
-/// exposed high end, the sweep has stopped him already. `None` when his centre is outside the width (the ramp's
-/// sides are then pushed out of like any wall); else his centre, moved or not.
+/// slope is removed; otherwise he is left where he is. A too-steep ramp sets him back along the line it holds him to
+/// ([`held_line`]), to where that is at `feet` itself: so he slides down it as he falls. A ramp is never pushed out of
+/// from its slope: that is the form the prototype's blocks 10, 12, 13 and 19 measured (its set-back guard off;
+/// rust-reviewer's block 20, B20-2b: with a push-out off the low end's face, a running jump never gains a roof or a
+/// raised ramp). Behind its high end he is never set back onto it: an open end is a wall like any other, and one that
+/// goes on in another shape is none, so over a roof's ridge the far slope does not hold him. `from` is where his centre
+/// was before this move: one that came up over the slope and past its end in one tick was not behind it, and is set
+/// back as from the slope. `None` where the ramp is to be pushed out of: beside it, and behind an open end; else his
+/// centre, moved or not.
 fn set_back_on(
     solid: &Solid,
     (axis, up): (usize, bool),
     rules: &Rules,
-    (x, z): (f32, f32),
+    [from, (x, z)]: [(f32, f32); 2],
     feet: f32,
     speed: &mut (f32, f32),
 ) -> Option<(f32, f32)> {
-    let across = 2 - axis;
-    let (along, side) = if axis == 0 { (x, z) } else { (z, x) };
-    let within_width = side > solid.min[across] && side < solid.max[across];
-    if !within_width {
+    if !within_width(solid, rules, axis, [from, (x, z)]) {
         return None;
     }
+    let over_slope = within_width(solid, rules, axis, [from; 2])
+        && !beyond_high(solid, (axis, up), from.0, from.1);
+    if beyond_high(solid, (axis, up), x, z) && !over_slope {
+        return (!solid.open_end).then_some((x, z));
+    }
+    let along = if axis == 0 { x } else { z };
+    let lift = if too_steep(solid, rules) {
+        0.0
+    } else {
+        rules.step_up
+    };
     let share = clamp_f32(
-        (feet + rules.step_up - solid.min[1]) / (solid.max[1] - solid.min[1]),
+        (feet + lift - solid.min[1]) / (solid.max[1] - solid.min[1]),
         0.0,
         1.0,
     );
-    let length = solid.max[axis] - solid.min[axis];
+    let (start, length) = held_line(solid, (axis, up), rules);
     let to = if up {
-        solid.min[axis] + share * length
+        start + share * length
     } else {
-        solid.max[axis] - share * length
+        start - share * length
     };
     let further = if up { along > to } else { along < to };
     if !further {
         return Some((x, z));
+    }
+    // A low one he can reach over takes none of his speed: with it he climbs what goes on behind it.
+    let low = length <= solid.max[axis] - solid.min[axis];
+    if too_steep(solid, rules) && low && length < rules.radius && !solid.open_end {
+        return Some(if axis == 0 { (to, z) } else { (x, to) });
     }
     let up_slope = if axis == 0 {
         &mut speed.0
@@ -692,14 +808,50 @@ fn moved((x0, z0): (f32, f32), (x1, z1): (f32, f32)) -> bool {
     x0.to_bits() != x1.to_bits() || z0.to_bits() != z1.to_bits()
 }
 
+/// Whether a too-steep ramp near him, met with his feet fallen to `feet`, would put him back to where the `top` he is
+/// about to leave is under his foot again: then there is no room for him to come down, and he stays on it. The axis
+/// the ramp holds him along.
+pub fn held_at_edge(
+    near: &mut Near,
+    rules: &Rules,
+    counts: &mut QueryCounts,
+    [from, (x, z)]: [(f32, f32); 2],
+    [feet, top]: [f32; 2],
+) -> Option<usize> {
+    let mut next = 0;
+    while let Some(&at) = near.indices().get(next) {
+        next += 1;
+        let Some(solid) = near.solid(at).filter(|solid| too_steep(solid, rules)) else {
+            continue;
+        };
+        let Some(rise) = ramp_of(solid) else {
+            continue;
+        };
+        if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
+            continue;
+        }
+        let mut speed = (0.0, 0.0);
+        let back = set_back_on(solid, rise, rules, [from, (x, z)], feet, &mut speed)
+            .unwrap_or_else(|| push_out_of(solid, rules, (x, z), &mut speed));
+        let far = (back.0 - x).abs() + (back.1 - z).abs() + rules.radius;
+        near.cover((x, z), far, counts);
+        next = near.indices().partition_point(|&index| index <= at);
+        if standing_height(near, rules, back, rules.foot_radius, top) == top {
+            return Some(rise.0);
+        }
+    }
+    None
+}
+
 /// The most passes over the shapes the wall pass makes: his sandbox's three (be608cad's yard.ts:301, :353; the advisor
 /// agent's second ruling, 4).
 pub const WALL_PASSES: usize = 3;
 
 /// The wall pass after the sweep (11.1 2e as rust-reviewer's block 19 corrects it; the prototype's `walls()`, the form
 /// blocks 10, 12, 13 and 19 measured): passes over the shapes in rising index order, each shape judged where he stands
-/// at that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width, sets him
-/// back or leaves him; any other wall his circle overlaps pushes him out, his speed into it removed. A further pass
+/// at that moment with his feet at `feet`, his centre moved from the first of `centres` (before the sweep) to the
+/// second. A ramp that is a wall for him, with his centre within its width, sets him back or leaves him, but for an
+/// open high end behind him; any other wall his circle overlaps pushes him out, his speed into it removed. A further pass
 /// runs only when the one before changed his centre, at most `WALL_PASSES` in all, as his sandbox's does. Then the
 /// bounds: a centre past a side's limit is put on it, the speed into that side removed. Whenever his centre changes,
 /// the tree is asked again within `reach` of the new centre and the pass goes on at the next higher index, so it meets
@@ -708,7 +860,7 @@ pub fn wall_pass(
     near: &mut Near,
     rules: &Rules,
     counts: &mut QueryCounts,
-    centre: (f32, f32),
+    [from, centre]: [(f32, f32); 2],
     feet: f32,
     speed: &mut (f32, f32),
     reach: f32,
@@ -726,11 +878,21 @@ pub fn wall_pass(
             if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
                 continue;
             }
-            let after = match ramp_of(solid) {
-                Some(rise) => set_back_on(solid, rise, rules, at_now, feet, speed),
+            let mut set_back = match ramp_of(solid) {
+                Some(rise) => set_back_on(solid, rise, rules, [from, at_now], feet, speed),
                 None => None,
+            };
+            // A too-steep ramp's line begins a radius before its foot: what stands there stops him first.
+            if let (true, Some(to)) = (too_steep(solid, rules), set_back) {
+                let by = (to.0 - x, to.1 - z);
+                let far = by.0.abs() + by.1.abs() + rules.radius + TOUCH;
+                near.cover(at_now, far, counts);
+                next = near.indices().partition_point(|&index| index <= at);
+                if let Some((t, ..)) = first_contact(near, rules, at_now, by, feet, Some(at)) {
+                    set_back = Some((x + by.0 * t, z + by.1 * t));
+                }
             }
-            .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
+            let after = set_back.unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
             if moved(at_now, after) {
                 at_now = after;
                 near.cover(at_now, reach, counts);
@@ -776,7 +938,7 @@ pub fn wall_pass(
 /// The step-up target (game-designer's N17 and G2, the sandbox's yard.ts:230-256): of the shapes his body circle
 /// overlaps whose top near him is above his feet (`feet` after the arc), within the step from the test feet, with
 /// headroom over it, its bottom at his feet or lower, not at a slope's head, and toward which he moves (or over whose
-/// footprint his centre already is), the highest: its index and its top.
+/// footprint his centre already is), the highest: its index and its top. Never a too-steep ramp's.
 #[must_use]
 pub fn step_up_target(
     near: &Near,
@@ -788,7 +950,7 @@ pub fn step_up_target(
 ) -> Option<(u32, f32)> {
     let mut best: Option<(u32, f32)> = None;
     for (at, solid) in near.shapes() {
-        if !overlaps(solid, x, z, rules.radius) {
+        if too_steep(solid, rules) || !overlaps(solid, x, z, rules.radius) {
             continue;
         }
         let top = height_near(solid, x, z);
@@ -823,12 +985,12 @@ pub fn pull_toward(near: &Near, rules: &Rules, shape: u32, (x, z): (f32, f32)) -
 }
 
 /// The highest top he can stand on (the sandbox's movement.ts:194-209): over the circle of radius `r` at (x, z), the
-/// highest top within `limit`, the ground included.
+/// highest top within `limit`, the ground included and a too-steep ramp's never.
 #[must_use]
-pub fn standing_height(near: &Near, (x, z): (f32, f32), r: f32, limit: f32) -> f32 {
+pub fn standing_height(near: &Near, rules: &Rules, (x, z): (f32, f32), r: f32, limit: f32) -> f32 {
     let mut surface = near.floor;
     for (_, solid) in near.shapes() {
-        if !overlaps(solid, x, z, r) {
+        if too_steep(solid, rules) || !overlaps(solid, x, z, r) {
             continue;
         }
         let top = height_near(solid, x, z);
@@ -839,12 +1001,16 @@ pub fn standing_height(near: &Near, (x, z): (f32, f32), r: f32, limit: f32) -> f
     surface
 }
 
-/// The steepest ramp under his foot circle at any height (G8, the sandbox's yard.ts:286-294): its grade, 0 for none.
+/// The steepest walkable ramp under his foot circle at any height (G8, the sandbox's yard.ts:286-294): its grade, 0
+/// for none.
 #[must_use]
 pub fn steepest_under_foot(near: &Near, rules: &Rules, (x, z): (f32, f32)) -> f32 {
     let mut steepest = 0.0_f32;
     for (_, solid) in near.shapes() {
-        if ramp_of(solid).is_some() && overlaps(solid, x, z, rules.foot_radius) {
+        if ramp_of(solid).is_some()
+            && !too_steep(solid, rules)
+            && overlaps(solid, x, z, rules.foot_radius)
+        {
             steepest = max_f32(steepest, grade(solid));
         }
     }
@@ -899,7 +1065,8 @@ pub fn landing_crossed(
     let mut hit = (floor <= from + CROSSING && floor > to).then_some(floor);
     for (_, solid) in near.shapes() {
         let top = height_near(solid, x, z);
-        if overlaps(solid, x, z, rules.foot_radius)
+        if !too_steep(solid, rules)
+            && overlaps(solid, x, z, rules.foot_radius)
             && top <= from + CROSSING
             && top > to
             && hit.is_none_or(|best| top > best)
@@ -908,4 +1075,68 @@ pub fn landing_crossed(
         }
     }
     hit
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Near, QueryCounts, at_slope_head, landing_crossed, standing_height, steepest_under_foot,
+        step_up_target,
+    };
+    use crate::collision::MAX_SHAPES;
+    use crate::movement_yard::{block, his, ramp, world_of};
+
+    /// Each place that would take a ramp's top refuses a too-steep one, asked by itself with his centre over its
+    /// slope and a box as high as its head behind it; the same ramp at exactly the limit is taken at every one.
+    #[test]
+    fn each_place_that_takes_a_top_refuses_a_too_steep_one() {
+        let rules = his();
+        for (length, taken) in [(1.0_f32, true), (0.99, false)] {
+            let head = 10.0 + length;
+            let statics = world_of(&[
+                ramp([10.0, 0.0, 8.0], [head, 1.0, 12.0], 0, true),
+                block([head, 0.0, 8.0], [14.0, 1.0, 12.0]),
+            ]);
+            let mut found = [0; MAX_SHAPES];
+            let near = Near::every(&statics, &mut found);
+            let slope = |solid: &&crate::collision::Solid| super::ramp_of(solid).is_some();
+            let index = near.solids.iter().position(|solid| slope(&solid)).unwrap();
+            let behind = near.solids.iter().find(|solid| !slope(solid)).unwrap();
+            let (at, half) = (
+                (10.5, 10.0),
+                super::height_near(&near.solids[index], 10.5, 10.0),
+            );
+            let top = taken.then_some(half);
+            let stepped = step_up_target(&near, &rules, at, (1.0, 0.0), half - 0.3, half - 0.3);
+            assert_eq!(
+                stepped,
+                top.map(|top| (index as u32, top)),
+                "{length}: a step"
+            );
+            let stood = standing_height(&near, &rules, at, 0.05, half + 0.1);
+            assert_eq!(stood, top.unwrap_or(0.0), "{length}: stood on");
+            let landed = landing_crossed(&near, &rules, at, half + 0.1, half - 0.1);
+            assert_eq!(landed, top, "{length}: landed on");
+            assert_eq!(
+                steepest_under_foot(&near, &rules, at) > 0.0,
+                taken,
+                "{length}: kept to"
+            );
+            let led = at_slope_head(&near, &rules, behind, head - 0.3, 10.0, 0.3);
+            assert_eq!(led, taken, "{length}: led onto a box");
+        }
+    }
+
+    /// The counter counts: a query that finds three shapes of which the step knows only one leaves two unhandled.
+    #[test]
+    fn a_found_shape_the_step_does_not_know_is_counted() {
+        let at = |x: f32| block([x, 0.0, 0.0], [x + 1.0, 1.0, 1.0]);
+        let statics = world_of(&[at(0.0), at(1.0), at(2.0)]);
+        let (mut found, mut counts) = ([0; MAX_SHAPES], QueryCounts::default());
+        let mut near = Near::around(&statics, &mut found, (1.5, 0.5), 1.0, &mut counts);
+        assert_eq!((counts.candidates, counts.unhandled), (3, 0));
+        near.solids = &statics.solids()[..1];
+        near.ask((1.5, 0.5), 1.0, &mut counts);
+        assert_eq!((counts.candidates, counts.unhandled), (6, 2));
+    }
 }

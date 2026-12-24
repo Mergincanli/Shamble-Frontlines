@@ -583,6 +583,49 @@ pub const WALK_ROUTE: &[Stretch] = &[
         .held(AIM)
         .at([66.0, 0.0, 12.2])
         .named("aiming through the window"),
+    // The slopes, after everything above so that its steps stay what they were. West and north to the piece that is too
+    // steep to stand on (1.5 m high over 1 m, its foot at x 57), and east into it: he stops at its foot.
+    go(52, -127, 0),
+    stand(8),
+    go(38, 0, -127),
+    stand(8),
+    go(20, 127, 0)
+        .at([60.5, 1.5, 8.5])
+        .named("stopped at the slide's foot"),
+    stand(8),
+    // A step back and a running jump onto its platform; then west at a slow walk off its edge, and down along the
+    // slope to its foot.
+    go(5, -127, 0),
+    stand(8),
+    go(14, 127, 0).tap(1),
+    stand(30).named("on the slide's platform"),
+    go(50, -20, 0).named("down the slide"),
+    stand(20),
+    // Up again the same way, to the platform's far side, and west off it at a sprint: over the slope, to the floor.
+    go(4, -127, 0),
+    stand(8),
+    go(20, 127, 0).tap(1),
+    stand(30).named("on the slide's platform again"),
+    go(24, -127, 0)
+        .held(SHIFT)
+        .named("over the slide at a sprint"),
+    stand(8),
+    // North to the open floor beside the ledges, and west to the street before house B; into its south wall.
+    go(38, 0, -127),
+    stand(8),
+    go(250, -127, 0).named("back on the street"),
+    stand(8),
+    go(30, 0, -127).named("against house B again"),
+    stand(8),
+    // A step back and a jump at a sprint onto its roof: up its south half, over the ridge, down the north half, off it.
+    // (At 110 of 127 a tick starts 0.65 m before the ridge, where the rule of before the slopes held him for two.)
+    go(4, 0, 127),
+    stand(8),
+    go(44, 0, -110)
+        .held(SHIFT)
+        .tap(1)
+        .named("over house B's roof"),
+    stand(20).named("north of house B"),
 ];
 
 /// How many steps of the movement recording came before the sights' stretches: the walk as it was frozen before
@@ -590,7 +633,11 @@ pub const WALK_ROUTE: &[Stretch] = &[
 /// the hashes of the steps nearer his aim than 0.3 m, where he keeps his facing: `tests/walk_reaches.rs` counts them.)
 pub const WALK_STEPS_BEFORE_SIGHTS: usize = 2_400;
 
-/// The movement recording: 92 seconds on the street corner and in the yard, on an uneven page.
+/// How many steps of the movement recording came before the slopes' stretches: the walk as it was frozen before the slope
+/// limit, whose steps and hashes those stretches leave as they were (`tests/recordings.rs` holds them).
+pub const WALK_STEPS_BEFORE_SLOPES: usize = 2_748;
+
+/// The movement recording: 117 seconds on the street corner and in the yard, on an uneven page.
 #[must_use]
 pub fn walk(content: &Content) -> Recording {
     routed("walk", WALK_ROUTE, true, content)
@@ -951,10 +998,10 @@ mod tests {
     fn the_walk_holds_what_its_description_says() {
         let recording = walk(&test_content());
         let steps = &recording.steps;
-        assert_eq!(steps.len(), 2_748);
+        assert_eq!(steps.len(), 3_521);
         assert_eq!(
             WALK_ROUTE.iter().map(|stretch| stretch.steps).sum::<u32>(),
-            2_748
+            3_521
         );
         assert_eq!(recording.header.seed[..12], *b"TESTSEEDwalk");
         assert!(recording.encode().is_ok());
@@ -971,18 +1018,19 @@ mod tests {
         for button in [SHIFT, SPACE, AIM] {
             assert!(steps.iter().any(|step| step.held & button != 0));
         }
-        // The sights' stretches stand after everything else: no step before them holds the aiming button or counts a
-        // press of it, and the steps from there on hold it on 140 steps (40, 30 and 40, and the 30 before the
+        // The sights' stretches stand between everything else and the slopes': no step before or after them holds the
+        // aiming button or counts a press of it, and theirs hold it on 140 steps (40, 30 and 40, and the 30 before the
         // window), with Shift on 30 of them, and count its three presses, one at each time it goes down.
         let aimed = |step: &Step| step.held & AIM != 0;
         let aim_presses =
             |step: &Step| step.presses[sim::BUTTON_AIM / 4].to_le_bytes()[sim::BUTTON_AIM % 4];
-        let (before, sights) = steps.split_at(WALK_STEPS_BEFORE_SIGHTS);
+        let (before, sights) = steps[..WALK_STEPS_BEFORE_SLOPES].split_at(WALK_STEPS_BEFORE_SIGHTS);
         assert!(
             before
                 .iter()
                 .all(|step| !aimed(step) && aim_presses(step) == 0)
         );
+        assert!(!steps[WALK_STEPS_BEFORE_SLOPES..].iter().any(aimed));
         assert_eq!(sights.len(), 348);
         assert_eq!(sights.iter().filter(|step| aimed(step)).count(), 140);
         let both = |step: &&Step| aimed(step) && step.held & SHIFT != 0;

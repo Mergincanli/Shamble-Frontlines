@@ -247,6 +247,29 @@ mod tests {
         }
     }
 
+    /// Where a walker turns: 0.3 m before either end of its 8 m line, and nowhere between ([`TURN_M`] and [`WALK_M`],
+    /// written out here, since every other test reads them and would follow a change). It starts outward.
+    #[test]
+    fn a_walker_turns_30_cm_before_each_end_of_its_line() {
+        let line = &[("target_x_walk", [0.0, 0.0], 90.0)];
+        let game = Match::on(&yard([-20.0, 0.0], line, vec![]));
+        let spawn = game.rules.targets.walker(1).expect("a walker");
+        for (along, held, goes) in [
+            (0.0, 0, 127),
+            (0.29, -127, 127),
+            (0.31, -127, -127),
+            (4.0, 127, 127),
+            (4.0, -127, -127),
+            (7.69, 127, 127),
+            (7.71, 127, -127),
+        ] {
+            let mut row = game.row(1);
+            (row.position.x, row.held_move) = (along, [held, 0]);
+            let given = command(spawn, &row, game.statics.bounds_cm());
+            assert_eq!((given.move_x, given.move_y), (goes, 0), "{along} m, {held}");
+        }
+    }
+
     /// The advisor agent's condition 5, what stands in its way: him on its line's end, who is pushed aside and never
     /// stops it for good; a wall across the line, which it walks against and nothing more; him crossing its line, who
     /// pushes it off, and it is back on the line within a few lengths.

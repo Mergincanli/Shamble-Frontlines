@@ -76,7 +76,7 @@ export const CAMERA_VERSION = 3;
 export const MAP_FORMAT = "shamble-map";
 export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
-export const MOVEMENT_VERSION = 5;
+export const MOVEMENT_VERSION = 6;
 export const WEAPON_FORMAT = "shamble-weapon";
 export const WEAPON_VERSION = 3;
 export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; readonly newest: number }> = new Map([
@@ -172,6 +172,7 @@ export const MOVEMENT_NUMBERS = [
   "hit_cylinder_radius_m",
   "hit_cylinder_height_m",
   "level_shot_height_grace_m",
+  "slope_limit_deg",
 ] as const satisfies readonly (keyof Movement)[];
 /** The weapon table's number fields, by the loader's own names in its order (weapon.rs, `FIELDS`; tied as above). */
 export const WEAPON_NUMBERS = [
@@ -509,6 +510,7 @@ export function readMovement(tree: unknown): Outcome<Movement> {
     hit_cylinder_radius_m: number("hit_cylinder_radius_m"),
     hit_cylinder_height_m: number("hit_cylinder_height_m"),
     level_shot_height_grace_m: number("level_shot_height_grace_m"),
+    slope_limit_deg: number("slope_limit_deg"),
   };
   return MOVEMENT_NUMBERS.some((key) => Number.isNaN(movement[key])) ? fault : { ok: true, value: movement };
 }

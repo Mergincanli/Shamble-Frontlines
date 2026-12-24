@@ -1205,6 +1205,91 @@ mod tests {
         );
     }
 
+    /// The numbers whose bytes, little-endian, count on: 1, 2, 3 and so on, from field to field.
+    struct Counting(u8);
+
+    impl Counting {
+        fn bytes<const N: usize>(&mut self) -> [u8; N] {
+            core::array::from_fn(|_| {
+                self.0 += 1;
+                self.0
+            })
+        }
+
+        fn f32(&mut self) -> f32 {
+            f32::from_bits(u32::from_le_bytes(self.bytes()))
+        }
+
+        fn point(&mut self) -> V3 {
+            V3::new(self.f32(), self.f32(), self.f32())
+        }
+    }
+
+    /// No known answer above has every field away from zero, so none would see two of them change places. Here each
+    /// field of a row, the spread stream's place, a count down and a shot are made, in their written order, of bytes
+    /// that count 1, 2, 3 and so on: the canonical bytes must count the same way.
+    #[test]
+    fn each_field_has_its_own_place_in_the_bytes() {
+        let mut world = world(0, 0);
+        let mut n = Counting(0);
+        *world.soldiers.occupied_mut(0).expect("his row") = Soldier {
+            generation: u16::from_le_bytes(n.bytes()),
+            flags: n.bytes::<1>()[0],
+            team: n.bytes::<1>()[0],
+            position: n.point(),
+            velocity: n.point(),
+            stamina: u64::from_le_bytes(n.bytes()),
+            facing: [n.f32(), n.f32()],
+            held_move: n.bytes().map(|byte| i8::from_le_bytes([byte])),
+            aim_cm: AimCm {
+                x: i16::from_le_bytes(n.bytes()),
+                y: u16::from_le_bytes(n.bytes()),
+                z: i16::from_le_bytes(n.bytes()),
+            },
+            pull: [n.f32(), n.f32()],
+            weapon: Weapon {
+                gun: n.bytes::<1>()[0],
+                flags: n.bytes::<1>()[0],
+                cooldown: u16::from_le_bytes(n.bytes()),
+                raise: u16::from_le_bytes(n.bytes()),
+                ammo: u16::from_le_bytes(n.bytes()),
+                reload: u16::from_le_bytes(n.bytes()),
+            },
+            health: u16::from_le_bytes(n.bytes()),
+        };
+        world.spread = u64::from_le_bytes(n.bytes());
+        world.down[0] = ComeBack {
+            down: u16::from_le_bytes(n.bytes()),
+            at: n.point(),
+            facing: [n.f32(), n.f32()],
+        };
+        world.shot_count = 1;
+        world.shots[0] = Shot {
+            slot: u16::from_le_bytes(n.bytes()),
+            generation: u16::from_le_bytes(n.bytes()),
+            gun: n.bytes::<1>()[0],
+            stop: n.bytes::<1>()[0],
+            start: n.point(),
+            end: n.point(),
+            hit: SoldierId {
+                slot: u16::from_le_bytes(n.bytes()),
+                generation: u16::from_le_bytes(n.bytes()),
+            },
+            damage: u16::from_le_bytes(n.bytes()),
+        };
+        let mut bytes = Vec::new();
+        world.write_state(&mut bytes);
+        let place = SHARED_STATE_BYTES + SEED_BYTES;
+        let made = [
+            &bytes[22..22 + ROW_BYTES],
+            &bytes[place..place + 8 + DOWN_BYTES],
+            &bytes[STATE_BYTES..],
+        ]
+        .concat();
+        assert_eq!(made, (1..=n.0).collect::<Vec<u8>>());
+        assert_eq!(usize::from(n.0), ROW_BYTES + 8 + DOWN_BYTES + SHOT_BYTES);
+    }
+
     /// A reader that notes each field's name and width, each row's mark, and where the authority's part begins.
     #[derive(Default)]
     struct Names(Vec<(&'static str, usize)>);
@@ -2542,6 +2627,7 @@ mod tests {
             queries: u32::MAX - 5,
             candidates: u32::MAX - 5,
             sweeps: u32::MAX - 5,
+            unhandled: 0,
         };
         let mut highest = 0.0_f32;
         for tick in 0..300u16 {

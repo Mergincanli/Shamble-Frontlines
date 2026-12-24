@@ -9,7 +9,8 @@ use std::path::Path;
 use devtools::files::frozen;
 use devtools::replay::Replay;
 use devtools::scripts::{
-    Aim, Content, LANE_ROUTE, Stretch, WALK_ROUTE, WALK_STEPS_BEFORE_SIGHTS, lane_walk, walk,
+    Aim, Content, LANE_ROUTE, Stretch, WALK_ROUTE, WALK_STEPS_BEFORE_SIGHTS,
+    WALK_STEPS_BEFORE_SLOPES, lane_walk, walk,
 };
 use sim::aim::AimCm;
 use sim::soldiers::{AIMING, GROUNDED, SPRINT_LOCKED, SPRINTING, Soldier};
@@ -193,7 +194,7 @@ fn part<'a>(every: &'a [Soldier], name: &str) -> Part<'a> {
 }
 
 /// The walk route's named parts, in the route's order: each is read by the test below.
-const READ: [&str; 39] = [
+const READ: [&str; 48] = [
     "at the spawn",
     "after the directions",
     "the sprint locked",
@@ -233,6 +234,15 @@ const READ: [&str; 39] = [
     "the sights let go",
     "before the window",
     "aiming through the window",
+    "stopped at the slide's foot",
+    "on the slide's platform",
+    "down the slide",
+    "on the slide's platform again",
+    "over the slide at a sprint",
+    "back on the street",
+    "against house B again",
+    "over house B's roof",
+    "north of house B",
 ];
 
 /// A length in whole millimetres: where a wall stops him is its face less his radius in `f32`, which a decimal
@@ -249,7 +259,7 @@ const fn aim(x: i16, y: u16, z: i16) -> AimCm {
 #[test]
 fn the_walk_recording_meets_everything_its_route_names() {
     let (_, every) = walked("walk", WALK_ROUTE, walk);
-    assert_eq!(every.len(), 2_748);
+    assert_eq!(every.len(), 3_521);
     let at = |name: &str| part(&every, name).end();
     let place = |soldier: Soldier| (soldier.position.x, soldier.position.y, soldier.position.z);
     let standing = |soldier: Soldier| soldier.flags & GROUNDED != 0;
@@ -521,12 +531,12 @@ fn the_walk_recording_meets_everything_its_route_names() {
             .all(|step| !aiming(step) && !sprinting(step))
     );
     assert!(speed(&let_go.end()) < 0.5, "{}", speed(&let_go.end()));
-    // All of it west along the lane's line, more than 20 m; and from the sights' first step to the walk's last his z
+    // All of it west along the lane's line, more than 20 m; and from the sights' first step to the slopes' first his z
     // never moves.
     let line = aimed.before.position.z;
     assert!((line - 18.0).abs() < 0.2, "{line}");
     assert!(
-        every[WALK_STEPS_BEFORE_SIGHTS..]
+        every[WALK_STEPS_BEFORE_SIGHTS..WALK_STEPS_BEFORE_SLOPES]
             .iter()
             .all(|step| step.position.z == line)
     );
@@ -555,6 +565,72 @@ fn the_walk_recording_meets_everything_its_route_names() {
     }));
     let faces = window.end().facing;
     assert!(faces[1] < -0.999 && faces[0].abs() < 0.02, "{faces:?}");
+    // The slopes. Walked at, the piece that is too steep stops his body at its foot (x 57) and never lifts him; the
+    // ray's point is on its platform's top.
+    let foot = part(&every, "stopped at the slide's foot");
+    assert!(foot.grounded() && foot.top() == 0.0);
+    assert!(mm(foot.end().position.x) == 56_600 && speed(&foot.end()) < 1e-3);
+    assert_eq!(foot.end().aim_cm, aim(6050, 150, 850));
+    // A jump gains the platform. Walked off slowly, he leaves the ground without a jump, falls onto the slope and slides
+    // down it: never past the line it holds him to (1.4 m along for 1.5 m down, to his body's place at the foot), on
+    // that line for some ticks, never standing on it, and onto the floor by the foot.
+    for name in ["on the slide's platform", "on the slide's platform again"] {
+        let top = at(name);
+        let on = top.position.x > 58.0 && top.position.x < 61.0;
+        assert!(standing(top) && on && top.position.y == 1.5, "{name}");
+    }
+    let slide = part(&every, "down the slide");
+    let landed = |part: &Part<'_>| part.steps.iter().position(|step| step.position.y == 0.0);
+    let floor = landed(&slide).expect("he reaches the floor");
+    let line = |step: &Soldier| 58.0 - (1.5 - step.position.y) * (1.4 / 1.5);
+    let mut sliding = 0;
+    for step in slide.steps[..floor]
+        .iter()
+        .filter(|step| step.position.y < 1.5)
+    {
+        let off = step.position.x - line(step);
+        assert!(!standing(*step) && off < 1e-3, "{off}: {:?}", step.position);
+        sliding += u32::from(off > -1e-3);
+    }
+    assert!(slide.jumps() == 0 && sliding >= 3, "{sliding}");
+    let lands = slide.steps[floor].position.x;
+    assert!(lands <= 56.601 && lands > 56.5, "{lands}");
+    // At a sprint he runs over the slope and lands beyond its foot, more than 1.5 m on.
+    let over = part(&every, "over the slide at a sprint");
+    let floor = landed(&over).expect("he reaches the floor");
+    assert!(over.jumps() == 0 && over.steps[floor].flags & SPRINTING != 0);
+    assert!(
+        over.steps[floor].position.x < 57.0 - 1.5,
+        "{:?}",
+        over.steps[floor].position
+    );
+    // House B's roof: from the street a jump at a sprint lands him on its south half; he runs up it, still gaining
+    // speed, over the ridge (4.3 m at z -5.5) with every step near it longer than the one before (the rule of before
+    // the slopes held one to 0.18 m there), down the north half, and off its edge to the grass.
+    let street = part(&every, "back on the street");
+    assert!(street.grounded() && street.end().position.x > -4.4 && street.end().position.x < 0.2);
+    assert_eq!(mm(at("against house B again").position.z), -3_200);
+    let roof = part(&every, "over house B's roof");
+    let on_roof = |step: &Soldier| standing(*step) && step.position.y > 2.6;
+    let walked_on = roof
+        .steps
+        .windows(2)
+        .filter(|pair| pair.iter().all(on_roof));
+    let (mut halves, mut last) = ([0, 0], 0.0);
+    for pair in walked_on {
+        halves[usize::from(pair[1].position.z < -5.5)] += 1;
+        let (by, z) = (pair[0].position.z - pair[1].position.z, pair[1].position.z);
+        assert!(
+            (z + 5.5).abs() > 1.0 || by > last,
+            "{by} after {last}, z {z}"
+        );
+        last = by;
+    }
+    assert!(halves.iter().all(|half| *half >= 5), "{halves:?}");
+    assert!(roof.jumps() == 1 && roof.top() == 4.3, "{}", roof.top());
+    let north = at("north of house B");
+    assert!(standing(north) && north.position.y == 0.0 && north.position.z < -7.8);
+    assert!(speed(&north) < 0.01, "{}", speed(&north));
     // The close aim (0.3 m, his Export's `aim_dead_zone_m`): the walk passes nearer his aim than that in seven
     // places, 32 steps in all, the first of them step 378. On each of them he keeps the facing of the step before,
     // which is not the direction to his aim; on every other step that holds an aim he faces it.

@@ -333,6 +333,35 @@
       "type": "box"
     },
     {
+      "id": "yard_ramp_slide",
+      "max": [
+        58,
+        1.5,
+        12
+      ],
+      "min": [
+        57,
+        0,
+        8
+      ],
+      "rises_toward": "+x",
+      "type": "ramp"
+    },
+    {
+      "id": "yard_platform_slide",
+      "max": [
+        61,
+        1.5,
+        12
+      ],
+      "min": [
+        58,
+        0,
+        8
+      ],
+      "type": "box"
+    },
+    {
       "id": "yard_lane_post_00",
       "max": [
         25.2,
