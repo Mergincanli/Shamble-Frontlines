@@ -6,8 +6,11 @@
 #   replaced   another value: his Testlines Export's (its key in content/source/testlines-export.json named), or a decision's (its name in docs/DECISIONS.md or its archive)
 #   dropped    never read by the old game's code, or a decision's name
 #   waits      not in the game yet, and when it comes: shoot-2 (Shoot's second half), throw and feel (Slice 1's change-sets
-#              9 and 11), guns (the rifle with shoot-2, the shotgun and the bow with throw, the others with their units in
-#              slice-2), picture (the picture track), slice-2 (bots and units), slice-4 (the loop), slice-5 (the editor)
+#              9 and 11), guns (the rifle and the Retro Lancer with shoot-2, the shotgun and the bow with throw, the Molotov and
+#              the Beam Katana with slice-4), picture (the picture track), slice-2 (bots and units; what their abilities do, the
+#              riot shield too, with slice-4), slice-4 (the loop; the player's rank later still, LOOP_V2 §8), slice-5 (the editor).
+#              The thing comes, not the old number: a decision's or LOOP_V2's number stands (money, tech, times). The captured
+#              silo never comes: uplinks take its place (LOOP_V2 §4), and §14's resource silo is another thing.
 # A table of the look group or of running values takes one line (`ANIM.**`), and so do a table's changes by a map (`boot TBOX`).
 T.accel	converted	content/movement/soldier.json#speed_up_time_to_90pct_s, content/movement/soldier.json#stop_time_to_10pct_s	ln10/x
 T.adsCam	kept	content/camera/follow.json#ads_camera	the same
@@ -34,7 +37,7 @@ T.camYawSens	kept	content/camera/follow.json#camera_turn_rad_per_px	the same
 T.concussionStrength	waits	feel	the blast's fragments, dust, scorch and shake
 T.dustLife	waits	feel	the blast's fragments, dust, scorch and shake
 T.eliteCount	dropped	-	never read
-T.eliteHealth	waits	slice-2	the bots
+T.eliteHealth	waits	slice-2	the bots; none is an elite any more
 T.enemyBurst	dropped	-	never read
 T.enemyBurstPause	waits	slice-2	the bots
 T.enemyCount	dropped	-	never read
@@ -95,7 +98,7 @@ T.powerHealth	waits	slice-4	the buildings
 T.refHealth	waits	slice-4	the buildings
 T.regenDelay	waits	slice-2	the soldier's own health and return
 T.regenRate	waits	slice-2	the soldier's own health and return
-T.respawnDelay	waits	slice-2	the soldier's own health and return
+T.respawnDelay	dropped	-	RESPAWN-TIME
 T.resupplyCost	waits	slice-4	the money
 T.scorchLife	waits	feel	the blast's fragments, dust, scorch and shake
 T.scorchRadius	waits	feel	the blast's fragments, dust, scorch and shake
@@ -138,7 +141,7 @@ WEAPONS[2].mag	waits	shoot-2	the magazine and the reload (AMMO-HALF)
 WEAPONS[*].minLevel	waits	guns	with each gun
 WEAPONS[*].name	waits	guns	with each gun
 WEAPONS[*].pellets	waits	guns	with each gun
-WEAPONS[2].pellets	waits	shoot-2	it fires while held today; a field once a gun differs (the rifle)
+WEAPONS[2].pellets	waits	throw	one ray a shot today; a field once a gun differs (the shotgun)
 WEAPONS[*].range	waits	guns	with each gun
 WEAPONS[2].range	kept	content/weapons/smg.json#range_m	the same
 WEAPONS[*].recoil	waits	guns	with each gun
@@ -218,19 +221,19 @@ ELITE_KIT.torso	waits	picture	what the soldier wears
 ELITE_KIT.webbing	waits	picture	what the soldier wears
 RIFLE_TIERS[*].name	dropped	-	never read
 RIFLE_TIERS[*].reload	dropped	-	never read
-RIFLE_TIERS[*].span	waits	slice-4	the gun's own levels
+RIFLE_TIERS[*].span	waits	slice-4	the old rifle ladder, shown nowhere: ADR 0005 does not port it (GE17)
 RULES_DEFAULT.eco.resupply	waits	slice-4	the rules a map may set
 RULES_DEFAULT.harv.dock	waits	slice-4	the rules a map may set
 RULES_DEFAULT.harv.load	waits	slice-4	the rules a map may set
-RULES_DEFAULT.harv.respawn	waits	slice-4	the rules a map may set
+RULES_DEFAULT.harv.respawn	dropped	-	WALK-HARVESTERS
 RULES_DEFAULT.silo.capture	waits	slice-4	the rules a map may set
 RULES_DEFAULT.tbox.active	waits	slice-4	the rules a map may set
 RULES_DEFAULT.tbox.capture	waits	slice-4	the rules a map may set
-RULES_DEFAULT.tbox.first	waits	slice-4	the rules a map may set
+RULES_DEFAULT.tbox.first	dropped	-	TECH-BOX
 RULES_DEFAULT.tbox.gap	waits	slice-4	the rules a map may set
 ECO.eraCost[*]	waits	slice-4	the money and the tech
 ECO.eraNames[*]	waits	slice-4	the money and the tech
-ECO.payHarvester	waits	slice-4	the money and the tech
+ECO.payHarvester	dropped	-	WALK-INCOME
 ECO.paySilo	waits	slice-4	the money and the tech
 ECO.payTrickle	waits	slice-4	the money and the tech
 ECO.payTrickleDead	waits	slice-4	the money and the tech
@@ -246,7 +249,7 @@ SILO.pool[*].z	waits	slice-4	the silo
 SILO.range	waits	slice-4	the silo
 TBOX.activeTime	waits	slice-4	the tech box
 TBOX.captureTime	waits	slice-4	the tech box
-TBOX.firstDelay	waits	slice-4	the tech box
+TBOX.firstDelay	dropped	-	TECH-BOX
 TBOX.gap	waits	slice-4	the tech box
 TBOX.names[*]	waits	slice-4	the tech box
 TBOX.points[*].name	waits	slice-4	the tech box
@@ -263,7 +266,7 @@ HARV.fieldZ	waits	slice-4	the harvesters
 HARV.hp	waits	slice-4	the harvesters
 HARV.lanes	waits	slice-4	the harvesters
 HARV.loadTime	waits	slice-4	the harvesters
-HARV.respawn	waits	slice-4	the harvesters
+HARV.respawn	dropped	-	WALK-HARVESTERS
 HARV.speed	waits	slice-4	the harvesters
 JUG.fireInterval	waits	slice-4	the Juggernaut
 JUG.maxSpeed	waits	slice-4	the Juggernaut
@@ -286,12 +289,12 @@ T_CHARGE.bow.pitch	waits	throw	the bow's shot
 T_CHARGE.bow.sMax	waits	throw	the bow's shot
 T_CHARGE.bow.sMin	waits	throw	the bow's shot
 T_CHARGE.bow.time	waits	throw	the bow's shot
-T_CHARGE.jav.col	waits	slice-2	the Javelin's shot
-T_CHARGE.jav.floor	waits	slice-2	the Javelin's shot
-T_CHARGE.jav.grav	waits	slice-2	the Javelin's shot
-T_CHARGE.jav.pitch	waits	slice-2	the Javelin's shot
-T_CHARGE.jav.sMax	waits	slice-2	the Javelin's shot
-T_CHARGE.jav.sMin	waits	slice-2	the Javelin's shot
+T_CHARGE.jav.col	dropped	-	never read
+T_CHARGE.jav.floor	dropped	-	never read
+T_CHARGE.jav.grav	dropped	-	never read
+T_CHARGE.jav.pitch	dropped	-	never read
+T_CHARGE.jav.sMax	dropped	-	never read
+T_CHARGE.jav.sMin	dropped	-	never read
 T_CHARGE.max	waits	throw	the grenade's throw
 T_CHARGE.nade.col	waits	throw	the grenade's throw
 T_CHARGE.nade.floor	waits	throw	the grenade's throw
@@ -378,10 +381,10 @@ CAM_STYLES.5.fov	kept	content/camera/follow.json#presets[4].lens_vertical_fov_de
 CAM_STYLES.5.fovADS	kept	content/camera/follow.json#presets[4].lens_vertical_fov_deg	the same
 CAM_STYLES.5.id	converted	content/camera/follow.json#presets[4].id	renamed
 CAM_STYLES.5.yaw	converted	content/camera/follow.json#presets[4].turn_deg	degrees
-VIG_W	waits	picture	the shop's small pictures
+VIG_W	waits	picture	the comic pictures of a kill, if he keeps them (OQ-0003-15)
 WR_DEPLOY_MS	waits	slice-4	the menu before a match
 RR_C	waits	shoot-2	the reload ring on the screen
-OCC_FADE	waits	picture	a building between the camera and the soldier
+OCC_FADE	waits	picture	his soldier behind a thing: buildings never fade, he gets a window (LOOK_V2 §13)
 SFX.ctx	waits	feel	the sound's volume and its running values
 SFX.master	waits	feel	the sound's volume and its running values
 SFX.muted	waits	feel	the sound's volume and its running values
@@ -400,12 +403,22 @@ CHAR_MALE.**	look	-	ADR 0003's look proof
 CHAR_FEMALE.**	look	-	ADR 0003's look proof
 CPARTS.**	look	-	ADR 0003's look proof
 GUN_KIT.**	look	-	ADR 0003's look proof
+BK.COVER.drystone.height	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.drystone.los	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.drystone.thickness	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.fence.height	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.fence.los	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.fence.thickness	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.hedge.height	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.hedge.los	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.hedge.thickness	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
 BK.**	look	-	ADR 0003's look proof
 MELEE_IDLE.**	look	-	ADR 0003's look proof
 ANIM.**	look	-	ADR 0003's look proof
 ARM_L1.**	look	-	ADR 0003's look proof
 NAV.**	state	-	a running value, no tuning
 AI_STATE.**	state	-	a running value, no tuning
+boot BK	map	-	the trees' and the props' kinds, what blocks a step and a shot with them
 boot HARV	map	-	the map's own data
 boot TBOX	map	-	the map's own data
 boot SILO	map	-	the map's own data

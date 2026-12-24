@@ -188,7 +188,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - PM-0003-42 (mark): Frame cap: a simulated table (`blend.test.ts`); paced replay, power and his pick open. old 106
 - PM-0004-25 (mark): simd128 stays off: four recordings equal in Node, read by hand; the mark's suite not run. old 106
 - PM-0005-10 (mark): 20 saves of the gun's damage checked in 0.22 s each, the running match's hashes equal; feel kits live: open. old 106
-- PM-0005-14 (mark): `legacy-report.mjs` lists every old value; 586 of the 725 that count wait for their slices. old 106
+- PM-0005-14 (mark): `legacy-report.mjs` lists every old value; 574 of the 725 that count wait for their slices. old 106
 - Players' file grew 4.7 times with the world: recorded, not gated. old 111
 - (security) Dev server serves a browser that sends no Sec-Fetch-Site as it serves a tool. old 111
 - (security) Tools follow a folder swapped for a link between their check and their open. old 111

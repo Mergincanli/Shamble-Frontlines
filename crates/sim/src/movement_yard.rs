@@ -1251,7 +1251,8 @@ fn the_pull_carries_him_onto_the_step_and_never_into_a_wall() {
             // In the open every tick moves him by his speed exactly, but for the pull (and a rounding of the sum).
             let x0 = s.x();
             s.tick(&statics, &rules, (1.0, 0.0), false);
-            let pulled = s.x() - x0 - s.row.velocity.x * crate::movement::DT;
+            let pace = if from_rest() { s.row.velocity.x } else { speed };
+            let pulled = s.x() - x0 - pace * crate::movement::DT;
             assert!(pulled > -1e-5, "{speed} from {d}: pulled back {pulled}");
             beyond += pulled;
             pull_ticks += u32::from(s.row.pull != [0.0, 0.0]);
@@ -3603,11 +3604,12 @@ fn a_drop_by_a_steep_ramp_s_head_is_kept_out_of_its_platform() {
 }
 
 /// Rows 6 to 20 again with every start at rest and his own easing (his EASED (a)); row 19 always was, and row 21, the
-/// sweep against another library's, has no walk in it. The tests of no row that hold as they stand come along. Each
-/// runs in a thread of its own, and must have eased him: a row that never did would hold on any drive.
+/// sweep against another library's, has no walk in it. The tests of no row that hold as they stand come along, but for six
+/// that set their own drive, four of them from rest already: here they would only run again. Each runs in a thread of
+/// its own, and must have eased him: a row that never did would hold on any drive.
 #[test]
 fn the_rows_hold_from_rest() {
-    let rows: [fn(); 34] = [
+    let rows: [fn(); 28] = [
         the_yard_s_steps_ledges_ramps_roofs_thin_wall_and_edges, // 6 and 14
         a_start_on_a_face_stays_on_it_to_the_bit,                // 7
         a_raised_ramp_s_low_end_is_gained_from_a_jump,           // 8
@@ -3623,17 +3625,12 @@ fn the_rows_hold_from_rest() {
         the_push_gives_the_same_bits_in_every_slot_order,        // 20
         // And the walks of no row up to 21.
         the_wall_pass_after_the_sweep,
-        the_wall_pass_runs_again_while_it_moves_him_three_passes_at_most,
         the_bounds_are_walls,
-        a_walk_past_a_box_s_corner_rounds_it_and_is_never_held,
-        a_walk_into_a_low_ledge_before_a_wall_steps_on_once_and_then_stands_at_its_foot,
         the_five_millimetre_line_and_the_snap_along_a_ramp_s_edge,
         a_ramp_over_the_limit_is_refused_at_its_foot,
         the_limit_holds_both_sides_of_45_in_millimetres,
         a_box_at_a_steep_ramp_s_head_is_a_wall,
         a_too_steep_face_is_slid_down_to_its_foot,
-        what_stands_at_a_steep_ramp_s_foot_stops_him,
-        he_waits_on_a_box_s_edge_where_a_steep_ramp_leaves_no_room,
         a_least_pull_shrinks_at_the_lower_end,
         the_ridge_of_each_roof_is_a_full_step_at_every_start,
         a_ramp_s_end_goes_on_only_in_one_whole_shape,
@@ -3642,7 +3639,6 @@ fn the_rows_hold_from_rest() {
         the_unhandled_count_stays_0_on_every_face,
         a_low_steep_ramp_alone_is_crossed_from_neither_side,
         he_leaves_a_steep_slope_s_side_at_his_own_pace,
-        a_low_steep_lip_is_stepped_over_from_every_start,
     ];
     let mut fell = Vec::new();
     for (at, row) in rows.into_iter().enumerate() {

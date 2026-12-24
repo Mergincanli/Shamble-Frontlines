@@ -105,7 +105,7 @@ export function report(bytes, list, read) {
     }
   }
   for (const [map, changes] of Object.entries(tuning.boot_changes)) {
-    for (const { path: at, to } of changes) add("map change", `${map} `, at, to, [`${table(at)}.**`, `boot ${table(at)}`]);
+    for (const { path: at, to } of changes) add("map change", `${map} `, at, to, [`boot ${table(at)}`, `${table(at)}.**`]);
   }
   for (const at of tuning.skipped) add("function", "", at, null, [`${table(at)}.**`]);
   const unused = [...fates.values()].filter((line) => line.used === 0).map((line) => line.at);

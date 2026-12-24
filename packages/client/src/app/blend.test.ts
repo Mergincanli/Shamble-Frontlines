@@ -146,6 +146,7 @@ test(
     // A reading for Mustafa's pick (OQ-0003-10; the mark PM-0003-42 stays open: this is no display, and no battery).
     // The mark asks no number of the evenness, so none is held here; what is held is that each cap draws the frames
     // its rule gives. The page times a frame as its callback runs: 0.2 ms of unevenness there is an assumption.
+    // The mark's share is of a cell's own step, 105 mm at 60 frames a second and 35 at 180: the millimetres beside it compare.
     const jitterMs = 0.2;
     const [period, early] = [1000 / 60, 1];
     /** Draws once a 60th of a second has passed since the last drawn frame: every third frame of a 144 Hz screen. */
@@ -178,7 +179,7 @@ test(
         };
         const { spread: found, drawnHz } = smoothness(hz, pick, jitterMs, rule());
         expect(Math.abs(drawnHz - (rates[at] ?? 0)), `${name} at ${hz} Hz draws ${drawnHz}`).toBeLessThan(0.5);
-        return `${hz} Hz ${drawnHz.toFixed(0)} a second ${(100 * found).toFixed(1)} %`;
+        return `${hz} Hz ${drawnHz.toFixed(0)} a second ${(100 * found).toFixed(1)} % ${((found * PER_TICK * TICK_HZ * 1000) / drawnHz).toFixed(1)} mm`;
       });
       console.log(`the frame cap, ${name}: ${row.join(" · ")}`);
     }
