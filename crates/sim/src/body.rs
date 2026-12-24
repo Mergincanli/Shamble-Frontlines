@@ -799,6 +799,41 @@ fn moved((x0, z0): (f32, f32), (x1, z1): (f32, f32)) -> bool {
     x0.to_bits() != x1.to_bits() || z0.to_bits() != z1.to_bits()
 }
 
+/// Whether a too-steep ramp near him, met with his feet fallen to `feet`, would put him back to where the `top` he is
+/// about to leave is under his foot again: then there is no room for him to come down, and he stays on it. The axis
+/// the ramp holds him along.
+pub fn held_at_edge(
+    near: &mut Near,
+    rules: &Rules,
+    counts: &mut QueryCounts,
+    [from, (x, z)]: [(f32, f32); 2],
+    [feet, top]: [f32; 2],
+) -> Option<usize> {
+    let mut next = 0;
+    while let Some(&at) = near.indices().get(next) {
+        next += 1;
+        let Some(solid) = near.solid(at).filter(|solid| too_steep(solid, rules)) else {
+            continue;
+        };
+        let Some(rise) = ramp_of(solid) else {
+            continue;
+        };
+        if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
+            continue;
+        }
+        let mut speed = (0.0, 0.0);
+        let back = set_back_on(solid, rise, rules, [from, (x, z)], feet, &mut speed)
+            .unwrap_or_else(|| push_out_of(solid, rules, (x, z), &mut speed));
+        let far = (back.0 - x).abs() + (back.1 - z).abs() + rules.radius;
+        near.cover((x, z), far, counts);
+        next = near.indices().partition_point(|&index| index <= at);
+        if standing_height(near, rules, back, rules.foot_radius, top) == top {
+            return Some(rise.0);
+        }
+    }
+    None
+}
+
 /// The most passes over the shapes the wall pass makes: his sandbox's three (be608cad's yard.ts:301, :353; the advisor
 /// agent's second ruling, 4).
 pub const WALL_PASSES: usize = 3;
@@ -834,11 +869,21 @@ pub fn wall_pass(
             if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
                 continue;
             }
-            let after = match ramp_of(solid) {
+            let mut set_back = match ramp_of(solid) {
                 Some(rise) => set_back_on(solid, rise, rules, [from, at_now], feet, speed),
                 None => None,
+            };
+            // A too-steep ramp's line begins a radius before its foot: what stands there stops him first.
+            if let (true, Some(to)) = (too_steep(solid, rules), set_back) {
+                let by = (to.0 - x, to.1 - z);
+                let far = by.0.abs() + by.1.abs() + rules.radius + TOUCH;
+                near.cover(at_now, far, counts);
+                next = near.indices().partition_point(|&index| index <= at);
+                if let Some((t, ..)) = first_contact(near, rules, at_now, by, feet, Some(at)) {
+                    set_back = Some((x + by.0 * t, z + by.1 * t));
+                }
             }
-            .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
+            let after = set_back.unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
             if moved(at_now, after) {
                 at_now = after;
                 near.cover(at_now, reach, counts);

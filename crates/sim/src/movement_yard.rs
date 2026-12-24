@@ -3034,6 +3034,107 @@ fn a_too_steep_face_is_slid_down_to_its_foot() {
     }
 }
 
+/// What stands at a too-steep ramp's foot, or nearer to it than his radius, stops him as he slides down to it: a wall
+/// or another ramp's high back, walked at off the platform or met in a fast fall onto the slope, never lets him through
+/// to its other side (netcode-architect's NA-SL-1: he was put a radius before the foot whatever stood there, and then
+/// out of the wall's far side). `Walker::tick` holds the tree's candidates to every shape's answer on the way.
+#[test]
+fn what_stands_at_a_steep_ramp_s_foot_stops_him() {
+    let rules = his();
+    let (mut through, mut runs) = (Vec::new(), 0);
+    for (gap, thick) in [(0.0_f32, 0.2_f32), (0.0, 0.75), (0.1, 0.2), (0.3, 0.3)] {
+        for (high, run) in [(1.5_f32, 1.0_f32), (6.0, 5.9), (12.0, 11.9)] {
+            let (min, max) = ([-gap - thick, 0.0, 6.0], [-gap, 50.0, 14.0]);
+            for wall in [block(min, max), ramp(min, max, 0, true)] {
+                let statics = world_of(&[
+                    wall,
+                    ramp([0.0, 0.0, 8.0], [run, high, 12.0], 0, true),
+                    block([run, 0.0, 8.0], [run + 3.0, high, 12.0]),
+                ]);
+                let walks = [-0.3_f32, -0.6, -1.0].map(|wish| (wish, run + 1.0, high));
+                let falls = [0.4_f32, 0.5, 0.6].into_iter().flat_map(|part| {
+                    [2.0_f32, 10.0, 30.0].map(|drop| (0.0, run * part, high + drop))
+                });
+                for (wish, x, y) in walks.into_iter().chain(falls) {
+                    let mut s = if wish == 0.0 {
+                        Walker::falling(&rules, x, 10.0, y)
+                    } else {
+                        Walker::standing(&rules, x, 10.0, y)
+                    };
+                    s.instant = false;
+                    for _ in 0..120 {
+                        s.tick(&statics, &rules, (wish, 0.0), false);
+                    }
+                    runs += 1;
+                    if s.x() < -gap || s.y() != 0.0 {
+                        through.push((high, gap, thick, wall.form, x, y, s.row.position));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        through.is_empty(),
+        "{} of {runs}: {:?}",
+        through.len(),
+        through.first()
+    );
+}
+
+/// On a low box whose edge is nearer than his width to a too-steep ramp's foot, or before a ramp's open high end across
+/// such a gap, there is no room for him to come down: with the key held at the ramp he waits on the edge, or slides
+/// along it at a slant, and is not lifted back onto it tick after tick (netcode-architect's NA-SL-2). Where there is
+/// room, he comes down and stands before the ramp.
+#[test]
+fn he_waits_on_a_box_s_edge_where_a_steep_ramp_leaves_no_room() {
+    let rules = his();
+    let mut shakes = Vec::new();
+    let mut settled = |name: String, statics: &StaticWorld, high: f32, wish: (f32, f32)| {
+        let mut s = Walker::standing(&rules, -2.0, 0.0, high);
+        s.instant = false;
+        let mut seen = Vec::new();
+        for tick in 0..150 {
+            s.tick(statics, &rules, wish, false);
+            if tick >= 90 {
+                seen.push((s.y(), s.grounded()));
+            }
+        }
+        if seen.iter().any(|now| *now != seen[0]) {
+            shakes.push(name);
+        }
+        s
+    };
+    for step in 0..=10_u8 {
+        let gap = f32::from(step) * 0.1;
+        for (high, run) in [(1.5_f32, 1.0_f32), (3.0, 2.5), (5.0, 4.0)] {
+            for low in [0.25_f32, 0.55, 0.75, 1.0] {
+                let statics = world_of(&[
+                    block([-4.0, 0.0, -60.0], [0.0, low, 60.0]),
+                    ramp([gap, 0.0, -60.0], [gap + run, high, 60.0], 0, true),
+                ]);
+                let at = |way: &str| format!("{low} high, {gap} before {high} over {run}, {way}");
+                let straight = settled(at("straight"), &statics, low, (1.0, 0.0));
+                let stands = match step {
+                    0 | 1 => low,
+                    8.. => 0.0,
+                    // Between the two he waits on the edge, or slid down off a high box into the gap.
+                    _ => straight.y(),
+                };
+                assert_eq!(straight.y(), stands, "{}", at("where he stands"));
+                let slant = settled(at("at a slant"), &statics, low, (0.6, 0.8));
+                assert!(slant.z() > 20.0, "{}: {}", at("held back"), slant.z());
+            }
+        }
+        // A step off, then an open high end as high as the box.
+        let statics = world_of(&[
+            block([-4.0, 0.0, -4.0], [0.0, 1.5, 4.0]),
+            ramp([gap, 0.0, -4.0], [gap + 1.0, 1.5, 4.0], 0, false),
+        ]);
+        settled(format!("open end, {gap}"), &statics, 1.5, (1.0, 0.0));
+    }
+    assert!(shakes.is_empty(), "{} shake: {shakes:?}", shakes.len());
+}
+
 /// The pull's share at the lower end of its range (one in a million; C6): the pull shrinks at every tick all the same,
 /// down to the least odd bit, where a share under 2^-25 would leave it as it is for ever.
 #[test]

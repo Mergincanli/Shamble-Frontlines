@@ -130,7 +130,7 @@ fn stamina_tick(rules: &Rules, row: &mut Soldier, wants: bool) -> bool {
 /// - **2f** the step-up, which fixes the pull;
 /// - **2g** the pull, a share a tick, swept like the move, dropped when his speed points against it;
 /// - **2h** standing on the highest top in reach (on his body circle while a pull runs, else on his foot), with the
-///   snap down while he stands, else a landing;
+///   snap down while he stands, else a landing; he does not leave an edge a too-steep ramp would put him back over;
 /// - **2i** his facing, toward the held aim.
 pub fn step_soldier(
     rules: &Rules,
@@ -314,6 +314,16 @@ pub(crate) fn step_soldier_by(
             + (moved + rules.foot_radius) * body::steepest_under_foot(&near, rules, (x, z));
         if surface >= y || y - surface <= drop {
             y = surface;
+        } else if y == y0
+            && let fallen = y - rules.step_up - rules.step_allowance
+            && let way = [(x0, z0), (x, z)]
+            && let Some(axis) = body::held_at_edge(&mut near, rules, counts, way, [fallen, y])
+        {
+            if axis == 0 {
+                (x, vx) = (x0, 0.0);
+            } else {
+                (z, vz) = (z0, 0.0);
+            }
         } else {
             grounded = false;
             vy = 0.0;
