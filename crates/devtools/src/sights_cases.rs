@@ -14,6 +14,13 @@
 //! by name on the made world, 200 seeded of each, and the body's own hold on the constants' line); and a last line
 //! counts the answers of each class ([`CLASSES`]).
 //!
+//! The cases `round-01` to `round-27` stand at ties: the page's copy rounds each step to an `f32` by hand, and with
+//! them each of its roundings whose absence can change an answer here changes one (133 taken out one at a time: 95
+//! noticed). The other 38 cannot: one stands in a comment; 4 are the constants, with no `f32` between either form;
+//! 14 are one operation stored at once in an `f32`; 12 are exact in these worlds or at their tie; 5 no
+//! whole-centimetre point on these shapes can tell; no `f32` lies between the body's round with its hold and that
+//! sum unrounded; and a shot's reach stands on its line as an `f32` already.
+//!
 //! [`Answers`] is what answers the cases: the simulation ([`Simulation`]), or, in the native test, a model of the
 //! page's copy and its four shadows (`tests/sights_cases.rs`).
 
@@ -434,7 +441,7 @@ const BEHIND: &[[f32; 3]] = &[[8.0, 1.0, 11.0]];
 /// behind a shape, a start inside one, and the AIM-REFERENCE three on the body on a box (its chest, the box's face
 /// below its feet, past its head).
 #[rustfmt::skip]
-const BODY_RAYS: [BodyRayCase; 14] = [
+const BODY_RAYS: [BodyRayCase; 21] = [
     ("body-side", "made", ONE, [-20.0, 2.0, 10.0], [1.0, 0.0, 0.0], "body"),
     ("body-top", "made", ONE, [-10.0, 11.0, 10.0], DOWN, "body"),
     ("body-top-slanted", "made", ONE, [-20.0, 11.5, 4.0], [10.0, -8.8, 6.0], "body"),
@@ -449,6 +456,13 @@ const BODY_RAYS: [BodyRayCase; 14] = [
     ("body-on-box-chest", "made", ON_BOX, [-20.0, 8.0, 0.0], [20.65, -4.0, 0.0], "body"),
     ("body-on-box-ledge", "made", ON_BOX, [1.0, 2.0, 10.0], [0.0, 0.0, -1.0], "hit 100 200 100"),
     ("body-on-box-past-head", "made", ON_BOX, [1.0, 6.0, 10.0], [0.0, -0.1, -1.0], "ground"),
+    ("round-08", "made", &[[13.291, 1.27, 7.273]], [13.53, 13.35, 3.35], [0.111000635, -10.38, 3.9229999], ""),
+    ("round-09", "made", &[[14.94, 1.0, 0.84]], [20.399998, 13.02, 8.654], [-3.7196112, -7.2240005, -5.69238], ""),
+    ("round-10", "made", &[[-6.835, 1.71, -6.31]], [-2.73, 10.52, -11.88], [-2.6320882, -4.977, 3.9407775], ""),
+    ("round-11", "made", &[[-8.387, 1.0, -13.55]], [1.3399997, 9.715, -13.993], [-2.4317493, -1.7537501, 0.02324996], ""),
+    ("round-12", "made", &[[-8.41, 1.08, -3.011]], [-15.082, 6.98, -12.94], [20.015999, -17.7, 28.737003], ""),
+    ("round-13", "made", &[[-9.92, 1.0, 1.73]], [-10.559, 6.1000013, 1.38], [0.63899994, -5.1, 0.000000023842], ""),
+    ("round-14", "scene", &[[7.83, 2.21, 7.36]], [323.2209, 244.52899, -44.871765], [-0.7879736, -0.6015474, 0.13129483], ""),
 ];
 
 /// The named shots among bodies, on the made world with his rules: the line before a floor spot behind a body (short),
@@ -456,7 +470,7 @@ const BODY_RAYS: [BodyRayCase; 14] = [
 /// shot inside the grace over a head and one past it, a slanted one through the grace (no grace), the lower slot of
 /// two, and a shot that starts inside another's body.
 #[rustfmt::skip]
-const BODY_SHOTS: [BodyShotCase; 9] = [
+const BODY_SHOTS: [BodyShotCase; 22] = [
     ("line-floor-behind-body", "made", HIS, ONE, [-20.0, 1.0, 10.0], EAST, cm(-500, 100, 1_000), 400.0, "floor/soldier/short"),
     ("line-on-body", "made", HIS, ONE, [-20.0, 1.0, 10.0], EAST, cm(-1_035, 200, 1_000), 400.0, "shape/soldier/whole"),
     ("line-shape-behind-body", "made", HIS, &[[-10.0, 1.0, 11.0]], [-20.0, 1.0, 11.0], EAST, cm(600, 150, 1_100), 400.0, "shape/soldier/short"),
@@ -466,6 +480,19 @@ const BODY_SHOTS: [BodyShotCase; 9] = [
     ("slanted-through-grace", "made", HIS, ONE, [-20.0, 1.0, 10.0], EAST, cm(500, 400, 1_000), 400.0, "shape/reach/whole"),
     ("lower-slot-of-two", "made", HIS, TWIN, [-20.0, 1.0, 10.0], EAST, cm(-500, 100, 1_000), 400.0, "floor/soldier/short"),
     ("start-inside-another", "made", HIS, ONE, [-10.0, 1.0, 10.0], EAST, AimCm::NONE, 400.0, "keep/soldier/whole"),
+    ("round-15", "made", LOW, &[[0.91, 1.0, 13.46]], [-10.63, 1.75, 13.91], [0.9991925, -0.040181983], cm(56, 270, 1_346), 400.0, ""),
+    ("round-16", "made", LOW, &[[1.02, 1.0, 3.013]], [0.68804276, 1.0, 3.1239252], [-0.99986154, -0.016639257], AimCm::NONE, 400.0, ""),
+    ("round-17", "made", LOW, &[[11.125717, 1.0, -0.6999552]], [7.61, 1.0, -0.39], EAST, cm(1_463, 218, -28), 400.0, ""),
+    ("round-18", "made", LOW, &[[-8.960835, 3.3645005, -7.2712193]], [-10.59, 4.99, -8.57], [0.7855516, 0.6187961], cm(-868, 337, -705), 400.0, ""),
+    ("round-19", "made", NEAR, &[[0.1575, 1.0, 2.9299996]], [1.61, 1.0, 2.96], WEST, cm(-20, 235, 293), 400.0, ""),
+    ("round-20", "made", NEAR, &[[3.5299995, 1.0, 0.1425]], [3.54, 1.0, -3.17], NORTH, cm(353, 165, 50), 400.0, ""),
+    ("round-21", "made", HIS, &[[16.222, 1.88, 14.98]], [16.150002, 2.67, 14.41], [0.60179263, 0.7986524], AimCm::NONE, 400.0, ""),
+    ("round-22", "made", HIS, &[[19.77, 2.839, 0.15]], [22.173, 1.029, -8.34], [-0.26953202, 0.9629916], cm(1_980, 100, 15), 400.0, ""),
+    ("round-23", "made", HIS, &[[21.450003, 1.3444997, -0.42]], [21.49, 1.16, -6.73], NORTH, cm(2_145, 305, -7), 400.0, ""),
+    ("round-24", "made", TALL, &[[8.62, 1.2655003, 1.5079224]], [8.6, 1.15, -0.908], NORTH, cm(862, 296, 181), 400.0, ""),
+    ("round-25", "made", TALL, &[[-0.19959085, 2.8855002, 7.5131083]], [0.18, 4.07, 8.886], [-0.28086478, -0.9597474], cm(-30, 288, 717), 400.0, ""),
+    ("round-26", "scene", NEAR, &[[3.27, 0.0, 10.16]], [3.3374603, 0.0, 9.816563], [0.9736942, -0.22785865], AimCm::NONE, 400.0, ""),
+    ("round-27", "scene", HIS, &[[8.71, 0.0, 3.21]], [1.54, 0.79, -4.76], [0.65016305, 0.7597947], cm(836, 0, 321), 400.0, ""),
 ];
 
 #[rustfmt::skip]
@@ -486,7 +513,7 @@ const CASTS: [CastCase; 12] = [
 ];
 
 #[rustfmt::skip]
-const RAYS: [RayCase; 80] = [
+const RAYS: [RayCase; 86] = [
     // A box's top and side, the floor, and the top's edge two boxes share.
     ("box-top", "made", [-1.0, 9.0, 0.0], DOWN, "hit -100 300 0"),
     ("box-side", "made", [-10.0, 2.0, 0.0], [1.0, 0.0, 0.0], "hit -200 200 0"),
@@ -579,6 +606,12 @@ const RAYS: [RayCase; 80] = [
     ("thin-wall-camera", "scene", [57.19, 24.5, 22.21], [31.2 - 57.19, -24.5, 7.0 - 22.21], "ground 3120 0 700"),
     ("cover-wall-beyond", "scene", [-4.0, 50.0, 31.0], CURSOR, "ground -400 0 100"),
     ("cover-wall-foot", "scene", [-4.0, 0.002, 10.0], [0.0, 0.0, -1.0], "hit -400 1 345"),
+    ("round-01", "made", [15.07, 5.422, -11.95], [-0.30699998, -0.4422, 0.59499997], ""),
+    ("round-02", "made", [178.32022, 118.77413, 351.1623], [-0.12170292, -0.088232465, -0.2596217], ""),
+    ("round-03", "made", [-34.12347, 334.43643, -211.63998], [0.0404276, -0.24932733, 0.16186875], ""),
+    ("round-04", "scene", [63.783, 2.83, 12.84], [0.8518993, -1.7394999, 5.066637], ""),
+    ("round-05", "scene", [129.05257, 331.73822, 225.30719], [-0.23513138, -0.8255955, -0.5129379], ""),
+    ("round-06", "scene", [-5.39, 13.32, -9.05], [-6.61, -8.62, 3.2500007], ""),
 ];
 
 #[rustfmt::skip]
@@ -624,7 +657,7 @@ const FACINGS: [FacingCase; 24] = [
 ];
 
 #[rustfmt::skip]
-const SHOTS: [ShotCase; 74] = [
+const SHOTS: [ShotCase; 75] = [
     // shot.rs's named cases on the test scene, each with the `t` its own test holds.
     ("named-steep-ramp-edge", "scene", HIS, [43.29, 0.0, 0.0], EAST, cm(4_329, 64, 1_002), 400.0, "shape/yard_ramp_steep/whole 3f7f7d30"),
     ("named-seam", "scene", HIS, [40.0, 0.0, 12.0], EAST, cm(4_501, 150, 1_200), 400.0, "shape/yard_ramp_steep/short 3f7f7578"),
@@ -712,6 +745,7 @@ const SHOTS: [ShotCase; 74] = [
     ("from-inside-a-box", "made", HIS, [1.0, 1.0, 0.0], EAST, AimCm::NONE, 400.0, "keep/a_right/whole 00000000"),
     ("no-box-kept", "no-box", HIS, [405.0, 0.0, 3.0], EAST, AimCm::NONE, 400.0, "keep/block/whole"),
     ("no-box-aimed", "no-box", HIS, [405.0, 0.0, 3.0], EAST, cm(32_000, 0, 300), 400.0, "shape/floor/whole 3f800000"),
+    ("round-07", "scene", LOW, [-11.151, 0.0, -11.94], [0.77904177, 0.62697196], cm(-590, 470, -771), 6.7403316, ""),
 ];
 
 /// Where a seeded ray, and a seeded soldier, starts on the test scene: its box across the map, up to 30 m, in

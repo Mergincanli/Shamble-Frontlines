@@ -705,12 +705,12 @@ fn the_committed_text_stands_on_its_own() {
     let none = |count: &&str| count.parse::<u32>().map_or(true, |count| count == 0);
     assert!(!counts.iter().skip(1).step_by(2).any(none), "{counts:?}");
     // Each case has a name of its own (`cases`), and the seeded ones are as many as the text is made with; the
-    // dummy's cases among bodies (14 rays and 9 shots by name) a fifth as many seeded.
+    // dummy's cases among bodies (21 rays and 22 shots by name) a fifth as many seeded.
     let cases = cases(&committed);
-    let bodies = 14 + 9 + 2 * (SEEDED / 5) as usize;
+    let bodies = 21 + 22 + 2 * (SEEDED / 5) as usize;
     assert_eq!(
         cases.len(),
-        18 + 80 + 5 + 24 + 74 + 3 * SEEDED as usize + bodies
+        18 + 86 + 5 + 24 + 75 + 3 * SEEDED as usize + bodies
     );
     for seeded in ["seed-ray-", "seed-shot-", "seed-facing-"] {
         let count = cases.keys().filter(|name| name.starts_with(seeded)).count();

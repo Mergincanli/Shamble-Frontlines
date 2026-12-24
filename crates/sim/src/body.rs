@@ -1025,9 +1025,53 @@ pub fn landing_crossed(
 
 #[cfg(test)]
 mod tests {
-    use super::{Near, QueryCounts};
+    use super::{
+        Near, QueryCounts, at_slope_head, landing_crossed, standing_height, steepest_under_foot,
+        step_up_target,
+    };
     use crate::collision::MAX_SHAPES;
-    use crate::movement_yard::{block, world_of};
+    use crate::movement_yard::{block, his, ramp, world_of};
+
+    /// Each place that would take a ramp's top refuses a too-steep one, asked by itself with his centre over its
+    /// slope and a box as high as its head behind it; the same ramp at exactly the limit is taken at every one.
+    #[test]
+    fn each_place_that_takes_a_top_refuses_a_too_steep_one() {
+        let rules = his();
+        for (length, taken) in [(1.0_f32, true), (0.99, false)] {
+            let head = 10.0 + length;
+            let statics = world_of(&[
+                ramp([10.0, 0.0, 8.0], [head, 1.0, 12.0], 0, true),
+                block([head, 0.0, 8.0], [14.0, 1.0, 12.0]),
+            ]);
+            let mut found = [0; MAX_SHAPES];
+            let near = Near::every(&statics, &mut found);
+            let slope = |solid: &&crate::collision::Solid| super::ramp_of(solid).is_some();
+            let index = near.solids.iter().position(|solid| slope(&solid)).unwrap();
+            let behind = near.solids.iter().find(|solid| !slope(solid)).unwrap();
+            let (at, half) = (
+                (10.5, 10.0),
+                super::height_near(&near.solids[index], 10.5, 10.0),
+            );
+            let top = taken.then_some(half);
+            let stepped = step_up_target(&near, &rules, at, (1.0, 0.0), half - 0.3, half - 0.3);
+            assert_eq!(
+                stepped,
+                top.map(|top| (index as u32, top)),
+                "{length}: a step"
+            );
+            let stood = standing_height(&near, &rules, at, 0.05, half + 0.1);
+            assert_eq!(stood, top.unwrap_or(0.0), "{length}: stood on");
+            let landed = landing_crossed(&near, &rules, at, half + 0.1, half - 0.1);
+            assert_eq!(landed, top, "{length}: landed on");
+            assert_eq!(
+                steepest_under_foot(&near, &rules, at) > 0.0,
+                taken,
+                "{length}: kept to"
+            );
+            let led = at_slope_head(&near, &rules, behind, head - 0.3, 10.0, 0.3);
+            assert_eq!(led, taken, "{length}: led onto a box");
+        }
+    }
 
     /// The counter counts: a query that finds three shapes of which the step knows only one leaves two unhandled.
     #[test]

@@ -16,8 +16,8 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Shoot's first half: the trigger (#123); the shot (#130); the dummy and the hit (#131: it closes NC-6 for standing bodies,
   and D2); the gun tuning panel (#132); the walkers and the punch (#133).
 - The build plan's "kept out of the production build" (its line 225) no longer holds for the walkers: players' page has them too.
-- Open: slopes: a ramp over 45 degrees is no floor, he slides off it. For lane 3: the gym's ramps stand at the limit, and
-  `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn on a too-steep one.
+- Open: slopes: a ramp over 45 degrees is no floor, he slides off it. For lane 3: the gym has no ramps at the limit yet, and
+  `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn, a placed spawn and "Play from here" on a too-steep one.
 - Closed by the shot: N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
   tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
@@ -124,8 +124,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - RR-AL-5: Shot aimed from near a ramp's plane can meet it before the aim, no red. old 84
 - NC-5: While he moves, the line stands up to 0.35 m from the server's place. old 85
 - NC-3: No Safari runs the sights' cases; ADR 0004 part 7 says every target. old 86
-- EA-H1: 34 of the copy's 78 narrowings removable unseen by the committed text; the bodies' cast adds 49, 31 of them unseen
-  (30 feed only a comparison or an f32 store; 1, the squared radius, only at the round's edge). old 87
 - postUsed: a snapshot without his soldier keeps his row. old 88
 - Heap test: one run had two windows with bytes; cause not shown. old 89
 - NC-6-WALK (security): settled for local play (cast, check and shot share one tick, nothing lost). Open for any link with delay or loss: the room's
