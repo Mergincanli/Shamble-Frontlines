@@ -9,27 +9,28 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 ## State
 - Held by lane 1's builder chat: Builder V11 (before it Builder V10, old 22, and Builder V9, old 21).
 - Its order of work (his GUN-FIRST (a) and GUN-SIZE (a) of 2026-12-09, `docs/DECISIONS.md`): Shoot's first half, the SMG at
-  dummies (merged, 23 December); slopes and the end of Walk (now; its own step, his SLOPE-WHERE (b)); then ROADS-ROOM (his
+  dummies (merged, 23 December); slopes and the end of Walk (his SLOPE-WHERE (b)); then ROADS-ROOM (his
   Advisor's place for it), the link simulator and change-set 7.
-- Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries: AMMO-HALF, SHOOT and Shoot's seven, SHOOT-CUT to VISION-USE)
+- Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries, AMMO-HALF to VISION-USE)
   stand in `docs/archive/DECISIONS-to-2026-12-02.md`, not in `docs/DECISIONS.md` (lane 1's main-in of 2026-12-10).
 - Shoot's first half: the trigger (#123); the shot (#130); the dummy and the hit (#131: it closes NC-6 for standing bodies,
   and D2); the gun tuning panel (#132); the walkers and the punch (#133).
 - The build plan's "kept out of the production build" (its line 225) no longer holds for the walkers: players' page has them too.
-- Open: slopes: a ramp over 45 degrees is no floor, he slides off it. For lane 3: the gym has no ramps at the limit yet, and
+- Slopes: a ramp over 45 degrees is no floor, he slides off it. For lane 3: the gym has no ramps at the limit yet, and
   `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn, a placed spawn and "Play from here" on a too-steep one.
 - Closed by the shot: N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
-  tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
+  tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page (#115).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (Low) Two steep ramps back to back: over their ridge he is set down up to 0.97 m in one tick (slopes' review; none on the map).
 - (Low) In a V of two steep ramps, or a gap before one narrower than he is, he can rest partly in the slope; a V throws him up to 1.1 m.
 - (Low) A platform 2 cm or more under a steep ramp's top cannot be left over its face; a rise of 0.555 m plays by its base's height.
-- (Low) A walkable ramp before a steep one upon a box: he is thrown up to 0.72 m at its side, as on main before slopes.
+- (Low) A steep lip up to 0.55 m high but 0.4 m long or longer is a wall; before slopes he walked up it.
+- (Low) A walkable ramp before a steep one upon a box: thrown up to 0.72 m at its side, as before slopes.
 - ROADS-ROOM (decision): Map file's next version (room for roads) unbuilt; timing on his veto. old 19
 - VISION-4D (decision): Sight check's eye height (1.65 m or 1.85 m): asked when it is built. old 21
-- SIZE-84: Queued work for Slice 1's end, not built. old 21
+- SIZE-84: Queued work for Slice 1's end, not built. Also: planted breaks for Shoot's first half's tests (Walk's are done). old 21
 - UPRIGHT-MARK (decision): Upright mark's start values wait on his Brave check. old 21
 - ALLOC-FLAKE (Medium): Per-frame allocation limit failed once in CI; cause not found. old 21
 - Aim line: ADR 0001's two reasons (Q4, Q7) name part 7's copy; his ADR-WORDS (a) of 2026-12-09 answers ADR 0004 only: his to change.

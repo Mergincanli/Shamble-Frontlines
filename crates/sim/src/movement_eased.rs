@@ -29,8 +29,11 @@
 //! limit: a ramp steeper than 45 degrees is no top, and from its slope's side it holds his centre to a line that starts
 //! one body radius before its foot. `HIGH_END` is a ramp's high end: an exposed one pushes him out unless he came up
 //! over the slope in that move, one that another shape continues is no wall, and from beyond an exposed high end a
-//! too-steep ramp's wall test has no step. The patch is `diff -U0` from `proto22.rs.txt`: each line without its first
-//! "// ".
+//! too-steep ramp's wall test has no step. Two sentences came with the review, and the prototype was run again for them
+//! (they move printed line 52 of B21_EASED and B21_PUSHED): a too-steep ramp that held him goes on holding him until his
+//! circle, less 1 cm, is off its side; and a low one that another shape continues leaves him his speed (no table has
+//! such a ramp: `a_low_steep_lip_is_stepped_over_from_every_start` pins it). The patch is `diff -U0` from
+//! `proto22.rs.txt`: each line without its first "// ".
 
 // The patch begins.
 // --- proto22.rs
