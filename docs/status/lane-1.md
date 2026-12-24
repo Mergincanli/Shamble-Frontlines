@@ -23,6 +23,10 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
   tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
+- (Low) Two steep ramps back to back: over their ridge he is set down up to 0.97 m in one tick (slopes' review; none on the map).
+- (Low) In a V of two steep ramps, or a gap before one narrower than he is, he can rest partly in the slope; a V throws him up to 1.1 m.
+- (Low) A platform 2 cm or more under a steep ramp's top cannot be left over its face; a rise of 0.555 m plays by its base's height.
+- (Low) A walkable ramp before a steep one upon a box: he is thrown up to 0.72 m at its side, as on main before slopes.
 - ROADS-ROOM (decision): Map file's next version (room for roads) unbuilt; timing on his veto. old 19
 - VISION-4D (decision): Sight check's eye height (1.65 m or 1.85 m): asked when it is built. old 21
 - SIZE-84: Queued work for Slice 1's end, not built. old 21
@@ -101,7 +105,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Shift toggled every tick: an older stamina-arithmetic question. old 77
 - Ack check is a high-water mark; delta baselines need ticks written. old 77
 - (decision) Tab comes back while D is still held: does the soldier stop or walk on?. old 78
-- PM-0004-21 (mark): Divergence caught at its tick: the plant half, at the end of Walk. old 79
 - PM-0004-31 and -35 (marks): The 48-soldier runs not run; the counter of unhandled results is built, 0 over the four recordings. old 79
 - P5: Readout cannot show the endpoint's rays_refused and rays_missed. old 80
 - EASED (a): Re-measure of every yard row eased from rest: not made. old 80
@@ -116,7 +119,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - F-c (Low): the camera's and the gun's panel import their schemas by a path past @shamble/types' one export. old 81
 - F-d (Low): paced.spec.ts:68-69's comment claims more than its assert checks. old 81
 - REPLAY-HIDE (Low): A tab hidden between Replay's press and the Worker's post runs the replay unpaused (= F-C). old 81
-- WASM-BRANCHES (Low): Pointer for the Walk plant run: branches no recording compares; where tests do not bite. old 81
+- WASM-BRANCHES (Low): no recording compares a head bump or a landing on a top between the players' file and native. old 81
 - its 4 (Low, security): Source scan follows no alias of the window, nor the bare global name. old 82
 - its 6 (Low): Door's runtime check cannot fail alone; only the type check pins it. old 82
 - (Low, security) Source scan: a member key in parentheses passes (a stated limit). old 82
@@ -180,7 +183,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - 4A-EA-4B: When the players' file computes the bundle's sha256 (change-set 8), sha256.rs moves whole. old 97
 - 4A-HASH-REVISIT: Revisit FNV-1a 64 when the hash runs on a live tick or the shared state passes 64 KiB. old 97
 - 4A-NA-4C: Met in part: shared length still a constant (SHARED_STATE_BYTES); header mode for Slice 2. old 97
-- 4A-TE-4C: Known answer's all-fields-non-zero unconfirmed; sine search, movement plants at Walk's end. old 97
 - C1 (security): Once authority is elsewhere the shared hash covers only the client's own world, tested. old 97
 - C3 (security): The server refuses to start a live match on a test seed. old 97
 - PM-0002-31 (mark): How content files reach the Worker in development: after Shoot's first half. old 106

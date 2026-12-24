@@ -3422,3 +3422,94 @@ fn a_low_steep_ramp_alone_is_crossed_from_neither_side() {
         }
     }
 }
+
+/// Over the side edge of a too-steep slope he leaves it at his own pace: off the platform and down along the face at a
+/// slant, or on foot across a low one, no tick throws him sideways further than a box does that he comes to stand
+/// beside (0.346 m at the sprint's speed), and he is never inside it (rust-reviewer's RR-1: the slope let go of him
+/// as his centre crossed its edge, and he was pushed out by a whole radius, 0.7 m in the worst tick).
+#[test]
+fn he_leaves_a_steep_slope_s_side_at_his_own_pace() {
+    let piece = [
+        ramp([60.0, 0.0, 8.0], [61.0, 1.5, 12.0], 0, true),
+        block([61.0, 0.0, 8.0], [64.0, 1.5, 12.0]),
+    ];
+    let low = [ramp([60.0, 0.0, 8.0], [60.3, 0.5, 12.0], 0, true)];
+    let from: [(&[Block], f32, f32, f32); 2] = [(&piece, 61.3, 1.5, -1.0), (&low, 59.0, 0.0, 1.0)];
+    for (blocks, x, y, way) in from {
+        let statics = world_of(blocks);
+        for speed in [2.0, 6.3, 9.576] {
+            let rules = at_walk(speed);
+            for start in 0..40 {
+                let z = 10.0 + start as f32 * 0.04;
+                for (dx, dz) in [(0.2_f32, 0.98_f32), (0.4, 0.916), (0.6, 0.8), (0.8, 0.6)] {
+                    let mut s = Walker::standing(&rules, x, z, y);
+                    for tick in 0..40 {
+                        let before = s.z();
+                        s.tick(&statics, &rules, (way * dx, dz), false);
+                        let by = s.z() - before;
+                        let at = format!("{x} {z} at {speed} toward {dx} {dz}, tick {tick}: {by}");
+                        assert!(by < 0.35, "{at}");
+                        assert!(!inside(&statics, &rules, &s.row), "{at}: inside");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A steep lip no higher than a step and shorter than his radius, with a floor of its height behind it, is stepped over
+/// from every start and at every speed, eased from rest too (rust-reviewer's RR-2: it took his speed, and only the
+/// starts that brought him near enough in one tick got over).
+#[test]
+fn a_low_steep_lip_is_stepped_over_from_every_start() {
+    for long in [0.1_f32, 0.2, 0.3, 0.39] {
+        let statics = world_of(&[
+            ramp([60.0, 0.0, 8.0], [60.0 + long, 0.5, 12.0], 0, true),
+            block([60.0 + long, 0.0, 8.0], [90.0, 0.5, 12.0]),
+        ]);
+        for (speed, instant) in SPEEDS.into_iter().flat_map(|v| [(v, true), (v, false)]) {
+            let rules = at_walk(speed);
+            for start in 0..50 {
+                let x = 58.0 + start as f32 * speed / 1_500.0;
+                let mut s = Walker::standing(&rules, x, 10.0, 0.0);
+                s.instant = instant;
+                for _ in 0..40 {
+                    s.tick(&statics, &rules, (1.0, 0.0), false);
+                    assert!(
+                        !inside(&statics, &rules, &s.row),
+                        "{long} from {x} at {speed}"
+                    );
+                }
+                assert_eq!(
+                    (s.y(), s.x() > 60.0 + long),
+                    (0.5, true),
+                    "{long} from {x} at {speed}"
+                );
+            }
+        }
+    }
+}
+
+/// A drop beside the platform behind a too-steep ramp, near that ramp's head, never ends a tick in the platform: the
+/// ramp's head leads onto no box (rust-reviewer's RR-3, the slope's head in `is_wall`).
+#[test]
+fn a_drop_by_a_steep_ramp_s_head_is_kept_out_of_its_platform() {
+    let statics = world_of(&[
+        ramp([60.0, 0.0, 8.0], [61.0, 1.5, 12.0], 0, true),
+        block([61.0, 0.0, 8.0], [64.0, 1.5, 12.0]),
+    ]);
+    let rules = at_walk(6.3);
+    for (along, off) in (0..35).flat_map(|along| (16..40).map(move |off| (along, off))) {
+        let (x, z) = (61.0 + along as f32 / 100.0, 12.0 + off as f32 / 100.0);
+        let mut s = Walker::falling(&rules, x, z, 3.0);
+        for _ in 0..60 {
+            s.tick(&statics, &rules, (0.0, 0.0), false);
+            assert!(
+                !inside(&statics, &rules, &s.row),
+                "from {x} {z}: {:?}",
+                s.row.position
+            );
+        }
+        assert!(s.grounded(), "from {x} {z}");
+    }
+}

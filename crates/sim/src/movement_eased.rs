@@ -34,14 +34,14 @@
 
 // The patch begins.
 // --- proto22.rs
-// +++ proto23.rs
+// +++ proto24.rs
 // @@ -144 +144 @@
 // -    tk: u32,
 // +    tk: u32, from: (f32, f32),
 // @@ -158,0 +159,2 @@
 // +static SLOPE_LIMIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 // +static HIGH_END: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-// @@ -331,0 +334,28 @@
+// @@ -331,0 +334,37 @@
 // +/// Rule 1: a ramp whose rise is more than its run, each corner a whole millimetre (the limit's tangent is 1).
 // +fn too_steep(b: &Block) -> bool {
 // +    let mm = |v: f32| (f64::from(v) * 1000.0).round() as f32;
@@ -61,6 +61,15 @@
 // +    let gone = if up { along - start } else { start - along };
 // +    Some((start, length, b.min[1] + (b.max[1] - b.min[1]) * clampf(gone / length, 0.0, 1.0)))
 // +}
+// +/// Rule 3: his centre `c` within a ramp's width; a too-steep ramp that holds him already at `was` has a wider one.
+// +fn within(b: &Block, c: (f32, f32), was: (f32, f32)) -> bool {
+// +    let Some((a, _)) = b.ramp else { return false };
+// +    let (o, h) = (2 - a, R - 0.01);
+// +    let side = if a == 0 { c.1 } else { c.0 };
+// +    let held = too_steep(b) && !beyond_high(b, was.0, was.1) && overlaps(b, was.0, was.1, h);
+// +    let w = if held { h } else { 0.0 };
+// +    side > b.min[o] - w && side < b.max[o] + w
+// +}
 // +/// The wall test's height, and whether it has no step: a too-steep ramp's held line from its slope's side (rule 3), and
 // +/// from beyond its high end, when that is exposed, the height near him (rule 6); any other shape as before.
 // +fn wall_top(world: &[Block], b: &Block, x: f32, z: f32) -> (f32, bool) {
@@ -70,67 +79,80 @@
 // +    }
 // +}
 // +
-// @@ -342 +372 @@
+// @@ -342 +381 @@
 // -        if !overlaps(r, x, z, R) { return false; }
 // +        if too_steep(r) || !overlaps(r, x, z, R) { return false; }
-// @@ -378 +408 @@
+// @@ -378 +417 @@
 // -        let h = height_near(b, s.x, s.z);
 // +        let (h, no_step) = wall_top(world, b, s.x, s.z);
-// @@ -382 +412 @@
+// @@ -382 +421 @@
 // -        let no_wall = h <= test_feet + STEP + 0.005 && headroom(world, h, s.x, s.z) && b.min[1] <= test_feet + TINY;
 // +        let no_wall = h <= if no_step { test_feet + TINY } else { test_feet + STEP + 0.005 } && headroom(world, h, s.x, s.z) && b.min[1] <= test_feet + TINY;
-// @@ -395 +425,6 @@
+// @@ -391 +430 @@
+// -            let within_width = q > b.min[o] && q < b.max[o];
+// +            let within_width = within(b, (s.x, s.z), s.from);
+// @@ -395 +434,5 @@
 // -            if within_width && (!guard || over_slope) {
 // +            // He came up over the slope when his move began within the width, short of the high end: set back.
-// +            let (fx, fz) = s.from;
-// +            let came_up = if a == 0 { fz > b.min[2] && fz < b.max[2] } else { fx > b.min[0] && fx < b.max[0] } && !beyond_high(b, fx, fz);
+// +            let came_up = within(b, s.from, s.from) && !beyond_high(b, s.from.0, s.from.1);
 // +            let high_end = on(&HIGH_END) && within_width && beyond_high(b, s.x, s.z) && !came_up;
 // +            if high_end && !exposed_high_end(world, b) { n -= 1; continue; }
 // +            if within_width && !high_end && (!guard || over_slope) {
-// @@ -397,3 +432,3 @@
+// @@ -397,3 +440,3 @@
 // -                let t = clampf((test_feet + STEP - b.min[1]) / (b.max[1] - b.min[1]), 0.0, 1.0);
 // -                let len = b.max[a] - b.min[a];
 // -                let c = if up { b.min[a] + t * len } else { b.max[a] - t * len };
 // +                let (lift, from, len) = held_line(b, s.x, s.z).map_or((STEP, if up { b.min[a] } else { b.max[a] }, b.max[a] - b.min[a]), |l| (0.0, l.0, l.1));
 // +                let t = clampf((test_feet + lift - b.min[1]) / (b.max[1] - b.min[1]), 0.0, 1.0);
 // +                let c = if up { from + t * len } else { from - t * len };
-// @@ -458 +493 @@
+// @@ -405 +448,3 @@
+// -                    if !OLD_SETBACK.load(std::sync::atomic::Ordering::Relaxed) {
+// +                    // A too-steep ramp no higher than a step, its high end continued, leaves him his speed.
+// +                    let low_lip = too_steep(b) && b.max[1] - b.min[1] <= STEP + 0.005 && !exposed_high_end(world, b);
+// +                    if !low_lip && !OLD_SETBACK.load(std::sync::atomic::Ordering::Relaxed) {
+// @@ -458 +503 @@
 // -    world.iter().filter(|b| b.ramp.is_some() && overlaps(b, x, z, FOOT)).inspect(|b| near_chk(b)).map(grade).fold(0.0, f32::max)
 // +    world.iter().filter(|b| b.ramp.is_some() && !too_steep(b) && overlaps(b, x, z, FOOT)).inspect(|b| near_chk(b)).map(grade).fold(0.0, f32::max)
-// @@ -506 +541 @@
+// @@ -506 +551 @@
 // -                if overlaps(b, s.x, s.z, FOOT) && h <= y0 + 1e-4 && h > s.y && h > hit { hit = h; near_chk(b); }
 // +                if !too_steep(b) && overlaps(b, s.x, s.z, FOOT) && h <= y0 + 1e-4 && h > s.y && h > hit { hit = h; near_chk(b); }
-// @@ -551 +586 @@
+// @@ -551 +596 @@
 // -        if !overlaps(b, s.x, s.z, R) { continue; }
 // +        if too_steep(b) || !overlaps(b, s.x, s.z, R) { continue; }
-// @@ -593 +628 @@
+// @@ -593 +638 @@
 // -        if !overlaps(b, s.x, s.z, rad) { continue; }
 // +        if too_steep(b) || !overlaps(b, s.x, s.z, rad) { continue; }
-// @@ -637,0 +673 @@
+// @@ -637,0 +683 @@
 // +    s.from = (s.x, s.z);
-// @@ -648 +684 @@
+// @@ -648 +694 @@
 // -            let h = height_near(b, s.x, s.z);
 // +            let (h, no_step) = wall_top(world, b, s.x, s.z);
-// @@ -650 +686 @@
+// @@ -650 +696 @@
 // -            let no_wall = h <= test_feet + STEP + 0.005 && headroom(world, h, s.x, s.z) && b.min[1] <= test_feet + TINY;
 // +            let no_wall = h <= if no_step { test_feet + TINY } else { test_feet + STEP + 0.005 } && headroom(world, h, s.x, s.z) && b.min[1] <= test_feet + TINY;
-// @@ -664,3 +700 @@
+// @@ -655,3 +701,2 @@
+// -                let o = 2 - ax;
+// -                let (p, q) = if ax == 0 { (s.x, s.z) } else { (s.z, s.x) };
+// -                let within_width = q > b.min[o] && q < b.max[o];
+// +                let p = if ax == 0 { s.x } else { s.z };
+// +                let within_width = within(b, (s.x, s.z), (s.x, s.z));
+// @@ -664,3 +709 @@
 // -                    // The ridge fix (switch): a high end that another shape continues at its height (within 1 cm) is no
 // -                    // exposed end, so it is left to the set-back and the push-out, as the sandbox reads it.
 // -                    if within_width && beyond_high && RIDGE_FIX.load(std::sync::atomic::Ordering::Relaxed) && !exposed_high_end(world, b) { continue; }
 // +                    if within_width && beyond_high && on(&HIGH_END) && !exposed_high_end(world, b) { continue; }
-// @@ -714,2 +748,2 @@
+// @@ -714,2 +757,2 @@
 // -/// Whether a ramp's high end is exposed: no other shape whose top lies within 1 cm of the ramp's top meets the
 // -/// high-end edge along its width.
 // +/// Rule 5: a ramp's high end is exposed unless one other shape meets it at its height (within 1 cm), covers the
 // +/// ramp's whole width there and reaches down to the ramp's bottom.
-// @@ -723 +757 @@
+// @@ -723 +766 @@
 // -        let meets = b.min[a] <= edge + TINY && b.max[a] >= edge - TINY && b.min[o] < r.max[o] && b.max[o] > r.min[o];
 // +        let meets = b.min[a] <= edge && b.max[a] >= edge && b.min[o] <= r.min[o] && b.max[o] >= r.max[o] && b.min[1] <= r.min[1];
-// @@ -809 +843 @@
+// @@ -809 +852 @@
 // -        pullv: None, pull_carry: 0.0, setbacks: 0, max_setback: 0.0, max_rise: 0.0, pen_after_sweep: 0.0, tk: 0 }
 // +        pullv: None, pull_carry: 0.0, setbacks: 0, max_setback: 0.0, max_rise: 0.0, pen_after_sweep: 0.0, tk: 0, from: (x, z) }
-// @@ -1544,0 +1579 @@
+// @@ -1544,0 +1588 @@
 // +    for (k, f) in [("SLOPE_LIMIT", &SLOPE_LIMIT), ("HIGH_END", &HIGH_END)] { if std::env::var(k).is_ok() { f.store(true, Relaxed); } }
 // The patch ends.
 
@@ -882,7 +904,7 @@ const B20_EASED: [(u32, u32, u64); 72] = [
 ];
 
 /// b21: 291 printed cases, 195611 trace lines, from the trace of sha256
-/// 9cef96f142bf9d4440acfb7040e18bbb7696dbe86e498d36c6761d5b1404f126
+/// 2f02e9e51e19e2042b9a20369a532736cf154dc51e7cc5dcacb6490a417f0403
 #[rustfmt::skip]
 const B21_EASED: [(u32, u32, u64); 291] = [
     (1, 2, 0x702a066214d1d189), (2, 1, 0x5c50fad906433802), (3, 1, 0x5c50fad906433802),
@@ -900,7 +922,7 @@ const B21_EASED: [(u32, u32, u64); 291] = [
     (37, 2, 0x248a5378fd6fbe67), (38, 1, 0xe3741b86c493ad4a), (39, 1, 0x3ca678a3ae91b816),
     (40, 1, 0x886a93761be341aa), (41, 1, 0xd4da99081dc26a73), (42, 1, 0xd4da99081dc26a73),
     (43, 1, 0xd4da99081dc26a73), (44, 1, 0xd4da99081dc26a73), (45, 1, 0xd4da99081dc26a73),
-    (48, 78120, 0xab9e4c5e24bca228), (52, 117180, 0xcae72b7681de83a0), (58, 6, 0xb7194cfc93c9c34b),
+    (48, 78120, 0xab9e4c5e24bca228), (52, 117180, 0x1812e4f57f16a0f7), (58, 6, 0xb7194cfc93c9c34b),
     (59, 3, 0xb7d2ec2e43524a9a), (60, 3, 0xb4e4734ed9d41974), (61, 3, 0x37f8fda736a0d584),
     (62, 2, 0x6667c9f0f024e54b), (63, 1, 0x8da3a4175c757fde), (64, 1, 0x98d54ff742a960d8),
     (65, 1, 0x9362556842577c4a), (66, 1, 0x89b1d13d05717cc8), (67, 1, 0xafc8b3a6870efe6d),
@@ -1218,10 +1240,10 @@ const B6_PUSHED: [(u32, u32, u64); 16] = [
 ];
 
 /// b21: 6 printed cases, 189012 trace lines, from the trace of sha256
-/// eabca45cd5697f57d7855571b8c468253670f57f6212a9d47b85eaea3059c0ea
+/// ddd1b35f45d225a1c81163f1208cf76691535178ea37a6dd87eceff22559e254
 #[rustfmt::skip]
 const B21_PUSHED: [(u32, u32, u64); 6] = [
-    (48, 75600, 0x7e02f60497f20a03), (52, 113400, 0xd978d9a1f537d128), (58, 3, 0x32a9fe7f1a9df42b),
+    (48, 75600, 0x7e02f60497f20a03), (52, 113400, 0xf004831cfd4fa3dc), (58, 3, 0x32a9fe7f1a9df42b),
     (59, 3, 0x78290aee675a9f01), (60, 3, 0x04a2fd261585ff77), (61, 3, 0x103f542b94253156),
 ];
 

@@ -172,17 +172,21 @@ pub(crate) fn high_end_is_open(solids: &[Solid], ramp: &Solid) -> bool {
     })
 }
 
-/// Whether his centre is within a ramp's width, seen along its rise: not beside it.
-fn within_width(solid: &Solid, axis: usize, x: f32, z: f32) -> bool {
+/// Whether his centre is within a ramp's width, seen along its rise: not beside it. A too-steep one that he `was` over,
+/// by more than a touch, holds him until his circle is off its side, so that it never pushes him out by a whole radius.
+fn within_width(solid: &Solid, rules: &Rules, axis: usize, [was, (x, z)]: [(f32, f32); 2]) -> bool {
     let across = 2 - axis;
     let side = if axis == 0 { z } else { x };
-    side > solid.min[across] && side < solid.max[across]
+    let r = rules.radius - 0.01;
+    let held = steep_face(solid, rules, was.0, was.1).is_some() && overlaps(solid, was.0, was.1, r);
+    let wider = if held { r } else { 0.0 };
+    side > solid.min[across] - wider && side < solid.max[across] + wider
 }
 
 /// The line a ramp holds his centre to: where along its rise it starts and how long it is. A walkable ramp's is its own
 /// slope. A too-steep one's starts one radius before the ramp's foot, so that his body stops at the foot as at a
-/// wall's, and ends at its head; but one no higher than a step holds him to its own slope, so that he still steps onto
-/// what lies behind it.
+/// wall's, and ends at its head; but one no higher than a step holds him to its own slope, so that, where it is shorter
+/// than his radius, he still steps onto what lies behind it.
 fn held_line(solid: &Solid, (axis, up): (usize, bool), rules: &Rules) -> (f32, f32) {
     let step = rules.step_up + rules.step_allowance;
     let before = if too_steep(solid, rules) && solid.max[1] - solid.min[1] > step {
@@ -551,7 +555,7 @@ fn first_contact(
             continue;
         }
         if let Some(rise) = ramp_of(solid)
-            && within_width(solid, rise.0, x, z)
+            && within_width(solid, rules, rise.0, [(x, z); 2])
             && !(solid.open_end && beyond_high(solid, rise, x, z))
         {
             continue;
@@ -714,10 +718,10 @@ fn set_back_on(
     feet: f32,
     speed: &mut (f32, f32),
 ) -> Option<(f32, f32)> {
-    if !within_width(solid, axis, x, z) {
+    if !within_width(solid, rules, axis, [from, (x, z)]) {
         return None;
     }
-    let over_slope = within_width(solid, axis, from.0, from.1)
+    let over_slope = within_width(solid, rules, axis, [from; 2])
         && !beyond_high(solid, (axis, up), from.0, from.1);
     if beyond_high(solid, (axis, up), x, z) && !over_slope {
         return (!solid.open_end).then_some((x, z));
@@ -742,6 +746,11 @@ fn set_back_on(
     let further = if up { along > to } else { along < to };
     if !further {
         return Some((x, z));
+    }
+    // A low one he can reach over takes none of his speed: with it he climbs what goes on behind it.
+    let low = length <= solid.max[axis] - solid.min[axis];
+    if too_steep(solid, rules) && low && length < rules.radius && !solid.open_end {
+        return Some(if axis == 0 { (to, z) } else { (x, to) });
     }
     let up_slope = if axis == 0 {
         &mut speed.0
