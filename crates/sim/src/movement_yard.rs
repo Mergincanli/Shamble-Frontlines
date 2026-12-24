@@ -3256,6 +3256,42 @@ fn the_back_of_a_lone_ramp_is_a_wall() {
     }
 }
 
+/// The step has an answer for every shape its queries find, on every face of every form (PM-0004-35's counter): a box,
+/// a floating box, and a ramp he can stand on and one he cannot, each rising all four ways, walked and jumped at from
+/// eight sides at the three speeds.
+#[test]
+fn the_unhandled_count_stays_0_on_every_face() {
+    let (min, low, high) = ([-1.0, 0.0, -1.0], [1.0, 1.0, 1.0], [1.0, 2.5, 1.0]);
+    let mut shapes = vec![block(min, high), block([-1.0, 1.5, -1.0], high)];
+    for (axis, up) in [(0, true), (0, false), (2, true), (2, false)] {
+        shapes.extend([ramp(min, low, axis, up), ramp(min, high, axis, up)]);
+    }
+    for (at, shape) in shapes.into_iter().enumerate() {
+        let statics = world_of(&[shape]);
+        for speed in SPEEDS {
+            let rules = at_walk(speed);
+            for way in 0..16 {
+                let (x, z) = [
+                    (1.0, 0.1),
+                    (-1.0, 0.1),
+                    (0.1, 1.0),
+                    (0.1, -1.0),
+                    (0.7, 0.7),
+                    (0.7, -0.7),
+                    (-0.7, 0.7),
+                    (-0.7, -0.7),
+                ][way % 8];
+                let mut s = Walker::standing(&rules, -3.0 * x, -3.0 * z, 0.0);
+                for tick in 0..40 {
+                    s.tick(&statics, &rules, (x, z), way >= 8 && tick % 8 == 0);
+                }
+                let met = s.counts.candidates > 0 && s.counts.sweeps > 0;
+                assert!(met && s.counts.unhandled == 0, "{at} {way}: {:?}", s.counts);
+            }
+        }
+    }
+}
+
 /// A too-steep ramp no higher than a step, with nothing behind it, has no top to step onto: walked at from behind he
 /// stops at its back as at a wall, and from its slope's side with his centre at its foot, from every start and at every
 /// speed; he is never run through it or thrown over it.

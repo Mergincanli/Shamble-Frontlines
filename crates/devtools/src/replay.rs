@@ -210,7 +210,7 @@ pub fn replay(recording: &Recording, bundle: &[u8]) -> Result<Vec<TickHashes>, R
 }
 
 /// What a whole replay of `recording` on `bundle` asked of the static world: the step's own tally of its queries of
-/// the tree, the shapes they found and its sweeps. The tally is no part of the state and of no hash; two targets
+/// the tree, the shapes they found, its sweeps and the found shapes it had no answer for. The tally is no part of the state and of no hash; two targets
 /// that give the same counts ran the same queries, a second signal beside the hashes (4B-QUERY-RECORDING).
 ///
 /// # Errors
@@ -225,8 +225,8 @@ pub fn replay_counts(recording: &Recording, bundle: &[u8]) -> Result<QueryCounts
 #[must_use]
 pub fn counts_text(counts: QueryCounts) -> String {
     format!(
-        "queries {}  candidates {}  sweeps {}",
-        counts.queries, counts.candidates, counts.sweeps
+        "queries {}  candidates {}  sweeps {}  unhandled {}",
+        counts.queries, counts.candidates, counts.sweeps, counts.unhandled
     )
 }
 

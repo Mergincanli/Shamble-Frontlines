@@ -2542,6 +2542,7 @@ mod tests {
             queries: u32::MAX - 5,
             candidates: u32::MAX - 5,
             sweeps: u32::MAX - 5,
+            unhandled: 0,
         };
         let mut highest = 0.0_f32;
         for tick in 0..300u16 {

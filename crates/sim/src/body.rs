@@ -41,6 +41,9 @@ pub struct QueryCounts {
     pub candidates: u32,
     /// Sweeps of the body circle (each slide is one).
     pub sweeps: u32,
+    /// Shapes a query found that the step has no answer for: what `Near::shapes` leaves out, since the index names no
+    /// shape of the world (PM-0004-35's counter). None, by construction: every run must hold 0.
+    pub unhandled: u32,
 }
 
 impl QueryCounts {
@@ -288,6 +291,8 @@ impl<'w> Near<'w> {
         (self.low, self.high) = (low, high);
         QueryCounts::add(&mut counts.queries, 1);
         QueryCounts::add(&mut counts.candidates, self.count as u32);
+        let handled = self.shapes().count();
+        QueryCounts::add(&mut counts.unhandled, (self.count - handled) as u32);
     }
 
     /// Asks the tree again around (x, z) unless the column already holds everything within `reach` of it.
@@ -1016,4 +1021,24 @@ pub fn landing_crossed(
         }
     }
     hit
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Near, QueryCounts};
+    use crate::collision::MAX_SHAPES;
+    use crate::movement_yard::{block, world_of};
+
+    /// The counter counts: a query that finds three shapes of which the step knows only one leaves two unhandled.
+    #[test]
+    fn a_found_shape_the_step_does_not_know_is_counted() {
+        let at = |x: f32| block([x, 0.0, 0.0], [x + 1.0, 1.0, 1.0]);
+        let statics = world_of(&[at(0.0), at(1.0), at(2.0)]);
+        let (mut found, mut counts) = ([0; MAX_SHAPES], QueryCounts::default());
+        let mut near = Near::around(&statics, &mut found, (1.5, 0.5), 1.0, &mut counts);
+        assert_eq!((counts.candidates, counts.unhandled), (3, 0));
+        near.solids = &statics.solids()[..1];
+        near.ask((1.5, 0.5), 1.0, &mut counts);
+        assert_eq!((counts.candidates, counts.unhandled), (6, 2));
+    }
 }

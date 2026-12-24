@@ -6,7 +6,7 @@
 //! `<name>.hashes`; and `<name>.vector.txt`, the state at one tick field by field and its shared bytes (the
 //! word-size vector: the same text on a 32-bit and a 64-bit target). `manifest.txt` lists every file with its length
 //! and SHA-256, and per recording one line of what its replay asked of the static world (`<name> counts:`, the
-//! step's tally of tree queries, shapes found and sweeps), which every target's replay must give again.
+//! step's tally of tree queries, shapes found, sweeps and results unhandled), which every target's replay must give again.
 
 use std::io::Read as _;
 use std::path::Path;

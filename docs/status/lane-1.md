@@ -26,7 +26,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - ROADS-ROOM (decision): Map file's next version (room for roads) unbuilt; timing on his veto. old 19
 - VISION-4D (decision): Sight check's eye height (1.65 m or 1.85 m): asked when it is built. old 21
 - SIZE-84: Queued work for Slice 1's end, not built. old 21
-- EASED-FOLLOWS: Queued for slopes' plan, not built. old 21
 - UPRIGHT-MARK (decision): Upright mark's start values wait on his Brave check. old 21
 - ALLOC-FLAKE (Medium): Per-frame allocation limit failed once in CI; cause not found. old 21
 - Aim line: ADR 0001's two reasons (Q4, Q7) name part 7's copy; his ADR-WORDS (a) of 2026-12-09 answers ADR 0004 only: his to change.
@@ -103,8 +102,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Ack check is a high-water mark; delta baselines need ticks written. old 77
 - (decision) Tab comes back while D is still held: does the soldier stop or walk on?. old 78
 - PM-0004-21 (mark): Divergence caught at its tick: the plant half, at the end of Walk. old 79
-- PM-0004-31 (mark): Its 48-soldier runs not run (PM-0004-35 counts over them). old 79
-- PM-0004-35 (mark): Shape pairs (with PM-0004-31): unsupported-result counter not built. old 79
+- PM-0004-31 and -35 (marks): The 48-soldier runs not run; the counter of unhandled results is built, 0 over the four recordings. old 79
 - P5: Readout cannot show the endpoint's rays_refused and rays_missed. old 80
 - EASED (a): Re-measure of every yard row eased from rest: not made. old 80
 - ruling 11 (Low): Spawn check: a start between faces 0.7 m apart stays in a wall. old 80

@@ -23,8 +23,8 @@ with no step in it, however low (`is_wall`).
 - s2 done: one rule for a ramp's high end in the sweep and the wall pass (no hold at a roof's ridge; the back of a lone ramp is a wall).
 - s3 done: the steep piece in the yard (`yard_ramp_slide`, `yard_platform_slide`), the walk recording's new end (3,521 steps), the low
   steep ramp crossed from neither side. The sights' cases: 18 answers changed, each of them meets the new piece.
-- s4 next: the count of unhandled query results (PM-0004-35).
-- Then one review pass (rust-reviewer, netcode-architect, engine-architect), one fix pass, the end of Walk's planted breaks and its
+- s4 done: the count of unhandled query results (PM-0004-35), 0 over the four recordings.
+- Next: one review pass on s4's head (brief: `.gate/notes/slopes/review-brief.md`, outside git) (rust-reviewer, netcode-architect, engine-architect), one fix pass, the end of Walk's planted breaks and its
   verifier, CI, the advisor agent's look at the final head, READY.
 
 ## Open questions for Mustafa

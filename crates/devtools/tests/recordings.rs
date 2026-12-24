@@ -25,17 +25,17 @@ fn read(name: &str) -> Vec<u8> {
     read_plain(&folder(), name).unwrap_or_else(|why| panic!("{why}"))
 }
 
-/// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps. Each is
-/// half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii; for `shoot`, the
+/// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps, and the
+/// found shapes the step had no answer for, which must be none (PM-0004-35). Each of the others is half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii; for `shoot`, the
 /// trigger's step 6), rounded down; a zero stands where the recording asks nothing of that kind (in `first-loop` he
 /// never moves; the lane holds no shape near him, and neither does the grass `shoot` crosses), and is held as
 /// "none", exactly. A route edited so that it stops going near the shapes, or stops moving, fails here and is not
 /// committed as the new truth.
-const COUNTS_AT_LEAST: [(&str, [u32; 3]); 4] = [
-    ("first-loop", [900, 0, 0]),
-    ("lane-walk", [600, 0, 595]),
-    ("walk", [1_200, 430, 1_073]),
-    ("shoot", [491, 0, 91]),
+const COUNTS_AT_LEAST: [(&str, [u32; 4]); 4] = [
+    ("first-loop", [900, 0, 0, 0]),
+    ("lane-walk", [600, 0, 595, 0]),
+    ("walk", [1_200, 430, 1_073, 0]),
+    ("shoot", [491, 0, 91, 0]),
 ];
 
 #[test]
@@ -99,10 +99,13 @@ fn every_recording_replays_to_its_hashes() {
             .into_iter()
             .find(|(recorded, _)| *recorded == name)
             .unwrap_or_else(|| panic!("{name}: no minimum for its counts"));
-        for (got, least) in [counts.queries, counts.candidates, counts.sweeps]
-            .into_iter()
-            .zip(least)
-        {
+        let got = [
+            counts.queries,
+            counts.candidates,
+            counts.sweeps,
+            counts.unhandled,
+        ];
+        for (got, least) in got.into_iter().zip(least) {
             let holds = if least == 0 { got == 0 } else { got >= least };
             assert!(holds, "{name}: {counts:?}, and at least {least}");
         }

@@ -155,11 +155,11 @@ test.each(modules)("the test-only module, %s profile, gives the committed hashes
     expect(glue.replay_state_at(bytes, content, VECTOR_TICK)).toBe(file(`${name}.vector.txt`).toString("utf8"));
     expect(glue.replay_state_at(bytes, content, 0)).toContain("tick = 0\nplayer.buttons = 0\n");
     expect(glue.replay_state_at(bytes, content, 4_000_000)).toBe("error: the recording never reaches tick 4000000");
-    // What the replay asked of the static world (tree queries, shapes found, sweeps) is the native replay's count,
+    // What the replay asked of the static world (tree queries, shapes found, sweeps, none unhandled) is the native replay's count,
     // which the manifest holds: the same queries ran in WebAssembly. The line is found by its start, once.
     const counts = manifest.split("\n").filter((line) => line.startsWith(`${name} counts: `));
     expect(counts).toEqual([`${name} counts: ${glue.replay_counts(bytes, content)}`]);
-    expect(counts[0]).toMatch(/ counts: queries [1-9]\d*  candidates \d+  sweeps \d+$/);
+    expect(counts[0]).toMatch(/ counts: queries [1-9]\d*  candidates \d+  sweeps \d+  unhandled 0$/);
   }
   // What is no recording, or content that is not the recording's, comes back as a reason, never a trap.
   const content = file("first-loop.content.json");
