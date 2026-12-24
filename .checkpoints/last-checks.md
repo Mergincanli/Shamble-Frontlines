@@ -1,43 +1,41 @@
-# Card: the last checks behind Shoot's first half (lane 1, Builder V11)
+# Card: the last checks behind Shoot's first half (lane 1, Builder V11), last version
 
-- **Goal:** the small change-set of `docs/DECISIONS.md:116`, item 6f (BUILT-LAST (b), EASED (a)): the yard's rows from rest, the old
-  tuning's import report, the frame cap's table, the SIMD reading, the development reload; and the two owed status lines.
-- **Branch:** `claude/last-checks-179811942219224`, from main abb104ef (slopes, #134). His Advisor opens the draft pull request.
-- **Plan:** `.gate/notes/last-checks/plan.md` (outside git), APPROVE WITH CONDITIONS (14), `advisor-plan.md` beside it. One read, folded in.
-- **Stop line:** 1,000 counted lines (additions in crates and packages, no recordings, vectors or generated files). Sum 665; said in the
-  chat: about 1,400 at slopes' factor, about 2,200 at lane 1's older one.
-- **The hold (condition 13):** order E, A, C. B starts only if built + 160 x the ratio measured on those three + 80 is at most 1,000.
-  Otherwise stop and ask in the chat: moving B out is his Advisor's word.
+- **Branch:** `claude/last-checks-179811942219224`, from main abb104ef (#134). Built, reviewed, fixed. This card leaves the tree in the next commit.
+- **Next:** his Advisor opens the draft pull request with the text below; CI on its head; the advisor agent's look; READY in the chat.
+- **After the merge:** the SMG's magazine and reload. Its plan is read and approved with conditions (outside git); no code before.
+- **Open for Mustafa:** BOARD-BACK: may I post on the Shamble board again?
 
-## Done
-- E, the rows from rest: `crates/sim/src/movement_yard.rs`. The switch (`FROM_REST`), the count of eased ticks, one new test
-  (`the_rows_hold_from_rest`, 34 walks). Every outcome is the old drive's; only its numbers moved. Five planted defects turn it red.
-- D, the SIMD reading, by hand, outside git: four recordings, 0 differences over 8,017 steps, Node only. The side build:
-  `RUSTFLAGS=-Ctarget-feature=+simd128 cargo build --release --target wasm32-unknown-unknown -p sim-wasm`, then the bindings tool. SIMD stays off.
-- A, the import report: `packages/client/scripts/legacy-report.mjs`, its test, `crates/devtools/vectors/legacy-fates.txt` (400 lines, for
-  game-designer's read). All 2,757 values accounted for: of the 725 that count 43 kept, 16 converted, 26 replaced, 54 dropped, 586 wait.
-- C, the frame cap's table, in `packages/client/src/app/blend.test.ts`: readings with 0.2 ms of assumed jitter.
-- B, the development reload (c28a9a28): the server watches `content/` (`packages/client/vite.config.mjs`, `scripts/content-queue.mjs`), the
-  readout says each save's outcome (`src/app/content-watch.ts`). In Chromium: 20 good saves told in 0.22 s at most; 20 broken ones refused in
-  0.22 s, the map's in 1.13 s (the tool's crate holds the test scene, so cargo builds it again); lane-walk's hashes equal through 44 rounds of
-  saves; the next page load has the saved damage; saving the Worker's source reloads the whole page.
-- Counted: 744 of 1,000. The status lines are in `docs/status/lane-1.md` (19,989 of 20,000 bytes).
-- Worked in the worktree `.gate/last-checks-rest` (detached; pushed with `git push origin HEAD:claude/last-checks-179811942219224`).
+## The pull request's title and text
+last-checks: the small change-set behind Shoot's first half (the yard from rest, the old tuning's report, saved content checked at once)
 
-## Next
-- Chromium's list on the development build, then one review pass (rust-reviewer, security-auditor, game-designer), one SMALL-FIX pass, CI, the advisor
-  agent's look, READY in the chat.
-- After this merges: ammo and reload for the SMG (his tap, relayed by his Advisor's session on 24 December; its plan may be
-  written while this one is in CI or review; no code before).
+- **What it is:** item 6f of his 9 December message, "Then the small change-set behind Shoot's first half (BUILT-LAST (b), EASED (a))." Tests, two
+  scripts and the development page. Nothing in a player's build changes; no rule, number, look or file under `content/`; no kit, CI or gate file.
+- **From rest (EASED (a)):** rows 6 to 20 of the yard's table hold when he starts at rest and eases in, as he really does: 28 walks in one test.
+- **The old tuning's report (PM-0005-14):** all 2,757 old values have a fate. Of the 725 that count, 43 are kept, 16 converted, 26 replaced, 66
+  dropped, 574 wait for their slices, so the mark stays open. Nine cover numbers of the look group wait as rules, beside their look proof.
+- **Saved content (PM-0005-10, PM-0002-31):** save a file under `content/` with the development server up (`VITE_SHAMBLE_DEVTOOLS=1`) and the readout
+  says it is taken, or what is wrong in which file. 20 good saves told in 0.22 s at most, 20 broken ones all refused; a map takes about 1.1 s.
+- **Default 1 for his veto:** the running match keeps its content; the next page load plays the saved one. The two panels still tune live.
+- **Default 2 for his veto:** no frame cap, the page follows the display (OQ-0003-10 is his to pick; PM-0003-42 stays open). Simulated, with 0.2 ms of
+  assumed jitter: no cap 2.5 to 3.2 mm of unevenness on 60 to 180 Hz; a 60 cap is no better, and on 144 Hz draws 48 or is uneven by 21.6 mm.
+- **SIMD (PM-0004-25):** stays off, the build plan's rule. By hand: `RUSTFLAGS=-Ctarget-feature=+simd128 cargo build --release --target
+  wasm32-unknown-unknown -p sim-wasm`, then the bindings tool: four recordings, 0 differences over 8,017 steps, in Node only.
+- **One review pass, no Critical, no High:** rust-reviewer, security-auditor, game-designer. 8 Mediums and 10 Lows that are real, all fixed. The
+  main ones: 6 of 34 walks proved nothing from rest and are out; two servers on one checkout called a good save refused; cover rules stood as look.
+- **Security, all fixed:** another local server's page could hear the tool's words; a link under `content/` was followed; a file's name reached the
+  terminal with control signs. lane-1.md's two older lines on the development server and the tools stay open.
+- **Lows, not carried:** a save in line when the server closes still begins its run; a very long file name widens the readout; the old guns' shop locks and
+  three values without effect are worded loosely in the list; wording in the yard's comments.
+- **Left out, with my pick:** the panels' files live into a match (the panels do it); a game server's reload (Slice 3); battery and other displays (Slice 2);
+  a cap per tier (no tiers yet); Edge and Firefox; SIMD's whole suite (when needed); feel kits live (change-set 11).
+- **Not verified:** Windows, Brave, Edge, Firefox. No saved byte reaches a running Worker (PM-0002-31's second half stays open).
+- **Tests:** the gate, six type checks, 51 movement tests, the touched page tests; Chromium here 52 of 53. The other, the allocation test, stops at
+  its own guard: this container draws faster than its limit was measured for, as on #134. CI must show it, and five tests of the build's checks.
+- **Size:** 800 of 1,000 counted lines, the old tuning's list (data) outside the count. Risk tier 1. Nothing for him to check in Brave.
 
-## Open for Mustafa
-- BOARD-BACK: may I post on the Shamble board again? Asked in the chat on 24 December. Until he says so, everything stays in the chat.
-
-## The five command rules (his standing rule for builder chats)
+## The five command rules
 1. Change and create files with Edit and Write, never sed -i; one written file per shell command.
-2. Every file written in a shell command is spelled with its full path, also after a cd; no variable, substitution or wildcard in the
-   name of a file that is written, moved, copied or deleted.
+2. Every file written in a shell command is spelled with its full path; no variable, substitution or wildcard in its name.
 3. Writing and reading go in separate calls.
 4. git and gh always start their own command, never behind xargs, env or a wrapper.
-5. When the guard still asks about ordinary source, tests, content, docs or notes, rewrite the command in this form; leave no question
-   standing. A real change to a kit or gate file still asks him.
+5. When the guard still asks about ordinary files, rewrite the command in this form. A real change to a kit or gate file still asks him.
