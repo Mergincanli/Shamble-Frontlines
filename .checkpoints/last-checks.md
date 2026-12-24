@@ -14,12 +14,15 @@
   (`the_rows_hold_from_rest`, 34 walks). Every outcome is the old drive's; only its numbers moved. Five planted defects turn it red.
 - D, the SIMD reading, by hand, outside git: four recordings, 0 differences over 8,017 steps, Node only. The side build:
   `RUSTFLAGS=-Ctarget-feature=+simd128 cargo build --release --target wasm32-unknown-unknown -p sim-wasm`, then the bindings tool. SIMD stays off.
+- A, the import report: `packages/client/scripts/legacy-report.mjs`, its test, `crates/devtools/vectors/legacy-fates.txt` (400 lines, for
+  game-designer's read). All 2,757 values accounted for: of the 725 that count 43 kept, 16 converted, 26 replaced, 54 dropped, 586 wait.
+- C, the frame cap's table, in `packages/client/src/app/blend.test.ts`: readings with 0.2 ms of assumed jitter.
+- Counted after E, A and C: 485 (planned 425, so 1.14 times). B by the hold: 485 + 160 x 1.14 + 80 = 748, so B starts.
 
 ## Next
-- A: `packages/client/scripts/legacy-report.mjs`, its test, `crates/devtools/vectors/legacy-fates.txt` (conditions 5 and 6).
-- C: `packages/client/src/app/blend.test.ts`, readings only: no cap and two cap rules (condition 12).
-- B, if the hold lets it (conditions 7 to 11). Then the status lines, one review pass (rust-reviewer, security-auditor, game-designer;
-  test-engineer in security-auditor's place if B leaves), one SMALL-FIX pass, CI, the advisor agent's look, READY in the chat.
+- B, the development reload (conditions 7 to 11 of `advisor-plan.md`), then its hand reading in a scratch worktree with `npm ci --ignore-scripts`.
+- Then the status lines, one review pass (rust-reviewer, security-auditor, game-designer), one SMALL-FIX pass, CI, the advisor
+  agent's look, READY in the chat.
 - After this merges: ammo and reload for the SMG (his tap, relayed by his Advisor's session on 24 December; its plan may be
   written while this one is in CI or review; no code before).
 

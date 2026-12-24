@@ -38,6 +38,11 @@ function stream(seed: number): () => number {
   };
 }
 
+/** A normal draw: mean 0, deviation 1. */
+function normal(random: () => number): number {
+  return Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+}
+
 /**
  * How late a block arrives after its tick was due. An assumption, named: a log-normal through the two numbers of
  * Mustafa's one Brave run of 25 November 2026 (the Worker's lateness: median 1.967 ms, 99th percentile 14.067 ms;
@@ -46,8 +51,7 @@ function stream(seed: number): () => number {
  */
 function lateness(random: () => number): number {
   const sigma = Math.log(14.067 / 1.967) / 2.3263;
-  const normal = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
-  return 1.967 * Math.exp(sigma * normal) + 0.1 + 0.5 * random();
+  return 1.967 * Math.exp(sigma * normal(random)) + 0.1 + 0.5 * random();
 }
 
 /** std / mean of the steps. */
@@ -59,10 +63,12 @@ function spread(steps: readonly number[]): number {
 
 /**
  * Ten minutes of ticks drawn at `hz` frames a second: the drawn step per frame of a mover at 6.3 m/s. `pick` is the
- * rule under test; it is handed the frame's time and the blocks that have arrived by then.
+ * rule under test; it is handed the frame's time and the blocks that have arrived by then. For the frame cap's table:
+ * `jitterMs`, how unevenly the page's frames come, and `cap`, which says at a frame's time whether it is drawn.
  */
-function smoothness(hz: number, pick: (nowMs: number, held: Held, late: readonly number[]) => number): { spread: number; holds: number } {
+function smoothness(hz: number, pick: (nowMs: number, held: Held, late: readonly number[]) => number, jitterMs = 0, cap = (_nowMs: number): boolean => true): { spread: number; holds: number; drawnHz: number } {
   const random = stream(0x2545_f491);
+  const uneven = stream(0x9e37_79b9);
   const ticks = 18_000;
   const held = new Held();
   const late: number[] = [];
@@ -73,7 +79,7 @@ function smoothness(hz: number, pick: (nowMs: number, held: Held, late: readonly
   let last = Number.NaN;
   let holds = 0;
   for (let frame = 0; ; frame += 1) {
-    const nowMs = (frame * 1000) / hz;
+    const nowMs = (frame * 1000) / hz + (jitterMs === 0 ? 0 : jitterMs * normal(uneven));
     while (next <= ticks && arriveAt <= nowMs) {
       held.arrive(next, next * P);
       late.push(arriveAt - next * P);
@@ -81,7 +87,7 @@ function smoothness(hz: number, pick: (nowMs: number, held: Held, late: readonly
       arriveAt = Math.max(next * P + lateness(random), arriveAt + 0.05);
     }
     if (next > ticks) break;
-    if (held.ticks.length === 0) continue;
+    if (held.ticks.length === 0 || !cap(nowMs)) continue;
     const at = pick(nowMs, held, late);
     // After the first hundred ticks: the start (one block, then two) is not what is measured.
     if (next > 100 && !Number.isNaN(last)) {
@@ -90,7 +96,7 @@ function smoothness(hz: number, pick: (nowMs: number, held: Held, late: readonly
     }
     last = at;
   }
-  return { spread: spread(steps), holds };
+  return { spread: spread(steps), holds, drawnHz: (steps.length * TICK_HZ) / (ticks - 100) };
 }
 
 test(
@@ -129,6 +135,52 @@ test(
       expect(worst.ahead, "never ahead of the newest block held").toBeLessThanOrEqual(0);
       expect(worst.back, "never back").toBeGreaterThanOrEqual(0);
       expect(found, `${hz} Hz`).toBeLessThanOrEqual(0.05);
+    }
+  },
+  60_000,
+);
+
+test(
+  "the frame cap's table: how evenly a mover is drawn with no cap and under two rules of a 60 cap",
+  () => {
+    // A reading for Mustafa's pick (OQ-0003-10; the mark PM-0003-42 stays open: this is no display, and no battery).
+    // The mark asks no number of the evenness, so none is held here; what is held is that each cap draws the frames
+    // its rule gives. The page times a frame as its callback runs: 0.2 ms of unevenness there is an assumption.
+    const jitterMs = 0.2;
+    const [period, early] = [1000 / 60, 1];
+    /** Draws once a 60th of a second has passed since the last drawn frame: every third frame of a 144 Hz screen. */
+    const since = (): ((nowMs: number) => boolean) => {
+      let last = Number.NEGATIVE_INFINITY;
+      return (nowMs) => {
+        if (nowMs - last < period - early) return false;
+        last = nowMs;
+        return true;
+      };
+    };
+    /** Draws the first frame of each 60th of a second: 60 on every screen, at uneven distances on 144 Hz. */
+    const counted = (): ((nowMs: number) => boolean) => {
+      let due = 0;
+      return (nowMs) => {
+        if (nowMs < due - early) return false;
+        due += period;
+        return true;
+      };
+    };
+    const always = () => (): boolean => true;
+    for (const [name, rule, rates] of [["no cap", always, [60, 120, 144, 180]], ["60, since the last", since, [60, 60, 48, 60]], ["60, counted", counted, [60, 60, 60, 60]]] as const) {
+      const row = [60, 120, 144, 180].map((hz, at) => {
+        const blend = new Blend(TICK_HZ);
+        let told = 0;
+        const pick = (nowMs: number, held: Held, late: readonly number[]): number => {
+          for (; told < late.length; told += 1) blend.arrived(late[told] ?? 0);
+          blend.pick(nowMs, held.dues, 0, held.ticks.length);
+          return drawn(blend, held);
+        };
+        const { spread: found, drawnHz } = smoothness(hz, pick, jitterMs, rule());
+        expect(Math.abs(drawnHz - (rates[at] ?? 0)), `${name} at ${hz} Hz draws ${drawnHz}`).toBeLessThan(0.5);
+        return `${hz} Hz ${drawnHz.toFixed(0)} a second ${(100 * found).toFixed(1)} %`;
+      });
+      console.log(`the frame cap, ${name}: ${row.join(" · ")}`);
     }
   },
   60_000,
