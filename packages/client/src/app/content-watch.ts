@@ -17,7 +17,7 @@ export function watchContent(hot: Hot | undefined, say: (line: string) => void):
   let saves = 0;
   hot?.on("shamble:content", ({ ok, words }) => {
     saves += 1;
-    const came = ok ? "content saved and taken, reload the page to play it" : `${(words.split("\n")[0] ?? "").slice(0, WORDS_SHOWN)} · the match plays on`;
+    const came = ok ? "content saved and taken: this match keeps the old, the game's next page load plays it" : `${(words.split("\n")[0] ?? "").slice(0, WORDS_SHOWN)} · the match plays on`;
     say(`save ${saves}: ${came}`);
   });
 }

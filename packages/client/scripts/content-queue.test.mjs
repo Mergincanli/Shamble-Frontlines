@@ -2,12 +2,14 @@
 // what a save came to, and nothing runs that nobody asked for. The plugin is the config's own; the server and the tool
 // are stand-ins, so no Vite and no cargo runs here.
 import { EventEmitter } from "node:events";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { watchContent } from "../src/app/content-watch.ts";
-import { contentPlugin } from "../vite.config.mjs";
-import { WORDS_MAX } from "./content-queue.mjs";
+import config, { contentPlugin } from "../vite.config.mjs";
+import { runInto, WORDS_MAX } from "./content-queue.mjs";
 
 const content = fileURLToPath(new URL("../../../content", import.meta.url));
 const GUN = path.join(content, "weapons/smg.json");
@@ -53,6 +55,8 @@ test("a server nobody saves under runs no tool, and only a file under content/ c
   save(`${content}-old/smg.json`);
   await settled();
   expect([seen.watched, seen.runs, seen.told]).toEqual([[content], 0, []]);
+  // Vite's own defaults would let any local server's page read this one, and watch through a link out of the folder.
+  expect([config.server.cors, config.server.watch]).toEqual([false, { followSymlinks: false }]);
 });
 
 test("a burst of saves is one run, and saves during a run are one more", async () => {
@@ -88,6 +92,46 @@ test("a refusal reaches the page with the tool's words, cut, and the line goes o
   expect(seen.told.map(([, { ok, words }]) => [ok, words.length > 100 ? words.length : words])).toEqual([[false, WORDS_MAX], [false, "no cargo here"], [false, REFUSED.words.trim()], [true, ""]]);
 });
 
+test("a file's name reaches the terminal and the page without its control signs", async () => {
+  const [said, real] = [[], console.error];
+  console.error = (line) => said.push(line);
+  try {
+    const { seen, save } = served({ ok: false, words: "weapons/x\u001b]0;OWNED\u0007\u202ey.json: no such kind\nmore" });
+    save();
+    await until(() => seen.told.length === 1);
+    expect(seen.told[0][1].words).toBe("weapons/x]0;OWNEDy.json: no such kind\nmore");
+  } finally {
+    console.error = real;
+  }
+  expect(said).toEqual(["the dev server's content: weapons/x]0;OWNEDy.json: no such kind\nmore"]);
+});
+
+test("a run that finds the tool's new file there runs once more, any other refusal is the answer", async () => {
+  const folder = mkdtempSync(path.join(tmpdir(), "content-queue-"));
+  const left = path.join(folder, ".content.json.new");
+  let runs = 0;
+  /** It writes as the tool does: through a new file that must not be there yet. */
+  const tool = async (into) => {
+    runs += 1;
+    try {
+      writeFileSync(path.join(into, ".content.json.new"), "", { flag: "wx" });
+    } catch (error) {
+      return { ok: false, words: `.content.json.new: ${error.message}` };
+    }
+    rmSync(left);
+    return TAKEN;
+  };
+  writeFileSync(left, "half a bundle, of a run cut off");
+  expect([await runInto(folder, tool), runs, existsSync(left)]).toEqual([TAKEN, 2, false]);
+  expect([await runInto(folder, tool), runs]).toEqual([TAKEN, 3]);
+  const refusing = async () => {
+    runs += 1;
+    return REFUSED;
+  };
+  expect([await runInto(folder, refusing), runs]).toEqual([REFUSED, 4]);
+  rmSync(folder, { recursive: true });
+});
+
 test("a server that closes begins no run for the save it heard last", async () => {
   const { seen, save, close } = served(TAKEN);
   save();
@@ -103,7 +147,7 @@ test("the page says each answer in one short line, and a built page listens to n
   expect(heard[0]).toBe("shamble:content");
   for (const saved of [{ ok: true, words: "" }, REFUSED, { ok: false, words: "y".repeat(900) }]) heard[1](saved);
   expect(lines).toEqual([
-    "save 1: content saved and taken, reload the page to play it",
+    "save 1: content saved and taken: this match keeps the old, the game's next page load plays it",
     "save 2: the content is refused: a byte, in weapons/smg.json, line 3 column 26, at damage · the match plays on",
     `save 3: ${"y".repeat(200)} · the match plays on`,
   ]);

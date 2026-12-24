@@ -4,7 +4,7 @@ import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync } fr
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { contentQueue } from "./scripts/content-queue.mjs";
+import { contentQueue, runInto } from "./scripts/content-queue.mjs";
 
 const folder = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -74,7 +74,7 @@ function pathOf(url) {
 async function runContentTool() {
   const { DEV_CONTENT_DIR, tryContentBundle } = await import(new URL("./scripts/build.mjs", import.meta.url).href);
   mkdirSync(DEV_CONTENT_DIR, { recursive: true });
-  const answer = await tryContentBundle(DEV_CONTENT_DIR);
+  const answer = await runInto(DEV_CONTENT_DIR, tryContentBundle);
   if (!answer.ok) return answer;
   // The one plain file the tool wrote, never through a link.
   const handle = openSync(path.join(DEV_CONTENT_DIR, "content.json"), constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -128,6 +128,9 @@ export default defineConfig({
   // does in this folder.
   server: {
     host: "127.0.0.1",
+    // No page of another local server may read this one, nor join its socket; and no link in a watched folder is followed.
+    cors: false,
+    watch: { followSymlinks: false },
     headers: isolation,
     fs: {
       allow: [
