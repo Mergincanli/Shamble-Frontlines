@@ -4,6 +4,7 @@ import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync } fr
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { contentQueue } from "./scripts/content-queue.mjs";
 
 const folder = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -11,18 +12,32 @@ const folder = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const CONTENT_REFUSED = "the content tool refused the content: its words are in the dev server's output\n";
 
 /**
- * The development server's `/content.json` (engine-architect's block 1.9, its serving part only: no watch, no
- * reload). A built page carries the bundle beside it; the development server serves the sources, and would answer
- * the address with the page itself. So on each request the build's own function writes the bundle (scripts/build.mjs,
- * `writeContentBundle`: the same content tool, cargo call, environment and target folder as a build, so after a build
- * it compiles nothing) into the build's fixed folder for it, outside every folder a server serves, and the file is
- * handed out whole. `apply: "serve"` keeps it out of every build, and Vite calls `configureServer` for the development
- * server alone: the preview server serves a built folder and its own bundle.
+ * The development server's content (engine-architect's block 1.9): `/content.json`, and a word to the page when a file
+ * under `content/` is saved. A built page carries the bundle beside it; the development server serves the sources, and
+ * would answer the address with the page itself. So on each request the build's own content tool writes the bundle
+ * (scripts/build.mjs, `tryContentBundle`: the same cargo call, environment and target folder as a build, so after a
+ * build it compiles nothing) into the build's fixed folder for it, outside every folder a server serves, and the file
+ * is handed out whole. `apply: "serve"` keeps it out of every build, and Vite calls `configureServer` for the
+ * development server alone: the preview server serves a built folder and its own bundle.
+ *
+ * A save runs the same tool once more, and the page is told whether the content was taken, or the tool's words on the
+ * file, line and field (`shamble:content`). The readout shows it (src/app/content-watch.ts), so only in a page with
+ * the development tools: start the server with `VITE_SHAMBLE_DEVTOOLS=1` in its environment. Nothing goes to the
+ * running match: it plays on with the content it began with, and the page's next load asks for the new one. A saved map
+ * takes about a second longer than the rest: the tool's crate holds the test scene for its own checks, so cargo builds
+ * it again. `run` is the tool, or a test's own.
  */
-const devContent = {
+export const contentPlugin = (run = runContentTool) => ({
   name: "shamble-dev-content",
   apply: "serve",
   configureServer(server) {
+    const content = folder("../../content");
+    const queue = contentQueue(run, (saved) => server.ws.send("shamble:content", saved));
+    server.watcher.add(content);
+    server.watcher.on("all", (_event, file) => {
+      if (file.startsWith(content + path.sep)) queue.saved();
+    });
+    server.httpServer?.once("close", queue.close);
     // Added here, not in a returned function, so it runs before Vite's own handlers and their page-for-any-address.
     server.middlewares.use((request, response, next) => {
       if (request.method !== "GET" || pathOf(request.url) !== "/content.json") {
@@ -38,10 +53,10 @@ const devContent = {
         response.end(CROSS_SITE);
         return;
       }
-      serveContent(response).catch(() => undefined);
+      serveContent(response, queue).catch(() => undefined);
     });
   },
-};
+});
 
 /** What the development server answers another site's ask for `/content.json`. */
 const CROSS_SITE = "the content is served to this page alone\n";
@@ -55,27 +70,28 @@ function pathOf(url) {
   }
 }
 
-async function serveContent(response) {
+/** One run of the content tool, and the bundle it wrote. */
+async function runContentTool() {
+  const { DEV_CONTENT_DIR, tryContentBundle } = await import(new URL("./scripts/build.mjs", import.meta.url).href);
+  mkdirSync(DEV_CONTENT_DIR, { recursive: true });
+  const answer = await tryContentBundle(DEV_CONTENT_DIR);
+  if (!answer.ok) return answer;
+  // The one plain file the tool wrote, never through a link.
+  const handle = openSync(path.join(DEV_CONTENT_DIR, "content.json"), constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
-    const { DEV_CONTENT_DIR, writeContentBundle } = await import(new URL("./scripts/build.mjs", import.meta.url).href);
-    mkdirSync(DEV_CONTENT_DIR, { recursive: true });
-    writeContentBundle(DEV_CONTENT_DIR);
-    // The one plain file the tool wrote, never through a link.
-    const handle = openSync(path.join(DEV_CONTENT_DIR, "content.json"), constants.O_RDONLY | constants.O_NOFOLLOW);
-    try {
-      if (!fstatSync(handle).isFile()) throw new Error("content.json is not a plain file");
-      const bytes = readFileSync(handle);
-      response.writeHead(200, { "Content-Type": "application/json", "X-Content-Type-Options": "nosniff" });
-      response.end(bytes);
-    } finally {
-      closeSync(handle);
-    }
-  } catch (error) {
-    // The tool's own words went to this server's output already; the page gets the fixed sentence.
-    console.error(`the dev server's /content.json: ${error instanceof Error ? error.message : String(error)}`);
-    response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
-    response.end(CONTENT_REFUSED);
+    if (!fstatSync(handle).isFile()) throw new Error("content.json is not a plain file");
+    return { ...answer, bytes: readFileSync(handle) };
+  } finally {
+    closeSync(handle);
   }
+}
+
+async function serveContent(response, queue) {
+  const { ok, bytes } = await queue.ask();
+  const nosniff = { "X-Content-Type-Options": "nosniff" };
+  // The tool's own words went to this server's output already (the queue); the answer is the fixed sentence.
+  response.writeHead(ok ? 200 : 500, { "Content-Type": ok ? "application/json" : "text/plain; charset=utf-8", ...nosniff });
+  response.end(ok ? bytes : CONTENT_REFUSED);
 }
 
 // The isolation flag (ADR 0002 part 5): cross-origin isolation only when a profiling run asks for it, and only on
@@ -100,7 +116,7 @@ export default defineConfig({
   },
   // A module Worker (Vite's default would be a classic script).
   worker: { format: "es" },
-  plugins: [devContent],
+  plugins: [contentPlugin()],
   // Both servers answer on this computer only, never on the network (the dependency answer's condition), and the
   // dev server serves only the folders the page loads from, not the whole repository: its own, of the Worker's
   // package the sources and the players' Wasm, the shared types, and the one library. Not node_modules as a whole:

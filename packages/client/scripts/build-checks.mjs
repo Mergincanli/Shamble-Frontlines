@@ -238,6 +238,8 @@ export const DEV_MARKERS = [
   "gun-panel",
   "The time between two shots while the trigger is held, in seconds.",
   "tuned live",
+  // The readout's line after a content file was saved (app/content-watch.ts).
+  "content saved and taken",
 ];
 
 /**

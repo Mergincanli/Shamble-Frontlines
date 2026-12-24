@@ -50,7 +50,7 @@
 // (a)) is the fourth run, rooted at the client's own src/look-page: it writes `look.html` and its scripts into
 // `look-assets/`, with no Worker and no WebAssembly, and its run is held to that (`noWasmProblems`).
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -290,11 +290,20 @@ export function buildWasm() {
  */
 export function writeContentBundle(outDir) {
   refuseSettings();
-  execFileSync(
-    "cargo",
-    ["run", "--quiet", "--locked", "-p", "devtools", "--bin", "content_bundle", "--target-dir", contentTargetDir, "--", outDir],
-    { cwd: root, stdio: "inherit", env: cargoEnv() },
-  );
+  execFileSync("cargo", contentToolCall(outDir), { cwd: root, stdio: "inherit", env: cargoEnv() });
+}
+
+/** The content tool's call, one for both callers. */
+const contentToolCall = (outDir) => ["run", "--quiet", "--locked", "-p", "devtools", "--bin", "content_bundle", "--target-dir", contentTargetDir, "--", outDir];
+
+/** The same call for the development server: it goes on serving meanwhile, and gets the tool's words when it refuses. */
+export async function tryContentBundle(outDir) {
+  refuseSettings();
+  return new Promise((resolve) => {
+    execFile("cargo", contentToolCall(outDir), { cwd: root, env: cargoEnv() }, (error, _said, words) => {
+      resolve(error === null ? { ok: true, words: "" } : { ok: false, words: words.trim() || error.message });
+    });
+  });
 }
 
 /** The commit the page is built from, marked when the tree holds changes that are not committed. */

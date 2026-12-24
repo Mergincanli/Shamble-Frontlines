@@ -266,10 +266,11 @@ export async function startGame(source: ContentSource): Promise<void> {
 
   let readout: ((timeMs: number) => void) | null = null;
   if (__SHAMBLE_DEVTOOLS__ && frames !== null) {
-    const [{ Overlay }, { formatReport, readoutLines }, { DarkGate, KeyDiagram, KeyLights }] = await Promise.all([
+    const [{ Overlay }, { formatReport, readoutLines }, { DarkGate, KeyDiagram, KeyLights }, { watchContent }] = await Promise.all([
       import("../overlay/overlay.ts"),
       import("../overlay/report.ts"),
       import("../overlay/keys.ts"),
+      import("./content-watch.ts"),
     ]);
     const data = (): ReportData => ({
       header: runHeader(window, COMMIT, flags.runLabel),
@@ -362,6 +363,11 @@ export async function startGame(source: ContentSource): Promise<void> {
         diagram.dark();
       } else gate.show(link.tick);
     });
+    // What the last saved content file came to: a line of the readout only once one was saved.
+    let saved: readonly string[] = [];
+    watchContent(import.meta.hot, (line) => {
+      saved = [line];
+    });
     let next = 0;
     readout = (timeMs): void => {
       // The key diagram follows the server's echo every frame, but for the frames it is dark (the presses echoed
@@ -371,7 +377,7 @@ export async function startGame(source: ContentSource): Promise<void> {
       if (timeMs < next) return;
       next = timeMs + READOUT_EVERY_MS;
       link.requestReport();
-      overlay.update(readoutLines(data()));
+      overlay.update([...readoutLines(data()), ...saved]);
       overlay.allowReplay(link.ready && link.failure === "" && link.replayState === "none");
     };
   }
