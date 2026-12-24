@@ -139,6 +139,43 @@ fn beyond_high(solid: &Solid, (axis, up): (usize, bool), x: f32, z: f32) -> bool
     }
 }
 
+/// Whether a ramp's high end stands open: false for a box, and for a ramp that one other shape goes on from. That shape
+/// is as high as the end (within a centimetre, with room for rounding) over the ramp's whole width, reaches on past it,
+/// and goes down to the ramp's bottom, so that nobody can stand under it behind the ramp. Worked out once, while the
+/// static world is built.
+pub(crate) fn high_end_is_open(solids: &[Solid], ramp: &Solid) -> bool {
+    const LEVEL: f32 = 0.0101;
+    let Some((axis, up)) = ramp_of(ramp) else {
+        return false;
+    };
+    let across = 2 - axis;
+    let end = if up { ramp.max[axis] } else { ramp.min[axis] };
+    !solids.iter().any(|solid| {
+        let goes_past = if up {
+            solid.min[axis] <= end && solid.max[axis] > end
+        } else {
+            solid.max[axis] >= end && solid.min[axis] < end
+        };
+        let level = |side: f32| {
+            let (x, z) = if axis == 0 { (end, side) } else { (side, end) };
+            (height_at(solid, x, z) - ramp.max[1]).abs() <= LEVEL
+        };
+        goes_past
+            && solid.min[across] <= ramp.min[across]
+            && solid.max[across] >= ramp.max[across]
+            && solid.min[1] <= ramp.min[1]
+            && level(ramp.min[across])
+            && level(ramp.max[across])
+    })
+}
+
+/// Whether his centre is within a ramp's width, seen along its rise: not beside it.
+fn within_width(solid: &Solid, axis: usize, x: f32, z: f32) -> bool {
+    let across = 2 - axis;
+    let side = if axis == 0 { z } else { x };
+    side > solid.min[across] && side < solid.max[across]
+}
+
 /// The line a ramp holds his centre to: where along its rise it starts and how long it is. A walkable ramp's is its own
 /// slope. A too-steep one's starts one radius before the ramp's foot, so that his body stops at the foot as at a
 /// wall's, and ends at its head; but one no higher than a step holds him to its own slope, so that he still steps onto
@@ -491,8 +528,8 @@ type SlidOn = Option<u32>;
 
 /// The first contact of his circle moving by (mx, mz) from (x, z) with the walls (`is_wall` at `feet` and at the
 /// start) and the bounds' four sides: its share of the move, its normal and what it is. Ties go to the lower shape
-/// index, and a side only wins a tie against no shape. A ramp met within its width is left to the set-back, unless
-/// he comes from beyond its high end; its sides are swept like any wall (block 10).
+/// index, and a side only wins a tie against no shape. A ramp's sides are swept like any wall (block 10), and so is its
+/// high end when it stands open and he comes from behind it; else, within its width, it is left to the set-back.
 fn first_contact(
     near: &Near,
     rules: &Rules,
@@ -506,13 +543,11 @@ fn first_contact(
         if slid_on == Some(at) || !is_wall(near, rules, solid, x, z, feet) {
             continue;
         }
-        if let Some((axis, up)) = ramp_of(solid) {
-            let across = 2 - axis;
-            let side = if axis == 0 { z } else { x };
-            let within_width = side > solid.min[across] && side < solid.max[across];
-            if within_width && !beyond_high(solid, (axis, up), x, z) {
-                continue;
-            }
+        if let Some(rise) = ramp_of(solid)
+            && within_width(solid, rise.0, x, z)
+            && !(solid.open_end && beyond_high(solid, rise, x, z))
+        {
+            continue;
         }
         let (low, high) = ([solid.min[0], solid.min[2]], [solid.max[0], solid.max[2]]);
         if let Some((t, nx, nz)) = sweep_footprint(low, high, rules.radius, (x, z), (mx, mz))
@@ -656,26 +691,32 @@ pub fn sweep_circle(
 /// is a wall for him at `feet`: with his centre within its width, he is set back along the slope to where its height
 /// is `feet` plus the step-up (from its own low height; no allowance), only if he is further up, and his speed up the
 /// slope is removed; otherwise he is left where he is. A too-steep ramp sets him back along the line it holds him to
-/// ([`held_line`]), to where that is at `feet` itself: so he slides down it as he falls. A ramp is never pushed out of from within its width: that is
-/// the form the prototype's blocks 10, 12, 13 and 19 measured (its set-back guard off; rust-reviewer's block 20,
-/// B20-2b: with a push-out off the low end's face, a running jump never gains a roof or a raised ramp). Beyond an
-/// exposed high end, the sweep has stopped him already. `None` when his centre is outside the width (the ramp's
-/// sides are then pushed out of like any wall); else his centre, moved or not.
+/// ([`held_line`]), to where that is at `feet` itself: so he slides down it as he falls. A ramp is never pushed out of
+/// from its slope: that is the form the prototype's blocks 10, 12, 13 and 19 measured (its set-back guard off;
+/// rust-reviewer's block 20, B20-2b: with a push-out off the low end's face, a running jump never gains a roof or a
+/// raised ramp). Behind its high end he is never set back onto it: an open end is a wall like any other, and one that
+/// goes on in another shape is none, so over a roof's ridge the far slope does not hold him. `from` is where his centre
+/// was before this move: one that came up over the slope and past its end in one tick was not behind it, and is set
+/// back as from the slope. `None` where the ramp is to be pushed out of: beside it, and behind an open end; else his
+/// centre, moved or not.
 fn set_back_on(
     solid: &Solid,
     (axis, up): (usize, bool),
     rules: &Rules,
-    (x, z): (f32, f32),
+    [from, (x, z)]: [(f32, f32); 2],
     feet: f32,
     speed: &mut (f32, f32),
 ) -> Option<(f32, f32)> {
-    let across = 2 - axis;
-    let (along, side) = if axis == 0 { (x, z) } else { (z, x) };
-    let within_width = side > solid.min[across] && side < solid.max[across];
-    if !within_width {
+    if !within_width(solid, axis, x, z) {
         return None;
     }
-    let lift = if steep_face(solid, rules, x, z).is_some() {
+    let over_slope = within_width(solid, axis, from.0, from.1)
+        && !beyond_high(solid, (axis, up), from.0, from.1);
+    if beyond_high(solid, (axis, up), x, z) && !over_slope {
+        return (!solid.open_end).then_some((x, z));
+    }
+    let along = if axis == 0 { x } else { z };
+    let lift = if too_steep(solid, rules) {
         0.0
     } else {
         rules.step_up
@@ -757,8 +798,9 @@ pub const WALL_PASSES: usize = 3;
 
 /// The wall pass after the sweep (11.1 2e as rust-reviewer's block 19 corrects it; the prototype's `walls()`, the form
 /// blocks 10, 12, 13 and 19 measured): passes over the shapes in rising index order, each shape judged where he stands
-/// at that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width, sets him
-/// back or leaves him; any other wall his circle overlaps pushes him out, his speed into it removed. A further pass
+/// at that moment with his feet at `feet`, his centre moved from the first of `centres` (before the sweep) to the
+/// second. A ramp that is a wall for him, with his centre within its width, sets him back or leaves him, but for an
+/// open high end behind him; any other wall his circle overlaps pushes him out, his speed into it removed. A further pass
 /// runs only when the one before changed his centre, at most `WALL_PASSES` in all, as his sandbox's does. Then the
 /// bounds: a centre past a side's limit is put on it, the speed into that side removed. Whenever his centre changes,
 /// the tree is asked again within `reach` of the new centre and the pass goes on at the next higher index, so it meets
@@ -767,7 +809,7 @@ pub fn wall_pass(
     near: &mut Near,
     rules: &Rules,
     counts: &mut QueryCounts,
-    centre: (f32, f32),
+    [from, centre]: [(f32, f32); 2],
     feet: f32,
     speed: &mut (f32, f32),
     reach: f32,
@@ -786,7 +828,7 @@ pub fn wall_pass(
                 continue;
             }
             let after = match ramp_of(solid) {
-                Some(rise) => set_back_on(solid, rise, rules, at_now, feet, speed),
+                Some(rise) => set_back_on(solid, rise, rules, [from, at_now], feet, speed),
                 None => None,
             }
             .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));

@@ -884,10 +884,10 @@ mod tests {
         assert_eq!(tiny, Some((RAY_REACH, ShotStop::Reach)));
     }
 
-    /// A shape as the cast reads it: its corners and its form, never its rise and run in millimetres.
+    /// A shape as the cast reads it: its corners and its form, never what the walk reads of a ramp beside them.
     #[rustfmt::skip]
     const fn solid(min: [f32; 3], max: [f32; 3], form: Form) -> Solid {
-        Solid { min, max, form, rise_mm: 0, run_mm: 0 }
+        Solid { min, max, form, rise_mm: 0, run_mm: 0, open_end: false }
     }
 
     /// Each clause of [`on_shape`] on a box: the point within the hold of a face the start lies beyond, at the hold

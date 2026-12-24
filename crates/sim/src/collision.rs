@@ -23,6 +23,7 @@ use parry3d::math::Vector;
 use parry3d::partitioning::{Bvh, BvhBuildStrategy, TraversalAction};
 
 use crate::aim::AimCm;
+use crate::body::high_end_is_open;
 use crate::vec::V3;
 
 /// The most shapes a static world holds: the map kind's own cap (`content::map::MAX_SHAPES`; a test ties the two).
@@ -93,6 +94,9 @@ pub struct Solid {
     /// 45 degrees often come out a hair steeper.
     pub rise_mm: i32,
     pub run_mm: i32,
+    /// Whether a ramp's high end stands open, with no one shape behind it that goes on from it
+    /// (`body::high_end_is_open`): from behind it is then a wall. False for a box.
+    pub open_end: bool,
 }
 
 /// Where a ray first meets the static world: the shape (its rank by id) and how far along the ray, in multiples
@@ -323,7 +327,11 @@ impl StaticWorld {
                 form: shape.form,
                 rise_mm,
                 run_mm,
+                open_end: false,
             });
+        }
+        for at in 0..solids.len() {
+            solids[at].open_end = high_end_is_open(&solids, &solids[at]);
         }
         let corner = |at: [f32; 3]| Vector::new(at[0], at[1], at[2]);
         let boxes: Vec<Aabb> = solids
@@ -1389,6 +1397,7 @@ mod tests {
             },
             rise_mm: 1_000,
             run_mm: 4_000,
+            open_end: true,
         };
         let p = |x: f32, y: f32, z: f32| Vector::new(x, y, z);
         let ([x0, y0, z0], [x1, y1, z1]) = (solid.min, solid.max);

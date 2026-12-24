@@ -105,7 +105,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - PM-0004-21 (mark): Divergence caught at its tick: the plant half, at the end of Walk. old 79
 - PM-0004-31 (mark): Its 48-soldier runs not run (PM-0004-35 counts over them). old 79
 - PM-0004-35 (mark): Shape pairs (with PM-0004-31): unsupported-result counter not built. old 79
-- Q5: Ridge: two ramps' high ends read as a wall; a one-tick hold. old 80
 - P5: Readout cannot show the endpoint's rays_refused and rays_missed. old 80
 - EASED (a): Re-measure of every yard row eased from rest: not made. old 80
 - ruling 11 (Low): Spawn check: a start between faces 0.7 m apart stays in a wall. old 80
