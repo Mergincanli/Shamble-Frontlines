@@ -102,9 +102,13 @@ test("on the street: the walk eases in and out to his walk speed, one jump per p
   const walkFrom = await newest(page);
   await page.keyboard.down("KeyD");
   const walking = await soldier(page, (own) => Math.hypot(own.x - rest.x, own.z - rest.z) > 7, "D walks him seven metres");
-  // While he walks the camera trails him: its middle ray meets the floor behind where it will once it rests.
+  // While he walks the camera trails him: its middle ray meets the floor behind where it will once it rests, by more
+  // than his speed over the camera's follow rate (0.9 m). The aim's own way to the server is about 0.5 m of it: a limit
+  // under that would hold for a camera that never trails.
   const trailed = aimOff(walking);
-  expect(trailed).toBeGreaterThan(0.25);
+  const trail = walkSpeed / (camera["camera_follow_rate_per_s"] ?? 0);
+  expect(trail).toBeCloseTo(0.9, 9);
+  expect(trailed).toBeGreaterThan(trail);
   await page.keyboard.up("KeyD");
   const stopped = await soldier(page, (own) => own.speed === 0, "he stops once D is let go");
   expect(Math.hypot(stopped.x - rest.x, stopped.z - rest.z)).toBeGreaterThan(5);
