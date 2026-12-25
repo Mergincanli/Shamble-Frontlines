@@ -448,8 +448,10 @@ function gitArgsCheck(sub, args, io) {
 
 // ---------- the decision ----------
 const deny = (reason, interrupt = false) => ({ deny: reason, interrupt });
-// day sessions only (kit-v3-3); guard.mjs prints an ask anywhere else as a deny (C5)
-const ask = (reason) => ({ ask: reason });
+// day sessions only (kit-v3-3); guard.mjs prints an ask anywhere else as a deny (C5). NO-WAIT (FU-P4b, guard-repair):
+// noWait, given where the line can't be read or resolved, is the refusal with how to write it, which guard.mjs prints
+const ask = (reason, noWait) => (noWait === undefined ? { ask: reason } : { ask: reason, noWait });
+const NW = 'refused at once, not asked (NO-WAIT): ';
 
 export async function decide(input, io) {
   const event = input.hook_event_name;
@@ -755,13 +757,14 @@ async function bash(command, cwd, role, io, input) {
   const bgCall = input.tool_name !== 'Bash' || input.tool_input?.run_in_background === true;
   if (role && subs) return deny(`routine (${role}): no command substitution ($(...), backticks); run the commands one by one`);
   if (role && unterminated) return deny(`routine (${role}): an unterminated here-document; the command can't be read safely`);
-  let vcwd = cwd, dayAsk = null;
+  let vcwd = cwd, dayAsk = null, lost = null; // lost: the line's first NO-WAIT refusal
   // day sessions (fix round SA-8): a line that names GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE in its
   // raw text or in any word once quotes are removed (a prefix, an export, a GIT''_DIR= spelling) asks: git then reads
   // another folder or index, and the guard cannot follow it. The scan goes on, so a later deny in the line still wins.
   if (!role && (GIT_PLACE_VARS.test(command) || cmds.some((c) => [...c.argv, ...c.redirects, ...c.reads].some((w) => GIT_PLACE_VARS.test(w))))) {
     dayAsk = ask('kit and gate files ask first in a day session: the line names GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or ' +
       'GIT_INDEX_FILE, which point git at another folder or index, and the guard cannot follow it');
+    lost = `${NW}the line names GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE, which point git at another folder the guard cannot follow; search for those names with the Grep tool, or cd to that folder in a call of its own and run git there`;
   }
   // MAIN-REF (guard-repair): a line that sets a variable which changes what git reads (its config: a GIT_CONFIG variable,
   // HOME or XDG_CONFIG_HOME; its objects: GIT_REPLACE_REF_BASE), as a word NAME=value once quotes are removed or as the
@@ -777,6 +780,7 @@ async function bash(command, cwd, role, io, input) {
     }
     dayAsk ??= ask("kit and gate files ask first in a day session: the guard can't fully read this line " +
       `(${unreadable}), so it asks instead of guessing; write it without ${unreadable}, or approve it`);
+    lost ??= `${NW}the guard can't fully read this line (${unreadable}); write it without that: one plain command per line, no comment or line continuation, a quoted here-document delimiter, or the Write tool for a file's text`;
   }
   // day sessions (fix round R-a..R-e): known false is the unknown ("lost") folder, a state, not a folder; lead stays
   // true while the line has run nothing but cd, pushd and popd; stack is the line's pushd stack (null: an unknown entry)
@@ -796,12 +800,14 @@ async function bash(command, cwd, role, io, input) {
         if (input.agent_id) return deny(`${KIT_AGENT}; an agent runs commands without ${u.unreadable} (a wrapper form the guard does not follow)`);
         dayAsk ??= ask(`kit and gate files ask first in a day session: the guard does not follow ${u.unreadable} in front of a command ` +
           '(where git runs, on which words, or whether it runs), so it asks instead of guessing; write it without that, or approve it');
+        lost ??= `${NW}the guard does not follow ${u.unreadable} in front of a command; write the command plainly, without that`;
       }
     }
     if (!role) { // day sessions (kit-v3-3): a kit write asks; the scan goes on, so a later deny in the line still wins
       const w = dayShellWrites(c, argv, dirs.known ? vcwd : null, io, input);
       if (w?.deny) return w;
       dayAsk ??= w;
+      lost ??= w?.noWait;
     }
     if (!role) { // where the next command runs (R-a..R-e); the checks below read an unknown folder as the project folder
       vcwd = dayFolder(c, argv, vcwd, dirs, subs || forks, io);
@@ -825,6 +831,7 @@ async function bash(command, cwd, role, io, input) {
       if (input.agent_id) return deny(`${KIT_AGENT}; an agent runs git and gh as their own command, not behind ${shownWord(prog)}`);
       dayAsk ??= ask(`kit and gate files ask first in a day session: the guard does not read ${shownWord(prog)} in front of git or gh, ` +
         'so it asks instead of guessing; run git or gh as their own command, or approve it');
+      lost ??= `${NW}the guard does not read ${shownWord(prog)} in front of git or gh; run git or gh as their own command`;
       const h = argv[gw].split('/').pop(), sub = h.startsWith('git-') ? ['git', h.slice(4), ...argv.slice(gw + 1)] : argv.slice(gw);
       const r2 = h === 'gh' ? await gh(sub, role, io, vcwd, input) : await git(sub, vcwd, role, io, input, line);
       if (r2?.deny && (!(sub[1] ?? '').startsWith('-') || GIT_GLOBAL.test(sub[1]))) return r2; // SA-g: a data word before an option asks
@@ -840,6 +847,7 @@ async function bash(command, cwd, role, io, input) {
       if (input.agent_id) return deny(`${KIT_AGENT}; an agent does not run ${xu} behind ${shownWord(prog)} (a form the guard does not follow)`);
       dayAsk ??= ask(`kit and gate files ask first in a day session: the guard does not follow ${xu} behind ${shownWord(prog)}, ` +
         'so it asks instead of guessing; write it without that, or approve it');
+      lost ??= `${NW}the guard does not follow ${xu} behind ${shownWord(prog)}; write it without that, naming the files or words directly (for an edit, the Edit tool)`;
     }
     // RUNNERS (guard-repair): node on a script named under .gate/ runs unasked (settings' allow rules), so the name must
     // be a file inside the project's .gate/: one that climbs out (a .. part, a link, another folder's .gate/) or that the
@@ -870,15 +878,20 @@ async function bash(command, cwd, role, io, input) {
       if (input.agent_id) return deny(`${KIT_AGENT}; an agent runs git on a line that sets no GIT_CONFIG variable, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME (they can move origin/main)`);
       dayAsk ??= ask('kit and gate files ask first in a day session: the line sets a GIT_CONFIG variable, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME and runs git, ' +
         'which then reads another config or other objects and can move origin/main, the ref the main-folder rule trusts; write it without that, or approve it');
+      lost ??= `${NW}the line sets a variable that changes the config or objects git reads, and runs git; run git without setting GIT_CONFIG variables, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME in that line`;
     }
     let r = null;
     if (prog === 'git') { r = await git(argv, vcwd, role, io, input, line); line.gitBefore = true; }
     else if (prog === 'gh') r = await gh(argv, role, io, vcwd, input);
     else if (role) r = await routineProgram(prog, argv, vcwd, role, io);
-    if (!role && r?.ask) { dayAsk ??= r; continue; }
+    if (!role && r?.ask) { // NO-WAIT: a main-folder check after a folder change the guard cannot follow is marked too
+      dayAsk ??= r;
+      lost ??= r.noWait ?? (dirs.known || !/^the main folder stays/.test(r.ask) ? null : `${NW}after a folder change the guard cannot follow, it cannot tell whether ${prog} moves the main folder; run it in a call of its own, from the folder it is for`);
+      continue;
+    }
     if (r) return r;
   }
-  return dayAsk;
+  return lost && dayAsk ? { ...dayAsk, noWait: lost } : dayAsk;
 }
 
 // ---------- day sessions: kit writes and main-folder moves (kit-v3-3) ----------
@@ -990,7 +1003,7 @@ function writtenBy(argv) {
 }
 function dayShellWrites(c, argv, vcwd, io, input) {
   const agent = !!input.agent_id;
-  let first = null;
+  let first = null, lost = null; // lost: the first NO-WAIT refusal among the targets
   const prog = basename(argv[0] ?? '');
   const writer = prog === 'git' ? `git ${argv[1]}` : prog;
   const targets = [...c.redirects.map((t) => ['a redirect', t]), ...writtenBy(argv).map((t) => [writer, t])];
@@ -1001,6 +1014,7 @@ function dayShellWrites(c, argv, vcwd, io, input) {
         'variable, substitution or glob the guard cannot resolve)');
       first ??= ask(`kit and gate files ask first in a day session: ${what} writes ${raw}, which the guard cannot ` +
         'resolve (a variable, substitution or glob)');
+      lost ??= `${NW}${what} writes ${raw}, which the guard cannot resolve (a variable, substitution or glob); name each file plainly, give a sed script with -e, or change the file with the Edit tool`;
       continue;
     }
     const t = raw.replace(/^~(?=\/|$)/, io.home);
@@ -1009,14 +1023,16 @@ function dayShellWrites(c, argv, vcwd, io, input) {
         `relative ${raw} (${UNKNOWN_FIX})`);
       first ??= ask(`kit and gate files ask first in a day session: ${what} writes ${raw} after a cd the guard ` +
         `cannot follow, so it cannot tell which folder that is (${UNKNOWN_FIX})`);
+      lost ??= `${NW}${what} writes the relative ${raw} where the guard cannot tell the folder (after a pipe, a subshell or a cd it cannot follow); write to an absolute path`;
       continue;
     }
     const rel = kitPath(t, vcwd ?? io.projectDir, io) ?? kitDir(t, vcwd ?? io.projectDir, io);
     if (rel === null) continue;
     if (agent) return deny(`${KIT_AGENT}: ${rel}`);
     first ??= ask(`kit and gate files ask first in a day session: ${rel} (${what})`);
+    if (/could not list/.test(rel)) lost ??= `${NW}git could not list what ${raw} reaches (${rel}); retry, or write to a named file rather than a folder`;
   }
-  return first;
+  return lost ? { ...first, noWait: lost } : first;
 }
 // Where the next command of a day line runs (fix round R-a..R-e, after S-4 and findings 5-8). The folder is known only
 // where the line's text fixes it; anything else makes it unknown (dirs.known false), and an unknown folder makes both
@@ -1232,7 +1248,8 @@ async function git(argv, vcwd, role, io, input = {}, line = {}) {
     : sub === 'config' && (args[0] === 'edit' || args.some((a) => /^(-e|--edit)$/.test(a)) || (args.some((a) => /^(remote|url|include|includeif)\./i.test(a))
       && !(args.length === 1 || (args.length === 2 && /^(--get|get)$/.test(args[0]))))) ? 'the editor form or that key decides what a fetch brings and where it lands' : null;
   if (moves) {
-    return !input.agent_id ? ask(`kit and gate files ask first in a day session: git ${sub} can move origin/main, the ref the main-folder rule trusts (${moves}); approve it, or leave it out`)
+    return !input.agent_id ? ask(`kit and gate files ask first in a day session: git ${sub} can move origin/main, the ref the main-folder rule trusts (${moves}); approve it, or leave it out`,
+      /^(push|send-pack)$/.test(sub) && /^[$`]|[*?[{]/.test(rest.filter((w) => w !== '--')[0] ?? '') ? `${NW}git ${sub}'s remote is a word the shell expands, which the guard cannot resolve; name the remote plainly` : undefined)
       : deny(`${KIT_AGENT}; an agent leaves git ${sub} to the main session where it can move origin/main (${moves})`);
   }
   // MAIN-REF (guard-repair): a fetch or pull that says where its refs land can repoint origin/main, the ref the main-folder
@@ -1241,7 +1258,8 @@ async function git(argv, vcwd, role, io, input = {}, line = {}) {
   if ((sub === 'fetch' || sub === 'pull') && args.some((w) => /^--(st(d(in?)?)?$|refma?(=|$))|[$`*?[{]/.test(w) || w.includes(':') || w.startsWith('+') || /^--refmap(=|$)/.test(w))) {
     const how = `git ${sub} names no refspec with ':' or '+', no --refmap or --stdin and no word the shell expands (they can repoint origin/main); fetch as git fetch origin <branch>`;
     if (role) return deny(`routine (${role}): ${how}`);
-    return !input.agent_id ? ask(`kit and gate files ask first in a day session: ${how}, or approve it`) : deny(`${KIT_AGENT}; an agent's ${how}`);
+    return !input.agent_id ? ask(`kit and gate files ask first in a day session: ${how}, or approve it`, args.some((w) => /^--st(d(in?)?)?$|[$`*?[{]/.test(w))
+      ? `${NW}git ${sub} takes refspecs from its input or from a word the shell expands, which the guard cannot read; name each refspec as a plain word` : undefined) : deny(`${KIT_AGENT}; an agent's ${how}`);
   }
   if (role) { // SA-2 (fix round): what could repoint origin/main or main, or redirect the next fetch, is refused
     const bad = newBranchNames(sub, args).find((n) => /^(origin\/|refs\/|remotes\/)/.test(n) || n === 'HEAD' || n === 'main');
@@ -1501,7 +1519,8 @@ function mainFolderMove(sub, args, vcwd, io, input, line = {}) {
       'already on main, git fetch origin main, then git merge --ff-only origin/main' : '';
   const reason = `the main folder stays on main's reviewed rules: ${say} would move it (${why}). Work there in a ` +
     `worktree instead: git worktree add .gate/<slug> ${ref}${stale}`;
-  return input.agent_id ? deny(`${reason}. A subagent never moves the main folder`) : ask(reason);
+  return input.agent_id ? deny(`${reason}. A subagent never moves the main folder`) : ask(reason, /cannot tell|could move|can't compare/.test(why)
+    ? `${NW}the guard cannot tell what this ${say} does to the main folder (${why}); run it in a call of its own, after any git fetch in a call of its own, or in a worktree` : undefined);
 }
 
 async function gh(argv, role, io, vcwd = io.projectDir, input = {}) {
@@ -1518,7 +1537,8 @@ async function gh(argv, role, io, vcwd = io.projectDir, input = {}) {
   const [sub = '', sub2 = ''] = w;
   if (role && (at !== 1 || (sub !== 'api' && sub2 !== (argv[2] ?? '')))) return deny(`routine (${role}): gh names its command first, before any flag`);
   const unread = () => (!odd ? null : input.agent_id ? deny(`${KIT_AGENT}; an agent runs gh without ${shownWord(odd)} before its command`)
-    : ask(`kit and gate files ask first in a day session: the guard does not follow gh's ${shownWord(odd)} before its command, so it asks instead of guessing`));
+    : ask(`kit and gate files ask first in a day session: the guard does not follow gh's ${shownWord(odd)} before its command, so it asks instead of guessing`,
+      `${NW}the guard does not follow gh's ${shownWord(odd)} before its command; put gh's flags after its command`));
   if (['auth', 'secret', 'variable', 'ssh-key', 'gpg-key', 'extension', 'codespace'].includes(sub)) return deny(`gh ${sub} is not allowed here`);
   if (sub === 'repo' && /^(edit|delete|rename|archive|unarchive|fork|set-default|sync|deploy-key)$/.test(sub2)) return deny(`gh repo ${sub2} is not allowed here`);
   if ((sub === 'alias' && /^(set|import)$/.test(sub2)) || (sub === 'config' && sub2 === 'set')) return deny(`gh ${sub} ${sub2} is not allowed here`);
