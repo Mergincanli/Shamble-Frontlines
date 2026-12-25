@@ -92,7 +92,9 @@ impl Section {
 /// first snapshot that carries him; `team` the team the join gave him; `stamina` his share of a full bar, 0 to 255,
 /// 255 only when it is full; `own_flags` bit 0 says his sprint is locked (his stamina ran out and is not back at its
 /// share), bit 1 that he holds an aim: only then are `aim_x`, `aim_y` and `aim_z` that point, in metres; while he
-/// holds none they are 0. The byte at 7 is spare and 0.
+/// holds none they are 0; bit 2 that the one try to end the reload under way early is used up. `rounds` is how many
+/// rounds his gun holds, and `reload` what is left of the reload under way in the simulation's time units, 3,000 a
+/// second: 0 when none is. The byte at 7 is spare and 0.
 ///
 /// `soldiers` has one row per slot of the match, the row's number the slot; a row with no soldier is all zero. Every
 /// soldier the newest snapshot brought has his row: the player's own and the others (the dummy and the hit closes
@@ -136,7 +138,7 @@ pub const BLOCK_LAYOUT: &[Section] = &[
         Field { name: "refused",   ty: ElementType::U32, offset: 8 },
         Field { name: "post_used", ty: ElementType::U32, offset: 12 },
     ] },
-    Section { name: "own", stride: 20, rows: 1, fields: &[
+    Section { name: "own", stride: 28, rows: 1, fields: &[
         Field { name: "soldier",   ty: ElementType::U32, offset: 0 },
         Field { name: "team",      ty: ElementType::U8,  offset: 4 },
         Field { name: "stamina",   ty: ElementType::U8,  offset: 5 },
@@ -144,6 +146,8 @@ pub const BLOCK_LAYOUT: &[Section] = &[
         Field { name: "aim_x",     ty: ElementType::F32, offset: 8 },
         Field { name: "aim_y",     ty: ElementType::F32, offset: 12 },
         Field { name: "aim_z",     ty: ElementType::F32, offset: 16 },
+        Field { name: "rounds",    ty: ElementType::U32, offset: 20 },
+        Field { name: "reload",    ty: ElementType::U32, offset: 24 },
     ] },
     Section { name: "soldiers", stride: 44, rows: SOLDIER_ROWS, fields: &[
         Field { name: "id",       ty: ElementType::U32, offset: 0 },
@@ -510,10 +514,10 @@ mod tests {
         }
         assert_eq!(layout_hash(TAG_PAIR[0]), 0xdf17_8262);
         assert_eq!(layout_hash(TAG_PAIR[1]), 0xf024_b003);
-        // The block's own table, by a script of the same kind (written from this file's doc; it gives 0x3e207630, the
-        // shot's table, for the table before the dummy and the hit's rows): the number the page checks every block
-        // against.
-        assert_eq!(LAYOUT_HASH, 0xc8e3_660b);
+        // The block's own table, by a script of the same kind (written from this file's doc; it gives 0xc8e3660b, the
+        // dummy and the hit's table, for the table before the owner's rounds and reload): the number the page checks
+        // every block against.
+        assert_eq!(LAYOUT_HASH, 0xce77_4043);
     }
 
     const EMPTY: Section = section("empty", 4, &[]);
@@ -559,16 +563,16 @@ mod tests {
                 Some(16),
                 Some(36),
                 Some(52),
-                Some(72),
-                Some(2_184),
+                Some(80),
+                Some(2_192),
                 None
             ]
         );
         assert_eq!(
             (SOLDIER_ROWS, SHOT_ROWS, BLOCK_BYTES),
-            (48, 48, 72 + 48 * 44 + 48 * 40)
+            (48, 48, 80 + 48 * 44 + 48 * 40)
         );
-        assert_eq!(BLOCK_BYTES, 4_104);
+        assert_eq!(BLOCK_BYTES, 4_112);
         assert_eq!(offsets::<2>(BASE), ([0, 8], 16));
         assert_eq!(offsets::<2>(GOOD), ([0, 8], 32));
         assert_eq!(end_of(of_rows(FIRST, 5), 16), 56);

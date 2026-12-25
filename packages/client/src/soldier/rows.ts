@@ -28,9 +28,13 @@ export const SOLDIER_GROUNDED = 4;
 export const SOLDIER_SPRINTING = 8;
 /** He aims down the sights (the wire's bit 5; bit 4, the wire's lock of his sprint, is never set in a row). */
 export const SOLDIER_AIMING = 32;
-/** The owner's flag bits (the layout's `own_flags`), by block.rs's names: his sprint is locked; he holds an aim. */
+/**
+ * The owner's flag bits (the layout's `own_flags`), by block.rs's names: his sprint is locked; he holds an aim; the one
+ * try of the reload under way is used up.
+ */
 export const OWN_SPRINT_LOCKED = 1;
 export const OWN_AIM_HELD = 2;
+export const OWN_RELOAD_TRIED = 4;
 /** The owner's `soldier` before the server has given him one. */
 export const NO_SOLDIER = 0xffff_ffff;
 /**

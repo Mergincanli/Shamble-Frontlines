@@ -5,7 +5,7 @@
 
 use protocol::messages::{
     AimPoint, OtherSoldier, OwnSoldier, OwnWeapon, SOLDIER_AIMING, SOLDIER_ALIVE, SOLDIER_GROUNDED,
-    SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, SOLDIER_SPRINTING, ShotEvent,
+    SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, SOLDIER_SPRINTING, ShotEvent, WEAPON_RELOAD_TRIED,
 };
 use sim::ids::SoldierId;
 use sim::weapon::{self, Weapon};
@@ -62,6 +62,8 @@ const OWN_AIM: [usize; 3] = [
     float("own", "aim_y"),
     float("own", "aim_z"),
 ];
+const OWN_ROUNDS: usize = word("own", "rounds");
+const OWN_RELOAD: usize = word("own", "reload");
 /// The fields of the soldiers' first row; row `slot` lies `slot` strides further on.
 const ROW_ID: usize = word("soldiers", "id");
 const ROW_POSITION: [usize; 3] = [
@@ -112,9 +114,10 @@ const _: () = assert!(SOLDIER_ROWS <= u64::BITS);
 /// hold: bit 4 is the wire's lock of his sprint, which is the owner's alone to see and never set in a row.
 const ROW_FLAG_BITS: u8 =
     SOLDIER_OCCUPIED | SOLDIER_ALIVE | SOLDIER_GROUNDED | SOLDIER_SPRINTING | SOLDIER_AIMING;
-/// `own_flags`: his sprint is locked; he holds an aim.
+/// `own_flags`: his sprint is locked; he holds an aim; the try of the reload under way is used up.
 const OWN_SPRINT_LOCKED: u8 = 1;
 const OWN_AIM_HELD: u8 = 2;
+const OWN_RELOAD_TRIED: u8 = 4;
 
 /// The player's own soldier as the block shows him: his record from the newest snapshot that carried one, and the
 /// slot and the team the join gave the player. The slot is his row.
@@ -309,7 +312,7 @@ impl BlockWriter {
         put(SOLDIER_COUNT, rows.count_ones());
         let (Some(own), Some(row)) = (own, row) else {
             put(OWN_SOLDIER, SoldierId::NONE.to_bits());
-            for at in OWN_AIM {
+            for at in OWN_AIM.into_iter().chain([OWN_ROUNDS, OWN_RELOAD]) {
                 put(at, 0);
             }
             for at in [OWN_TEAM, OWN_STAMINA, OWN_FLAGS] {
@@ -340,9 +343,17 @@ impl BlockWriter {
         for (at, cm) in OWN_AIM.into_iter().zip(aim) {
             put(at, if held { (cm / 100.0).to_bits() } else { 0 });
         }
+        put(OWN_ROUNDS, u32::from(soldier.weapon.ammo));
+        put(OWN_RELOAD, u32::from(soldier.weapon.reload));
         let locked = soldier.flags & SOLDIER_SPRINT_LOCKED != 0;
-        let own_flags =
-            if locked { OWN_SPRINT_LOCKED } else { 0 } | if held { OWN_AIM_HELD } else { 0 };
+        let tried = soldier.weapon.flags & WEAPON_RELOAD_TRIED != 0;
+        let own_flags = [
+            (locked, OWN_SPRINT_LOCKED),
+            (held, OWN_AIM_HELD),
+            (tried, OWN_RELOAD_TRIED),
+        ]
+        .into_iter()
+        .fold(0, |flags, (set, bit)| if set { flags | bit } else { flags });
         self.bytes[OWN_TEAM] = own.team;
         self.bytes[OWN_STAMINA] = stamina_share(soldier.stamina, stamina_full);
         self.bytes[OWN_FLAGS] = own_flags;
@@ -421,7 +432,11 @@ mod tests {
                 z: 2_400,
             },
             pull: [0.125_f32, -0.25].map(f32::to_bits),
-            weapon: REST,
+            weapon: OwnWeapon {
+                ammo: 23,
+                reload: 4_100,
+                ..REST
+            },
             health: 4_321,
         }
     }
@@ -447,7 +462,7 @@ mod tests {
     #[test]
     fn every_value_is_written_at_the_table_s_place() {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
-        assert_eq!(writer.byte_len(), 4_104);
+        assert_eq!(writer.byte_len(), 4_112);
         assert_eq!(writer.bytes(), [0; BYTES]);
         let mut echo_presses = [0; 16];
         for (counter, value) in echo_presses.iter_mut().zip(1..) {
@@ -490,7 +505,7 @@ mod tests {
         assert_eq!(word(&writer, 8), 1);
         // His id: the slot in the high 16 bits, the generation in the low 16 (`SoldierId::to_bits`).
         let id = 3 << 16 | 0x0203;
-        let row = 72 + 3 * 44;
+        let row = 80 + 3 * 44;
         let floats = |writer: &BlockWriter, at: usize, count: usize| -> Vec<u32> {
             (0..count).map(|part| word(writer, at + 4 * part)).collect()
         };
@@ -507,8 +522,10 @@ mod tests {
         let metres = [-32.01_f32, 0.55, 24.0];
         assert_eq!(floats(&writer, 60, 3), metres.map(f32::to_bits));
         assert_eq!(floats(&writer, 60, 3)[0], (-3_201.0_f32 / 100.0).to_bits());
+        // His rounds and what is left of his reload.
+        assert_eq!([word(&writer, 72), word(&writer, 76)], [23, 4_100]);
         // Every other row is zero, before his and after it.
-        assert!(writer.bytes()[72..row].iter().all(|byte| *byte == 0));
+        assert!(writer.bytes()[80..row].iter().all(|byte| *byte == 0));
         assert!(writer.bytes()[row + 44..].iter().all(|byte| *byte == 0));
 
         // "No aim yet" never crosses as a number: the bit is clear and the point is zero, never -327.68.
@@ -533,10 +550,10 @@ mod tests {
         );
     }
 
-    /// The row shows five flag bits and the owner two, whatever his state's flags hold, each of the row's at the
+    /// The row shows five flag bits and the owner two of them, whatever his state's flags hold, each of the row's at the
     /// wire's own bit: with every set of his state's bits, his sprint's lock among them, the row's bits 4, 6 and 7
     /// are 0, so a locked soldier's row never shows 16, and the lock is the owner's bit 0; the owner's upper six
-    /// bits are 0. An aiming soldier's row shows 32, locked or not, and the owner's byte does not move with it.
+    /// bits are 0 (bit 2 is his gun's). An aiming soldier's row shows 32, locked or not, and the owner's byte does not move with it.
     #[test]
     fn the_row_s_flags_are_the_five_it_names_and_the_lock_is_the_owner_s() {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
@@ -544,7 +561,7 @@ mod tests {
         for flags in (0..=SOLDIER_FLAGS).filter(|flags| flags & SOLDIER_OCCUPIED != 0) {
             let soldier = OwnSoldier { flags, ..soldier() };
             writer.write(&Readout::default(), 0, own(&soldier, 0), &[], FULL, &[]);
-            let (row, owner) = (writer.bytes()[72 + 36], writer.bytes()[58]);
+            let (row, owner) = (writer.bytes()[80 + 36], writer.bytes()[58]);
             assert_eq!(row, flags & 0b10_1111, "{flags}");
             assert_eq!(row & 0b1101_0000, 0, "{flags}");
             assert_eq!(row & 32 != 0, flags & SOLDIER_AIMING != 0, "{flags}");
@@ -558,12 +575,42 @@ mod tests {
         assert_eq!((SOLDIER_AIMING, aiming, locked_rows), (32, 16, 16));
     }
 
+    /// The owner's reload: his rounds and the reload's rest at their places over their whole width, and the used try as
+    /// the owner's bit 2, which the kept click beside it does not set; and all three are 0 again with no soldier.
+    #[test]
+    fn the_owner_s_part_holds_his_rounds_his_reload_and_the_used_try() {
+        let mut writer = BlockWriter::new(0).expect("no padding is allowed");
+        for (ammo, reload, flags, shown) in [
+            (36, 0, 0, 2),
+            (0, 5_700, 1, 2),
+            (7, 100, 2, 6),
+            (u16::MAX, u16::MAX, 3, 6),
+        ] {
+            let weapon = OwnWeapon {
+                ammo,
+                reload,
+                flags,
+                ..REST
+            };
+            let soldier = OwnSoldier {
+                weapon,
+                ..soldier()
+            };
+            writer.write(&Readout::default(), 0, own(&soldier, 3), &[], FULL, &[]);
+            let words = [word(&writer, 72), word(&writer, 76)];
+            assert_eq!(words, [ammo, reload].map(u32::from));
+            assert_eq!(writer.bytes()[58], shown);
+        }
+        writer.write(&Readout::default(), 0, None, &[], FULL, &[]);
+        assert!(writer.bytes()[56..].iter().all(|byte| *byte == 0));
+    }
+
     /// The row's `ready` byte: 0 while he sprints and in the wait after a sprint, 1 once the wait is over, and 1 in
     /// the gap between two shots, whatever his weapon's other fields hold. It is the simulation's own answer on the
     /// same state, and no other byte of the block moves with it.
     #[test]
     fn the_ready_byte_is_0_while_he_sprints_and_in_the_wait_and_1_in_the_gap_between_two_shots() {
-        const READY: usize = 72 + 3 * 44 + 38;
+        const READY: usize = 80 + 3 * 44 + 38;
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
         let mut block = |sprinting: bool, weapon: OwnWeapon| {
             let sprint = if sprinting { SOLDIER_SPRINTING } else { 0 };
@@ -701,7 +748,7 @@ mod tests {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
         let soldier = soldier();
         let rows = |writer: &BlockWriter| -> Vec<usize> {
-            let held = |row: &usize| writer.bytes()[72 + 44 * row..116 + 44 * row] != [0; 44];
+            let held = |row: &usize| writer.bytes()[80 + 44 * row..124 + 44 * row] != [0; 44];
             (0..48).filter(held).collect()
         };
         writer.write(&Readout::default(), 0, own(&soldier, 3), &[], FULL, &[]);
@@ -739,7 +786,7 @@ mod tests {
             health: 10_000 - slot,
         };
         let soldier = soldier();
-        let row = |slot: usize| 72 + slot * 44;
+        let row = |slot: usize| 80 + slot * 44;
         let held = |writer: &BlockWriter| -> Vec<usize> {
             let held = |slot: &usize| writer.bytes()[row(*slot)..row(*slot) + 44] != [0; 44];
             (0..48).filter(held).collect()
@@ -782,7 +829,7 @@ mod tests {
     #[test]
     fn the_padding_stays_zero_and_the_buffer_never_moves() {
         let mut writer = BlockWriter::new(1024).expect("1 KiB of padding is allowed");
-        assert_eq!(writer.byte_len(), 4_104 + 1024);
+        assert_eq!(writer.byte_len(), 4_112 + 1024);
         assert_eq!(writer.bytes().len(), BYTES + 1024);
         let place = writer.bytes().as_ptr();
         let full = Readout {

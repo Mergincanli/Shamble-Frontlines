@@ -16,13 +16,15 @@ test("the package exports the layout, its hash and the check", () => {
     expect(section.offset).toBe(at);
     at += section.rows * section.stride;
   }
-  expect([at, types.BLOCK_BYTES]).toEqual([4104, 4104]);
+  expect([at, types.BLOCK_BYTES]).toEqual([4112, 4112]);
   // The soldiers' rows: one per slot of a match, 48 of 44 bytes (his health at 40 since the dummy and the hit); a
   // float is a field type of its own. The shots' rows (the shot's pull request): the most a snapshot carries, 48 of
   // 40 bytes (the soldier hit and the damage at 32 and 36), counted in the header.
   expect([soldiers.rows, soldiers.stride, own.rows, shots.rows, shots.stride]).toEqual([48, 44, 1, 48, 40]);
   expect(soldiers.fields.facing_x).toEqual({ offset: 28, type: "f32" });
   expect(soldiers.fields.health).toEqual({ offset: 40, type: "u32" });
+  // The owner's rounds and what is left of his reload, after his aim.
+  expect([own.stride, own.fields.rounds, own.fields.reload]).toEqual([28, { offset: 20, type: "u32" }, { offset: 24, type: "u32" }]);
   expect(header.fields.soldier_count).toEqual({ offset: 8, type: "u32" });
   expect(header.fields.shot_count).toEqual({ offset: 12, type: "u32" });
   expect(shots.fields.end_z).toEqual({ offset: 24, type: "f32" });
@@ -35,7 +37,7 @@ test("the package exports the layout, its hash and the check", () => {
 // Rust type gives. Vitest strips types, so here it can only fail on the three values checked at the end.
 test("values of the fifteen message types build (their shapes are proven by tsc, not by this run)", () => {
   const hash = Array.from({ length: 32 }, () => 0) as Join["content_hash"];
-  const join: Join = { token: [1, 2, 3], protocol_version: 4, content_hash: hash };
+  const join: Join = { token: [1, 2, 3], protocol_version: 5, content_hash: hash };
   const accepted: JoinAccepted = {
     slot: 0,
     team: 1,

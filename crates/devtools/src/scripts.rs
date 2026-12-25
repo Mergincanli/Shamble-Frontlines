@@ -777,6 +777,46 @@ pub fn shoot(content: &Content) -> Recording {
     recording
 }
 
+/// The reload's recording's route, from the match's spawn on the street, on its content's SMG: 36 rounds, a shot every
+/// 2.16 ticks, a reload of 57 ticks and its band from the 23rd to the 34th of them. Each part's first step is the tick
+/// its button is pressed on. `tests/reload_runs.rs` reads his gun after every step.
+pub const RELOAD_ROUTE: &[Stretch] = &[
+    stand(10).at([-15.0, 0.0, 0.0]).named("at rest"),
+    // The button held: 36 shots, the reload that starts with the last, and three shots of the next magazine.
+    stand(140).held(FIRE).named("the empty gun's own reload"),
+    stand(60).reload(1).named("early, with rounds left"),
+    stand(10).held(FIRE).named("five shots"),
+    // The band: the second press on the 24th tick after the first, the fire button with it.
+    stand(24).reload(1).named("a reload up to the band"),
+    stand(10).held(FIRE).reload(1).named("a hit"),
+    // The one try: used up on the 12th tick, so that the press in the band on the 28th does nothing.
+    stand(12).reload(1).named("a reload short of the band"),
+    stand(16).reload(1).named("too early"),
+    stand(35).reload(1).named("a second press, in the band"),
+    stand(5).held(FIRE).named("two shots"),
+    stand(40).reload(1).named("a reload past the band"),
+    stand(20).reload(1).named("too late"),
+    stand(5).held(FIRE).named("two more"),
+    // A sprint: the reload starts in it and goes on, and a hit in it fills the gun; then the button without Shift.
+    go(26, 0, 127)
+        .held(SHIFT)
+        .reload(1)
+        .named("a reload in a sprint"),
+    go(10, 0, 127)
+        .held(SHIFT)
+        .reload(1)
+        .named("a hit in the sprint"),
+    go(10, 0, 127).held(FIRE).named("fire after the sprint"),
+    // Sixteen seconds of the button: the magazine and three more, each loaded by itself.
+    stand(480).held(FIRE).named("magazine after magazine"),
+];
+
+/// The reload's recording: 30 seconds of a gun that is emptied and loaded in every way there is.
+#[must_use]
+pub fn reload(content: &Content) -> Recording {
+    routed("reload", RELOAD_ROUTE, true, content)
+}
+
 /// Sixteen directions round the compass, each a move of full length or nearly, and standing still.
 const COMPASS: [(i8, i8); 17] = [
     (0, -127),
@@ -838,11 +878,12 @@ pub type Script = fn(&Content) -> Recording;
 
 /// Every committed recording: its name, the map of its frozen content its match is played on, and the script that
 /// makes it.
-pub const RECORDINGS: [(&str, &str, Script); 4] = [
+pub const RECORDINGS: [(&str, &str, Script); 5] = [
     ("first-loop", "test-scene", first_loop),
     ("lane-walk", "test-scene", lane_walk),
     ("walk", "test-scene", walk),
     ("shoot", "test-scene", shoot),
+    ("reload", "test-scene", reload),
 ];
 
 /// The tick whose shared bytes each recording's word-size vector pins.

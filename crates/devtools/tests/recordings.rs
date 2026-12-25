@@ -26,16 +26,18 @@ fn read(name: &str) -> Vec<u8> {
 }
 
 /// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps, and the
-/// found shapes the step had no answer for, which must be none (PM-0004-35). Each of the others is half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii; for `shoot`, the
-/// trigger's step 6), rounded down; a zero stands where the recording asks nothing of that kind (in `first-loop` he
-/// never moves; the lane holds no shape near him, and neither does the grass `shoot` crosses), and is held as
-/// "none", exactly. A route edited so that it stops going near the shapes, or stops moving, fails here and is not
-/// committed as the new truth.
-const COUNTS_AT_LEAST: [(&str, [u32; 4]); 4] = [
+/// found shapes the step had no answer for, which must be none (PM-0004-35). Each of the others is half of what the
+/// first run that committed the counts gave (change-set 4c-2, step 6-iii; for `shoot`, the trigger's step 6; for
+/// `reload`, its own), rounded down; a zero stands where the recording asks nothing of that kind (in `first-loop` he
+/// never moves; the lane holds no shape near him, and neither do the grass `shoot` crosses and the street of `reload`),
+/// and is held as "none", exactly. A route edited so that it stops going near the shapes, or stops moving, fails here
+/// and is not committed as the new truth.
+const COUNTS_AT_LEAST: [(&str, [u32; 4]); 5] = [
     ("first-loop", [900, 0, 0, 0]),
     ("lane-walk", [600, 0, 595, 0]),
     ("walk", [1_200, 430, 1_073, 0]),
     ("shoot", [491, 0, 91, 0]),
+    ("reload", [456, 0, 34, 0]),
 ];
 
 #[test]

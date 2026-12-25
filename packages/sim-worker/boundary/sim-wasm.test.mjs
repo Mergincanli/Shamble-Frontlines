@@ -51,9 +51,9 @@ test("a block written by Rust passes the page's layout check, from tick 0 on", (
   // The host's cap is a quarter of a second of the simulation's own tick rate (ADR 0004 part 5).
   expect(Math.floor(0.25 * tick_hz())).toBe(MAX_TICKS_PER_WAKE);
   // The generated layout and the Rust writer agree on the block's length: the last section's end, the shots'.
-  expect(sim.block_len()).toBe(4104);
+  expect(sim.block_len()).toBe(4112);
   const { shots } = BLOCK_LAYOUT;
-  expect([BLOCK_BYTES, shots.offset + shots.rows * shots.stride]).toEqual([4104, 4104]);
+  expect([BLOCK_BYTES, shots.offset + shots.rows * shots.stride]).toEqual([4112, 4112]);
   expect(checkLayoutHash(blockOf(sim))).toEqual({ ok: true });
   expect(tickOf(blockOf(sim))).toBe(0);
   sim.step(0);
@@ -88,6 +88,8 @@ test("the block holds the player's soldier: the header counts him, his row is hi
   expect(read(view, soldiers, "flags")).toBe(0b0111);
   expect(Math.hypot(read(view, soldiers, "facing_x"), read(view, soldiers, "facing_z"))).toBeCloseTo(1, 6);
   expect([read(view, own, "stamina"), read(view, own, "own_flags")]).toEqual([255, 2]);
+  // His gun is full, his SMG's 36 rounds, and no reload is under way.
+  expect([read(view, own, "rounds"), read(view, own, "reload")]).toEqual([36, 0]);
   expect(["aim_x", "aim_y", "aim_z"].map((name) => read(view, own, name))).toEqual([3, 0, -4]);
   for (const name of ["pos_x", "pos_y", "pos_z", "vel_x", "vel_y", "vel_z"]) expect(Number.isFinite(read(view, soldiers, name)), name).toBe(true);
   // Every other row is zero.
