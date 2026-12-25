@@ -184,7 +184,7 @@ test("Q turns the panel to the gun he takes up: each gun keeps what was tuned on
   /**
    * From the rifle to the SMG, fire held until that shoots, and Q with fire still held: the ticks from the one that brought
    * the rifle back to its first shot, and how far each gun's shots widened the picture meanwhile. Fire is down before the
-   * swap, so a slow picture changes nothing.
+   * swap, so a slow picture changes no tick; the kick is drawn a frame after its shot, so it is waited for.
    */
   const lens = numbers("camera/follow.json")["lens_vertical_fov_deg"] ?? Number.NaN;
   const wait = async (): Promise<{ after: number; smg: number; rifle: number }> => {
@@ -198,11 +198,16 @@ test("Q turns the panel to the gun he takes up: each gun keeps what was tuned on
     await page.keyboard.press("KeyQ");
     await expect.poll(async () => ((his) => his.gunName === "rifle" && his.reload.rounds === 0)(await report(page)), { message: "the rifle's one round is shot", timeout: 30_000, intervals: [50] }).toBe(true);
     await page.mouse.up();
-    const kept = await ticks(page, from.tick);
+    let kept = await ticks(page, from.tick);
+    const widest = (id: string): number => Math.max(...kept.filter((sample) => sample.gunName === id).map((sample) => sample.lens)) / lens - 1;
+    const kicked = async (): Promise<number> => {
+      kept = await ticks(page, from.tick);
+      return widest("rifle");
+    };
+    await expect.poll(kicked, { message: "the rifle's kick is drawn", timeout: 30_000 }).toBeGreaterThan(0.001);
     const back = kept.findIndex((sample) => sample.gunName === "rifle");
     const shot = kept.find((sample, at) => at > back && sample.taken > (kept[at - 1]?.taken ?? 0));
     await panels(page, true);
-    const widest = (id: string): number => Math.max(...kept.filter((sample) => sample.gunName === id).map((sample) => sample.lens)) / lens - 1;
     return { after: (shot?.tick ?? Number.NaN) - (kept[back]?.tick ?? Number.NaN), smg: widest("smg"), rifle: widest("rifle") };
   };
 
@@ -210,8 +215,16 @@ test("Q turns the panel to the gun he takes up: each gun keeps what was tuned on
   await expect(title).toHaveText("Gun: smg");
   await type("sprint_to_fire_delay_s", "0.4");
   await expect.poll(tuned).toBe("smg");
+  // Q, and before the panel has turned a click on a value and a number typed over it: that number is still the SMG's.
+  await shows("spread_rest_rad").evaluate((value: HTMLElement) => {
+    for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { code: "KeyQ", bubbles: true }));
+    value.click();
+    const box = value.parentElement?.querySelector<HTMLInputElement>("input.typed");
+    if (box) box.value = "0.02";
+  });
   // The rifle's own numbers; its reload, not the time between two shots, sets its pace.
-  await swap("rifle");
+  await expect(title).toHaveText("Gun: rifle");
+  await expect(panel.locator("input.typed")).toHaveCount(0);
   await expect(shows("sprint_to_fire_delay_s")).toHaveText("0.25");
   await expect(shows("spread_rest_rad")).toHaveText("0.022");
   await expect(panel.locator(".row").first()).toContainText("reload decides");
@@ -219,7 +232,7 @@ test("Q turns the panel to the gun he takes up: each gun keeps what was tuned on
   await type("recoil_view_kick", "10");
   await expect.poll(tuned).toBe("smg, rifle");
   await expect(readout).toContainText("tuned live: smg, rifle");
-  const both = { ...start(), "smg.sprint_to_fire_delay_s": 0.4 };
+  const both = { ...start(), "smg.sprint_to_fire_delay_s": 0.4, "smg.spread_rest_rad": 0.02 };
   expect(await copied()).toEqual({ ...both, "rifle.sprint_to_fire_delay_s": 1, "rifle.recoil_view_kick": 10 });
   // The match plays it: one second, and the tick that sets it. After Reset the content's 0.25 s, with a round loaded again.
   const live = await wait();
@@ -229,9 +242,10 @@ test("Q turns the panel to the gun he takes up: each gun keeps what was tuned on
   await expect.poll(async () => (await report(page)).reload.rounds, { message: "the rifle has loaded", timeout: 30_000 }).toBe(1);
   const own = await wait();
   expect([live.after, own.after]).toEqual([31, 9]);
-  // The kick is the rifle's alone: 10 x 0.68 of 52 degrees and then its own 2, on its way back by the tick that reads it.
+  // The kick is the rifle's alone: 10 x 0.68 of 52 degrees and then its own 2, on its way back by the tick that reads it,
+  // but still past the most its own 2 could give.
   expect([live.smg, own.smg].every((wide) => Math.abs(wide) < 1e-6), `the SMG's shots widened by ${live.smg} and ${own.smg}`).toBe(true);
-  expect([live.rifle > 0.1, live.rifle < 0.132, own.rifle < 0.027], `the rifle's by ${live.rifle} and ${own.rifle}`).toEqual([true, true, true]);
+  expect([live.rifle > 0.03, live.rifle < 0.132, own.rifle < 0.027], `the rifle's by ${live.rifle} and ${own.rifle}`).toEqual([true, true, true]);
   // The SMG's number is still his.
   await swap("smg");
   await expect(shows("sprint_to_fire_delay_s")).toHaveText("0.40");

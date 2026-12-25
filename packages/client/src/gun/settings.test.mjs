@@ -114,6 +114,12 @@ test("each gun keeps its own: the panel shows the one in his hand, and an answer
   held.show(1);
   asked[2].answered("no");
   expect([smg.refusal, rifle.refusal, smg.numbers.wanted.fire_interval_s]).toEqual(["no", "", 0.3]);
+  // Read, and gone with the next Q; a rank with no gun takes none away.
+  held.show(0);
+  held.show(2);
+  expect(smg.refusal).toBe("no");
+  held.show(1);
+  expect(smg.refusal).toBe("");
   // A rank with no gun, and a match with one gun: the panel keeps the one it shows. With none it does not open.
   held.show(2);
   expect(held.shown).toBe(rifle);

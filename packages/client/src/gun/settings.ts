@@ -156,9 +156,11 @@ export class GunsHeld {
     return this.#shown;
   }
 
-  /** Shows the gun of this rank; a rank with no gun changes nothing. */
+  /** Shows the gun of this rank; a rank with no gun changes nothing. What was refused of the one put away has then been said. */
   show(rank: number): void {
-    this.#shown = this.guns[rank] ?? this.#shown;
+    const gun = this.guns[rank] ?? this.#shown;
+    if (gun !== this.#shown) this.#shown.refusal = "";
+    this.#shown = gun;
   }
 
   /** The ids of the guns the match plays other numbers for than their content's; "" for none. */

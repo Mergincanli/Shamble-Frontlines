@@ -131,6 +131,8 @@ export function mountGunPanel(host: HTMLElement, guns: readonly Weapon[], link: 
   // The two show and hide together, also when the key was pressed before this one was here.
   host.hidden = neighbour.hidden;
   return (rank) => {
+    // A value's box opened since he pressed Q gives its text to the gun it was opened for, before the panel turns.
+    if (host.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     held.show(rank);
     show();
   };
