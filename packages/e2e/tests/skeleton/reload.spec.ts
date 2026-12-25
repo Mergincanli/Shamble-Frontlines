@@ -15,7 +15,7 @@ interface Frame {
   count: string;
   bar: { left: number; top: number; fill: number; tried: boolean } | null;
 }
-type Sampled = { __frames: Frame[]; __pressAt: number | null; __pressed: { tick: number; fill: number } | null; __shambleReport(): Report };
+type Sampled = { __frames: Frame[]; __pressAt: number | null; __ahead: number; __pressed: { tick: number; fill: number } | null; __shambleReport(): Report };
 
 const frames = (page: Page): Promise<Frame[]> => page.evaluate(() => (window as unknown as Sampled).__frames.splice(0));
 
@@ -34,10 +34,12 @@ test("held fire empties the gun, which loads by itself; R loads it, R in the ban
   const at = { x: 320, y: 320 };
   await page.mouse.move(at.x, at.y);
   // Every frame from here on, right after the page drew it. While `__pressAt` is a share of the bar, the first frame that
-  // shows at least that much presses R, as a hand that sees the bar does, and lets it go in the next frame.
+  // shows at least that much presses R, as a hand that sees the bar does, and lets it go in the next frame. `__ahead` is
+  // how many frames early: half a frame for the press that must hit, or a slow machine's next frame may lie past the band.
   await page.evaluate(() => {
     const kept = window as unknown as Sampled;
-    Object.assign(kept, { __frames: [], __pressAt: null, __pressed: null });
+    Object.assign(kept, { __frames: [], __pressAt: null, __ahead: 0, __pressed: null });
+    let last: number | null = null;
     const [count, bar, band, fill] = ["#ammo b", "#reload", "#reload .band", "#reload .fill"].map((name) => document.querySelector<HTMLElement>(name));
     const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: "KeyR" }));
     const sample = (): void => {
@@ -46,7 +48,9 @@ test("held fire empties the gun, which loads by itself; R loads it, R in the ban
       const shown = bar?.hidden === false && box !== undefined ? { left: box.left, top: box.top, fill: Number.parseFloat(fill?.style.width ?? ""), tried: band?.classList.contains("tried") ?? false } : null;
       kept.__frames.push({ rounds: his.rounds, rest: his.rest, taken: shots.taken, count: count?.textContent ?? "", bar: shown });
       if (kept.__pressed !== null) key("keyup");
-      if (kept.__pressAt !== null && shown !== null && shown.fill >= kept.__pressAt) {
+      const step = shown === null || last === null ? 0 : shown.fill - last;
+      last = shown?.fill ?? null;
+      if (kept.__pressAt !== null && shown !== null && shown.fill + step * kept.__ahead >= kept.__pressAt) {
         kept.__pressed = { tick, fill: shown.fill };
         kept.__pressAt = null;
         key("keydown");
@@ -82,9 +86,7 @@ test("held fire empties the gun, which loads by itself; R loads it, R in the ban
   await page.mouse.click(at.x, at.y);
   row = await reload(page, (now) => now.rounds === magazine - 1, "one shot");
   expect(row.began).toBe(1);
-  await page.evaluate((share) => {
-    (window as unknown as Sampled).__pressAt = share;
-  }, start);
+  await page.evaluate((share) => Object.assign(window, { __ahead: 0.5, __pressAt: share }), start);
   await page.keyboard.press("KeyR");
   row = await reload(page, (now) => now.rest === 0 && now.rounds === magazine, "the band is hit");
   expect(row).toMatchObject({ began: 2, ended: 1, hits: 1 });
@@ -101,7 +103,7 @@ test("held fire empties the gun, which loads by itself; R loads it, R in the ban
   await page.keyboard.press("KeyR");
   await reload(page, (now) => now.began === 3, "R starts the third reload");
   await page.keyboard.press("KeyR");
-  await page.evaluate((share) => Object.assign(window, { __pressed: null, __pressAt: share }), start);
+  await page.evaluate((share) => Object.assign(window, { __ahead: 0, __pressed: null, __pressAt: share }), start);
   row = await reload(page, (now) => now.rest === 0, "the reload runs out");
   expect(row).toMatchObject({ began: 3, ended: 2, hits: 1 });
   const again = (await page.evaluate(() => (window as unknown as Sampled).__pressed))?.fill ?? Number.NaN;
