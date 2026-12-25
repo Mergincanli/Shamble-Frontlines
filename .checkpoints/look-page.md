@@ -45,7 +45,11 @@
   is allowed (pushing would have CI run it instead). The PNG export left out first (size, and it needs a data
   address). Builds by `.gate/look-builds.mjs` into `.gate/dist-look-development` and `-production`; renders by
   `.gate/look-render.mjs <build> <label> [webgl]`.
-- **Next:** the builds, the renders (WebGPU and the WebGL 2 fallback), the line widths measured across a straight
-  edge, red-first breaks of the pure modules, then the review pass. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
+- **Pushed 3e739f33 (2026-12-25):** the page's code and tests. Mustafa allowed the refused test run: the look page's
+  tests 8 of 8, with the asset tests 68 of 68; red-first breaks 8 of 8 caught (a missed one, the vent well's floor,
+  closed by one more assertion); both builds pass their own checks (the look run writes one script and one
+  stylesheet under `look-assets/`). About 1,030 counted lines.
+- **Next:** the renders (WebGPU, then the WebGL 2 fallback), the line widths measured across a straight edge, the
+  production build compared with main's, then the review pass (art-director, graphics-engineer, perf-auditor). Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
