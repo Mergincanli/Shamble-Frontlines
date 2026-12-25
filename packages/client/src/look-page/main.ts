@@ -126,7 +126,9 @@ function wire(picture: LookPicture, canvas: HTMLCanvasElement): void {
 async function run(): Promise<void> {
   const canvas = element<HTMLCanvasElement>("picture");
   const picture = createLookPicture();
-  const info = await picture.start(canvas, { forceWebGL: new URLSearchParams(location.search).has("webgl"), panelHost: null });
+  // The page reads nothing from its address (the sources test's ways in): WebGPU where the browser has it, else three's
+  // own WebGL 2 fallback, and the backend line says which.
+  const info = await picture.start(canvas, { forceWebGL: false, panelHost: null });
   element("look").hidden = false;
   say("backend", `Drawn with ${info.backend}${info.adapter === "" ? "" : ` on ${info.adapter}`}; GPU time ${info.timestampQuery ? "timed" : "not timed"}.`);
   const list = element("values");
