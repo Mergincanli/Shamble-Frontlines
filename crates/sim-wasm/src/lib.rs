@@ -370,13 +370,13 @@ mod tests {
     #[test]
     fn a_new_match_holds_a_valid_block_at_tick_zero() {
         let sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
-        assert_eq!((sim.block_len(), BLOCK_BYTES), (4_104, 4_104));
+        assert_eq!((sim.block_len(), BLOCK_BYTES), (4_112, 4_112));
         // The tick, the layout's hash, no soldier and no shot yet; the echo's five words and the link's four, all
         // zero; the owner's soldier, all ones while there is none; and nothing else in the owner's part, in any
         // soldier's row or in any shot's row.
         let head = [&[0, LAYOUT_HASH, 0, 0][..], &[0; 9], &[u32::MAX]].concat();
         let all = words(&sim);
-        assert_eq!(all.len(), 1_026);
+        assert_eq!(all.len(), 1_028);
         assert_eq!(all[..14], head);
         assert!(all[14..].iter().all(|word| *word == 0));
         assert_eq!(sim.block_ptr(), sim.local().block().as_ptr());
@@ -583,6 +583,41 @@ mod tests {
         // Every other row is zero.
         let rows = section_offset("soldiers").expect("the section") as usize / 4;
         assert!(words(&sim)[rows + 11..].iter().all(|word| *word == 0));
+    }
+
+    /// The owner's part shows his rounds, what is left of his reload and its used try as the room holds them, on every
+    /// step of a match in which he holds the fire button: the gun runs dry and reloads by itself, the reload button is
+    /// pressed too early in the first reload and in the band of the second (the test gun's: 60 rounds, 45 ticks, and
+    /// 2,250 to 2,925 units).
+    #[test]
+    fn the_owner_s_part_shows_his_rounds_and_his_reload_as_the_room_holds_them() {
+        let mut sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
+        let his = |sim: &Sim| sim.local().room().world().soldiers().rows()[0].weapon;
+        sim.step(0.0);
+        // How long each reload took, in steps; the presses so far.
+        let (mut took, mut under_way, mut presses) = (Vec::new(), 0, 0);
+        for number in 1..=480 {
+            // In the first reload with 4,100 units left (its fifth tick: too early), in the second with 2,000 left (its
+            // 26th: 2,600 units in, inside the band).
+            let left = his(&sim).reload;
+            presses += u32::from(left == if took.is_empty() { 4_100 } else { 2_000 });
+            keys(&mut sim, number, 1 << sim::BUTTON_FIRE, [0, 0, presses, 0]);
+            sim.step(0.0);
+            let weapon = his(&sim);
+            let own = section_words(&sim, "own", 7);
+            let shown = [weapon.ammo, weapon.reload].map(u32::from);
+            assert_eq!(own[5..], shown, "step {number}");
+            let tried = weapon.flags & sim::weapon::RELOAD_TRIED != 0;
+            assert_eq!(own[1] >> 16 & 0xFF, u32::from(tried) * 4, "step {number}");
+            if weapon.reload > 0 {
+                under_way += 1;
+            } else if under_way > 0 {
+                took.push(under_way);
+                under_way = 0;
+            }
+        }
+        assert_eq!((took, presses), (vec![45, 26], 2));
+        assert_eq!(sim.local().room().counters().refused(), 0);
     }
 
     /// The one number a replay reads is the local server's shared hash: two matches whose seeds differ agree on it
@@ -1015,10 +1050,12 @@ mod tests {
         for _ in 0..20 {
             held(&mut sim, 1 << sim::BUTTON_SPRINT);
         }
-        let sprinting = Weapon {
-            raise: 700,
+        // The test gun's 60 rounds, nothing waiting.
+        let rest = Weapon {
+            ammo: 60,
             ..Weapon::NONE
         };
+        let sprinting = Weapon { raise: 700, ..rest };
         assert!(his(&sim).flags & SPRINTING != 0);
         assert_eq!(his(&sim).weapon, sprinting);
         // The sprint key let go: the wait runs down from the first tick he does not sprint on.
@@ -1030,7 +1067,7 @@ mod tests {
             }
         }
         assert_eq!(waits[..8], [600, 500, 400, 300, 200, 100, 0, 0]);
-        assert_eq!(his(&sim).weapon, Weapon::NONE);
+        assert_eq!(his(&sim).weapon, rest);
         // The fire button held: the first shot starts the test gun's gap.
         let mut gaps = Vec::new();
         for _ in 0..6 {

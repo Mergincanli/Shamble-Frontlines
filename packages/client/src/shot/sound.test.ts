@@ -41,7 +41,7 @@ test("the burst is the same every time, from the page's own generator: its lengt
 /** A stand-in for the browser's context: it counts what is made, and keeps each voice's listener for the test to end it. */
 function standIn() {
   const ended: (() => void)[] = [];
-  const voices: { started: number; disconnected: number }[] = [];
+  const voices: { started: number; disconnected: number; buffer: unknown; playbackRate: { value: number } }[] = [];
   const context = {
     sampleRate: 48_000,
     state: "suspended",
@@ -60,6 +60,7 @@ function standIn() {
     createBufferSource() {
       const voice = {
         buffer: null as unknown,
+        playbackRate: { value: 1 },
         started: 0,
         disconnected: 0,
         connect: () => undefined,
@@ -86,9 +87,9 @@ test("no sound before the first press of fire; then at most the feel's few voice
   // A shot before any press is not heard: the browser would refuse the sound.
   sound.play(1);
   expect([sound.played, sound.unheard, context.buffers]).toEqual([0, 1, 0]);
-  // The first press makes the context's one buffer and resumes the context.
+  // The first press makes the context's two buffers, the shot's and the click's, and resumes the context.
   sound.wake();
-  expect([context.buffers, context.resumed, context.state]).toEqual([1, 1, "running"]);
+  expect([context.buffers, context.resumed, context.state]).toEqual([2, 1, "running"]);
   // Five shots in one frame: three voices, two shots unheard.
   expect(feel.sound_voices_most).toBe(3);
   sound.play(5);
@@ -103,7 +104,22 @@ test("no sound before the first press of fire; then at most the feel's few voice
   sound.wake();
   context.state = "suspended";
   sound.wake();
-  expect([context.buffers, context.resumed]).toEqual([1, 2]);
+  expect([context.buffers, context.resumed]).toEqual([2, 2]);
+});
+
+test("a reload's click is a short burst of its own at the pitch it is asked for, silent before the first press, and takes no shot's voice", () => {
+  const { voices, make } = standIn();
+  const sound = new ShotSound(feel, make);
+  sound.click(1);
+  expect([sound.clicks, voices.length]).toEqual([0, 0]);
+  sound.wake();
+  sound.click(feel.click_rate_hit);
+  sound.play(1);
+  // 0.03 s of the click beside 0.09 s of the shot.
+  expect(voices.map((voice) => [voice.started, (voice.buffer as { length: number }).length, voice.playbackRate.value])).toEqual([[1, 1_440, 0.3], [1, 4_320, 1]]);
+  expect([sound.clicks, sound.played, sound.unheard, sound.voices]).toEqual([1, 1, 0, 1]);
+  // Three pitches, one for each thing a click says.
+  expect(new Set([feel.click_rate_began, feel.click_rate_ended, feel.click_rate_hit]).size).toBe(3);
 });
 
 test("a browser with no sound leaves the page silent: every shot unheard, nothing thrown, and no second try", () => {
@@ -115,5 +131,6 @@ test("a browser with no sound leaves the page silent: every shot unheard, nothin
   expect(() => sound.wake()).not.toThrow();
   sound.wake();
   sound.play(2);
-  expect([sound.played, sound.unheard, tries]).toEqual([0, 2, 1]);
+  sound.click(1);
+  expect([sound.played, sound.unheard, sound.clicks, tries]).toEqual([0, 2, 0, 1]);
 });

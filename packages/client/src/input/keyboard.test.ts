@@ -22,7 +22,7 @@ const fireCount = (keys: KeyboardInput): number => (keys.word(1) >>> 24) & 0xff;
 
 test("each key is its button: held while down, counted once per press, by the key's place and not its letter", () => {
   const keys = new KeyboardInput();
-  expect(BUTTON_NAMES).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB"]);
+  expect(BUTTON_NAMES).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB", "R"]);
   const codes = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ShiftLeft"];
   codes.forEach((code, button) => {
     expect(keys.key(code, true, false, 10 + button)).toBe(true);

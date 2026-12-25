@@ -15,6 +15,18 @@
   },
   "description": "One weapon table (content/weapons/<id>.json): how one gun fires.",
   "properties": {
+    "active_reload_window_start_pct": {
+      "description": "Where in the reload the band starts in which a second press ends it at once, in percent of the reload.",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "number"
+    },
+    "active_reload_window_width_pct": {
+      "description": "How wide that band is, in percent of the reload: 0 is no band.",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "number"
+    },
     "click_kept_within_s": {
       "description": "A click made in the gap between two shots is kept, and fires when the gap is over, if at most this much of the gap is left, in seconds. Not from his Export, which has no number for it: a rule of his sandbox.",
       "maximum": 10,
@@ -59,6 +71,12 @@
       "$ref": "#/$defs/id",
       "description": "The weapon's id, which is its file's name."
     },
+    "magazine": {
+      "description": "How many rounds the gun holds, a whole number: one shot takes one, and an empty gun reloads by itself.",
+      "maximum": 1000,
+      "minimum": 1,
+      "type": "number"
+    },
     "range_m": {
       "description": "How far a shot flies, in metres.",
       "exclusiveMinimum": 0,
@@ -69,6 +87,12 @@
       "description": "How strongly each of his own shots widens his view for a moment, on the old game's own scale: 0 is no kick. Drawn only: his aim does not move.",
       "maximum": 20,
       "minimum": 0,
+      "type": "number"
+    },
+    "reload_time_s": {
+      "description": "How long a reload takes, in seconds: no shot leaves until it is over.",
+      "exclusiveMinimum": 0,
+      "maximum": 20,
       "type": "number"
     },
     "spread_rest_ads_rad": {
@@ -90,11 +114,13 @@
       "type": "number"
     },
     "version": {
-      "const": 3,
+      "const": 4,
       "description": "The version of the weapon format the file is written in."
     }
   },
   "required": [
+    "active_reload_window_start_pct",
+    "active_reload_window_width_pct",
     "click_kept_within_s",
     "damage",
     "falloff_end_m",
@@ -103,8 +129,10 @@
     "fire_interval_s",
     "format",
     "id",
+    "magazine",
     "range_m",
     "recoil_view_kick",
+    "reload_time_s",
     "spread_rest_ads_rad",
     "spread_rest_rad",
     "sprint_to_fire_delay_s",

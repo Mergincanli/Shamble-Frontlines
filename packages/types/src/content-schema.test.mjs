@@ -59,9 +59,9 @@ test("each schema file is the canonical writer's text: JSON.stringify of the sor
 // Rust test's (crates/content/src/schema.rs, at_each_end_the_loader_does_what_the_schema_says).
 test("at every end of every number range of the schemas, a field built from the schema flags the value past the end", () => {
   const ranges = [...numbers(schemas.movement, "movement"), ...numbers(schemas.map, "map"), ...numbers(schemas.camera, "camera"), ...numbers(schemas.weapon, "weapon")];
-  // The weapon's eleven numbers: the interval, the range, the damage and the falloff's three open at 0, the two spreads,
-  // the two waits and the view's kick closed there.
-  expect(ranges.filter(([path]) => path.startsWith("weapon.")).length).toBe(11);
+  // The weapon's fifteen numbers: the interval, the range, the damage, the falloff's three and the reload's time open at
+  // 0, the two spreads, the two waits, the view's kick and the band's two closed there, the magazine closed at 1.
+  expect(ranges.filter(([path]) => path.startsWith("weapon.")).length).toBe(15);
   // The camera's twenty-seven numbers (the two turn numbers joined with the turn by the mouse, the sights' five with
   // the sights camera) and its angle override's number form (the panel's sliders take these limits), and a preset's five.
   expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(33);

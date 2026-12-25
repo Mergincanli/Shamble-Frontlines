@@ -56,6 +56,21 @@ export interface GunRows {
 }
 
 /**
+ * His magazine and reload as every block so far showed them (the link's watch, soldier/reload-watch.ts): the rounds and
+ * what is left of a reload now; the reloads that began, ran out by themselves and were ended by a hit; what the block
+ * before the last hit had left; and the clicks heard.
+ */
+export interface ReloadRows {
+  readonly rounds: number;
+  readonly rest: number;
+  readonly began: number;
+  readonly ended: number;
+  readonly hits: number;
+  readonly hitWith: number;
+  readonly clicks: number;
+}
+
+/**
  * The shots as the page took and drew them (shot/): the shots the blocks brought; the effects begun (one a shot
  * played); the shots never played (a full pool, or too old when their frame came) and the effects cut short at the
  * plain lines' most; the shots heard and not; and the click-to-flash time, from a press of fire made while his gun
@@ -149,6 +164,7 @@ export interface ReportData {
   readonly gun: GunRows;
   /** Whether the match plays other gun numbers than its content's, by the live gun panel: a reading then says so. */
   readonly gunTuned: boolean;
+  readonly reload: ReloadRows;
   readonly shots: ShotRows;
   readonly dummies: DummyRows;
   /** How many soldiers the newest block says the match holds. */
@@ -184,6 +200,11 @@ function soldierWords(soldier: SoldierRows | null): string {
   const place = `${fixed(soldier.x, 2)}, ${fixed(soldier.y, 2)}, ${fixed(soldier.z, 2)}`;
   const pace = `${soldier.sprinting ? " · sprinting" : ""}${soldier.aiming ? " · aiming" : ""}`;
   return `at ${place} · ${fixed(soldier.speed, 2)} m/s · ${soldier.grounded ? "on the ground" : "in the air"}${pace} · ${stamina}`;
+}
+
+/** His rounds and reloads in words: the rounds now, whether one runs, and how many began and were hit. */
+function reloadWords(reload: ReloadRows): string {
+  return `${reload.rounds} rounds${reload.rest > 0 ? ", loading" : ""} · reloads: ${reload.began} (${reload.hits} hit)`;
 }
 
 /** The gun in words, for the readout: its state now, and the waits after a sprint that the page saw end. */
@@ -268,7 +289,8 @@ export function readoutLines(data: ReportData): string[] {
       : `scene: ${data.scene.map} · ${data.scene.boxes} boxes · ${data.scene.ramps} ramps · ${data.scene.regions} regions`,
     `soldier: ${soldierWords(data.soldier)}`,
     `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}${dummyWords(data.dummies)}`,
-    `gun: ${gunWords(data.gun)}${data.gunTuned ? " · tuned live" : ""}`,
+    // His rounds and reloads on the gun's own line: a line more would lay the readout over more of the picture.
+    `gun: ${gunWords(data.gun)} · ${reloadWords(data.reload)}${data.gunTuned ? " · tuned live" : ""}`,
     `shots: ${shotWords(data.shots)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
@@ -360,6 +382,7 @@ export function formatReport(data: ReportData): string {
     ["gun.waits", data.gun.waits],
     ["gun.lastWaitTicks", data.gun.waits === 0 ? "(none)" : data.gun.lastWaitTicks],
     ["gun.tunedLive", data.gunTuned],
+    ...Object.entries(data.reload).map(([name, value]): [string, number] => [`reload.${name}`, value]),
     ["shots.taken", data.shots.taken],
     ["shots.drawn", data.shots.drawn],
     ["shots.unplayed", data.shots.unplayed],

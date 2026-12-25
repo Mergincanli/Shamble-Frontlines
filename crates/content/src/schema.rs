@@ -149,6 +149,10 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("weapon", "falloff_start_m", "The distance up to which a shot does its full damage, in metres."),
     ("weapon", "falloff_end_m", "The distance from which a shot does only its least share of damage, in metres: from the start to here the share falls in a straight line."),
     ("weapon", "falloff_min_share", "The least share of its damage a shot does, at and beyond the falloff's end, from 0 to 1."),
+    ("weapon", "magazine", "How many rounds the gun holds, a whole number: one shot takes one, and an empty gun reloads by itself."),
+    ("weapon", "reload_time_s", "How long a reload takes, in seconds: no shot leaves until it is over."),
+    ("weapon", "active_reload_window_start_pct", "Where in the reload the band starts in which a second press ends it at once, in percent of the reload."),
+    ("weapon", "active_reload_window_width_pct", "How wide that band is, in percent of the reload: 0 is no band."),
     ("weapon", "recoil_view_kick", "How strongly each of his own shots widens his view for a moment, on the old game's own scale: 0 is no kick. Drawn only: his aim does not move."),
 ];
 

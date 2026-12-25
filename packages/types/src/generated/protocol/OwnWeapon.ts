@@ -2,7 +2,7 @@
 
 /**
  * The receiving player's own weapon, as his row holds it: the row's last ten bytes, field for field. Whole numbers
- * only. The two timers are in the simulation's time units; what they mean is the simulation's to say
+ * only. The three timers are in the simulation's time units; what they mean is the simulation's to say
  * (`sim::weapon::Weapon`). A record has a wire form only when no flag bit beyond `WEAPON_FLAGS` is set.
  */
 export type OwnWeapon = { 
@@ -11,7 +11,7 @@ export type OwnWeapon = {
  */
 gun: number, 
 /**
- * The weapon's flag bits (`WEAPON_CLICK_KEPT`).
+ * The weapon's flag bits (`WEAPON_CLICK_KEPT` and `WEAPON_RELOAD_TRIED`).
  */
 flags: number, 
 /**
@@ -23,6 +23,10 @@ cooldown: number,
  */
 raise: number, 
 /**
- * The magazine's rounds and what is left of a reload: both 0 until the magazine and the reload come.
+ * The rounds in the magazine.
  */
-ammo: number, reload: number, };
+ammo: number, 
+/**
+ * Units until the reload under way is over; 0 when none is.
+ */
+reload: number, };

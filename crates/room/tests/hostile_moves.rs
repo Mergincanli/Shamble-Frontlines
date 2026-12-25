@@ -17,7 +17,7 @@
 //! The match has his gun (the trigger's step 6: before it the rules held none, and the fire bit and its counter did
 //! nothing here). In every snapshot the weapon record is his row's, field for field, and holds bytes the gun's step
 //! can leave; he never sprints while the room's record holds the fire button; no shot leaves on two ticks in a row;
-//! and shots, waits after a sprint and kept clicks all come up.
+//! and shots, waits after a sprint, kept clicks and reloads all come up.
 //!
 //! Mustafa's DEPART-4C b (2026-11-28): 2,000,000 commands per CI run, in the release line; the mark's 10 million are
 //! a nightly job's, and the mark stays open in lane 1's status file (PM-0004-60) until that job runs. A debug build
@@ -26,7 +26,7 @@
 use protocol::codec::{Control, decode_snapshot, encode_control, encode_input};
 use protocol::messages::{
     AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, SOLDIER_AIMING,
-    SOLDIER_SPRINTING, SnapshotAck, ViewTime, WEAPON_CLICK_KEPT,
+    SOLDIER_SPRINTING, SnapshotAck, ViewTime, WEAPON_CLICK_KEPT, WEAPON_FLAGS, WEAPON_RELOAD_TRIED,
 };
 use protocol::wrap::press_edges;
 use room::{LEAD_MAX_TICKS, Room, RoomCounters};
@@ -35,8 +35,8 @@ use sim::rules::Rules;
 use sim::soldiers::spawn_points;
 use sim::weapon::Gun;
 use sim::{
-    BUTTON_AIM, BUTTON_FIRE, BUTTONS, MatchSetup, PLAYER_SLOT, SEED_BYTES, Secret, SpawnPoint,
-    StateSink,
+    BUTTON_AIM, BUTTON_FIRE, BUTTON_RELOAD, BUTTONS, MatchSetup, PLAYER_SLOT, SEED_BYTES, Secret,
+    SpawnPoint, StateSink,
 };
 
 const HASH: [u8; 32] = [0xC4; 32];
@@ -229,10 +229,10 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
     let (mut near, mut sweeps) = (0_u64, 0_u64);
     // The snapshots whose soldier aimed down the sights, and those whose soldier sprinted.
     let (mut aimed, mut sprinted) = (0_u64, 0_u64);
-    // His gun: the snapshots a shot left in (his weapon's gap rose), those in the wait after a sprint, and those
-    // with a click kept.
+    // His gun: the snapshots a shot left in (his weapon's gap rose), those in the wait after a sprint, those with a
+    // click kept, and those a reload ended in.
     let gun = rules.gun.expect("the match has his gun");
-    let (mut shots, mut waits, mut kept) = (0_u64, 0_u64, 0_u64);
+    let (mut shots, mut waits, mut kept, mut loads) = (0_u64, 0_u64, 0_u64, 0_u64);
     while made < COMMANDS {
         // Matches start at 0 and, every other one, short of a multiple of 65,536 ticks: far from the counter's end,
         // where the step stops by design.
@@ -255,8 +255,8 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
         let (mut sequence, mut next_tick) = (matches.wrapping_mul(7919) as u16, start_tick);
         let mut presses = [0_u8; BUTTONS];
         let mut newest_snapshot = None;
-        // His weapon's gap in the snapshot before, and whether a shot left in it.
-        let (mut gap, mut shot_before) = (0_u16, false);
+        // His weapon's gap and its reload in the snapshot before, and whether a shot left in it.
+        let (mut gap, mut reload, mut shot_before) = (0_u16, 0_u16, false);
         let end = (made + PER_MATCH).min(COMMANDS);
         while made < end {
             let tick = room.world().tick();
@@ -302,10 +302,13 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
                     "match {matches}, command {made}: the wire's weapon"
                 );
                 assert!(
-                    (wire.gun, wire.flags & !WEAPON_CLICK_KEPT) == (0, 0)
+                    (wire.gun, wire.flags & !WEAPON_FLAGS) == (0, 0)
+                        && (wire.flags & WEAPON_RELOAD_TRIED == 0 || wire.reload > 0)
                         && wire.cooldown <= gun.interval
                         && wire.raise <= gun.raise
-                        && (wire.ammo, wire.reload) == (0, 0),
+                        && wire.ammo <= gun.magazine
+                        && wire.reload <= gun.reload
+                        && (wire.ammo > 0 || wire.reload > 0),
                     "match {matches}, command {made}: {his:?}"
                 );
                 let fires = room.world().player().buttons & (1 << BUTTON_FIRE) != 0;
@@ -318,7 +321,8 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
                     !(shot && shot_before),
                     "match {matches}, command {made}: two shots in a row"
                 );
-                (gap, shot_before) = (wire.cooldown, shot);
+                loads += u64::from(reload > 0 && wire.reload == 0);
+                (gap, reload, shot_before) = (wire.cooldown, wire.reload, shot);
                 shots += u64::from(shot);
                 waits += u64::from(wire.raise != 0);
                 kept += u64::from(wire.flags & WEAPON_CLICK_KEPT != 0);
@@ -336,6 +340,11 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
             let before = presses;
             for count in &mut presses {
                 *count = count.wrapping_add(u8::from(random.chance(15)));
+            }
+            // Three stretches of 512 commands in four leave the reload button alone, so that his gun also fires: a
+            // press on 15 commands in 100 keeps it reloading nearly all the time.
+            if (made / 512) % 4 != 0 {
+                presses[BUTTON_RELOAD] = before[BUTTON_RELOAD];
             }
             // The move: every pair of two `i8` in turn, by an odd step around the 16-bit circle, so that each pair
             // comes once in every 65,536 commands and the pairs past the reach lie spread among the others.
@@ -454,7 +463,7 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
          {ran} ran ({late} late, {missing} sequences missing); false acks, ahead, move, aim, not newer, presses, \
          duplicates, stale, queue full, snapshots {others:?}; the movement swept {sweeps} times and found \
          {near} shapes near him; he aimed in {aimed} snapshots and sprinted in {sprinted}; {shots} shots left, \
-         his gun waited after a sprint in {waits} snapshots and kept a click in {kept}; {:.1} s",
+         his gun waited after a sprint in {waits} snapshots, kept a click in {kept} and was loaded {loads} times; {:.1} s",
         started.elapsed().as_secs_f64()
     );
     assert_eq!(made, COMMANDS);
@@ -492,10 +501,10 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
         aimed > steps / 4 && steps - aimed > steps / 4 && sprinted > steps / 50,
         "he aimed in {aimed} and sprinted in {sprinted} of {steps} snapshots"
     );
-    // The held bits and the press counters reach the fire button too: shots left in a good part of the snapshots,
-    // his gun waited after sprints, and clicks were kept.
+    // The held bits and the press counters reach the fire button and the reload's too: shots left in a good part of the
+    // snapshots, his gun waited after sprints, clicks were kept, and it was loaded many times.
     assert!(
-        shots > steps / 8 && waits > steps / 10 && kept > steps / 20,
-        "{shots} shots, {waits} waiting and {kept} with a click kept, in {steps} snapshots"
+        shots > steps / 12 && waits > steps / 10 && kept > steps / 20 && loads > steps / 1_000,
+        "{shots} shots, {waits} waiting, {kept} with a click kept, {loads} reloads, in {steps} snapshots"
     );
 }

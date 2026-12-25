@@ -38,7 +38,7 @@ async function open(page: Page): Promise<{ at: { x: number; y: number }; rest: S
   const at = { x: size.width / 2, y: size.height - 80 };
   await page.mouse.move(at.x, at.y);
   expect(await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.id, [at.x, at.y])).toBe("view");
-  await expect(page.locator("#key-diagram span")).toHaveText(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB"]);
+  await expect(page.locator("#key-diagram span")).toHaveText(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB", "R"]);
   const rest = await soldier(page, (own) => own.speed === 0 && own.grounded && !own.sprinting, "the soldier stands");
   const start = await report(page);
   const wait = Math.ceil((numbers("weapons/smg.json")["sprint_to_fire_delay_s"] ?? Number.NaN) * start.tickHz);

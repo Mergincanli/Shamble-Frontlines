@@ -9,9 +9,9 @@ test("every value of the old tuning file is accounted for, in these numbers", ()
   // `waits` is not yet mapped: PM-0005-14 stays open until its slices bring those in.
   expect(counts).toEqual([
     "docs/legacy-tuning.json b04b370b06a02c3ae010502e93859fb46dddfe6ed2a9105def1356ca03888d97",
-    "gameplay 493: converted 6, dropped 51, kept 18, replaced 25, waits feel 18, waits guns 131, waits picture 14, waits shoot-2 8, waits slice-2 108, waits slice-4 93, waits slice-5 1, waits throw 20",
+    "gameplay 493: converted 6, dropped 51, kept 20, replaced 25, waits feel 18, waits guns 131, waits picture 14, waits shoot-2 5, waits slice-2 108, waits slice-4 94, waits slice-5 1, waits throw 20",
     "simulation 20: dropped 7, replaced 1, waits shoot-2 12",
-    "progression 212: converted 10, dropped 8, kept 25, waits feel 17, waits picture 2, waits shoot-2 1, waits slice-4 149",
+    "progression 212: converted 10, dropped 8, kept 25, waits feel 17, waits picture 3, waits slice-4 149",
     "look 2011: look 2002, waits slice-2 9",
     "empty 8: look 8",
     "state 21: state 21",
@@ -25,10 +25,10 @@ test("every value of the old tuning file is accounted for, in these numbers", ()
   expect(rows).toContain("T.lookLerp\tshamble-core.js:66\tgameplay\treplaced\t9\tcontent/camera/follow.json#look_follow_rate_per_s\t5\tLOOK-FOLLOW");
 });
 
-test("the list names these eight decisions and no other", () => {
+test("the list names these seven decisions and no other", () => {
   // Each is a recorded one, looked up by hand: a change to the decisions alone skips this test in CI, so it reads none.
   const named = new Set(readFileSync(FATES, "utf8").split("\n").filter((line) => !line.startsWith("#")).flatMap((line) => line.split("\t")[3]?.match(/\b[A-Z]+(-[A-Z]+)+\b/g) ?? []));
-  expect([...named].sort()).toEqual(["AMMO-HALF", "HIT-SHAPE", "LOOK-FOLLOW", "RESPAWN-TIME", "SPREAD-SIGHTS", "TECH-BOX", "WALK-HARVESTERS", "WALK-INCOME"]);
+  expect([...named].sort()).toEqual(["HIT-SHAPE", "LOOK-FOLLOW", "RESPAWN-TIME", "SPREAD-SIGHTS", "TECH-BOX", "WALK-HARVESTERS", "WALK-INCOME"]);
 });
 
 const table = (group, values) => ({ where: "old.js:1", group, look_brief_pending: false, values });

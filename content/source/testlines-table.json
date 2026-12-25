@@ -335,6 +335,34 @@
       "what": "how strongly each of his own shots widens his view for a moment: 0 is no kick"
     },
     {
+      "export": "smg.magazine",
+      "field": "magazine",
+      "old_game": "WEAPONS.shabzon.mag",
+      "unit": "rounds",
+      "what": "how many rounds the gun holds: one shot takes one, and an empty gun reloads by itself"
+    },
+    {
+      "export": "smg.reload_time_s",
+      "field": "reload_time_s",
+      "old_game": "WEAPONS.shabzon.reload",
+      "unit": "s",
+      "what": "how long a reload takes: no shot leaves until it is over"
+    },
+    {
+      "export": "smg.active_reload_window_start_pct",
+      "field": "active_reload_window_start_pct",
+      "old_game": "none in his Export's old-game list",
+      "unit": "%",
+      "what": "where in the reload the band starts in which a second press ends it at once"
+    },
+    {
+      "export": "smg.active_reload_window_width_pct",
+      "field": "active_reload_window_width_pct",
+      "old_game": "none in his Export's old-game list",
+      "unit": "%",
+      "what": "how wide that band is: 0 is no band"
+    },
+    {
       "export": "smg.spread_per_shot_rad",
       "must_be": 0,
       "old_game": "WEAPONS.shabzon.spreadPerShot",

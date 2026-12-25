@@ -7,6 +7,7 @@ import { MIDDLE_BUTTON, MIDDLE_HELD, PointerInput } from "../input/pointer.ts";
 import { runHeader } from "../harness/run-header.ts";
 import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
+import { AmmoHud, ammoParts } from "../hud/ammo.ts";
 import { StaminaBar, staminaMeter } from "../hud/stamina.ts";
 import { AimLine, LINE_REACH_M } from "../cast/line.ts";
 import { buildCastWorld } from "../cast/world.ts";
@@ -16,7 +17,8 @@ import feel from "../shot/feel.json";
 import { ViewKick } from "../shot/kick.ts";
 import { ClickToFlash } from "../shot/latency.ts";
 import { ShotSound } from "../shot/sound.ts";
-import { NO_SOLDIER, OWN_SPRINT_LOCKED, ownId, readOwn, soldierCount } from "../soldier/rows.ts";
+import { RELOAD_SAME } from "../soldier/reload-watch.ts";
+import { NO_SOLDIER, OWN_RELOAD_TRIED, OWN_SPRINT_LOCKED, ownId, readOwn, soldierCount } from "../soldier/rows.ts";
 import { type ContentFile, type ContentSource, fetchContent, PageContent, takeWorkerError, takeWorkerMessage } from "./content.ts";
 import { installErrorHook } from "./error-hook.ts";
 import { readFlags } from "./flags.ts";
@@ -101,6 +103,8 @@ export async function startGame(source: ContentSource): Promise<void> {
   const kick = new ViewKick(feel);
   // Whether a development build's gun panel has the match play other numbers than its content's: the readout says so.
   let gunTuned = false;
+  // His rounds and his reload's bar, in every build: they show once the match's gun is read.
+  const ammo = new AmmoHud(ammoParts(document.body));
   const content = new PageContent((read) => {
     picture.setContent(read.picture);
     // The line reaches as far as the match's gun does; with no gun, as far as the aim does.
@@ -108,6 +112,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM, reach, read.sights.hitSizeM);
     bodyHeightM = read.picture.bodyHeightM;
     kick.strength = read.gun?.recoil_view_kick ?? 0;
+    if (read.gun !== null) ammo.arm(read.gun);
     if (__SHAMBLE_DEVTOOLS__) {
       const drawn = picture.inventory() ?? [];
       const count = (kind: string): number => drawn.filter((object) => object.kind === kind).length;
@@ -160,16 +165,23 @@ export async function startGame(source: ContentSource): Promise<void> {
       const focused = document.activeElement;
       if (panelHost.hidden && focused instanceof HTMLElement && inPanel(focused)) focused.blur();
     }
-    if (keys.key(event.code, event.type === "keydown", event.repeat, at(event), typing)) event.preventDefault();
+    // A key that goes down with Ctrl or Cmd held is the browser's, as one typed into a text box is the box's: Ctrl+R
+    // refreshes the page and is no reload.
+    const reloads = keys.pressesByButton[reloadButton] ?? 0;
+    if (keys.key(event.code, event.type === "keydown", event.repeat, at(event), typing || event.ctrlKey || event.metaKey)) event.preventDefault();
+    if ((keys.pressesByButton[reloadButton] ?? 0) !== reloads) sound.wake();
   };
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
   // The shots, in every build (shot/): each one's tracer and flash, its sound, and in a development build the
-  // click-to-flash time. The sound starts on a press of fire, inside its event, as a browser lets a page.
+  // click-to-flash time. The sound starts on a press of fire or R, inside its event, as a browser lets a page.
   const effects = new ShotEffects(feel);
   const sound = new ShotSound(feel);
   const latency = __SHAMBLE_DEVTOOLS__ ? new ClickToFlash() : null;
   const fireButton = ACTIONS.indexOf("fire");
+  const reloadButton = ACTIONS.indexOf("reload");
+  // The reload's click by what a block changed (reload-watch.ts): its pitch.
+  const clickRates = [0, feel.click_rate_began, feel.click_rate_ended, feel.click_rate_hit];
   const tip = new Float32Array(3);
   // The cursor, wherever it is over the page (the canvas fills the window); the canvas keeps the browser's menu off
   // the right button, which is the aim since the sights (his ROWS-6-7).
@@ -315,6 +327,7 @@ export async function startGame(source: ContentSource): Promise<void> {
       gun: link.gun?.rows() ?? { state: "none", waits: 0, lastWaitTicks: 0 },
       // A replayed match keeps the gun it was recorded with.
       gunTuned: gunTuned && link.replayState === "none",
+      reload: { ...link.reload.rows(), clicks: sound.clicks },
       dummies: link.dummies?.rows() ?? { count: 0, down: 0, firstHealth: null, falls: 0, returns: 0 },
       shots: {
         taken: link.shots.taken,
@@ -391,8 +404,9 @@ export async function startGame(source: ContentSource): Promise<void> {
   // The page's own HUD, in every build: the stamina bar, from the numbers the link reads once per block.
   const stamina = new StaminaBar(staminaMeter(document.body));
   picture.loop((timeMs) => {
-    const cursorX = pointer.x(window.innerWidth);
-    const cursorY = pointer.y(window.innerHeight);
+    const [width, height] = [window.innerWidth, window.innerHeight];
+    const cursorX = pointer.x(width);
+    const cursorY = pointer.y(height);
     wish.move = moveWord(keys.held, picture.cameraYaw());
     if (!picture.cursorRay(cursorX, cursorY, ray)) ray.fill(0);
     wish.ox = ray[0] ?? 0;
@@ -404,7 +418,11 @@ export async function startGame(source: ContentSource): Promise<void> {
     link.frame(keys, wish);
     // The two blocks this frame lies between, by the times their ticks were due, and how far between them.
     link.pick();
-    stamina.show(link.ownStamina, (link.ownFlags & OWN_SPRINT_LOCKED) !== 0, link.ownSoldier !== NO_SOLDIER);
+    const present = link.ownSoldier !== NO_SOLDIER;
+    stamina.show(link.ownStamina, (link.ownFlags & OWN_SPRINT_LOCKED) !== 0, present);
+    ammo.show(link.reload.rounds, link.reload.rest, (link.ownFlags & OWN_RELOAD_TRIED) !== 0, present, cursorX, cursorY, width, height);
+    const changed = link.reload.takeChange();
+    if (changed !== RELOAD_SAME) sound.click(clickRates[changed] ?? 1);
     // The sights, in every build: the page's own aim from this frame's ray, its own soldier's turn from that aim, and
     // his shot's line while he aims (cast/line.ts). A recording replayed in the match's place is no one's cursor to
     // turn: nothing is turned or drawn over it.

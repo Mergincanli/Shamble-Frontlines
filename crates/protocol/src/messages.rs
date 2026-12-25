@@ -9,8 +9,9 @@
 
 /// The protocol's version, which a `Join` carries and the room checks. 2: the own soldier's record holds his weapon
 /// (70 bytes where version 1 had 60). 3: a snapshot carries the tick's shots. 4 (the dummy and the hit): a shot carries
-/// the soldier it hit and the damage it did, the own soldier his health, and a snapshot the other soldiers.
-pub const PROTOCOL_VERSION: u16 = 4;
+/// the soldier it hit and the damage it did, the own soldier his health, and a snapshot the other soldiers. 5 (the
+/// reload): his weapon's rounds and reload are in use, and a flag bit says that the reload's one try is used up.
+pub const PROTOCOL_VERSION: u16 = 5;
 
 /// The most soldiers a match holds, one a slot (the room ties it to the simulation's table): every slot the wire
 /// names lies below it.
@@ -198,25 +199,28 @@ pub const SOLDIER_FLAGS: u8 = 63;
 /// The flag bits of a weapon's state, as the wire carries them: the simulation's own (the room ties the two lists).
 /// A click made while the gun could not fire waits for it.
 pub const WEAPON_CLICK_KEPT: u8 = 1;
+/// The one try to end the reload under way early is used up.
+pub const WEAPON_RELOAD_TRIED: u8 = 2;
 /// Every flag bit a weapon's state has.
-pub const WEAPON_FLAGS: u8 = 1;
+pub const WEAPON_FLAGS: u8 = 3;
 
 /// The receiving player's own weapon, as his row holds it: the row's last ten bytes, field for field. Whole numbers
-/// only. The two timers are in the simulation's time units; what they mean is the simulation's to say
+/// only. The three timers are in the simulation's time units; what they mean is the simulation's to say
 /// (`sim::weapon::Weapon`). A record has a wire form only when no flag bit beyond `WEAPON_FLAGS` is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct OwnWeapon {
     /// The gun he holds: its rank among the match's guns.
     pub gun: u8,
-    /// The weapon's flag bits (`WEAPON_CLICK_KEPT`).
+    /// The weapon's flag bits (`WEAPON_CLICK_KEPT` and `WEAPON_RELOAD_TRIED`).
     pub flags: u8,
     /// Units until his next shot is due; 0 when none is owed.
     pub cooldown: u16,
     /// Units until the gun is up after a sprint; 0 when it is up.
     pub raise: u16,
-    /// The magazine's rounds and what is left of a reload: both 0 until the magazine and the reload come.
+    /// The rounds in the magazine.
     pub ammo: u16,
+    /// Units until the reload under way is over; 0 when none is.
     pub reload: u16,
 }
 

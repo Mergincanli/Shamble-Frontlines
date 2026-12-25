@@ -188,7 +188,7 @@ pub enum Aim {
 
 /// One stretch of a scripted route: a move held for a number of steps, the buttons held meanwhile, the presses of
 /// Space the page counts on its first step beyond a key-down (a tap shorter than a tick), the clicks of the fire
-/// button it counts there the same way, and what the cursor's ray does.
+/// button and the presses of the reload button it counts there the same way, and what the cursor's ray does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stretch {
     pub steps: u32,
@@ -197,6 +197,7 @@ pub struct Stretch {
     pub held: u32,
     pub taps: u8,
     pub clicks: u8,
+    pub reloads: u8,
     pub aim: Aim,
     /// Whether the posts carry a view time: the ray is cast among the soldiers as a frame half-way between the last
     /// two ticks the page can hold drew them. Without it, among the newest snapshot's.
@@ -241,6 +242,11 @@ impl Stretch {
         Self { clicks, ..self }
     }
 
+    /// The same stretch with this many presses of the reload button on its first step.
+    const fn reload(self, reloads: u8) -> Self {
+        Self { reloads, ..self }
+    }
+
     /// The same stretch with a view time in its posts.
     const fn viewed(self) -> Self {
         Self {
@@ -269,6 +275,7 @@ const fn go(steps: u32, x: i8, y: i8) -> Stretch {
         held: 0,
         taps: 0,
         clicks: 0,
+        reloads: 0,
         aim: Aim::None,
         viewed: false,
         name: "",
@@ -321,7 +328,7 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
         };
         for offset in 0..stretch.steps {
             step += 1;
-            // The page counts a press on every key-down, and the stretch's taps and clicks on its first step.
+            // The page counts a press on every key-down, and the stretch's taps, clicks and reloads on its first step.
             for (button, count) in counts.iter_mut().enumerate() {
                 if stretch.held & !held_before & (1 << button) != 0 {
                     *count = count.wrapping_add(1);
@@ -331,6 +338,8 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
             if offset == 0 {
                 counts[SPACE_BUTTON] = counts[SPACE_BUTTON].wrapping_add(stretch.taps);
                 counts[sim::BUTTON_FIRE] = counts[sim::BUTTON_FIRE].wrapping_add(stretch.clicks);
+                counts[sim::BUTTON_RELOAD] =
+                    counts[sim::BUTTON_RELOAD].wrapping_add(stretch.reloads);
             }
             if !(uneven && offset != 0 && step % 11 == 10) {
                 post += if uneven { 1 + jitter.next() % 3 } else { 1 };
@@ -649,7 +658,9 @@ pub fn walk(content: &Content) -> Recording {
 /// fires at a spot in the line of the yard's first walker, which walks through his fire. What the route does is
 /// read in his row, his weapon's ten bytes, the tick's shots and the dummy's row: `tests/shoot_fires.rs` reads them
 /// after every step and holds what the comments here say. His SMG fires every 0.072 s, 2.16 ticks: held, its shots
-/// leave on the ticks 0, 3, 5, 7, 9, 11, 13, 16 and so on.
+/// leave on the ticks 0, 3, 5, 7, 9, 11, 13, 16 and so on. Since the reload its magazine holds 36: the reload button is
+/// pressed twice, where he fires nothing for long enough, so that it runs dry in the long hold and across the walker's
+/// line only; every other post is what it was.
 pub const SHOOT_ROUTE: &[Stretch] = &[
     // He stands where he spawned, his gun at rest.
     stand(20).named("at rest"),
@@ -669,7 +680,9 @@ pub const SHOOT_ROUTE: &[Stretch] = &[
     stand(1).click(56),
     // South across the grass at a walk with the button held: he fires and keeps his walking speed.
     go(30, 0, 127).held(FIRE).named("firing at a walk"),
-    stand(8),
+    // The reload button, with 3 rounds left of 36: the gun is full again 57 ticks later, on the tenth step of the sprint
+    // back north, a whole sprint and its wait in between.
+    stand(8).reload(1),
     // A sprint: the gun is down on every tick of it. Shift let go: the gun comes up over the next five ticks, with
     // nothing asked of it.
     go(30, 0, 127).held(SHIFT).named("a sprint"),
@@ -711,7 +724,8 @@ pub const SHOOT_ROUTE: &[Stretch] = &[
         .click(1)
         .ray([0.0, 50.0, 0.0], [0.0, 0.0, 0.0])
         .named("a click with a ray of no direction"),
-    // The button held for twenty seconds: 278 shots, what is left of a tick carried from each gap into the next.
+    // The button held for twenty seconds, two rounds left in the gun: two shots, then the reload by itself and 36 more,
+    // again and again; what is left of a tick is carried from each gap into the next.
     stand(600).held(FIRE).named("held for twenty seconds"),
     stand(30).named("at rest again"),
     // The dummy and the hit. The match holds the map's targets (the recording's mode), so the yard's dummy has stood
@@ -729,8 +743,11 @@ pub const SHOOT_ROUTE: &[Stretch] = &[
         .held(FIRE)
         .at([22.0, 1.0, 1.0])
         .named("firing at the dummy"),
-    // The button let go, the ray where it was: the dummy lies there.
-    stand(100).at([22.0, 1.0, 1.0]).named("the dummy down"),
+    // The button let go, the ray where it was: the dummy lies there. And the reload button.
+    stand(100)
+        .reload(1)
+        .at([22.0, 1.0, 1.0])
+        .named("the dummy down"),
     // On the 120th tick after its fall it stands again at its spawn, a new generation with its full health, and the
     // aim is on its body again.
     stand(30)
@@ -738,7 +755,8 @@ pub const SHOOT_ROUTE: &[Stretch] = &[
         .named("the dummy stands again"),
     // The walkers. The button held for three seconds with the ray resting on a spot a metre up in the line of the
     // yard's first walker (target_yard_a_walk: from x 30 to 38 along z 18), 13.5 m away: it walks through the ray
-    // and back, and the shots that leave while the ray is on its body hit it. The posts carry their view time.
+    // and back, and the shots that leave while the ray is on its body hit it. The magazine is out on the stretch's step
+    // 76, and the reload that starts there is under way when the recording ends. The posts carry their view time.
     stand(90)
         .held(FIRE)
         .at([32.0, 1.0, 18.0])
@@ -757,6 +775,46 @@ pub fn shoot(content: &Content) -> Recording {
     let mut recording = routed("shoot", SHOOT_ROUTE, true, content);
     recording.header.mode = MODE_TARGETS;
     recording
+}
+
+/// The reload's recording's route, from the match's spawn on the street, on its content's SMG: 36 rounds, a shot every
+/// 2.16 ticks, a reload of 57 ticks and its band from the 23rd to the 34th of them. Each part's first step is the tick
+/// its button is pressed on. `tests/reload_runs.rs` reads his gun after every step.
+pub const RELOAD_ROUTE: &[Stretch] = &[
+    stand(10).at([-15.0, 0.0, 0.0]).named("at rest"),
+    // The button held: 36 shots, the reload that starts with the last, and three shots of the next magazine.
+    stand(140).held(FIRE).named("the empty gun's own reload"),
+    stand(60).reload(1).named("early, with rounds left"),
+    stand(10).held(FIRE).named("five shots"),
+    // The band: the second press on the 24th tick after the first, the fire button with it.
+    stand(24).reload(1).named("a reload up to the band"),
+    stand(10).held(FIRE).reload(1).named("a hit"),
+    // The one try: used up on the 12th tick, so that the press in the band on the 28th does nothing.
+    stand(12).reload(1).named("a reload short of the band"),
+    stand(16).reload(1).named("too early"),
+    stand(35).reload(1).named("a second press, in the band"),
+    stand(5).held(FIRE).named("two shots"),
+    stand(40).reload(1).named("a reload past the band"),
+    stand(20).reload(1).named("too late"),
+    stand(5).held(FIRE).named("two more"),
+    // A sprint: the reload starts in it and goes on, and a hit in it fills the gun; then the button without Shift.
+    go(26, 0, 127)
+        .held(SHIFT)
+        .reload(1)
+        .named("a reload in a sprint"),
+    go(10, 0, 127)
+        .held(SHIFT)
+        .reload(1)
+        .named("a hit in the sprint"),
+    go(10, 0, 127).held(FIRE).named("fire after the sprint"),
+    // Sixteen seconds of the button: the magazine and three more, each loaded by itself.
+    stand(480).held(FIRE).named("magazine after magazine"),
+];
+
+/// The reload's recording: 30 seconds of a gun that is emptied and loaded in every way there is.
+#[must_use]
+pub fn reload(content: &Content) -> Recording {
+    routed("reload", RELOAD_ROUTE, true, content)
 }
 
 /// Sixteen directions round the compass, each a move of full length or nearly, and standing still.
@@ -820,11 +878,12 @@ pub type Script = fn(&Content) -> Recording;
 
 /// Every committed recording: its name, the map of its frozen content its match is played on, and the script that
 /// makes it.
-pub const RECORDINGS: [(&str, &str, Script); 4] = [
+pub const RECORDINGS: [(&str, &str, Script); 5] = [
     ("first-loop", "test-scene", first_loop),
     ("lane-walk", "test-scene", lane_walk),
     ("walk", "test-scene", walk),
     ("shoot", "test-scene", shoot),
+    ("reload", "test-scene", reload),
 ];
 
 /// The tick whose shared bytes each recording's word-size vector pins.
@@ -1143,6 +1202,13 @@ mod tests {
             .filter(|by| *by != 0)
             .collect();
         assert_eq!(moved, [1, 1, 2, 10, 200, 56, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+        // And of the reload button: on the first step of its two stretches, one press each.
+        let reloads = |step: &Step| step.presses[2].to_le_bytes()[0];
+        assert_eq!((sim::BUTTON_RELOAD / 4, sim::BUTTON_RELOAD % 4), (2, 0));
+        let pressed: Vec<usize> = (1..steps.len())
+            .filter(|at| reloads(&steps[*at]) != reloads(&steps[at - 1]))
+            .collect();
+        assert_eq!((pressed, reloads(&steps[1_495])), (vec![141, 1_266], 2));
         // A view time in the 100 steps of the walker's line and in no other: half-way between two ticks the page can
         // hold, one and a half before its own (a post handed in again keeps the one it was made with).
         for (at, step) in steps.iter().enumerate() {

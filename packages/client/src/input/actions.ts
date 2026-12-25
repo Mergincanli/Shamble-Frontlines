@@ -6,11 +6,11 @@
  */
 
 /**
- * The game's actions, in the order of their bits in what the page posts. The last four are the simulation's own
- * buttons (`sim::BUTTON_JUMP` 4, `BUTTON_SPRINT` 5, `BUTTON_AIM` 6, `BUTTON_FIRE` 7): the actions' test reads them
- * from the source.
+ * The game's actions, in the order of their bits in what the page posts. The last five are the simulation's own
+ * buttons (`sim::BUTTON_JUMP` 4, `BUTTON_SPRINT` 5, `BUTTON_AIM` 6, `BUTTON_FIRE` 7, `BUTTON_RELOAD` 8): the actions'
+ * test reads them from the source.
  */
-export const ACTIONS = ["forward", "left", "back", "right", "jump", "sprint", "aim", "fire"] as const;
+export const ACTIONS = ["forward", "left", "back", "right", "jump", "sprint", "aim", "fire", "reload"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /** The page's own actions: nothing of them is posted. */
@@ -26,7 +26,7 @@ export type Binding = { readonly action: Action | PageAction; readonly name: str
 /**
  * The table. Either Shift is the sprint. The aim is the right mouse button and no key (his ROWS-6-7); the camera
  * turns while the middle one is held (his CAM-TURN); fire is the left one and no key (Shoot's first half, "the
- * trigger").
+ * trigger"). R reloads, and in the band ends the reload.
  */
 export const BINDINGS: readonly Binding[] = [
   { action: "forward", name: "W", key: "KeyW" },
@@ -38,6 +38,7 @@ export const BINDINGS: readonly Binding[] = [
   { action: "sprint", name: "Shift", key: "ShiftRight" },
   { action: "aim", name: "RMB", mouse: 2 },
   { action: "fire", name: "LMB", mouse: 0 },
+  { action: "reload", name: "R", key: "KeyR" },
   { action: "turn", name: "MMB", mouse: 1 },
 ];
 

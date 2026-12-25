@@ -49,6 +49,7 @@ const DATA: ReportData = {
   soldier: { x: 12.345, y: 0, z: -5.5, facing: 1.5708, speed: 6.3, grounded: true, sprinting: false, aiming: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
   gun: { state: "ready", waits: 2, lastWaitTicks: 5 },
   gunTuned: false,
+  reload: { rounds: 31, rest: 3400, began: 3, ended: 1, hits: 1, hitWith: 3500, clicks: 4 },
   shots: { taken: 14, drawn: 13, unplayed: 1, cut: 0, heard: 12, unheard: 1, clickToFlash: 61.25, clickToFlashMedian: 58.5, clickToFlashCount: 9 },
   dummies: { count: 0, down: 0, firstHealth: null, falls: 0, returns: 0 },
   soldiers: 1,
@@ -92,7 +93,7 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
     "scene: test-scene · 17 boxes · 6 ramps · 6 regions",
     "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · on the ground · stamina 87 %",
     "aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42",
-    "gun: ready · waits: 2 · last wait: 5 ticks",
+    "gun: ready · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit)",
     "shots: 14 taken · 13 drawn · 1 unplayed · 0 cut · 12 heard · click to flash: 61.25 ms (median 58.50 ms of 9)",
     "presses: 12 made · 12 echoed · 0 lost · 0 doubled",
     "errors: 0",
@@ -136,7 +137,7 @@ test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no 
   // A place a hair under zero prints as zero.
   expect(lines({ ...own, x: -0.001, z: -0.004 })[0]).toContain("at 0.00, 0.00, 0.00 ·");
   const report = formatReport({ ...DATA, soldier: null });
-  expect(report).toContain("\nsoldier: (none yet)\ngun.state: ready\ngun.waits: 2\ngun.lastWaitTicks: 5\ngun.tunedLive: false\nshots.taken: 14\n");
+  expect(report).toContain("\nsoldier: (none yet)\ngun.state: ready\ngun.waits: 2\ngun.lastWaitTicks: 5\ngun.tunedLive: false\nreload.rounds: 31\nreload.rest: 3400\nreload.began: 3\nreload.ended: 1\nreload.hits: 1\nreload.hitWith: 3500\nreload.clicks: 4\nshots.taken: 14\n");
   expect(report).toContain("\nshots.clickToFlashCount: 9\nsoldiers: 1\nblend: 0.420\n");
   expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.facing: 1.571\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.aiming: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\ngun.state: ready\n");
 });
@@ -145,16 +146,17 @@ test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no 
 // readout that is rewritten a few times a second.
 test("the gun's line: its state now, the waits after a sprint the page saw end, and the last one's length in ticks", () => {
   const line = (gun: ReportData["gun"]): string | undefined => readoutLines({ ...DATA, gun })[8];
-  expect(line(DATA.gun)).toBe("gun: ready · waits: 2 · last wait: 5 ticks");
-  expect(line({ state: "sprinting", waits: 2, lastWaitTicks: 5 })).toBe("gun: sprinting · waits: 2 · last wait: 5 ticks");
-  expect(line({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toBe("gun: waiting · waits: 0 · last wait: none yet");
-  expect(line({ state: "none", waits: 0, lastWaitTicks: 0 })).toBe("gun: none yet · waits: 0 · last wait: none yet");
+  expect(line(DATA.gun)).toBe("gun: ready · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit)");
+  expect(line({ state: "sprinting", waits: 2, lastWaitTicks: 5 })).toBe("gun: sprinting · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit)");
+  expect(line({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toBe("gun: waiting · waits: 0 · last wait: none yet · 31 rounds, loading · reloads: 3 (1 hit)");
+  expect(line({ state: "none", waits: 0, lastWaitTicks: 0 })).toBe("gun: none yet · waits: 0 · last wait: none yet · 31 rounds, loading · reloads: 3 (1 hit)");
+  expect(readoutLines({ ...DATA, reload: { ...DATA.reload, rounds: 36, rest: 0 } })[8]).toContain(" · 36 rounds · reloads: 3 (1 hit)");
   // The report: one named value per line; before the first wait its length is none, never a 0 that reads as a wait.
   const rows = (gun: ReportData["gun"]): string[] => formatReport({ ...DATA, gun }).split("\n").filter((row) => row.startsWith("gun."));
   expect(rows(DATA.gun)).toEqual(["gun.state: ready", "gun.waits: 2", "gun.lastWaitTicks: 5", "gun.tunedLive: false"]);
   expect(rows({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toEqual(["gun.state: waiting", "gun.waits: 0", "gun.lastWaitTicks: (none)", "gun.tunedLive: false"]);
   // While the live gun panel has the match play other numbers than its content's, both say so.
-  expect(readoutLines({ ...DATA, gunTuned: true })[8]).toBe("gun: ready · waits: 2 · last wait: 5 ticks · tuned live");
+  expect(readoutLines({ ...DATA, gunTuned: true })[8]).toBe("gun: ready · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit) · tuned live");
   expect(formatReport({ ...DATA, gunTuned: true })).toContain("\ngun.tunedLive: true\n");
 });
 

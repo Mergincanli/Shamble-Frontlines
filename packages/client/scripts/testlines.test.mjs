@@ -411,7 +411,7 @@ describe("his Export and the game's first movement table, the repository's own f
     // The gun's file is held the same way, with his word since in its line (the gun's own tests are further down).
     expect(run("--check")).toBe(
       `${PATHS.target}: 36 values, 23 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, and 1 by his word alone, each as the table and his word name it\n` +
-        `${PATHS.weapon}: 11 values, 10 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
+        `${PATHS.weapon}: 15 values, 14 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
         "content/camera/follow.json: left out of this check: its values started from his Export once and are tuned in the game from then on",
     );
   });
@@ -430,7 +430,7 @@ describe("his Export and the game's first movement table, the repository's own f
     const { rows } = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../..", PATHS.table), "utf8"));
     // The gun's rows are held by the same rule, with no rename, in the gun's own tests: the rest are the soldier's.
     const ofGun = ({ export: name }) => name?.split(".")[0] === WEAPON.group;
-    expect(rows.filter(ofGun).filter((row) => row.field !== undefined).map(({ export: name, field }) => [name.split(".")[0], name.split(".").at(-1) === field])).toEqual(Array(10).fill([WEAPON.group, true]));
+    expect(rows.filter(ofGun).filter((row) => row.field !== undefined).map(({ export: name, field }) => [name.split(".")[0], name.split(".").at(-1) === field])).toEqual(Array(14).fill([WEAPON.group, true]));
     const filled = rows.filter((row) => row.field !== undefined && row.export !== undefined && !ofGun(row));
     expect(filled).toHaveLength(23);
     for (const { export: name, field } of filled) {
@@ -726,7 +726,7 @@ describe("the gun's hand-over", () => {
       expect(/^pub const FORMAT: &str = "([^"]+)";$/m.exec(kind)?.[1]).toBe(WEAPON_HEADER.format);
       expect(Number(/^pub const VERSION: u32 = (\d+);$/m.exec(kind)?.[1])).toBe(WEAPON_HEADER.version);
       const fields = [...kind.matchAll(/^ {4}Field \{ name: "([a-z_0-9]+)",/gm)].map((found) => found[1]);
-      expect(fields).toHaveLength(11);
+      expect(fields).toHaveLength(15);
       expect(Object.keys(JSON.parse(read("weapon"))).sort()).toEqual([...fields, ...Object.keys(WEAPON_HEADER)].sort());
       expect(WEAPON).toEqual({ header: WEAPON_HEADER, group: "smg", later: WEAPON_LATER, hisWord: WEAPON_HIS_WORD });
     });
@@ -742,6 +742,7 @@ describe("the gun's hand-over", () => {
       expect(filled.map((row) => row.export)).toEqual([
         "smg.fire_interval_s", "smg.range_m", "smg.sprint_to_fire_delay_s", "smg.spread_rest_rad", "smg.spread_rest_ads_rad",
         "smg.damage", "smg.falloff_start_m", "smg.falloff_end_m", "smg.falloff_min_share", "smg.recoil_view_kick",
+        "smg.magazine", "smg.reload_time_s", "smg.active_reload_window_start_pct", "smg.active_reload_window_width_pct",
       ]);
       for (const { export: name, field } of filled) expect(field, name).toBe(name.split(".").at(-1));
       // The three ways a shot's spread grows and settles: the game is built without them, so his Export holds each at 0.
@@ -766,7 +767,7 @@ describe("the gun's hand-over", () => {
     // His word since (docs/DECISIONS.md, SPREAD-SIGHTS and SANDBOX-RULES): no number is typed here. The spread at the
     // sights stands in the gun's file as his word's value, in the place of exactly the number his Export holds today;
     // the kept click has no name in his Export at all, and his word is its one source.
-    test("the gun's file holds his word's two numbers, the first in the place of his Export's own, and his Export's nine others bit for bit", () => {
+    test("the gun's file holds his word's two numbers, the first in the place of his Export's own, and his Export's thirteen others bit for bit", () => {
       const { exp } = source();
       const gun = JSON.parse(read("weapon"));
       expect(WEAPON_HIS_WORD.map(({ field }) => field)).toEqual(["spread_rest_ads_rad", "click_kept_within_s"]);
@@ -779,10 +780,12 @@ describe("the gun's hand-over", () => {
       expect(Object.is(gun.click_kept_within_s, kept.value)).toBe(true);
       expect(sights.word).toMatch(/^SPREAD-SIGHTS \([a-z]\), taken as recommended by his answer of \d{4}-\d{2}-\d{2}$/);
       expect(kept.word).toMatch(/^SANDBOX-RULES \([a-z]\), taken as recommended by his answer of \d{4}-\d{2}-\d{2}$/);
-      const others = ["fire_interval_s", "range_m", "sprint_to_fire_delay_s", "spread_rest_rad", "damage", "falloff_start_m", "falloff_end_m", "falloff_min_share", "recoil_view_kick"];
+      const others = ["fire_interval_s", "range_m", "sprint_to_fire_delay_s", "spread_rest_rad", "damage", "falloff_start_m", "falloff_end_m", "falloff_min_share", "recoil_view_kick",
+        "magazine", "reload_time_s", "active_reload_window_start_pct", "active_reload_window_width_pct"];
       for (const name of others) expect(Object.is(gun[name], exp.values.smg[name]), name).toBe(true);
-      // His damage and falloff, as his Export holds them: 8 points, full to 15 m, down to a fifth at 35 m; and no kick.
-      expect(others.slice(4).map((name) => gun[name])).toEqual([8, 15, 35, 0.2, 0]);
+      // His damage and falloff, as his Export holds them: 8 points, full to 15 m, down to a fifth at 35 m; no kick; 36
+      // rounds, a reload of 1.9 s and its band from 40 % on, 20 % wide.
+      expect(others.slice(4).map((name) => gun[name])).toEqual([8, 15, 35, 0.2, 0, 36, 1.9, 40, 20]);
     });
   });
 });

@@ -17,6 +17,10 @@ export interface SoundFeel {
   readonly sound_peak: number;
   /** How many bursts may sound at once. */
   readonly sound_voices_most: number;
+  /** The reload's click: a burst of the same noise with a length, a fade and a peak of its own. */
+  readonly click_length_s: number;
+  readonly click_decay_s: number;
+  readonly click_peak: number;
 }
 
 /** The noise generator's seed: a fixed number, so every page makes the same burst. */
@@ -60,6 +64,8 @@ export class ShotSound {
   readonly #make: () => AudioContext;
   #context: AudioContext | null = null;
   #buffer: AudioBuffer | null = null;
+  #click: AudioBuffer | null = null;
+  #clicks = 0;
   #silent = false;
   #voices = 0;
   #played = 0;
@@ -84,26 +90,37 @@ export class ShotSound {
     return this.#unheard;
   }
 
+  /** Clicks of a reload heard so far. */
+  get clicks(): number {
+    return this.#clicks;
+  }
+
   /** How many bursts sound now. */
   get voices(): number {
     return this.#voices;
   }
 
   /**
-   * A press of fire, inside its event (a browser lets a page start its sound only there): the first makes the
-   * context and the burst's buffer; each resumes a context the browser holds suspended.
+   * A press of fire or of the reload's key, inside its event (a browser lets a page start its sound only there): the
+   * first makes the context and the two buffers; each resumes a context the browser holds suspended.
    */
   wake(): void {
     if (this.#silent) return;
     let context = this.#context;
     if (context === null) {
       try {
-        context = this.#make();
-        const samples = noiseBurst(context.sampleRate, this.#feel);
-        const buffer = context.createBuffer(1, samples.length, context.sampleRate);
-        buffer.copyToChannel(samples, 0);
+        const made = this.#make();
+        context = made;
+        const feel = this.#feel;
+        const [buffer, click] = [feel, { ...feel, sound_length_s: feel.click_length_s, sound_decay_s: feel.click_decay_s, sound_peak: feel.click_peak }].map((of) => {
+          const samples = noiseBurst(made.sampleRate, of);
+          const filled = made.createBuffer(1, samples.length, made.sampleRate);
+          filled.copyToChannel(samples, 0);
+          return filled;
+        });
         this.#context = context;
-        this.#buffer = buffer;
+        this.#buffer = buffer ?? null;
+        this.#click = click ?? null;
       } catch {
         // No sound here: the page stays silent, and makes no second context on a later press.
         this.#silent = true;
@@ -111,6 +128,18 @@ export class ShotSound {
       }
     }
     if (context.state === "suspended") void context.resume().catch(() => undefined);
+  }
+
+  /** A reload's click, at `rate` times its pitch: at most one a frame, so it takes no shot's voice. */
+  click(rate: number): void {
+    const context = this.#context;
+    if (context === null || this.#click === null || context.state !== "running") return;
+    const voice = context.createBufferSource();
+    voice.buffer = this.#click;
+    voice.playbackRate.value = rate;
+    voice.connect(context.destination);
+    voice.start();
+    this.#clicks += 1;
   }
 
   /** `count` shots began this frame: each sounds the burst while a voice is free, and is counted unheard otherwise. */

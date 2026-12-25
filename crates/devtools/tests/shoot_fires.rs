@@ -21,12 +21,16 @@ use sim::vec::V3;
 use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, Weapon};
 
 /// His SMG, as the recording's frozen content gives it: 0.072 s between two shots; 0.15 s after a sprint and the
-/// tick that sets it; a click kept within 0.15 s; 55 m; no spread from the hip, and none at the sights; 8 points a
-/// hit, full to 15 m, down to a fifth at 35 m.
+/// tick that sets it; a click kept within 0.15 s; 36 rounds and a reload of 1.9 s; 55 m; no spread from the hip, and
+/// none at the sights; 8 points a hit, full to 15 m, down to a fifth at 35 m.
 const SMG: Gun = Gun {
     interval: 216,
     raise: 550,
     click_keep: 450,
+    magazine: 36,
+    reload: 5_700,
+    band_from: 2_280,
+    band_to: 3_420,
     range_m: 55.0,
     spread_tan: 0.0,
     spread_tan_sights: 0.0,
@@ -225,21 +229,16 @@ fn the_shoot_recording_fires_where_its_route_says() {
             ran_on += usize::from(path.t > 1.0);
         }
         listed.push(shots.len());
-        // On every step: the gun there is, no flag bit but the kept click's, both timers inside the gun's own
-        // numbers, and the magazine and the reload at 0 (their room is in the state, their rules are not yet).
+        // On every step: the gun there is, no flag bit no flag has, its timers inside the gun's own numbers, no more
+        // rounds than its magazine, and never empty with no reload under way.
         let weapon = his.weapon;
-        assert_eq!(
-            (
-                weapon.gun,
-                weapon.flags & !ALL_FLAGS,
-                weapon.ammo,
-                weapon.reload
-            ),
-            (0, 0, 0, 0),
-            "step {step}"
-        );
+        assert_eq!((weapon.gun, weapon.flags & !ALL_FLAGS), (0, 0));
         assert!(
-            weapon.cooldown <= SMG.interval && weapon.raise <= SMG.raise,
+            weapon.cooldown <= SMG.interval
+                && weapon.raise <= SMG.raise
+                && weapon.ammo <= SMG.magazine
+                && weapon.reload <= SMG.reload
+                && (weapon.ammo > 0 || weapon.reload > 0),
             "step {step}: {weapon:?}"
         );
         // Nobody else has a gun that moves; the match holds him, the yard's dummy, its two walkers and no one else.
@@ -286,16 +285,22 @@ fn the_shoot_recording_fires_where_its_route_says() {
     let kept = |soldier: &Soldier| soldier.weapon.flags & CLICK_KEPT != 0;
     let aim = |x: i16, y: u16, z: i16| AimCm { x, y, z };
 
-    // At rest: no shot, and his weapon's ten bytes are zeros.
+    // His gun at rest with so many rounds in it.
+    let rest = |ammo: u16| Weapon {
+        ammo,
+        ..Weapon::NONE
+    };
+
+    // At rest: no shot, and his gun is full.
     assert_eq!(fired("at rest"), none);
-    assert_eq!(end("at rest").weapon, Weapon::NONE);
+    assert_eq!(end("at rest").weapon, rest(36));
     // One click: one shot, on the click's own step; the gap has run out by the stretch's end. His aim is the ray's
     // point on the street.
     assert_eq!(fired("one click"), [0]);
     let clicked = end("one click");
     assert_eq!(
         (clicked.weapon, clicked.aim_cm),
-        (Weapon::NONE, aim(-1500, 0, 0))
+        (rest(35), aim(-1500, 0, 0))
     );
     // Held for a second: fourteen shots, the first eight on the ticks his SMG's own test names
     // (`crates/sim/src/weapon.rs`), and no click kept: a held button keeps none.
@@ -304,12 +309,12 @@ fn the_shoot_recording_fires_where_its_route_says() {
     assert!(!steps("held for a second").iter().any(kept));
     // A double click inside one tick: two shots three ticks apart, the second click kept on the two steps between.
     // Ten clicks at once: the same two shots and no more, and the gun at rest long before the stretch ends.
-    for name in ["a double click", "ten clicks at once"] {
+    for (name, left) in [("a double click", 19), ("ten clicks at once", 17)] {
         assert_eq!(fired(name), [0, 3], "{name}");
         let waiting: Vec<bool> = steps(name).iter().map(kept).collect();
         assert_eq!(waiting[..4], [false, true, true, false], "{name}");
         assert!(!waiting[4..].iter().any(|kept| *kept), "{name}");
-        assert_eq!(end(name).weapon, Weapon::NONE, "{name}");
+        assert_eq!(end(name).weapon, rest(left), "{name}");
     }
     assert_eq!(fired("a count that went backwards"), none);
     // Firing at a walk: the shots of the held second, and he walks at his walking speed, 6.3 m a second.
@@ -330,8 +335,22 @@ fn the_shoot_recording_fires_where_its_route_says() {
     );
     assert!(speed(&end("a sprint")) > 9.0, "{}", speed(&end("a sprint")));
     assert_eq!(fired("a sprint"), none);
-    // Shift let go: the wait runs down over five steps and the gun is up on the sixth, with no shot.
+    // Shift let go: the wait runs down over five steps and the gun is up on the sixth, with no shot. The reload button
+    // was pressed on the first step after the walk, 3 rounds left: the reload runs through the whole sprint and this wait
+    // beside it, and the gun is full on the 57th step after that one, the tenth of the sprint back north.
     let wait = steps("the wait after a sprint");
+    let pressed = span("a sprint").0 - 8;
+    assert_eq!(
+        (every[pressed].weapon.ammo, every[pressed].weapon.reload),
+        (3, 5_700)
+    );
+    assert_eq!((wait[9].weapon.ammo, wait[9].weapon.reload), (3, 1_000));
+    let full = pressed + 57;
+    assert_eq!(full, span("fire held in a sprint").0 - 20 + 9);
+    let (last, loaded) = (every[full - 1].weapon, every[full].weapon);
+    assert_eq!((last.ammo, last.reload), (3, 100));
+    assert_eq!((loaded.ammo, loaded.reload), (36, 0));
+    assert!(sprinting(&every[full - 1]) && sprinting(&every[full]));
     assert_eq!(
         wait.iter().map(|at| at.weapon.raise).collect::<Vec<_>>(),
         [450, 350, 250, 150, 50, 0, 0, 0, 0, 0]
@@ -390,16 +409,20 @@ fn the_shoot_recording_fires_where_its_route_says() {
         assert_eq!(fired(name), [0], "{name}");
         assert_eq!(end(name).aim_cm, aim(-2000, 0, 1200), "{name}");
     }
-    // Held for twenty seconds: 278 shots, each on the first tick at or after 2.16 ticks times its number (216
-    // units a shot, 100 a tick), so what is left of a tick is carried from gap to gap all the way.
-    let long: Vec<usize> = (0..278_usize)
-        .map(|shot| (216 * shot).div_ceil(100))
+    // Held for twenty seconds, two rounds left: those two, then magazine after magazine, each starting on the 57th tick
+    // after the last shot of the one before. In a magazine each shot is on the first tick at or after 2.16 ticks times its
+    // number (216 units a shot, 100 a tick), so what is left of a tick is carried from gap to gap all the way.
+    let magazine = |from: usize| (0..36_usize).map(move |shot| from + (216 * shot).div_ceil(100));
+    let long: Vec<usize> = [0, 3]
+        .into_iter()
+        .chain([60, 193, 326, 459, 592].into_iter().flat_map(magazine))
+        .filter(|at| *at < 600)
         .collect();
-    assert_eq!(long.last(), Some(&599));
+    assert_eq!(long.len(), 2 + 4 * 36 + 4);
     assert_eq!(fired("held for twenty seconds"), long);
-    // At rest again: no shot, and the ten bytes are zeros when it ends.
+    // At rest again: no shot, and the 32 rounds that are left.
     assert_eq!(fired("at rest again"), none);
-    assert_eq!(end("at rest again").weapon, Weapon::NONE);
+    assert_eq!(end("at rest again").weapon, rest(32));
 
     // The dummy and the hit. Until he fires at it the yard's dummy stands at its spawn, whole, on every step: the
     // first generation, its row's place and health as the first tick gave them (none of the shots above met it).
@@ -496,14 +519,15 @@ fn the_shoot_recording_fires_where_its_route_says() {
     assert_eq!(end("the dummy stands again").aim_cm, aim(2200, 150, 130));
     assert_eq!(fired("the dummy stands again"), none);
 
-    // Firing across a walker's line: a held button's 42 shots at a spot it walks through, there and back. The two that
+    // Firing across a walker's line, the gun full again (the reload button on the first step the dummy was down): a held
+    // button's 36 shots at a spot it walks through, there and back, and the reload that starts with the last. The two that
     // left while the ray lay on its body, as the posts' frames drew it, hit it; so did three whose aim was the floor
     // behind it and whose way it stood in. The first walker loses 8 points a hit, the second none, and both were
     // whole until then.
     let across = span("firing across a walker's line").0;
-    let rhythm: Vec<usize> = (0..42_usize)
-        .map(|shot| (216 * shot).div_ceil(100))
-        .collect();
+    assert_eq!(end("firing at the dummy").weapon.ammo, 32 - 19);
+    assert_eq!(end("the dummy stands again").weapon, rest(36));
+    let rhythm: Vec<usize> = magazine(0).collect();
     let crossing = fired("firing across a walker's line");
     assert_eq!(crossing, rhythm);
     let on_it = |at: &usize| every[across + at].aim_cm.y > 0;
@@ -524,25 +548,27 @@ fn the_shoot_recording_fires_where_its_route_says() {
     assert!((0..across + 29).all(|at| healths(at) == [whole, whole]));
     assert_eq!(healths(every.len() - 1), [whole - 5 * 800, whole]);
     assert_eq!(fired("the walker walks on"), none);
+    let last = end("the walker walks on").weapon;
+    assert_eq!((last.ammo, last.reload), (0, 5_700 - 100 * (99 - 76)));
 
     // Over the whole route: the shots of the named parts and no other, thirteen hits on the dummy and five on the
     // walker.
     let all = shots(&every, 0, every.len());
     assert_eq!(
         all.len(),
-        1 + 14 + 2 + 2 + 14 + 7 + 1 + 9 + 14 + 3 + 278 + 19 + 42
+        1 + 14 + 2 + 2 + 14 + 7 + 1 + 9 + 14 + 3 + 150 + 19 + 36
     );
     assert_eq!(hits.len(), 13 + 5);
     // The tick's lists list exactly those shots: one on each step the gap shows, none on any other.
     let on: Vec<usize> = (0..listed.len()).filter(|at| listed[*at] == 1).collect();
     assert_eq!(on, all);
-    // The tie held on all 406: 363 fired standing (the first shot at the dummy left on the last tick of his easing to
-    // a stop), the rest walking, in the air or after a sprint. The 345 before the dummy run on past the point their
+    // The tie held on all 272: 229 fired standing (the first shot at the dummy left on the last tick of his easing to
+    // a stop), the rest walking, in the air or after a sprint. The 217 before the dummy run on past the point their
     // line ends at (their aims are spots on the floor: the street, the grass), and so do the six that pass where it
     // lies, to their reach; the thirteen hits stop on its round, at the point his aim on it holds or before it. Of the
-    // 42 across the walker's line the 37 that miss it run on, the three aimed at the floor meet it past their aim, and
+    // 36 across the walker's line the 31 that miss it run on, the three aimed at the floor meet it past their aim, and
     // of the two aimed at its body one stops before the aim and one a rounding to whole centimetres past it.
-    assert_eq!((standing, ran_on), (363, 351 + 41));
+    assert_eq!((standing, ran_on), (229, 223 + 35));
 
     // The view times count: the same posts without them play the same match up to the walker's line and another one
     // on it, his aims then cast among the walkers as they stand and not as the frames drew them.

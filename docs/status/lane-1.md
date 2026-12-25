@@ -1,22 +1,21 @@
 # Lane 1: walk, aim, shoot. Its state and open items; at most 20,000 bytes, no line over 160 characters
 _Caps. Mustafa's point 7b of 7 December: "Each at most 10,000 bytes, with the same line rule" and
-"If a lane cannot fit, say so in the plan and why." The plan said why lane 1 cannot fit 10,000 bytes (one line per open item). His
-Advisor set this file's cap at 15,000 bytes (LANE-FIT (a), 7 December), then at 20,000 (LANE1-ROOM (a), 9 December),
-size only: those numbers are his Advisor's, not his words._
-_Each item: its id (if it had one), its severity (if its source gave one), "security" for a security finding, the defect
-in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `docs/archive/STATUS-to-2026-12-09.md`._
+"If a lane cannot fit, say so in the plan and why." The plan said why lane 1 cannot (one line per open item). His Advisor set
+this file's cap at 20,000 bytes (LANE1-ROOM (a), 9 December), size only: his Advisor's number, not his words._
+_Each item: its id and its severity (if it had them), "security" for a security finding, the defect in plain words, and
+"old N": line N + 3 of `docs/archive/STATUS-to-2026-12-09.md`._
 
 ## State
-- Held by Builder V11 (before: V10, old 22; V9, old 21).
-- Its order (his GUN-FIRST (a) and GUN-SIZE (a), `docs/DECISIONS.md`) after what is merged: the last checks
-  (BUILT-LAST (b)); by his Advisor, the SMG's magazine and reload; ROADS-ROOM, the link simulator, change-set 7.
+- Held by Builder V11.
+- Its order (his GUN-FIRST (a) and GUN-SIZE (a), `docs/DECISIONS.md`) after what is merged: the SMG's magazine and
+  reload (#136, by his Advisor); ROADS-ROOM, the link simulator, change-set 7.
 - Shoot's nine answers (AMMO-HALF to VISION-USE): `docs/archive/DECISIONS-to-2026-12-02.md`.
 - The build plan's line 225, "kept out of the production build", no longer holds for the walkers.
 - Slopes, for lane 3 (a ramp over 45 degrees is no floor now): the gym has no ramps at the limit yet;
   `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn, a placed spawn and "Play from here" on a too-steep one.
 - Closed: EASED (a) by the last checks; by the shot N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
 - Merged: Walk (#70, #75, #79, #80, #84, #87, #114, #134); Shoot's first half (#123, #130 to #133; #131 closes NC-6 for standing
-  bodies, and D2); the level tool's L1 and L2 (#92, #94); the look test page (#115).
+  bodies, and D2); the last checks (#135, BUILT-LAST (b)); the level tool's L1 and L2 (#92, #94); the look test page (#115).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (Low) Two steep ramps back to back: over their ridge he is set down up to 0.97 m in one tick (slopes' review; none on the map).
@@ -32,12 +31,12 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - UPRIGHT-MARK (decision): Upright mark's start values wait on his Brave check. old 21
 - ALLOC-FLAKE (Medium): Per-frame allocation limit failed once in CI; cause not found. old 21
 - Aim line: ADR 0001's two reasons (Q4, Q7) name part 7's copy; his ADR-WORDS (a) of 2026-12-09 answers ADR 0004 only: his to change.
-- (decision) Aim line defaults for his veto (line end, length, mark, red). old 21
 - (Low) Aim 0.3 to 0.9 m from him: the line runs back from the gun tip. old 21
 - Aim line's allocation held in Node only; no Chromium check. old 21
-- (decision) Aim line (#114): his Brave list and the art-director's six checks. old 21
+- (decision) Aim line (#114): his Brave list, the art-director's six checks, defaults for his veto (line end, length, mark, red). old 21
 - (decision) The trigger (#123): his Brave list; defaults for his veto (fire on the left button, fire ends a sprint, fire in the air).
 - (decision) The dummy and the hit (#131) and the gun panel (#132): his Brave lists; defaults for his veto, in their texts.
+- (decision) The magazine and the reload (#136): his Brave list; defaults for his veto, in its text: first, no spare rounds are counted.
 - Gun panel: the walkers bring no kick (KICK-WHEN (a)); Lag's prediction takes a tune too; OQ-0005-CD4 stays open beyond it.
 - S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: no rule reads what it names. old 22
 - #104 engine-architect Low 4 (Low): Optional run members for a page without a Worker. old 23
@@ -104,7 +103,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Shift toggled every tick: an older stamina-arithmetic question. old 77
 - Ack check is a high-water mark; delta baselines need ticks written. old 77
 - (decision) Tab comes back while D is still held: does the soldier stop or walk on?. old 78
-- PM-0004-31 and -35 (marks): The 48-soldier runs not run; the counter of unhandled results is built, 0 over the four recordings. old 79
+- PM-0004-31 and -35 (marks): The 48-soldier runs not run; the counter of unhandled results is built, 0 over the five recordings. old 79
 - P5: Readout cannot show the endpoint's rays_refused and rays_missed. old 80
 - ruling 11 (Low): Spawn check: a start between faces 0.7 m apart stays in a wall. old 80
 - condition 4: Cursor ray's six numbers may allocate up to 192 B a frame, unmeasured. old 80
@@ -188,7 +187,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - PM-0003-42 (mark): Frame cap: a simulated table (`blend.test.ts`); paced replay, power and his pick open. old 106
 - PM-0004-25 (mark): simd128 stays off: four recordings equal in Node, read by hand; the mark's suite not run. old 106
 - PM-0005-10 (mark): 20 saves of the gun's damage checked in 0.22 s each, the running match's hashes equal; feel kits live: open. old 106
-- PM-0005-14 (mark): `legacy-report.mjs` lists every old value; 574 of the 725 that count wait for their slices. old 106
+- PM-0005-14 (mark): `legacy-report.mjs` lists every old value; 572 of the 725 that count wait for their slices. old 106
 - Players' file grew 4.7 times with the world: recorded, not gated. old 111
 - (security) Dev server serves a browser that sends no Sec-Fetch-Site as it serves a tool. old 111
 - (security) Tools follow a folder swapped for a link between check and open; so does the clearing of a left `.content.json.new`

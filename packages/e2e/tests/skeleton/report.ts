@@ -42,6 +42,8 @@ export interface Report {
   gun: { state: "none" | "ready" | "sprinting" | "waiting"; waits: number; lastWaitTicks: number };
   /** Whether the match plays other gun numbers than its content's (the live gun panel). */
   gunTuned: boolean;
+  /** His rounds and what is left of his reload, the reloads begun, ended and hit, what the last hit left, and the clicks heard. */
+  reload: { rounds: number; rest: number; began: number; ended: number; hits: number; hitWith: number; clicks: number };
   /**
    * The shots as the page took and drew them (shot/), and the click-to-flash time in milliseconds: the newest, the
    * median of the last twenty, and how many are held (no number before the first).

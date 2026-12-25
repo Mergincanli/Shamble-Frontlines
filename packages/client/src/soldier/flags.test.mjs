@@ -74,7 +74,7 @@ function tie(sources, page) {
 test("a soldier's flag bits are the same in the simulation, on the wire, in the block and on the page", () => {
   // How many it found on each side: a list read as empty would tie to anything.
   // The row shows one fewer than the wire has: the lock of his sprint is the owner's alone to see.
-  expect(tie(SOURCES, rows)).toEqual({ state: 6, wire: 6, row: 5, own: 2 });
+  expect(tie(SOURCES, rows)).toEqual({ state: 6, wire: 6, row: 5, own: 3 });
 });
 
 test("the tie bites: a flag changed, added or dropped on one side alone is refused by its name", () => {

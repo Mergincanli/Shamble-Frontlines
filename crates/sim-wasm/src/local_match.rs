@@ -747,7 +747,8 @@ mod tests {
     /// for bit, so a client that starts from it starts from the server's state. Over 1,200 ticks of a script that
     /// walks him round the map with a ray in every post, sprints for a while and jumps now and then, and fires: the
     /// button held, double clicks, and the button held from the middle of a second sprint. His weapon's bytes move
-    /// with the rest (a shot's gap, a kept click, the wait after a sprint). (Over the `walk` recording too, once
+    /// with the rest (a shot's gap, a kept click, the wait after a sprint, the rounds, and a reload that starts by itself
+    /// and ends). (Over the `walk` recording too, once
     /// change-set 4c's step 6 has made it.)
     #[test]
     fn the_endpoint_s_soldier_is_the_room_s_row_bit_for_bit_after_every_tick() {
@@ -765,7 +766,7 @@ mod tests {
         local.step(0.0);
         let mut presses = [0u8; BUTTONS];
         let (mut flags_seen, mut aims, mut pulls) = (Vec::new(), 0u32, 0u32);
-        let (mut gaps, mut kept, mut waits) = (0u32, 0u32, 0u32);
+        let (mut gaps, mut kept, mut waits, mut loading) = (0u32, 0u32, 0u32, 0u32);
         for number in 1..=1_200u32 {
             let (move_x, move_y) = MOVES[number as usize / 30 % MOVES.len()];
             if number % 45 == 0 {
@@ -809,13 +810,17 @@ mod tests {
             gaps += u32::from(room.weapon.cooldown != 0);
             kept += u32::from(room.weapon.flags & CLICK_KEPT != 0);
             waits += u32::from(room.weapon.raise != 0);
+            loading += u32::from(room.weapon.reload != 0);
             // A tick whose post holds the fire button is no sprinting tick, the sprint key held or not.
             assert!(!holds || room.flags & SPRINTING == 0, "tick {number}");
         }
         // His weapon's bytes moved under the comparison: gaps between shots, waits after a sprint, and each of the
         // ten double clicks' second click kept for two ticks (the test bundle's gun keeps a click for 0.1 s, longer
         // than its 0.09 s between shots: a click anywhere in the gap is kept, from its tick until the shot's).
-        assert!(gaps > 200 && waits > 200, "{gaps} {waits}");
+        assert!(gaps > 150 && waits > 200, "{gaps} {waits}");
+        // The magazine's 60 rounds ran out once, in the second hold: 45 ticks of reload, the first of them the last
+        // shot's own.
+        assert_eq!(loading, 45);
         assert_eq!(kept, 20);
         // The script did its work: he was in the air and on the ground, sprinted and did not, aimed down the sights
         // and did not, and held an aim.

@@ -1,0 +1,68 @@
+// His reload as every block shows it (the magazine and the reload): what a click is made for, and what the readout
+// counts. The link hands every block here once, since a frame may draw past one. A reload that begins or ends between
+// two blocks is a change of its rest, 0 when none is under way; it ended by a hit when more of it was left than the
+// ticks between the two blocks take. Whole numbers only: a block makes nothing.
+import { NO_SOLDIER } from "./rows.ts";
+
+/** What a block changed: nothing; a reload began; it ran out by itself; its one try hit the band and ended it. */
+export const RELOAD_SAME = 0;
+export const RELOAD_BEGAN = 1;
+export const RELOAD_ENDED = 2;
+export const RELOAD_HIT = 3;
+
+/** The block's `reload` counts this many units a second (the simulation's timers). */
+export const RELOAD_UNITS_PER_S = 3000;
+
+export class ReloadWatch {
+  #tick = 0;
+  #soldier = NO_SOLDIER;
+  #rounds = 0;
+  #rest = 0;
+  #change = RELOAD_SAME;
+  readonly #counts = [0, 0, 0, 0];
+  #hitWith = 0;
+
+  /** His rounds and what is left of the reload under way, as the newest block gives them. */
+  get rounds(): number {
+    return this.#rounds;
+  }
+
+  get rest(): number {
+    return this.#rest;
+  }
+
+  /**
+   * One block: its tick, the match's ticks a second, and his id, rounds and reload. Another soldier than the last
+   * block's (his first, or he stands again) and another match (a tick that is not after the last) change nothing.
+   */
+  take(tick: number, tickHz: number, soldier: number, rounds: number, rest: number): void {
+    if (soldier === this.#soldier && tick > this.#tick) {
+      const was = this.#rest;
+      let change = RELOAD_SAME;
+      if (was === 0 && rest > 0) change = RELOAD_BEGAN;
+      else if (was > 0 && rest === 0) change = was * tickHz > RELOAD_UNITS_PER_S * (tick - this.#tick) ? RELOAD_HIT : RELOAD_ENDED;
+      if (change === RELOAD_HIT) this.#hitWith = was;
+      if (change !== RELOAD_SAME) {
+        this.#change = change;
+        this.#counts[change] = (this.#counts[change] ?? 0) + 1;
+      }
+    }
+    this.#tick = tick;
+    this.#soldier = soldier;
+    this.#rounds = rounds;
+    this.#rest = rest;
+  }
+
+  /** The newest change since the last call, once: the frame clicks for it. */
+  takeChange(): number {
+    const change = this.#change;
+    this.#change = RELOAD_SAME;
+    return change;
+  }
+
+  /** What the readout shows, made anew at each call; `hitWith` is what the block before the last hit had left. */
+  rows(): { readonly rounds: number; readonly rest: number; readonly began: number; readonly ended: number; readonly hits: number; readonly hitWith: number } {
+    const [, began = 0, ended = 0, hits = 0] = this.#counts;
+    return { rounds: this.#rounds, rest: this.#rest, began, ended, hits, hitWith: this.#hitWith };
+  }
+}
