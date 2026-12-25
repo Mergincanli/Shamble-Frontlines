@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "id": {
+      "maxLength": 64,
+      "not": {
+        "pattern": "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$"
+      },
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "not": {}
+  },
+  "description": "One weapon table (content/weapons/<id>.json): how one gun fires.",
+  "properties": {
+    "active_reload_window_start_pct": {
+      "description": "Where in the reload the band starts in which a second press ends it at once, in percent of the reload.",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "number"
+    },
+    "active_reload_window_width_pct": {
+      "description": "How wide that band is, in percent of the reload: 0 is no band.",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "number"
+    },
+    "click_kept_within_s": {
+      "description": "A click made in the gap between two shots is kept, and fires when the gap is over, if at most this much of the gap is left, in seconds. Not from his Export, which has no number for it: a rule of his sandbox.",
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "damage": {
+      "description": "The health one shot takes from a soldier it hits, before the falloff, in points of health.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
+    "falloff_end_m": {
+      "description": "The distance from which a shot does only its least share of damage, in metres: from the start to here the share falls in a straight line.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
+    "falloff_min_share": {
+      "description": "The least share of its damage a shot does, at and beyond the falloff's end, from 0 to 1.",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "type": "number"
+    },
+    "falloff_start_m": {
+      "description": "The distance up to which a shot does its full damage, in metres.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
+    "fire_interval_s": {
+      "description": "The time between two shots while the trigger is held, in seconds.",
+      "exclusiveMinimum": 0,
+      "maximum": 10,
+      "type": "number"
+    },
+    "format": {
+      "const": "shamble-weapon",
+      "description": "The file's kind: shamble-weapon."
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "The weapon's id, which is its file's name."
+    },
+    "magazine": {
+      "description": "How many rounds the gun holds, a whole number: one shot takes one, and an empty gun reloads by itself.",
+      "maximum": 1000,
+      "minimum": 1,
+      "type": "number"
+    },
+    "range_m": {
+      "description": "How far a shot flies, in metres.",
+      "exclusiveMinimum": 0,
+      "maximum": 1000,
+      "type": "number"
+    },
+    "recoil_view_kick": {
+      "description": "How strongly each of his own shots widens his view for a moment, on the old game's own scale: 0 is no kick. Drawn only: his aim does not move.",
+      "maximum": 20,
+      "minimum": 0,
+      "type": "number"
+    },
+    "reload_time_s": {
+      "description": "How long a reload takes, in seconds: no shot leaves until it is over.",
+      "exclusiveMinimum": 0,
+      "maximum": 20,
+      "type": "number"
+    },
+    "spread_rest_ads_rad": {
+      "description": "How far a shot fired while he aims down the sights may scatter to either side, in radians.",
+      "maximum": 1.5,
+      "minimum": 0,
+      "type": "number"
+    },
+    "spread_rest_rad": {
+      "description": "How far a shot fired from the hip may scatter to either side, in radians.",
+      "maximum": 1.5,
+      "minimum": 0,
+      "type": "number"
+    },
+    "sprint_to_fire_delay_s": {
+      "description": "The wait after a sprint ends before the gun fires, in seconds.",
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "version": {
+      "const": 4,
+      "description": "The version of the weapon format the file is written in."
+    }
+  },
+  "required": [
+    "active_reload_window_start_pct",
+    "active_reload_window_width_pct",
+    "click_kept_within_s",
+    "damage",
+    "falloff_end_m",
+    "falloff_min_share",
+    "falloff_start_m",
+    "fire_interval_s",
+    "format",
+    "id",
+    "magazine",
+    "range_m",
+    "recoil_view_kick",
+    "reload_time_s",
+    "spread_rest_ads_rad",
+    "spread_rest_rad",
+    "sprint_to_fire_delay_s",
+    "version"
+  ],
+  "title": "shamble-weapon",
+  "type": "object"
+}

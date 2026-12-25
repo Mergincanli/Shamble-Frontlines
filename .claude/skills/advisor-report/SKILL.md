@@ -15,7 +15,8 @@ in; the last commit before the pull request is ready takes `.checkpoints/<slug>.
   and how each was met.
 - **Evidence:** the gate per check · tests with their counts · CI green on that commit · what the change type asks
   (render pairs, sim runs, measurements before → after).
-- **Review:** who reviewed; each Critical and High with its fix; each Medium left as a STATUS line; every security
+- **Review:** who reviewed; each Critical and High with its fix; each Medium, or real-defect Low, left as a line in
+  its lane's status file, and the Lows not carried, as SMALL-FIX says (CLAUDE.md step 5); every security
   finding left open, at any severity, by its id (it keeps the pull request needs-mustafa); guard findings in class
   words only.
 - **Risks and not verified:** one line each.

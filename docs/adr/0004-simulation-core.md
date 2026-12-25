@@ -283,7 +283,13 @@ research ids, and the need it serves.
    the operator. Transcendental maths only through the pure-Rust `libm` crate, pinned; no std `sin`, `cos`, `atan2`,
    `powf` or `exp`, no `algebraic_*`, no fast-math, no `relaxed-simd`; Wasm `simd128` off until the suite passes
    with it on. NaN never enters sim state: every input and data value is checked finite where it enters, and debug
-   and test builds assert finite state each tick. No sim value is computed in TypeScript. Fused multiply-add across
+   and test builds assert finite state each tick. Of what a command or the wire carries, the page computes only the
+   player's own inputs (the held keys and press counts, the move under the camera's turn, the cursor's ray);
+   everything the simulation computes from them, the command's aim among it, the state and the snapshots, is
+   computed in Rust. One exception, for presentation only: the page may run a copy of simulation functions (today
+   the cast, the aim point, the facing rule 2i and the shot's path, for the sights' line and his own figure's turn
+   between ticks) when a committed vector, written by the simulation, holds it to the simulation's answers bit for
+   bit on every target, and nothing it gives enters a command, the state or the wire. Fused multiply-add across
    targets: Rust never fuses on its own, so the risk is a dependency's SIMD path (wide's `mul_add` fuses only where
    the target has FMA); the server therefore builds for baseline x86-64, never with `+fma` or `-C target-cpu=native`,
    glam's `scalar-math` is on if the sim uses glam itself, and native AArch64 joins the native-against-Wasm hash
@@ -365,7 +371,9 @@ research ids, and the need it serves.
     picked only if it wins on movement parity and cost. One static collision world comes from the map document, immutable
     for the match, each collider with its sim id; its BVH is built once at match start in id order; a destructible
     piece's state lives in the sim's tables and filters queries; the movers' index is rebuilt from the tables each tick.
-    Shots, sight, blasts, melee, the aim point and the grenade-arc preview call the same query functions. Projectiles
+    Shots, sight, blasts, melee, the aim point and the grenade-arc preview call the same query functions. The page's
+    presentation copy of the cast, the aim, the facing rule and the shot's path (part 7's exception) is a second
+    implementation held equal to these functions by a committed vector, never an authority. Projectiles
     are per-tick swept queries, never physics bodies, with no CCD; grenades bounce by reflecting at the hit normal;
     knockback is a velocity change. Big vehicles are kinematic compound bodies (hull, turret, legs, each with its hit
     volume and alive flag) swept against statics and soldiers each tick; at 30 Hz a vehicle at 6 m/s moves 0.2 m per

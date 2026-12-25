@@ -835,7 +835,7 @@ option. An option that contradicts a settled input appears as one line and is no
 | A. Under one interval, then extrapolate (Quake III) | low | none | none | none | every late or lost snapshot extrapolates | none | smallest delay | poor smoothness at 2–5 % loss |
 | B. A fixed number of intervals | low | none | none | none | steady | none | simple | no answer to changing jitter |
 | **C. Adaptive, starting at 3 intervals (chosen)** | medium | a jitter estimate | none | the server clamps the announced delay | smooth at 2–5 % loss (Fiedler) | none | measured rule | 100–167 ms of delay |
-| Buffer on the page (TypeScript) | medium | a snapshot buffer per frame on the page | page CPU | none | as C | GP13's loop is replaced anyway | close to drawing | the page would need the view time, the aim ray and sim maths the boundary forbids |
+| Buffer on the page (TypeScript) | medium | a snapshot buffer per frame on the page | page CPU | none | as C | GP13's loop is replaced anyway | close to drawing | the page would need the view time, the aim ray and sim maths in TypeScript (only as ADR 0004 part 7's presentation copy) or Wasm calls from the page (ruled out by R1-BND-REC1) |
 | **Buffer in the Worker (chosen)** | medium | delayed poses written into each block | page stays light | none | as C | none | view time, aim ray and command built in one place | the block carries delayed poses (ADR 0002's layout) |
 
 ### Q5. Lag compensation for hitscan (sync options 3.5, lines 1647–1653)
@@ -859,7 +859,7 @@ option. An option that contradicts a settled input appears as one line and is no
 |---|---|---|---|---|---|---|---|---|
 | A. Direction: yaw and pitch, 16 bits each | low | 32 bits | none | the server cannot check a clicked point | an origin error shifts the whole ray | legacy aims at the ground plane | compact | misses the clicked point by the origin error |
 | **B. A quantised world aim point (chosen)** | medium | at most 80 bits | none | the server checks range and plausibility | keeps the clicked point at any height | GC3 already rays into the SIM | intent exact at height | more bits |
-| The page casts the ray | medium | page-side ray code | none | none | as B | GC3's ray | near the camera | sim maths in TypeScript or Wasm calls from the page, both ruled out by R1-BND-REC1 |
+| The page casts the ray | medium | page-side ray code | none | none | as B | GC3's ray | near the camera | sim maths in TypeScript (only as ADR 0004 part 7's presentation copy) or Wasm calls from the page (ruled out by R1-BND-REC1) |
 | **The Worker casts it against what it published (chosen)** | medium | one ray per tick | none | none | as B | none | the same query and world as the server (R4-LOS-REC3) | the page posts its cursor ray and view time (ADR 0002) |
 
 ### Q8. The tick and snapshot rates (budgets option table A, lines 1675–1692)

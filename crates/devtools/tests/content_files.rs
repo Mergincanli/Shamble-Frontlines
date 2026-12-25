@@ -235,9 +235,9 @@ fn whatever_is_not_a_kinds_folder_with_plain_id_files_is_refused_before_it_is_re
         (
             "unknown-folder",
             Box::new(|content| {
-                std::fs::create_dir(content.join("weapons")).expect("a folder");
+                std::fs::create_dir(content.join("vehicles")).expect("a folder");
             }),
-            "content/weapons is no kind's folder",
+            "content/vehicles is no kind's folder",
         ),
         (
             "top-file",
@@ -352,23 +352,123 @@ fn the_bundle_is_written_outside_the_content_folder_and_never_through_a_link() {
     );
 }
 
-/// The repository's own `content/`: the walk finds his movement table and the test scene and nothing else, the
-/// loader takes each file and the whole, and the check writes nothing (what `content_bundle --check` says, held in
-/// the job CI already has).
+/// The repository's own `content/`: the walk finds his camera table (from change-set 4c's step 4), his movement
+/// table, the test scene and his gun's table (from Shoot's first half, the trigger) and nothing else, the loader
+/// takes each file and the whole, and the check writes nothing (what `content_bundle --check` says, held in the job
+/// CI already has).
 #[test]
-fn the_repositorys_content_is_his_movement_table_and_the_test_scene_and_the_loader_takes_both() {
+fn the_repositorys_content_is_his_camera_the_test_scene_his_movement_table_and_his_gun_and_the_loader_takes_each()
+ {
     let content = repository().join("content");
     let files = walk(&content).unwrap_or_else(|why| panic!("{why}"));
     let paths: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
-    assert_eq!(paths, ["maps/test-scene.json", "movement/soldier.json"]);
+    assert_eq!(
+        paths,
+        [
+            "camera/follow.json",
+            "maps/test-scene.json",
+            "movement/soldier.json",
+            "weapons/smg.json"
+        ]
+    );
     let text = bundle(&files).unwrap_or_else(|why| panic!("{why}"));
     let set = content::load(text.as_bytes()).expect("the bundle loads");
     assert!(set.map("test-scene").is_some() && set.movement("soldier").is_some());
+    // The page's camera: the one camera table, under the id the page asks for (content.ts, `LOCAL_CAMERA`).
+    assert_eq!(set.cameras().len(), 1);
+    assert!(set.camera("follow").is_some());
+    // The match's gun: the one weapon table.
+    assert_eq!(set.weapons().len(), 1);
+    assert!(set.weapon("smg").is_some());
     let said = run(&content, None).unwrap_or_else(|why| panic!("{why}"));
     assert!(
-        said.starts_with("2 content files, a bundle of ") && said.ends_with("nothing written"),
+        said.starts_with("4 content files, a bundle of ") && said.ends_with("nothing written"),
         "{said}"
     );
+}
+
+/// A value of his Export by its own name in the Export's text, read with the standard library's number reader. In
+/// the Export's own layout: `    "<group>": {` inside `  "values": {`, then one line `      "<name>": <number>`
+/// before the group closes.
+fn his_value(export: &str, group: &str, name: &str) -> f64 {
+    let lines: Vec<&str> = export.lines().collect();
+    let values = lines
+        .iter()
+        .position(|line| *line == "  \"values\": {")
+        .expect("the Export's values");
+    let open = format!("    \"{group}\": {{");
+    let start = values
+        + lines[values..]
+            .iter()
+            .position(|line| *line == open)
+            .unwrap_or_else(|| panic!("values.{group} in his Export"));
+    let end = start
+        + lines[start..]
+            .iter()
+            .position(|line| line.starts_with("    }"))
+            .expect("the group's end");
+    let head = format!("      \"{name}\": ");
+    let found: Vec<&str> = lines[start..end]
+        .iter()
+        .filter_map(|line| line.strip_prefix(head.as_str()))
+        .collect();
+    assert_eq!(
+        found.len(),
+        1,
+        "values.{group}.{name} stands once in its group"
+    );
+    found[0]
+        .trim_end_matches(',')
+        .parse()
+        .unwrap_or_else(|_| panic!("values.{group}.{name} is a number"))
+}
+
+/// His Export's text, as saved.
+fn his_export() -> String {
+    String::from_utf8(
+        read_plain(
+            &repository().join("content/source"),
+            "testlines-export.json",
+        )
+        .unwrap_or_else(|why| panic!("{why}")),
+    )
+    .expect("his Export is text")
+}
+
+/// Six of the gun's values reach the loader by the same second route as the movement table's five below: the fire
+/// interval, the range, and the magazine and the reload's three, each a number no other of its fields holds. A row sent
+/// to the wrong field would show on them. (The wait after a sprint and the kept click are both 0.15 s, and both
+/// spreads 0: equal values show no swap, and the hand-over's own tests hold each row to the field of its name.)
+#[test]
+fn six_of_his_guns_values_reach_the_loader_by_a_second_route() {
+    let export = his_export();
+    let smg = read_plain(&repository().join("content/weapons"), "smg.json")
+        .unwrap_or_else(|why| panic!("{why}"));
+    let Ok(content::Document::Weapon(weapon)) = content::load_file("weapons/smg.json", &smg) else {
+        panic!("the loader takes the gun's table");
+    };
+    for (name, loaded) in [
+        ("fire_interval_s", weapon.fire_interval_s),
+        ("range_m", weapon.range_m),
+        ("magazine", weapon.magazine),
+        ("reload_time_s", weapon.reload_time_s),
+        (
+            "active_reload_window_start_pct",
+            weapon.active_reload_window_start_pct,
+        ),
+        (
+            "active_reload_window_width_pct",
+            weapon.active_reload_window_width_pct,
+        ),
+    ] {
+        let value = his_value(&export, "smg", name);
+        assert_eq!(
+            value.to_bits(),
+            loaded.to_bits(),
+            "values.smg.{name} is {value} in his Export, and the loader's {name} is {loaded}"
+        );
+    }
+    assert_ne!(weapon.fire_interval_s, weapon.range_m);
 }
 
 /// Five of his values reach the loader by a second route (the test list's T-should 8). `testlines.mjs` writes the
@@ -383,11 +483,7 @@ fn the_repositorys_content_is_his_movement_table_and_the_test_scene_and_the_load
 #[test]
 fn five_of_his_values_reach_the_loader_by_a_second_route() {
     let root = repository();
-    let export = String::from_utf8(
-        read_plain(&root.join("content/source"), "testlines-export.json")
-            .unwrap_or_else(|why| panic!("{why}")),
-    )
-    .expect("his Export is text");
+    let export = his_export();
     let soldier = read_plain(&root.join("content/movement"), "soldier.json")
         .unwrap_or_else(|why| panic!("{why}"));
     let Ok(content::Document::Movement(movement)) =
@@ -395,40 +491,7 @@ fn five_of_his_values_reach_the_loader_by_a_second_route() {
     else {
         panic!("the loader takes the movement table");
     };
-    let lines: Vec<&str> = export.lines().collect();
-    // In the Export's own layout: `    "<group>": {` inside `  "values": {`, then one line `      "<name>": <number>`
-    // before the group closes.
-    let his = |group: &str, name: &str| -> f64 {
-        let values = lines
-            .iter()
-            .position(|line| *line == "  \"values\": {")
-            .expect("the Export's values");
-        let open = format!("    \"{group}\": {{");
-        let start = values
-            + lines[values..]
-                .iter()
-                .position(|line| *line == open)
-                .unwrap_or_else(|| panic!("values.{group} in his Export"));
-        let end = start
-            + lines[start..]
-                .iter()
-                .position(|line| line.starts_with("    }"))
-                .expect("the group's end");
-        let head = format!("      \"{name}\": ");
-        let found: Vec<&str> = lines[start..end]
-            .iter()
-            .filter_map(|line| line.strip_prefix(head.as_str()))
-            .collect();
-        assert_eq!(
-            found.len(),
-            1,
-            "values.{group}.{name} stands once in its group"
-        );
-        found[0]
-            .trim_end_matches(',')
-            .parse()
-            .unwrap_or_else(|_| panic!("values.{group}.{name} is a number"))
-    };
+    let his = |group: &str, name: &str| his_value(&export, group, name);
     for (group, name, field, loaded) in [
         (
             "movement",
@@ -467,5 +530,39 @@ fn five_of_his_values_reach_the_loader_by_a_second_route() {
             loaded.to_bits(),
             "values.{group}.{name} is {value} in his Export, and the loader's {field} is {loaded}"
         );
+    }
+}
+
+/// The three bundles a match is made on today each make a match on their one movement document and their one
+/// weapon document (B5 (c), rust-reviewer's row 33): the content crate's test bundle, the repository's own
+/// `content/`, and the first recording's frozen bundle. His soldier stands in slot 0 with that document's full
+/// stamina.
+#[test]
+fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document_and_their_one_gun() {
+    let files = walk(&repository().join("content")).unwrap_or_else(|why| panic!("{why}"));
+    let ours = bundle(&files).unwrap_or_else(|why| panic!("{why}"));
+    let recordings = Path::new(env!("CARGO_MANIFEST_DIR")).join("recordings");
+    let frozen =
+        read_plain(&recordings, "first-loop.content.json").unwrap_or_else(|why| panic!("{why}"));
+    let bundles = [
+        (
+            "the test bundle",
+            content::bundle::test_bundle().into_bytes(),
+        ),
+        ("the repository's content", ours.into_bytes()),
+        ("first-loop's frozen bundle", frozen),
+    ];
+    for (name, bytes) in bundles {
+        let set = content::load(&bytes).unwrap_or_else(|why| panic!("{name}: {}", why.message()));
+        assert_eq!(
+            (set.movements().len(), set.weapons().len()),
+            (1, 1),
+            "{name}"
+        );
+        let rules = sim::rules::Rules::take(&set.movements()[0]).expect("its movement table plays");
+        let made = sim_wasm::Sim::create(&[7; sim::SEED_BYTES], sim_wasm::MODE_LOCAL, 0, &bytes);
+        let sim = made.unwrap_or_else(|why| panic!("{name}: {}", why.message()));
+        let row = sim.local().room().world().soldiers().rows()[usize::from(sim::PLAYER_SLOT)];
+        assert_eq!(row.stamina, rules.stamina_full, "{name}");
     }
 }

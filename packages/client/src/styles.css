@@ -25,47 +25,77 @@ body {
   display: none;
 }
 
-/* The development readout: only present in development builds. */
-#overlay {
+/* The stamina bar: a plain meter at the bottom's middle, shown while the bar is not full or the sprint is locked. */
+#stamina {
   position: fixed;
-  top: 8px;
-  left: 8px;
-  padding: 8px 10px;
-  background: rgb(0 0 0 / 70%);
-  font: 12px/1.35 ui-monospace, monospace;
+  left: 50%;
+  bottom: 44px;
+  width: 220px;
+  height: 10px;
+  transform: translateX(-50%);
 }
 
-#overlay pre,
-#overlay textarea {
-  margin: 0 0 6px;
-  font: inherit;
-  color: inherit;
+#stamina[hidden] {
+  display: none;
 }
 
-#overlay textarea {
-  width: 40em;
-  height: 12em;
-  background: #111;
+#stamina.locked {
+  opacity: 0.45;
 }
 
-/* The key diagram beside the readout: a box per key, lit from the server's echo. Development builds only. */
-#key-diagram {
+/* The rounds in his gun, at the bottom right; and the reload's bar, whose middle stands below the cursor (hud/ammo.ts
+   moves it): the fill runs over a marked band, which goes dark when the reload's one try is used up. */
+#ammo,
+#reload {
   position: fixed;
-  left: 8px;
-  bottom: 8px;
-  display: flex;
-  gap: 4px;
-  font: 12px/1 ui-monospace, monospace;
+  pointer-events: none;
 }
 
-#key-diagram span {
-  padding: 6px 8px;
-  border: 1px solid #777;
-  background: rgb(0 0 0 / 70%);
+#ammo {
+  right: 24px;
+  bottom: 28px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000;
 }
 
-#key-diagram span.lit {
-  border-color: #fff;
-  background: #e8e8e8;
-  color: #111;
+#ammo b {
+  font-size: 32px;
+}
+
+#reload {
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 120px;
+  height: 8px;
+  margin: 26px 0 0 -61px;
+  border: 1px solid #000;
+  background: rgb(0 0 0 / 60%);
+}
+
+#ammo[hidden],
+#reload[hidden] {
+  display: none;
+}
+
+#reload .band,
+#reload .fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+#reload .band {
+  background: #f2a93b;
+}
+
+#reload .band.tried {
+  background: #5a5a5a;
+}
+
+#reload .fill {
+  box-sizing: border-box;
+  border-right: 2px solid #fff;
+  background: rgb(255 255 255 / 45%);
 }

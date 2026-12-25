@@ -333,6 +333,35 @@
       "type": "box"
     },
     {
+      "id": "yard_ramp_slide",
+      "max": [
+        58,
+        1.5,
+        12
+      ],
+      "min": [
+        57,
+        0,
+        8
+      ],
+      "rises_toward": "+x",
+      "type": "ramp"
+    },
+    {
+      "id": "yard_platform_slide",
+      "max": [
+        61,
+        1.5,
+        12
+      ],
+      "min": [
+        58,
+        0,
+        8
+      ],
+      "type": "box"
+    },
+    {
       "id": "yard_lane_post_00",
       "max": [
         25.2,
@@ -415,6 +444,62 @@
         20
       ],
       "type": "box"
+    },
+    {
+      "id": "yard_window_left",
+      "max": [
+        65.5,
+        2.5,
+        13.2
+      ],
+      "min": [
+        64,
+        0,
+        13
+      ],
+      "type": "box"
+    },
+    {
+      "id": "yard_window_right",
+      "max": [
+        68,
+        2.5,
+        13.2
+      ],
+      "min": [
+        66.5,
+        0,
+        13
+      ],
+      "type": "box"
+    },
+    {
+      "id": "yard_window_sill",
+      "max": [
+        66.5,
+        0.9,
+        13.2
+      ],
+      "min": [
+        65.5,
+        0,
+        13
+      ],
+      "type": "box"
+    },
+    {
+      "id": "yard_window_lintel",
+      "max": [
+        66.5,
+        2.5,
+        13.2
+      ],
+      "min": [
+        65.5,
+        2.1,
+        13
+      ],
+      "type": "box"
     }
   ],
   "spawns": [
@@ -453,6 +538,33 @@
       ],
       "facing_deg": 90,
       "id": "street_4"
+    },
+    {
+      "at": [
+        22,
+        0,
+        1
+      ],
+      "facing_deg": 270,
+      "id": "target_yard"
+    },
+    {
+      "at": [
+        30,
+        0,
+        18
+      ],
+      "facing_deg": 90,
+      "id": "target_yard_a_walk"
+    },
+    {
+      "at": [
+        24.5,
+        0,
+        -7
+      ],
+      "facing_deg": 0,
+      "id": "target_yard_b_walk"
     },
     {
       "at": [

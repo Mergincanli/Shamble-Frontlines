@@ -106,11 +106,279 @@
       "what": "body size for pushing"
     },
     {
+      "export": "pushing.dummy_health",
+      "field": "dummy_health",
+      "old_game": "none in his Export's old-game list",
+      "unit": "health",
+      "what": "a dummy's full health: what it stands with and comes back with"
+    },
+    {
+      "export": "pushing.dummy_down_time_s",
+      "field": "dummy_down_time_s",
+      "old_game": "none in his Export's old-game list",
+      "unit": "s",
+      "what": "how long a felled dummy stays down before it stands again"
+    },
+    {
       "export": "aim_down_sights.ads_speed_multiplier",
       "field": "ads_speed_multiplier",
       "old_game": "T.adsMoveMult",
       "unit": "times",
       "what": "walking speed while aiming"
+    },
+    {
+      "export": "measured.soldier_height_m",
+      "field": "body_height_m",
+      "old_game": "none (walls and houses endlessly high: no headroom)",
+      "unit": "m",
+      "what": "his height, for headroom and the head bump"
+    },
+    {
+      "export": "constants.shot_geometry.gun_height_m",
+      "field": "gun_height_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "how high above his feet his gun is: his shots leave from that height"
+    },
+    {
+      "export": "constants.shot_geometry.aim_dead_zone_m",
+      "field": "aim_dead_zone_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "an aim nearer his centre than this, across the ground, turns neither him nor his shot"
+    },
+    {
+      "export": "constants.shot_geometry.hit_cylinder_radius_m",
+      "field": "hit_cylinder_radius_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "a dummy is hit inside an upright cylinder from its feet: its radius"
+    },
+    {
+      "export": "constants.shot_geometry.hit_cylinder_height_m",
+      "field": "hit_cylinder_height_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "that cylinder's height, from its feet"
+    },
+    {
+      "export": "constants.shot_geometry.level_shot_height_grace_m",
+      "field": "level_shot_height_grace_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "a level shot still hits a dummy this far above its head or below its feet"
+    },
+    {
+      "field": "foot_radius_m",
+      "old_game": "none (the old game stands him on the point under his centre: shamble-game.js:2539)",
+      "sandbox": "src/movement.ts:59-60, used :163, :194, :199",
+      "unit": "m",
+      "value": 0.15,
+      "what": "the small circle round his centre that he stands on, so he holds a little past an edge"
+    },
+    {
+      "field": "pull_share_per_step",
+      "old_game": "none (no pull: he rises once his centre crosses the step's edge, shamble-game.js:2539-2540)",
+      "sandbox": "src/movement.ts:61-62, used :186-190",
+      "unit": "share",
+      "value": 0.5,
+      "what": "after a step-up, the share of the carry onto the step left that he gets each step"
+    },
+    {
+      "field": "pull_done_under_m",
+      "old_game": "none (no pull)",
+      "sandbox": "src/movement.ts:63, used :186",
+      "unit": "m",
+      "value": 0.03,
+      "what": "a carry left shorter than this is given all at once"
+    },
+    {
+      "field": "pull_to_foot_pct",
+      "old_game": "none (no pull)",
+      "sandbox": "src/movement.ts:172 (0.9 x the foot radius)",
+      "unit": "%",
+      "value": 90,
+      "what": "the carry brings his centre this share of his foot circle short of the step's edge"
+    },
+    {
+      "field": "step_allowance_m",
+      "old_game": "none (a surface more than T.stepUp above his feet is refused, no allowance: shamble-game.js:2533-2535)",
+      "sandbox": "src/yard.ts:38-39, used :219, :245, :265, :309",
+      "unit": "m",
+      "value": 0.005,
+      "what": "how far above the step-up a top may be and still be walked onto"
+    },
+    {
+      "field": "snap_down_m",
+      "old_game": "none (no snap: he falls in small hops, shamble-game.js:2537-2540)",
+      "sandbox": "src/movement.ts:64-65, used :199 with the slope term",
+      "unit": "m",
+      "value": 0.2,
+      "what": "a drop he walks down instead of falling, plus the slope under his foot"
+    },
+    {
+      "field": "push_height_gap_m",
+      "old_game": "none (no such rule)",
+      "sandbox": "src/push.ts:10-11, used :43",
+      "unit": "m",
+      "value": 1,
+      "what": "two soldiers whose feet are this far apart in height or more do not push"
+    },
+    {
+      "field": "push_sideways_share",
+      "old_game": "none (no such rule)",
+      "sandbox": "src/push.ts:12-13, used :71-72",
+      "unit": "share",
+      "value": 0.7,
+      "what": "how far a head-on push turns sideways, so the two slide round each other"
+    },
+    {
+      "field": "push_keep_going_share",
+      "old_game": "none (no such rule)",
+      "sandbox": "src/push.ts:14-15, used :99-104",
+      "unit": "share",
+      "value": 0.5,
+      "what": "the most of his own step forward a push may undo"
+    },
+    {
+      "field": "push_most_m_per_step",
+      "old_game": "none (no such rule)",
+      "sandbox": "src/push.ts:16-17, used :106-110",
+      "unit": "m",
+      "value": 0.25,
+      "what": "the most one step's push may move him"
+    },
+    {
+      "field": "push_head_on_gate_m_per_s",
+      "old_game": "none (no such rule)",
+      "sandbox": "src/push.ts:65",
+      "unit": "m/s",
+      "value": 0.2,
+      "what": "the push turns sideways only when the two close faster than this"
+    },
+    {
+      "field": "push_keep_going_gate_m_per_s",
+      "old_game": "none (no such rule)",
+      "sandbox": "src/push.ts:95-96",
+      "unit": "m/s",
+      "value": 0.1,
+      "what": "the keep-going limit applies only when he moves faster than this"
+    },
+    {
+      "export": "smg.fire_interval_s",
+      "field": "fire_interval_s",
+      "old_game": "WEAPONS.shabzon.fireInterval",
+      "unit": "s",
+      "what": "the time between two shots while the trigger is held"
+    },
+    {
+      "export": "smg.range_m",
+      "field": "range_m",
+      "old_game": "WEAPONS.shabzon.range",
+      "unit": "m",
+      "what": "how far a shot flies"
+    },
+    {
+      "export": "smg.sprint_to_fire_delay_s",
+      "field": "sprint_to_fire_delay_s",
+      "old_game": "none in his Export's old-game list",
+      "unit": "s",
+      "what": "the wait after a sprint ends before the gun fires"
+    },
+    {
+      "export": "smg.spread_rest_rad",
+      "field": "spread_rest_rad",
+      "old_game": "WEAPONS.shabzon.spreadHip",
+      "unit": "rad",
+      "what": "how far a shot fired from the hip may scatter to either side"
+    },
+    {
+      "export": "smg.spread_rest_ads_rad",
+      "field": "spread_rest_ads_rad",
+      "old_game": "WEAPONS.shabzon.spreadADS",
+      "unit": "rad",
+      "what": "how far a shot may scatter to either side while he aims down the sights (the gun's file holds his word's value in its place: SPREAD-SIGHTS)"
+    },
+    {
+      "export": "smg.damage",
+      "field": "damage",
+      "old_game": "WEAPONS.shabzon.damage",
+      "unit": "health",
+      "what": "the health one shot takes from a soldier it hits, before the falloff"
+    },
+    {
+      "export": "smg.falloff_start_m",
+      "field": "falloff_start_m",
+      "old_game": "WEAPONS.shabzon.falloffStart",
+      "unit": "m",
+      "what": "the distance up to which a shot does its full damage"
+    },
+    {
+      "export": "smg.falloff_end_m",
+      "field": "falloff_end_m",
+      "old_game": "WEAPONS.shabzon.falloffEnd",
+      "unit": "m",
+      "what": "the distance from which a shot does only its least share of damage: from the start to here the share falls in a straight line"
+    },
+    {
+      "export": "smg.falloff_min_share",
+      "field": "falloff_min_share",
+      "old_game": "WEAPONS.shabzon.falloffMin",
+      "unit": "share",
+      "what": "the least share of its damage a shot does, at and beyond the falloff's end"
+    },
+    {
+      "export": "smg.recoil_view_kick",
+      "field": "recoil_view_kick",
+      "old_game": "WEAPONS.shabzon.recoil",
+      "unit": "kick",
+      "what": "how strongly each of his own shots widens his view for a moment: 0 is no kick"
+    },
+    {
+      "export": "smg.magazine",
+      "field": "magazine",
+      "old_game": "WEAPONS.shabzon.mag",
+      "unit": "rounds",
+      "what": "how many rounds the gun holds: one shot takes one, and an empty gun reloads by itself"
+    },
+    {
+      "export": "smg.reload_time_s",
+      "field": "reload_time_s",
+      "old_game": "WEAPONS.shabzon.reload",
+      "unit": "s",
+      "what": "how long a reload takes: no shot leaves until it is over"
+    },
+    {
+      "export": "smg.active_reload_window_start_pct",
+      "field": "active_reload_window_start_pct",
+      "old_game": "none in his Export's old-game list",
+      "unit": "%",
+      "what": "where in the reload the band starts in which a second press ends it at once"
+    },
+    {
+      "export": "smg.active_reload_window_width_pct",
+      "field": "active_reload_window_width_pct",
+      "old_game": "none in his Export's old-game list",
+      "unit": "%",
+      "what": "how wide that band is: 0 is no band"
+    },
+    {
+      "export": "smg.spread_per_shot_rad",
+      "must_be": 0,
+      "old_game": "WEAPONS.shabzon.spreadPerShot",
+      "what": "the spread each shot adds: the game is built without it"
+    },
+    {
+      "export": "smg.spread_max_rad",
+      "must_be": 0,
+      "old_game": "WEAPONS.shabzon.spreadMax",
+      "what": "the most spread the shots add up to: the game is built without it"
+    },
+    {
+      "export": "smg.spread_recovery_rad_per_s",
+      "must_be": 0,
+      "old_game": "WEAPONS.shabzon.spreadDecay",
+      "what": "how fast the added spread goes away: the game is built without it"
     }
   ],
   "version": 1

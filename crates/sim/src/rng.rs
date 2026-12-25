@@ -5,9 +5,32 @@
 //!
 //! The layout is Bernstein's: sixteen 32-bit words, four constants, the 256-bit key, a 64-bit block counter, then
 //! the 64-bit stream id. One key gives 2^64 streams that never overlap; the simulation gives each purpose its own.
-//! Nothing here picks a stream or draws for a purpose yet: each purpose joins with its first draw.
+//! Each purpose that draws has its stream id here, never reused: the split's coin is the first (`SPLIT_COIN_STREAM`),
+//! and each later purpose joins with its first draw.
 
 use crate::SEED_BYTES;
+
+/// The split's coin's own stream (`loop_rules::SplitCoin`, his SPLIT-TIE (b) of 2026-12-07): one draw when a match is
+/// set up. Authority-only (ADR 0004 part 8: one stream per purpose, and no client's sim draws from it), and apart from
+/// any later match-setup stream. Id 0 stays no purpose's, so a stream made with a default 0 never draws a purpose's
+/// words.
+pub const SPLIT_COIN_STREAM: u64 = 1;
+
+/// The shots' spread: one word for every shot that leaves, whatever its gun's spread (`World`'s shot phase), so the
+/// stream's place is the same at every width. Authority-only, as the coin's: no client's simulation draws from it.
+/// Its place is the authority's part of the state; the key is the seed, never copied there (C2).
+pub const SPREAD_STREAM: u64 = 2;
+
+/// A word as a number in [-1, 1): its top 24 bits, less 2^23, times 2^-23 (ADR 0004 part 8: the simulation's own
+/// few sampling functions, with pinned vectors). Every step is exact in `f32` (a whole number of at most 24 bits,
+/// then a power of two), so every target gives the same bits, and it never gives 1. The word's low 8 bits are not
+/// read.
+#[must_use]
+pub fn signed_unit(word: u32) -> f32 {
+    // At most 2^24 - 1 before the subtraction, so the `i32` and its `f32` are exact.
+    let whole = (word >> 8) as i32 - (1 << 23);
+    whole as f32 * (1.0 / 8_388_608.0)
+}
 
 /// "expand 32-byte k", as four little-endian words.
 const CONSTANTS: [u32; 4] = [0x6170_7865, 0x3320_646e, 0x7962_2d32, 0x6b20_6574];
@@ -92,6 +115,14 @@ impl ChaCha8 {
     pub fn next_u64(&mut self) -> u64 {
         let low = u64::from(self.next_u32());
         low | (u64::from(self.next_u32()) << 32)
+    }
+
+    /// A fair coin: the top bit of the next 32 bits, one word drawn; true when it is set.
+    ///
+    /// # Panics
+    /// As [`Self::next_u32`], at the stream's last word.
+    pub fn coin(&mut self) -> bool {
+        self.next_u32() >> 31 == 1
     }
 
     /// Block `number` of this stream.
@@ -284,6 +315,29 @@ mod tests {
     }
 
     #[test]
+    fn a_coin_is_the_top_bit_of_one_word() {
+        for (case, (key, iv, keystream)) in PUBLISHED.iter().enumerate() {
+            let tops: Vec<bool> = bytes(keystream)
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|word| u32::from_le_bytes(*word) >> 31 == 1)
+                .collect();
+            let mut stream = stream_of(key, iv);
+            let coins: Vec<bool> = (0..32).map(|_| stream.coin()).collect();
+            assert_eq!(coins, tops, "TC{} differs", case + 1);
+            assert_eq!(stream.position(), 32);
+        }
+        // TC1's first word is 0x2fef003e (clear) and TC2's 0xa0e95ecf (set), both on stream 0. TC3, key 0 with the IV
+        // 01 00 00 00 00 00 00 00, is stream id 1, the split coin's; its first word 0xb34b8f2b is set.
+        let (one, two, three) = (PUBLISHED[0], PUBLISHED[1], PUBLISHED[2]);
+        assert!(!stream_of(one.0, one.1).coin());
+        assert!(stream_of(two.0, two.1).coin());
+        assert_eq!(stream_of(three.0, three.1).stream(), SPLIT_COIN_STREAM);
+        assert!(ChaCha8::new(&[0; SEED_BYTES], SPLIT_COIN_STREAM).coin());
+    }
+
+    #[test]
     fn streams_of_one_key_differ_and_each_half_of_the_id_counts() {
         let seed = [7; SEED_BYTES];
         let first = |stream: u64| ChaCha8::new(&seed, stream).next_u64();
@@ -305,6 +359,37 @@ mod tests {
             (stream.next_u32(), stream.next_u32()),
             (0x37b7_a234, 0xec19_1d75)
         );
+    }
+
+    /// The pinned vectors of the spread's mapping (ADR 0004 part 8), by bits: the ends of the range and its middle;
+    /// the low 8 bits are not read; and over a stream's words every answer is a whole number of 2^-23 in [-1, 1).
+    #[test]
+    fn a_word_maps_to_a_signed_unit_by_its_top_24_bits_exactly() {
+        #[rustfmt::skip]
+        let pins: [(u32, u32); 8] = [
+            (0x0000_0000, 0xbf80_0000), // -1
+            (0x0000_00ff, 0xbf80_0000), // -1: the low byte is not read
+            (0x0000_0100, 0xbf7f_fffe), // -1 + 2^-23
+            (0x7fff_ffff, 0xb400_0000), // -2^-23
+            (0x8000_0000, 0x0000_0000), // +0, never -0
+            (0x8000_0100, 0x3400_0000), // 2^-23
+            (0xc000_0000, 0x3f00_0000), // 0.5
+            (0xffff_ffff, 0x3f7f_fffe), // 1 - 2^-23: never 1
+        ];
+        for (word, bits) in pins {
+            assert_eq!(signed_unit(word).to_bits(), bits, "{word:08x}");
+        }
+        let mut stream = ChaCha8::new(&[9; SEED_BYTES], SPREAD_STREAM);
+        for _ in 0..100_000 {
+            let unit = signed_unit(stream.next_u32());
+            let steps = unit * 8_388_608.0;
+            assert!(
+                (-1.0..1.0).contains(&unit) && steps == steps.trunc(),
+                "{unit}"
+            );
+        }
+        // The spread's stream is a purpose of its own: not the coin's, and not the default 0.
+        const { assert!(SPREAD_STREAM != SPLIT_COIN_STREAM && SPREAD_STREAM != 0) };
     }
 
     #[test]

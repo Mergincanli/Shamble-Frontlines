@@ -48,9 +48,7 @@ LOOP_V2 (§5 units, §7 combat feel, §13 amps, loot and ammo). The reference ro
 ### Faction ideas (sketches to iterate)
 - `[IDEA]` Soviets: a crewed walker; the pilot's leap stuns infantry and the gunners finish them (every seat has a
   verb). (2026-11-04)
-- `[IDEA]` Allies: a tier-two Cryo specialist: the freeze builds up visibly, then it leaps and shatters the target;
-  it's exposed while it channels. An IFV whose turret weapon depends on the passenger's class (Red Alert 3's
-  Multigunner as the reference). (2026-11-04)
+- `[IDEA]` Allies: at tier two, a cryo unit (working name: cryo legionnaire), brought up to date on 2026-12-06 with his words of 2026-12-01 (his block of that day for the docs, item 3): "A cryo beam builds up, slows more and more, then freezes for 2 s. A leap onto the frozen enemy shatters them with a big comic "KRSSH" and ice VFX. The build-up lets the victim see it coming." It gets a name of its own before it reaches art or content (his item 3b). From 2026-11-04: it's exposed while it channels. An IFV whose turret weapon depends on the passenger's class (Red Alert 3's Multigunner as the reference). (2026-11-04)
 - `[IDEA]` Empire: a hover skimmer as its first vehicle (fast, crosses water, sideways dash, rides just above the
   ground; no true flight under the top-down camera), and a disguise transport at tier two. (2026-11-04)
 - `[DECIDED]` Empire: the Hornet. In his words: "The Hornet is a tier-one unit of the Empire: a vehicle on one wheel
@@ -63,6 +61,10 @@ LOOP_V2 (§5 units, §7 combat feel, §13 amps, loot and ammo). The reference ro
     decided: "the counter triangle and tier one stay shared; the differences grow with tech (tier-two specialists and
     vehicles are unique)", while the Hornet is a tier-one unit of the Empire alone. And the idea just above: "Empire:
     a hover skimmer as its first vehicle", while the Hornet is a vehicle at tier one. Both lines stay as they are.
+- `[IDEA]` (2026-12-01) His ideas from his walk summary of 1 December, which his block of that evening for the docs (item 3) gives "as ideas and not final"; "nothing becomes decided by this." His words: "Tiers: Tier 1 the Leaper (name check: the Reaper?), Tier 2 the Hammer tank, Tier 3 artillery and the Empire's former big unit, Tier 4 the giants." The name check is answered: "the Tier 1 unit is the Leaper, my final name of 25 and 26 November."
+  - "Empire Tier 4: a hovering Japanese castle, fitting the castle insignia, with a shrink ray." "Shrunk enemies turn tiny and squeaky, fast but weak, and can be run over; it lasts a few seconds on players. The twist: when the late game fills with giants, the Empire shrinks them." "Crew like the Soviet giant: a pilot, a main gunner on the shrink ray, and two side slots where the unit type you bring adds a perk (e.g. an engineer repairs). It still works with just a pilot, but weaker." "Sketched as a Himeji-style keep on a floating rock with hover engines. Open: this castle or a lower hover-tank shape."
+  - "Empire mechs so far: a lighter mech with a long-barrelled 40 mm gun, and a heavier one with two cannons."
+  - "Faction names are only examples."
 
 ---
 

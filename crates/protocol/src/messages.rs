@@ -7,8 +7,15 @@
 //! definition of the mode hash and the join token's format. A counter (a sequence, a press counter) wraps at its
 //! wire width: two values are compared only with `wrap`'s compares, never with `<`.
 
-/// The protocol's version, which a `Join` carries and the room checks.
-pub const PROTOCOL_VERSION: u16 = 1;
+/// The protocol's version, which a `Join` carries and the room checks. 2: the own soldier's record holds his weapon
+/// (70 bytes where version 1 had 60). 3: a snapshot carries the tick's shots. 4 (the dummy and the hit): a shot carries
+/// the soldier it hit and the damage it did, the own soldier his health, and a snapshot the other soldiers. 5 (the
+/// reload): his weapon's rounds and reload are in use, and a flag bit says that the reload's one try is used up.
+pub const PROTOCOL_VERSION: u16 = 5;
+
+/// The most soldiers a match holds, one a slot (the room ties it to the simulation's table): every slot the wire
+/// names lies below it.
+pub const MAX_SOLDIERS: usize = 48;
 
 /// The buttons a command has room for: one held bit and one press counter each.
 pub const BUTTONS: usize = 16;
@@ -114,9 +121,11 @@ pub struct Command {
     pub tick: u32,
     /// Moves forward only and wraps. Provisional: its width (the drafts say 16 bits or narrower).
     pub sequence: u16,
-    /// The move vector's x; the vector's length is at most 1. Provisional: its scale and width.
+    /// The move vector's x: the move on the map's ground plane, in the map's own axes, `move_x` along +x and `move_y`
+    /// along +z (the page turns its keys into them from its camera); the vector's length is at most 1, and a room
+    /// refuses a longer one. Provisional: its scale and width.
     pub move_x: i8,
-    /// The move vector's y. Provisional: its scale and width.
+    /// The move vector's y, along the map's +z. Provisional: its scale and width.
     pub move_y: i8,
     /// One bit per button held. Provisional: 16 is a capacity, and the buttons enter with the systems that read them.
     pub buttons: u16,
@@ -132,6 +141,8 @@ pub struct Command {
 /// The world point the player aims at (ADR 0001 part 5: "at most 80 bits"). Provisional as a whole: the step of
 /// 1 cm and the widths are borrowed from the snapshot encoding of entity positions (part 6, E3); the codec sets them
 /// under PM-0001-51. The encoder clamps to the map: E3's height is 12 bits (0 to 40.95 m), and `y` here holds more.
+/// x -32,768 with y 0 and z 0 means "no aim in this command" ([`AimPoint::NONE`]): a room takes it without asking the
+/// map's bounds, and refuses any other aim outside them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AimPoint {
@@ -141,6 +152,15 @@ pub struct AimPoint {
     pub y: u16,
     /// In centimetres. Provisional, as the type says.
     pub z: i16,
+}
+
+impl AimPoint {
+    /// No aim in this command: x is its type's least, outside every map's bounds, so no real aim is ever this point.
+    pub const NONE: Self = Self {
+        x: i16::MIN,
+        y: 0,
+        z: 0,
+    };
 }
 
 /// The time the player's view showed: the interpolation tick plus a fraction of a tick.
@@ -165,8 +185,167 @@ pub struct OwnState {
     pub presses: [u8; BUTTONS],
 }
 
-/// Room to client, every tick: the snapshot's header (ADR 0001 part 6) and the receiving player's own part. Its
-/// other sections enter with the data they hold.
+/// The flag bits of a soldier's row, as the wire carries them: the simulation's own (the room ties the two lists).
+pub const SOLDIER_OCCUPIED: u8 = 1;
+pub const SOLDIER_ALIVE: u8 = 2;
+pub const SOLDIER_GROUNDED: u8 = 4;
+pub const SOLDIER_SPRINTING: u8 = 8;
+pub const SOLDIER_SPRINT_LOCKED: u8 = 16;
+/// He aims down the sights this tick: not whether he holds an aim point (`OwnSoldier::aim`).
+pub const SOLDIER_AIMING: u8 = 32;
+/// Every flag bit a soldier's row has.
+pub const SOLDIER_FLAGS: u8 = 63;
+
+/// The flag bits of a weapon's state, as the wire carries them: the simulation's own (the room ties the two lists).
+/// A click made while the gun could not fire waits for it.
+pub const WEAPON_CLICK_KEPT: u8 = 1;
+/// The one try to end the reload under way early is used up.
+pub const WEAPON_RELOAD_TRIED: u8 = 2;
+/// Every flag bit a weapon's state has.
+pub const WEAPON_FLAGS: u8 = 3;
+
+/// The receiving player's own weapon, as his row holds it: the row's last ten bytes, field for field. Whole numbers
+/// only. The three timers are in the simulation's time units; what they mean is the simulation's to say
+/// (`sim::weapon::Weapon`). A record has a wire form only when no flag bit beyond `WEAPON_FLAGS` is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct OwnWeapon {
+    /// The gun he holds: its rank among the match's guns.
+    pub gun: u8,
+    /// The weapon's flag bits (`WEAPON_CLICK_KEPT` and `WEAPON_RELOAD_TRIED`).
+    pub flags: u8,
+    /// Units until his next shot is due; 0 when none is owed.
+    pub cooldown: u16,
+    /// Units until the gun is up after a sprint; 0 when it is up.
+    pub raise: u16,
+    /// The rounds in the magazine.
+    pub ammo: u16,
+    /// Units until the reload under way is over; 0 when none is.
+    pub reload: u16,
+}
+
+/// The receiving player's own soldier, as the room's simulation holds his row (ADR 0001 part 4: "sent unquantised"):
+/// every field of the row, in the row's own order, so that a client starts from exactly the server's state. A number
+/// the simulation holds as an `f32` travels as that number's bits, which keeps this crate to whole numbers. A record
+/// has a wire form only when each of those is finite, no flag bit beyond `SOLDIER_FLAGS` is set, the occupied bit is
+/// (a soldier that is sent holds a slot) and his weapon has one; the decoder takes no other. When he is down and comes
+/// back is the room's alone, and not sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct OwnSoldier {
+    /// The slot's generation: another one in the same slot means he was placed there, not moved.
+    pub generation: u16,
+    /// The row's flag bits (`SOLDIER_OCCUPIED` and the five beside it).
+    pub flags: u8,
+    pub team: u8,
+    /// The feet in metres, x, y, z: the bits of three `f32`.
+    pub position: [u32; 3],
+    /// In metres a second, x, y, z: the bits of three `f32`.
+    pub velocity: [u32; 3],
+    /// In whole units of the simulation's stamina.
+    pub stamina: u64,
+    /// The direction he faces across the map, x then z: the bits of two `f32`.
+    pub facing: [u32; 2],
+    /// The move the last command held, x then y.
+    pub held_move: [i8; 2],
+    /// The aim the last command with a real aim held: "no aim" ([`AimPoint::NONE`]) until one does.
+    pub aim: AimPoint,
+    /// What is left of the pull onto a step, x then z: the bits of two `f32`.
+    pub pull: [u32; 2],
+    /// His weapon's state.
+    pub weapon: OwnWeapon,
+    /// In hundredths of a point (the simulation's `health::hundredths`): a hit takes its damage from it, and at 0 he
+    /// falls.
+    pub health: u16,
+}
+
+/// The most shots one snapshot carries: a soldier fires at most one a tick.
+pub const MAX_SHOTS: usize = MAX_SOLDIERS;
+
+/// What stopped a shot, as the wire carries it: the simulation's own (the room ties the two lists). Nothing (a cast
+/// with no number: the shot ends where it starts), the end of its reach, the map's floor, a shape, a soldier's body.
+pub const SHOT_STOP_NONE: u8 = 0;
+pub const SHOT_STOP_REACH: u8 = 1;
+pub const SHOT_STOP_FLOOR: u8 = 2;
+pub const SHOT_STOP_SHAPE: u8 = 3;
+pub const SHOT_STOP_SOLDIER: u8 = 4;
+/// The last stop kind: a decoder refuses any above it.
+pub const SHOT_STOP_MOST: u8 = 4;
+
+/// The slot and the generation of the soldier a shot hit when it hit none (the simulation's `SoldierId::NONE`).
+pub const NO_HIT: u16 = u16::MAX;
+
+/// One shot of the tick a snapshot is of (ADR 0004 part 19's event list, the shots' part): who fired it (his slot
+/// and the slot's generation), the gun, what stopped it (`SHOT_STOP_*`), where it started and stopped, x, y, z in
+/// metres, each the bits of an `f32`, unquantised (Slice 3 codes the event section for the network), and the soldier
+/// it hit with the damage it did, in hundredths of a point. A shot has a wire form only when its stop kind is one of
+/// the five, its six numbers are finite, and it names a hit exactly when a soldier stopped it: then a slot within the
+/// match, and otherwise `NO_HIT` twice and no damage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ShotEvent {
+    pub slot: u16,
+    pub generation: u16,
+    pub gun: u8,
+    pub stop: u8,
+    pub start: [u32; 3],
+    pub end: [u32; 3],
+    pub hit_slot: u16,
+    pub hit_generation: u16,
+    pub damage: u16,
+}
+
+impl ShotEvent {
+    /// No shot: no hit, and every other field zero; the rows of a snapshot's list past its count.
+    pub const NONE: Self = Self {
+        slot: 0,
+        generation: 0,
+        gun: 0,
+        stop: SHOT_STOP_NONE,
+        start: [0; 3],
+        end: [0; 3],
+        hit_slot: NO_HIT,
+        hit_generation: NO_HIT,
+        damage: 0,
+    };
+}
+
+/// The most other soldiers one snapshot carries: every soldier of a match but the one it is sent to.
+pub const MAX_OTHERS: usize = MAX_SOLDIERS - 1;
+
+/// Another soldier than the receiving player's own, as the room's simulation holds his row: what a client draws him
+/// from and no more (the advisor agent's condition 21 on the dummy's plan). His slot and its generation, his flags but
+/// the sprint lock (his own to know), his team, his feet and his facing (the bits of `f32`, unquantised: Slice 3 codes
+/// the section for the network) and his health. A record has a wire form only when its slot lies within the match,
+/// its flags hold the occupied bit and no bit beyond `SOLDIER_FLAGS` nor the sprint lock, and its five numbers are
+/// finite; the decoder takes no other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct OtherSoldier {
+    pub slot: u16,
+    pub generation: u16,
+    pub flags: u8,
+    pub team: u8,
+    pub position: [u32; 3],
+    pub facing: [u32; 2],
+    pub health: u16,
+}
+
+impl OtherSoldier {
+    /// No soldier: every field zero; the rows of a snapshot's list past its count.
+    pub const NONE: Self = Self {
+        slot: 0,
+        generation: 0,
+        flags: 0,
+        team: 0,
+        position: [0; 3],
+        facing: [0; 2],
+        health: 0,
+    };
+}
+
+/// Room to client, every tick: the snapshot's header (ADR 0001 part 6), the receiving player's own part, his own
+/// soldier, the tick's shots and the other soldiers. Its other sections enter with the data they hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Snapshot {
@@ -184,4 +363,16 @@ pub struct Snapshot {
     pub group: u8,
     /// The receiving player's own part; none before the room has a player in that slot.
     pub own: Option<OwnState>,
+    /// The receiving player's own soldier; none when the snapshot brings none.
+    pub soldier: Option<OwnSoldier>,
+    /// The tick's shots, the first `shot_count` of them, in slot order (the event section's shots), and
+    /// `ShotEvent::NONE` past them. A fixed array, so a snapshot is made and read with no allocation.
+    #[cfg_attr(test, ts(as = "Vec<ShotEvent>"))]
+    pub shots: [ShotEvent; MAX_SHOTS],
+    pub shot_count: u8,
+    /// The other soldiers, the first `other_count` of them, their slots rising, and `OtherSoldier::NONE` past them;
+    /// never the receiving player's own, whose part is `soldier`. A fixed array, as the shots are.
+    #[cfg_attr(test, ts(as = "Vec<OtherSoldier>"))]
+    pub others: [OtherSoldier; MAX_OTHERS],
+    pub other_count: u8,
 }

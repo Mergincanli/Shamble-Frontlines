@@ -1294,7 +1294,7 @@ pick where a step offers one.
 11. A conscript in each faction's colours, beside legacy's conscript (§2), built at the same cap. Expected: the round
     shoulder pieces, the centre stripe and the long trench-coat jacket; the factions told apart by colour.
 12. Weapons and headgear at the game camera (§3, §6.3), on the soldier built at the same cap. Expected: real weapon
-    silhouettes, no plain tubes or cylinders; weapons and headgear read first from above.
+    silhouettes; weapons and headgear read first from above.
 13. A soldier strafing on the full rig, then the fight on screen at Low's animation budget, where the budget LOD gives
     the cheaper rig by importance (own squad, nearest, shooting: part 6), not by distance, so cheaper-rig soldiers
     stand beside full-rig ones (§2). Expected: the body reacts to strafing on the full rig; on the soldiers the

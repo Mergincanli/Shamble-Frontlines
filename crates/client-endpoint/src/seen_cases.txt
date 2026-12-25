@@ -1,0 +1,23 @@
+# One soldier in two blocks one tick apart, and where a frame between them draws him: the endpoint's cast
+# (`Endpoint::seen`) and the page's picture (`blendRows`, packages/client/src/soldier/rows.ts) both read this list.
+# older | newer | how far between them, in 65,536ths -> drawn. A soldier: his generation, up or down, x, y, z; - is none.
+# Worked out by hand, by neither of the two.
+# Between his two places, at the start, a quarter, half and three quarters of the way, and a hair before the end.
+1 up 0 0 0 | 1 up 2 1 -4 | 1 -> up 0 0 0
+1 up 0 0 0 | 1 up 2 1 -4 | 16384 -> up 0.5 0.25 -1
+1 up 0 0 0 | 1 up 2 1 -4 | 32768 -> up 1 0.5 -2
+1 up 0 0 0 | 1 up 2 1 -4 | 49152 -> up 1.5 0.75 -3
+1 up 0 0 0 | 1 up 2 1 -4 | 65535 -> up 2 1 -4
+# A walker's tick of 0.21 m, far out on the map, both ways.
+3 up 30.5 0 18 | 3 up 30.71 0 18 | 32768 -> up 30.605 0 18
+3 up -30.5 0 -18 | 3 up -30.5 0 -18.21 | 16384 -> up -30.5 0 -18.0525
+# He stands still.
+2 up 24.5 0 -7 | 2 up 24.5 0 -7 | 40000 -> up 24.5 0 -7
+# Another soldier had his slot, or nobody had it: he is drawn whole at his own place, never slid there.
+1 up 0 0 0 | 2 up 8 0 8 | 16384 -> up 8 0 8
+- | 2 up 8 0 8 | 16384 -> up 8 0 8
+# He fell in the newer block: he is drawn down, and is no body to aim at.
+1 up 0 0 0 | 1 down 1 0 0 | 32768 -> down 0.5 0 0
+# He left in the newer block, or never was there.
+1 up 0 0 0 | - | 32768 -> none
+- | - | 32768 -> none

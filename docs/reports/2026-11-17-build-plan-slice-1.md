@@ -945,6 +945,8 @@ Tools run by their path: the settings deny `npx`, `npm run` and `npm test` in se
 | Legacy | `node tools/gate.mjs`, unchanged and green (nothing in `legacy/` is touched) | 1 |
 | CI | `gate`, `smoke` and `toolchain` green on the head, push and pull request, read by hand before every merge | 1 |
 
+_2026-12-07, Mustafa's CI-DIET (`docs/DECISIONS.md`): "Include changing `on: push:` to `branches: [main]` in `toolchain.yml` and `gate.yml` so PR pushes stop running two 20-minute runs per push (keep `pull_request` as-is, and keep no-cache and the network cut)." Since then CI runs on a push only for main; a branch's head gets its runs on its pull request._
+
 **What these cannot show**, said in every report: Firefox and WebKit (the container has Chromium only); Safari; any
 timed mark on a named machine; the gate's planted-defect runs (`--prove`).
 

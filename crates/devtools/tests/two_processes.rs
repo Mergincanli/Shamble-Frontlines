@@ -1,5 +1,5 @@
 //! The same build reproduces itself in another process (ADR 0001's replay line; PM-0004-18): the test starts its own
-//! program twice more, each child replays every committed recording's script and a 36,000-tick scripted match, and
+//! program twice more, each child replays every committed recording's script and a 36,000-tick roam of the map, and
 //! prints the hashes of every step. The parent compares the two children with each other and with the files, and
 //! names the first step that differs.
 //!
@@ -15,13 +15,13 @@ use devtools::compare::{Column, first_difference};
 use devtools::files::read_plain;
 use devtools::recording::{Recording, TickHashes, parse_hashes};
 use devtools::replay::replay;
-use devtools::scripts::{Content, RECORDINGS, looped};
+use devtools::scripts::{Content, RECORDINGS, roam};
 
 /// The variable that, with the parent's own arguments, makes a run of this program a child.
 const ROLE: &str = "SHAMBLE_TWO_PROCESSES_CHILD";
 const NAME: &str = "two_more_processes_give_the_same_hashes_as_each_other_and_as_the_files";
 const ARGUMENTS: [&str; 4] = ["--exact", NAME, "--nocapture", "--test-threads=1"];
-const LONG: (&str, u32) = ("long-loop", 36_000);
+const LONG: (&str, u32) = ("long-roam", 36_000);
 /// What each of a child's lines starts with: nothing the test harness prints does.
 const LINE: &str = "two-processes ";
 
@@ -30,13 +30,13 @@ fn child_report() -> String {
     use std::fmt::Write;
     let fingerprint = RandomState::new().hash_one(0x5348_4D42u32);
     let mut report = format!("\n{LINE}fingerprint {fingerprint:016x}\n");
-    // Every recording on its own frozen content; the long match on the first one's.
+    // Every recording on its own frozen content; the long match, twenty minutes of roaming, on the walk's.
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("recordings");
     let frozen = |name: &str| {
         read_plain(&folder, &format!("{name}.content.json")).expect("the frozen content")
     };
-    let first = frozen("first-loop");
-    let long = looped(LONG.0, LONG.1, 9, &Content::of(&first, "test-scene"));
+    let first = frozen("walk");
+    let long = roam(LONG.0, LONG.1, 9, &Content::of(&first, "test-scene"));
     let scripted = RECORDINGS.iter().map(|(name, map_id, script)| {
         let bundle = frozen(name);
         (*name, script(&Content::of(&bundle, map_id)), bundle)

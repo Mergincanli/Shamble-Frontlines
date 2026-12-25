@@ -1,0 +1,19 @@
+{
+  "format": "shamble-model-budgets",
+  "version": 1,
+  "source": "docs/LOOK_V2.md, section 8: his starting numbers, in triangles. budgets.test.mjs holds every row to that table.",
+  "above_aim_for": "warn",
+  "above_look_out": "fail",
+  "rows": [
+    { "class": "soldier", "asset": "Soldier, with gear", "aim_for": [3000, 5000], "look_out_above": 8000 },
+    { "class": "weapon", "asset": "Weapon", "aim_for": [300, 1500], "look_out_above": 2500 },
+    { "class": "light_vehicle", "asset": "Light vehicle", "aim_for": [5000, 10000], "look_out_above": 15000 },
+    { "class": "tank_or_mech", "asset": "Tank or mech", "aim_for": [10000, 20000], "look_out_above": 30000 },
+    { "class": "tier_4_giant", "asset": "Tier 4 giant", "aim_for": [25000, 50000], "look_out_above": 80000 },
+    { "class": "building", "asset": "Building, enterable shell", "aim_for": [5000, 15000], "look_out_above": 25000 },
+    { "class": "prop", "asset": "Prop (crate, sandbag)", "aim_for": [100, 1000], "look_out_above": 2000 },
+    { "class": "tree", "asset": "Tree", "aim_for": [1000, 3000], "look_out_above": 5000 },
+    { "class": "bush_or_grass", "asset": "Bush or grass tuft", "aim_for": [50, 500], "look_out_above": 1000 },
+    { "class": "rock", "asset": "Rock", "aim_for": [200, 1500], "look_out_above": 3000 }
+  ]
+}

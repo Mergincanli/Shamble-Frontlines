@@ -6,18 +6,36 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   BANNED_MATHS,
   bannedMathsProblems,
+  builtPageProblems,
   bundleProblems,
+  DEV_MARKERS,
+  REPLAY_FILES,
+  replayProblems,
   checkCli,
   checkCliFile,
   checkOutDir,
   CONTENT_FILE,
   contentProblems,
   cspProblems,
+  DEV_PAGES,
+  devChunkProblems,
+  devFileProblems,
+  devPage,
+  devRunProblems,
+  EDITOR_ASSETS,
+  EDITOR_PAGE,
+  editorChunkProblems,
+  editorFileProblems,
+  editorRunProblems,
+  filesByRun,
   formatSizeTable,
   FUSED_STEPS,
   fusedMultiplyAddProblems,
   libmProblems,
   lockedWasmBindgenVersion,
+  LOOK_ASSETS,
+  LOOK_MARK,
+  LOOK_PAGE,
   MARKUP_SINKS,
   markupSinkProblems,
   MAX_CONTENT_BYTES,
@@ -25,6 +43,8 @@ import {
   missingOverflowOverrides,
   nameSteps,
   NATIVE_TESTS,
+  noWasmProblems,
+  otherPageProblems,
   overriddenCrates,
   plainFilesOf,
   PLAYERS_IMPORTS,
@@ -33,6 +53,9 @@ import {
   registryRemapFlag,
   runtimeCrates,
   SCANNED_SOURCES,
+  SCENE_ASSETS,
+  SCENE_MARK,
+  SCENE_PAGE,
   simFeatureDifferences,
   simFeatureList,
   sizeTable,
@@ -41,6 +64,7 @@ import {
   TARGET_FEATURES_ALLOWED,
   TARGET_ONLY_ENTRIES,
   TEST_ONLY_FEATURES,
+  TOOL_MARK,
   tooLarge,
   twinProblems,
   UNLINKED_CRATES,
@@ -226,6 +250,25 @@ describe("the page stays ready for a strict content security policy", () => {
       expect(cspProblems([...good, broken]), problem).toEqual([`${broken.name}: ${problem}`]);
     }
   });
+
+  // #104's security-auditor N4: a browser opens each of these endings as a page, in any case.
+  test("a page, script or style is read by its ending in any case, and .htm, .xhtml and .svg are pages", () => {
+    const cases = [
+      [file("page.HTML", "<script>boot()</script>"), "an inline script"],
+      [file("page.htm", "<script>boot()</script>"), "an inline script"],
+      [file("page.xhtml", "<script>boot()</script>"), "an inline script"],
+      [file("PAGE.Htm", "<script>boot()</script>"), "an inline script"],
+      [file("icon.svg", "<svg><script>boot()</script></svg>"), "an inline script"],
+      [file("icon.svg", "<svg><style>circle{}</style></svg>"), "an inline style element"],
+      [file("icon.svg", '<svg><circle style="fill:red"/></svg>'), "a style attribute"],
+      [file("icon.svg", '<svg onload="boot()"></svg>'), "an inline event handler"],
+      [file("assets/X.JS", "x = eval(source)"), "eval"],
+      [file("assets/y.CSS", 'a{background:url("data:text/javascript,boot()")}'), "a script or the Wasm in a data: URL"],
+    ];
+    for (const [broken, problem] of cases) expect(cspProblems([...good, broken]), `${broken.name}: ${problem}`).toEqual([`${broken.name}: ${problem}`]);
+    // An image with none of them passes.
+    expect(cspProblems([...good, file("icon.svg", '<svg viewBox="0 0 8 8"><path d="M0 0h8"/></svg>')])).toEqual([]);
+  });
 });
 
 test("the build empties only its own dist or a folder named dist-<something>", () => {
@@ -242,19 +285,52 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   const page = file("assets/index-abc.js", "boot()");
   const dev = file(
     "assets/report-abc.js",
-    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know")',
+    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "camera-panel", "The version of the camera format the file is written in.", "How far behind the soldier the camera stands, along the ground, in metres.", sim.tune_gun(1), "no gun the match can play has these numbers", "gun-panel", "The time between two shots while the trigger is held, in seconds.", "tuned live", "content saved and taken", fetch(`./replay/lane-walk.${e}`))',
   );
+  // The paced replay's own chunk of the Worker's bundle: the recording's reader, with its first refusal's words.
+  const replayChunk = file("assets/replay-host-abc.js", 'throw Error("the bytes do not start with SHMBLREC: this is no recording")');
   const entry = worker.name;
   expect(bundleProblems([worker, page], true, entry)).toEqual([]);
-  expect(bundleProblems([worker, page, dev], false, entry)).toEqual([]);
+  expect(bundleProblems([worker, page, dev, replayChunk], false, entry)).toEqual([]);
   expect(bundleProblems([worker, file("assets/index-abc.js", "__wbg_init()")], true, entry)).toEqual([
     "assets/index-abc.js: the Wasm's glue outside the Worker's chunk",
   ]);
   expect(bundleProblems([worker, file("assets/index-abc.js", "WebAssembly.validate(b)")], true, entry)).toEqual([
     "assets/index-abc.js: the page's code names WebAssembly",
   ]);
-  expect(bundleProblems([worker, page, dev], true, entry)).toHaveLength(7);
-  expect(bundleProblems([worker, page], false, entry)).toHaveLength(7);
+  expect(bundleProblems([worker, page, dev, replayChunk], true, entry)).toHaveLength(18);
+  expect(bundleProblems([worker, page], false, entry)).toHaveLength(18);
+  // The gun panel's two lie in the Worker's own chunk: a production Worker that still asked for another gun is named, by
+  // the call alone too; the glue's own method, which every build holds, is no call.
+  expect(bundleProblems([file(worker.name, `${worker.bytes} "no gun the match can play has these numbers: it fires at most 30 times a second"`), page], true, entry)).toEqual([
+    'assets/worker-abc.js: development code in a production build ("no gun the match can play has these numbers")',
+  ]);
+  expect(bundleProblems([file(worker.name, `${worker.bytes} class Sim{tune_gun(a,b,c,d){return wasm.sim_tune_gun(a,b,c,d)}}`), page], true, entry)).toEqual([]);
+  expect(bundleProblems([file(worker.name, `${worker.bytes} t.tune_gun(a,b,c,d)`), page], true, entry)).toEqual([
+    'assets/worker-abc.js: development code in a production build (".tune_gun(")',
+  ]);
+  // The paced replay's two markers, each by its own side: the Worker's chunk of a production build that still held
+  // the recording's reader (the build's constant did not reach the Worker's bundle), and the page's that still
+  // fetched the replay's files; and a development build that lost either is told its list is out of date.
+  expect(bundleProblems([worker, page, replayChunk], true, entry)).toEqual([
+    'assets/replay-host-abc.js: development code in a production build ("the bytes do not start with SHMBLREC")',
+  ]);
+  expect(bundleProblems([worker, file("assets/index-abc.js", "boot(); fetch(`./replay/lane-walk.${e}`)")], true, entry)).toEqual([
+    'assets/index-abc.js: development code in a production build ("replay/lane-walk")',
+  ]);
+  expect(bundleProblems([worker, page, dev], false, entry)).toEqual([
+    'a development build without "the bytes do not start with SHMBLREC": the marker list is out of date',
+  ]);
+  // The guards' own words are in every build, and are no marker: a production Worker that refuses a "replay" passes.
+  expect(bundleProblems([file(worker.name, `${worker.bytes} case"replay":return!1; case"replay-done":return!1;`), page], true, entry)).toEqual([]);
+  // The styles are read too (3B-CSS-PROD): a production page whose stylesheet still holds a rule of the development
+  // tools is refused by that rule's name, and a development build may hold a marker in its styles alone.
+  const devStyle = file("assets/overlay-abc.css", "#key-diagram{position:fixed}");
+  expect(bundleProblems([worker, page, devStyle], true, entry)).toEqual(['assets/overlay-abc.css: development code in a production build ("key-diagram")']);
+  expect(bundleProblems([worker, page, file("assets/index-abc.css", "#stamina{position:fixed}")], true, entry)).toEqual([]);
+  const devLessStyle = file("assets/report-abc.js", dev.bytes.toString().replace('"key-diagram", ', ""));
+  expect(bundleProblems([worker, page, devLessStyle, replayChunk], false, entry)).toHaveLength(1);
+  expect(bundleProblems([worker, page, devLessStyle, devStyle, replayChunk], false, entry)).toEqual([]);
   // A page module whose file is named like the Worker's (a part of the page loaded later, split off from
   // app/worker-link.ts) is the page's all the same: the Worker's chunk is the one the build named, and no other.
   const lookalike = file("assets/worker-link-abc.js", "WebAssembly.instantiate(bytes); wasm.__wbindgen_start();");
@@ -268,6 +344,13 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
       expect.stringContaining("is not among the built scripts"),
     ]);
   }
+  // N4: a script or a style by its ending in any case, the Worker's chunk among them (his Advisor's word of 9 December).
+  const shipped = (name) => `${name}: development code in a production build ("key-diagram")`;
+  expect(bundleProblems([worker, page, file("assets/X.JS", "__wbg_init()")], true, entry)).toEqual(["assets/X.JS: the Wasm's glue outside the Worker's chunk"]);
+  expect(bundleProblems([worker, page, file("assets/X.JS", 'x("key-diagram")')], true, entry)).toEqual([shipped("assets/X.JS")]);
+  expect(bundleProblems([worker, page, file("assets/Y.CSS", "#key-diagram{}")], true, entry)).toEqual([shipped("assets/Y.CSS")]);
+  const upper = file("assets/worker-abc.JS", worker.bytes.toString());
+  expect(bundleProblems([upper, file("assets/index-abc.js", 'x("key-diagram")')], true, upper.name)).toEqual([shipped("assets/index-abc.js")]);
 });
 
 test("the Worker's chunk is the one entry chunk the build made from the Worker's source module", () => {
@@ -305,6 +388,8 @@ test("a built page holds the players' WebAssembly and no other", () => {
   expect(wasmProblems([...page, own, { name: "assets/data.bin", bytes: other }], players)).toEqual([
     "assets/data.bin: a WebAssembly file that is not the players' own",
   ]);
+  // N4: by its name's ending in any case, whatever its bytes.
+  expect(wasmProblems([...page, own, { name: "assets/X.WASM", bytes: Buffer.from("text") }], players)).toEqual(["assets/X.WASM: a WebAssembly file that is not the players' own"]);
   expect(wasmProblems([...page, own, { name: "empty.wasm", bytes: Buffer.alloc(0) }], players)).toEqual([
     "empty.wasm: a WebAssembly file that is not the players' own",
   ]);
@@ -760,15 +845,65 @@ describe("the built-file check", () => {
     expect(libmProblems([SQRTF_LEGACY, BUILTINS_ROUND, "roundf", ...NOT_MATHS], allowed)).toEqual([]);
     const beside = ["_RNvNtNtCs8f6xQ2mK1pZ_4libm4math6sqrtf26sqrtf2", SQRT_GENERIC, "_RNvNtNtNtCs4WfqS6F5PNm_17compiler_builtins4math9libm_math6roundf6roundf", "round", ACOSF];
     expect(libmProblems(beside, allowed)).toHaveLength(5);
-    // Today's list holds the two routines the content loader brings, and whatever joins it is a whole routine with
-    // its reason.
+    // Today's list holds the two routines the content loader brings and the 21 paths the build check prints for
+    // libm's exp and sincos and what they call (change-set 4c's C4), and whatever joins it is a whole routine with its
+    // reason. No libm entry is a bare prefix (`libm::math` and the like): each is a path the build printed, a routine's
+    // or, for a trait's methods, its module's. No entry
+    // names a fused multiply-add, and none names a banned function, but for two: libm's own exp and sincos, by the
+    // pinned crate's path, whose steps are the banned C names `exp` and `sincos` (each twice, the module and the
+    // routine). Exactly those two, and nothing else of the banned list in them; the C functions of those names stay
+    // refused whatever this list says (below).
+    const own = new Map([["libm::math::exp::exp", "exp"], ["libm::math::sincos::sincos", "sincos"]]);
+    const banned = (name) => `${name}: a maths function whose result is not the same on every target (ADR 0004 part 7)`;
     for (const entry of MATHS_ALLOWED) {
       expect(entry.routine).toMatch(/^(libm|compiler_builtins|C)(::[A-Za-z_][A-Za-z0-9_]*)+$/);
       expect(entry.why.length).toBeGreaterThan(20);
       expect(fusedMultiplyAddProblems(entry.routine.split("::"))).toEqual([]);
-      expect(bannedMathsProblems(entry.routine.split("::"))).toEqual([]);
+      const name = own.get(entry.routine);
+      expect(bannedMathsProblems(entry.routine.split("::"))).toEqual(name ? [banned(name), banned(name)] : []);
+      expect(["libm", "libm::math", "libm::math::generic", "libm::math::support", "compiler_builtins::math"]).not.toContain(entry.routine);
     }
-    expect(MATHS_ALLOWED.map(({ routine }) => routine)).toEqual(["C::round", "C::__multi3"]);
+    expect([...own.keys()].every((routine) => MATHS_ALLOWED.some((entry) => entry.routine === routine))).toBe(true);
+    // The banned rule reads no list: with today's whole list, a twin that holds the C functions exp and sincos (and sin,
+    // cos, expf) is refused for each of them.
+    const plain = ["exp", "sincos", "sin", "cos", "expf"];
+    const planted = twin({ bodies: [fn(), fn(), ...plain.map(() => fn())], names: [OURS, CORE, ...plain] });
+    expect(twinProblems(planted, "the release twin", MATHS_ALLOWED)).toEqual(plain.map((name) => `the release twin: ${banned(name)}`));
+    // With today's whole list, libm's other routines of the banned names, and a sibling inside exp's and sincos's own
+    // modules, are each refused by libm's rule: the two entries lift exp and sincos alone. The two themselves, by the
+    // names the build prints, meet neither rule, and without their two entries libm's rule refuses them (the advisor
+    // agent's condition 1 of 2026-11-28, advisor-c4-maths-test.md).
+    const LIBM = "_RNvNtNtCs8f6xQ2mK1pZ_4libm4math";
+    const siblings = {
+      "4expf4expf": "expf::expf",
+      "4exp24exp2": "exp2::exp2",
+      "5expm15expm1": "expm1::expm1",
+      "3sin3sin": "sin::sin",
+      "3cos3cos": "cos::cos",
+      "7sincosf7sincosf": "sincosf::sincosf",
+      "3exp4expf": "exp::expf",
+      "6sincos3sin": "sincos::sin",
+    };
+    const outside = (name, routine) => `${name}: ${routine} is a maths routine outside the allow-list (packages/client/scripts/maths-allowed.mjs)`;
+    const names = Object.keys(siblings).map((tail) => LIBM + tail);
+    expect(libmProblems(names, MATHS_ALLOWED)).toEqual(Object.values(siblings).map((path, k) => outside(names[k], `libm::math::${path}`)));
+    const theTwo = [`${LIBM}3exp3exp`, `${LIBM}6sincos6sincos`];
+    expect(libmProblems(theTwo, MATHS_ALLOWED)).toEqual([]);
+    expect(libmProblems(theTwo, MATHS_ALLOWED.filter(({ routine }) => !own.has(routine)))).toHaveLength(2);
+    expect(bannedMathsProblems(theTwo)).toEqual([]);
+    expect(new Set(MATHS_ALLOWED.map(({ routine }) => routine)).size).toBe(MATHS_ALLOWED.length);
+    // prettier-ignore
+    expect(MATHS_ALLOWED.map(({ routine }) => routine)).toEqual([
+      "C::round", "C::__multi3",
+      "libm::math::exp::exp", "libm::math::scalbn::scalbn", "libm::math::generic::scalbn::scalbn",
+      "libm::math::sincos::sincos", "libm::math::k_sin::k_sin", "libm::math::k_cos::k_cos", "libm::math::rem_pio2::rem_pio2",
+      "libm::math::rem_pio2::rem_pio2::medium", "libm::math::rem_pio2_large::rem_pio2_large",
+      "libm::math::rem_pio2_large::rem_pio2_large::floor", "libm::math::floor::floor", "libm::math::generic::floor::floor",
+      "libm::math::generic::floor::floor_status", "libm::math::get_high_word", "libm::math::support::env",
+      "libm::math::support::float_traits", "libm::math::support::float_traits::Float::ex",
+      "libm::math::support::float_traits::Float::exp_unbiased", "libm::math::support::float_traits::Float::from_parts",
+      "libm::math::support::float_traits::Float::is_sign_positive", "libm::math::support::int_traits",
+    ]);
   });
 
   test("a function of a crate the players' file is built without is refused: its own, and the standard library's as it used it", () => {
@@ -922,12 +1057,44 @@ describe("a folder is read file by file, and through no link", () => {
 describe("no source turns a text into markup or into code", () => {
   const line = (name, what) => `${name}: ${what} (text is shown as text: MARKUP_SINKS in build-checks.mjs)`;
 
-  test("the page's and the Worker's own sources hold none of the words", () => {
+  test("the page's, the Worker's and the level tool's own sources hold none of the words", () => {
     const root = path.resolve(import.meta.dirname, "../../..");
     const sources = sourceTexts(root, SCANNED_SOURCES);
-    // The scan reads something: the page's entry and the Worker's are among its sources.
-    expect(sources.map(({ name }) => name)).toEqual(expect.arrayContaining(["packages/client/src/main.ts", "packages/sim-worker/src/worker.ts"]));
+    // The scan reads something: the page's entry, the Worker's and the level tool's are among its sources.
+    expect(sources.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["packages/client/src/main.ts", "packages/sim-worker/src/worker.ts", "packages/editor/src/main.ts"]),
+    );
     expect(markupSinkProblems(sources)).toEqual([]);
+  });
+
+  test("a word planted in the level tool's sources is named by its file: the scan reads packages/editor/src", () => {
+    const planted = mkdtempSync(path.join(tmpdir(), "shamble-scan-"));
+    try {
+      for (const folder of [...SCANNED_SOURCES, "packages/editor/src"]) {
+        mkdirSync(path.join(planted, folder), { recursive: true });
+        writeFileSync(path.join(planted, folder, "fine.ts"), "element.textContent = message;");
+      }
+      expect(markupSinkProblems(sourceTexts(planted, SCANNED_SOURCES))).toEqual([]);
+      writeFileSync(path.join(planted, "packages/editor/src/planted.ts"), "status.innerHTML = levelName;");
+      expect(markupSinkProblems(sourceTexts(planted, SCANNED_SOURCES))).toEqual([line("packages/editor/src/planted.ts", "innerHTML")]);
+    } finally {
+      rmSync(planted, { recursive: true, force: true });
+    }
+  });
+
+  test("the economy scene's sources are read too: its page's entry and its Worker are among them, and a word planted there is named", () => {
+    const root = path.resolve(import.meta.dirname, "../../..");
+    expect(sourceTexts(root, SCANNED_SOURCES).map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["packages/economy-scene/src/main.ts", "packages/economy-scene/src/worker.ts"]),
+    );
+    const planted = mkdtempSync(path.join(tmpdir(), "shamble-scan-"));
+    try {
+      for (const folder of SCANNED_SOURCES) mkdirSync(path.join(planted, folder), { recursive: true });
+      writeFileSync(path.join(planted, "packages/economy-scene/src/planted.ts"), "status.innerHTML = words(view);");
+      expect(markupSinkProblems(sourceTexts(planted, SCANNED_SOURCES))).toEqual([line("packages/economy-scene/src/planted.ts", "innerHTML")]);
+    } finally {
+      rmSync(planted, { recursive: true, force: true });
+    }
   });
 
   test("text shown as text, and an import whose address is written out, pass", () => {
@@ -975,6 +1142,41 @@ describe("no source turns a text into markup or into code", () => {
   });
 });
 
+describe("the paced replay's files are a development build's alone", () => {
+  const file = (name, text = "") => ({ name, bytes: Buffer.from(text, "latin1") });
+  const page = [file("index.html", "<!doctype html>"), file("assets/index-abc.js", "boot()"), file("content.json", "{}")];
+  const three = REPLAY_FILES.map((name) => file(name, name.endsWith(".rec") ? "SHMBLREC\x01\x00" : name.endsWith(".hashes") ? "shamble-hashes 1 00 0\n" : "{}"));
+
+  test("a development build holds all three, each by its own name", () => {
+    expect(REPLAY_FILES).toEqual(["replay/lane-walk.content.json", "replay/lane-walk.hashes", "replay/lane-walk.rec"]);
+    expect(replayProblems([...page, ...three], false)).toEqual([]);
+    for (const lost of REPLAY_FILES) {
+      expect(replayProblems([...page, ...three.filter(({ name }) => name !== lost)], false), lost).toEqual([`${lost}: a development build without this file of the replay`]);
+    }
+    // The same files elsewhere in the page's folder are not the ones the button fetches.
+    expect(replayProblems([...page, ...three.map(({ name, bytes }) => ({ name: name.replace("replay/", "assets/"), bytes }))], false)).toHaveLength(3);
+  });
+
+  test("a production build holds none: not the folder, not a file named as one, not a file that starts as one", () => {
+    const refused = (name) => `${name}: a recording, a hashes file or the replay's folder in a production build`;
+    expect(replayProblems(page, true)).toEqual([]);
+    expect(replayProblems([...page, ...three], true)).toEqual(REPLAY_FILES.map(refused));
+    // Anything in a replay/ folder; a recording or a hashes file by its name, wherever it lies, whatever it holds.
+    for (const name of ["replay/readme.html", "assets/other.rec", "lane-walk.hashes", "deep/er/x.rec"]) {
+      expect(replayProblems([...page, file(name, "nothing")], true), name).toEqual([refused(name)]);
+    }
+    // N4: by its name's ending in any case.
+    for (const name of ["assets/OTHER.REC", "lane-walk.Hashes"]) expect(replayProblems([...page, file(name, "nothing")], true), name).toEqual([refused(name)]);
+    // And by its first bytes, under any name: a recording called a script, a hashes file called a stylesheet.
+    expect(replayProblems([...page, file("assets/chunk-abc.js", "SHMBLREC\x01\x00\x00"), file("assets/x.css", "shamble-hashes 1 ab 3\n")], true)).toEqual([
+      refused("assets/chunk-abc.js"),
+      refused("assets/x.css"),
+    ]);
+    // The words inside a file are the marker check's to find, not this one's; and a name that only ends alike passes.
+    expect(replayProblems([...page, file("assets/a.js", 'x("SHMBLREC")'), file("assets/b.js", " shamble-hashes 1"), file("assets/record.js"), file("assets/hashes.json")], true)).toEqual([]);
+  });
+});
+
 describe("a built page carries the game's content", () => {
   const file = (name, length) => ({ name, bytes: new Uint8Array(length) });
 
@@ -994,5 +1196,695 @@ describe("a built page carries the game's content", () => {
     expect(factors, "MAX_BUNDLE_BYTES in crates/content/src/bundle.rs, written as three factors").not.toBeNull();
     const [, a, b, c] = factors ?? [];
     expect(Number(a) * Number(b) * Number(c)).toBe(MAX_CONTENT_BYTES);
+  });
+});
+
+describe("the level tool's page: beside the player's in a development build, in no production build (EDITOR_V2.md section 8)", () => {
+  const file = (name, text = "") => ({ name, bytes: Buffer.from(text, "latin1") });
+
+  test("the tool's mark is the one its page sets, and its page is the file the tool's run builds", () => {
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const main = readFileSync(path.join(root, "packages/editor/src/main.ts"), "utf8");
+    const mark = /^export const TOOL_MARK = "([^"]+)";$/m.exec(main);
+    expect(mark, "TOOL_MARK in packages/editor/src/main.ts, written on one line").not.toBeNull();
+    expect(mark?.[1]).toBe(TOOL_MARK);
+    expect(main).toMatch(/^document\.documentElement\.dataset\["tool"\] = TOOL_MARK;$/m);
+    expect([EDITOR_PAGE, EDITOR_ASSETS]).toEqual(["editor.html", "editor-assets"]);
+    expect(readFileSync(path.join(root, "packages/editor", EDITOR_PAGE), "utf8")).toContain('<script type="module" src="./src/main.ts"></script>');
+  });
+
+  describe("check B: no chunk of the player's run holds the tool's code", () => {
+    const page = {
+      fileName: "assets/index-abc.js",
+      isEntry: true,
+      facadeModuleId: "/repo/packages/client/index.html",
+      moduleIds: ["\0vite/modulepreload-polyfill.js", "/repo/packages/client/src/main.ts", "/repo/packages/client/index.html"],
+    };
+    const split = {
+      fileName: "assets/panel-abc.js",
+      isEntry: false,
+      facadeModuleId: "/repo/packages/client/src/camera/panel.ts",
+      moduleIds: ["/repo/packages/client/src/camera/panel.ts", "/repo/node_modules/three/build/three.module.js"],
+    };
+    const worker = {
+      fileName: "assets/worker-abc.js",
+      isEntry: true,
+      facadeModuleId: "/repo/packages/sim-worker/src/worker.ts?worker_file&type=module",
+      moduleIds: ["/repo/packages/sim-worker/src/worker.ts?worker_file&type=module", "/repo/packages/sim-worker/pkg/sim_wasm.js"],
+    };
+    const named = (chunk, modules) => `${chunk}: the level tool's code in the player's run (${modules})`;
+    const holding = (chunk, ...modules) => ({ ...chunk, moduleIds: [...chunk.moduleIds, ...modules] });
+
+    test("the player's run read whole passes; a folder named like the tool's, or a root with a slash at its end, changes nothing", () => {
+      expect(editorChunkProblems([page, split, worker], "/repo")).toEqual([]);
+      expect(editorChunkProblems([page, split, worker], "/repo/")).toEqual([]);
+      expect(editorChunkProblems([page, holding(split, "/repo/packages/editorial/src/x.ts", "/repo/packages/editor-old.ts", "/elsewhere/packages/editor/a.ts"), worker], "/repo")).toEqual([]);
+    });
+
+    test("the tool's module is named in the page's entry, a split chunk and the Worker's, however its name is written", () => {
+      const cases = [
+        // By its folder, in each of the three chunks.
+        [[holding(page, "/repo/packages/editor/src/main.ts"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts")]],
+        [[page, holding(split, "/repo/packages/editor/editor.html"), worker], [named("assets/panel-abc.js", "packages/editor/editor.html")]],
+        [[page, split, holding(worker, "/repo/packages/editor/src/main.ts")], [named("assets/worker-abc.js", "packages/editor/src/main.ts")]],
+        // A virtual module's leading NUL, a query, both at once.
+        [[holding(page, "\0/repo/packages/editor/src/main.ts"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts")]],
+        [[holding(page, "/repo/packages/editor/src/main.ts?import"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts")]],
+        [[holding(page, "\0/repo/packages/editor/src/main.ts?commonjs-proxy"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts")]],
+        // Through npm's link to the tool's folder, were links ever kept.
+        [[holding(page, "/repo/node_modules/@shamble/editor/src/main.ts"), split, worker], [named("assets/index-abc.js", "node_modules/@shamble/editor/src/main.ts")]],
+        // Two of the tool's modules in one chunk: one line naming both.
+        [[holding(page, "/repo/packages/editor/src/main.ts", "/repo/packages/editor/src/document.ts"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts, packages/editor/src/document.ts")]],
+      ];
+      for (const [chunks, lines] of cases) expect(editorChunkProblems(chunks, "/repo"), lines[0]).toEqual(lines);
+      // Windows writes the root and the modules with back slashes.
+      const windows = {
+        ...page,
+        facadeModuleId: "C:\\repo\\packages\\client\\index.html",
+        moduleIds: ["C:\\repo\\packages\\client\\src\\main.ts", "C:\\repo\\packages\\editor\\src\\main.ts"],
+      };
+      expect(editorChunkProblems([windows], "C:\\repo")).toEqual([named("assets/index-abc.js", "packages/editor/src/main.ts")]);
+      expect(editorChunkProblems([{ ...windows, moduleIds: ["C:\\repo\\packages\\client\\src\\main.ts"] }], "C:\\repo")).toEqual([]);
+    });
+
+    test("it refuses to pass on nothing: no chunk, no entry chunk from the player's page, a chunk without its module list", () => {
+      const noEntry = "no entry chunk from the player's page (packages/client/index.html): the level tool's chunk check cannot know it read the player's run";
+      expect(editorChunkProblems([], "/repo")).toEqual(["the player's run reported no chunk: the level tool's chunk check read nothing"]);
+      expect(editorChunkProblems([split, worker], "/repo")).toEqual([noEntry]);
+      expect(editorChunkProblems([{ ...page, isEntry: false }, split, worker], "/repo")).toEqual([noEntry]);
+      expect(editorChunkProblems([{ ...page, facadeModuleId: null }, split, worker], "/repo")).toEqual([noEntry]);
+      expect(editorChunkProblems([{ ...page, facadeModuleId: "/repo/packages/editor/editor.html" }, split, worker], "/repo")).toEqual([noEntry]);
+      expect(editorChunkProblems([page, split, worker], "/other")).toEqual([noEntry]);
+      const { moduleIds: _dropped, ...bare } = split;
+      expect(editorChunkProblems([page, bare, worker], "/repo")).toEqual(["assets/panel-abc.js: a chunk without its module list: the level tool's chunk check cannot read it"]);
+      expect(editorChunkProblems([page, split, { ...worker, moduleIds: null }], "/repo")).toEqual([
+        "assets/worker-abc.js: a chunk without its module list: the level tool's chunk check cannot read it",
+      ]);
+    });
+  });
+
+  describe("check C: the tool's files in a development build alone, and its run writes only its own", () => {
+    const player = [
+      file("index.html", '<script type="module" crossorigin src="./assets/index-abc.js"></script>'),
+      file("assets/index-abc.js", "boot()"),
+      file("assets/index-abc.css", "#stamina{position:fixed}"),
+      file("assets/worker-abc.js", "run()"),
+      file("assets/sim_wasm_bg-abc.wasm", "\0asm\x01\0\0\0"),
+      file("content.json", "{}"),
+    ];
+    const tool = [
+      file("editor.html", '<script type="module" crossorigin src="./editor-assets/editor-abc.js"></script>'),
+      file("editor-assets/editor-abc.js", 'document.documentElement.dataset.tool="shamble-level-tool"'),
+    ];
+
+    test("a production build holds none of the tool's files: each breach named alone", () => {
+      expect(editorFileProblems(player, true)).toEqual([]);
+      const breaches = [
+        [file("editor.html", "<!doctype html>"), "editor.html: the level tool's page in a production build"],
+        [file("tool.html", "<!doctype html>"), "tool.html: a page other than index.html in a production build"],
+        [file("assets/index.html", "<!doctype html>"), "assets/index.html: a page other than index.html in a production build"],
+        // N4: a page by any of its endings, in any case; index.html exactly is the one page.
+        ...["about.htm", "a.xhtml", "logo.svg", "INDEX.HTML", "Tool.HTML"].map((name) => [file(name, "<!doctype html>"), `${name}: a page other than index.html in a production build`]),
+        [file("editor-assets/editor-abc.css", "body{margin:0}"), "editor-assets/editor-abc.css: a file of the level tool's folder in a production build"],
+        [file("assets/index-def.js", 'x="shamble-level-tool"'), "assets/index-def.js: the level tool's mark in a production build"],
+        [file("assets/index-def.css", '[data-tool="shamble-level-tool"]{color:red}'), "assets/index-def.css: the level tool's mark in a production build"],
+        // N4: the mark in any file, whatever its ending.
+        [file("replay/x.json", '{"tool":"shamble-level-tool"}'), "replay/x.json: the level tool's mark in a production build"],
+        [file("assets/x.mjs", 'x="shamble-level-tool"'), "assets/x.mjs: the level tool's mark in a production build"],
+      ];
+      for (const [breach, line] of breaches) expect(editorFileProblems([...player, breach], true), breach.name).toEqual([line]);
+      // The tool's whole output in a production build: its page, its folder's script, and the mark in that script.
+      expect(editorFileProblems([...player, ...tool], true)).toEqual([
+        "editor.html: the level tool's page in a production build",
+        "editor-assets/editor-abc.js: a file of the level tool's folder in a production build",
+        "editor-assets/editor-abc.js: the level tool's mark in a production build",
+      ]);
+      // The mark in the player's own page: index.html passes the page rule, and the mark rule names it alone.
+      const markedPage = player.map((each) => (each.name === "index.html" ? file("index.html", '<html data-tool="shamble-level-tool">') : each));
+      expect(editorFileProblems(markedPage, true)).toEqual(["index.html: the level tool's mark in a production build"]);
+      // An image with the mark is two breaches, each said: a page other than index.html, and the mark.
+      expect(editorFileProblems([...player, file("assets/x.svg", "<svg>shamble-level-tool</svg>")], true)).toEqual([
+        "assets/x.svg: a page other than index.html in a production build",
+        "assets/x.svg: the level tool's mark in a production build",
+      ]);
+    });
+
+    test("a development build holds the tool's page, and the tool's mark in a script of the tool's folder", () => {
+      const noPage = "editor.html: a development build without the level tool's page";
+      const noMark = `a development build without the level tool's mark ("shamble-level-tool") in a script of editor-assets/: its run built nothing of the tool`;
+      expect(editorFileProblems([...player, ...tool], false)).toEqual([]);
+      expect(editorFileProblems([...player, tool[1]], false)).toEqual([noPage]);
+      expect(editorFileProblems([...player, tool[0]], false)).toEqual([noMark]);
+      // The mark in the player's folder, or in the tool's folder but in no script, is not the tool's run.
+      expect(editorFileProblems([...player, tool[0], file("assets/editor-abc.js", 'x="shamble-level-tool"')], false)).toEqual([noMark]);
+      expect(editorFileProblems([...player, tool[0], file("editor-assets/editor-abc.css", '[data-tool="shamble-level-tool"]{}')], false)).toEqual([noMark]);
+      expect(editorFileProblems(player, false)).toEqual([noPage, noMark]);
+    });
+
+    test("the run rule: every file of the player's kept byte for byte, every new file the tool's page or under its folder", () => {
+      const before = [...player, file("serve.mjs", "serve()")];
+      const after = [...before, ...tool, file("editor-assets/editor-abc.css", "body{margin:0}")];
+      expect(editorRunProblems(before, after)).toEqual([]);
+      // A file of the player's changed, or gone.
+      const changed = after.map((each) => (each.name === "assets/index-abc.js" ? file(each.name, "boot();") : each));
+      expect(editorRunProblems(before, changed)).toEqual(["assets/index-abc.js: a file of the player's run, changed by the level tool's run"]);
+      // Changed at the same length: a rule that compared sizes alone would pass it.
+      const sameLength = after.map((each) => (each.name === "assets/index-abc.js" ? file(each.name, "boom()") : each));
+      expect(editorRunProblems(before, sameLength)).toEqual(["assets/index-abc.js: a file of the player's run, changed by the level tool's run"]);
+      expect(editorRunProblems(before, after.filter(({ name }) => name !== "content.json"))).toEqual(["content.json: a file of the player's run, gone after the level tool's run"]);
+      // A new file outside the tool's page and folder: a public folder's copy, a file in the player's folder, names
+      // that only start like the tool's folder, the tool's page in another folder.
+      for (const name of ["favicon.svg", "assets/editor-abc.js", "editor-assets.js", "editor-assetsx/a.js", "sub/editor.html"]) {
+        expect(editorRunProblems(before, [...after, file(name, "x")]), name).toEqual([`${name}: written by the level tool's run outside editor.html and editor-assets/`]);
+      }
+      // Nothing read before the run is a refusal, never a pass.
+      expect(editorRunProblems([], after)).toEqual(["the page's folder held no file before the level tool's run: its run rule read nothing"]);
+    });
+  });
+});
+
+describe("the economy scene's page: beside the player's in a development build, in no production build (Mustafa's paste of 6 December)", () => {
+  const file = (name, text = "") => ({ name, bytes: Buffer.from(text, "latin1") });
+  const swap = (files, name, text) => files.map((each) => (each.name === name ? file(name, text) : each));
+  const scene = devPage("scene");
+  const player = [file("index.html", '<script type="module" crossorigin src="./assets/index-abc.js"></script>'), file("assets/index-abc.js", "boot()"), file("content.json", "{}")];
+  const own = [
+    file("economy.html", '<script type="module" crossorigin src="./economy-assets/economy-abc.js"></script>'),
+    file("economy-assets/economy-abc.js", 'document.documentElement.dataset.scene="shamble-economy-scene"'),
+    file("economy-assets/worker-abc.js", "run()"),
+    file("economy-assets/economy_bridge_bg-abc.wasm", "\0asm\x01\0\0\0"),
+  ];
+
+  test("the scene's mark is the one its page sets, its page is the file its run builds, and the list names each page once", () => {
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const main = readFileSync(path.join(root, "packages/economy-scene/src/main.ts"), "utf8");
+    const mark = /^export const SCENE_MARK = "([^"]+)";$/m.exec(main);
+    expect(mark, "SCENE_MARK in packages/economy-scene/src/main.ts, written on one line").not.toBeNull();
+    expect(mark?.[1]).toBe(SCENE_MARK);
+    expect(main).toMatch(/^document\.documentElement\.dataset\["scene"\] = SCENE_MARK;$/m);
+    expect([SCENE_PAGE, SCENE_ASSETS]).toEqual(["economy.html", "economy-assets"]);
+    expect(readFileSync(path.join(root, "packages/economy-scene", SCENE_PAGE), "utf8")).toContain('<script type="module" src="./src/main.ts"></script>');
+    // The runs' order; no two entries share a run's name, a page, a folder or a mark; a name no entry has is refused.
+    expect(DEV_PAGES.map(({ run }) => run)).toEqual(["tool", "scene", "look"]);
+    for (const key of ["run", "page", "assets", "mark"]) expect(new Set(DEV_PAGES.map((each) => each[key])).size, key).toBe(DEV_PAGES.length);
+    expect([devPage("tool").page, devPage("tool").mark, scene.page, scene.assets, scene.mark]).toEqual([EDITOR_PAGE, TOOL_MARK, SCENE_PAGE, SCENE_ASSETS, SCENE_MARK]);
+    expect(() => devPage("nothing")).toThrow("no development-only page's run is named nothing");
+  });
+
+  test("the split: the scene's page and its folder are its run's; names that only look like them are another run's", () => {
+    const names = ["economy.html", "economy-assets/economy-abc.js", "economy-assets/sub/economy_bridge_bg-abc.wasm", "editor.html", "editor-assets/economy.html"];
+    const near = ["index.html", "economy-assets.js", "economy-assetsx/a.js", "economy.htm", "sub/economy.html", "assets/economy.html"];
+    const files = [...names, ...near].map((name) => file(name, name));
+    const runs = filesByRun(files);
+    expect(runs.scene.map(({ name }) => name)).toEqual(names.slice(0, 3));
+    expect(runs.tool.map(({ name }) => name)).toEqual(["editor.html", "editor-assets/economy.html"]);
+    expect(runs.player.map(({ name }) => name)).toEqual(near);
+    expect(runs.scene[0]).toBe(files[0]);
+  });
+
+  test("no chunk of the player's run holds the scene's code, the bridge's glue among it, however its name is written", () => {
+    const page = { fileName: "assets/index-abc.js", isEntry: true, facadeModuleId: "/repo/packages/client/index.html", moduleIds: ["/repo/packages/client/src/main.ts"] };
+    const worker = { fileName: "assets/worker-abc.js", isEntry: true, facadeModuleId: "/repo/packages/sim-worker/src/worker.ts", moduleIds: ["/repo/packages/sim-worker/pkg/sim_wasm.js"] };
+    const holding = (chunk, ...modules) => ({ ...chunk, moduleIds: [...chunk.moduleIds, ...modules] });
+    const named = (chunk, modules) => `${chunk}: the economy scene's code in the player's run (${modules})`;
+    expect(devChunkProblems(scene, [page, worker], "/repo")).toEqual([]);
+    // A folder that only starts like the scene's, and the level tool's code (its own check's), are not the scene's.
+    expect(devChunkProblems(scene, [holding(page, "/repo/packages/economy-scene-old/a.ts", "/repo/packages/editor/src/main.ts"), worker], "/repo")).toEqual([]);
+    const cases = [
+      [[holding(page, "/repo/packages/economy-scene/src/main.ts"), worker], [named("assets/index-abc.js", "packages/economy-scene/src/main.ts")]],
+      [[page, holding(worker, "/repo/packages/economy-scene/pkg/economy_bridge.js")], [named("assets/worker-abc.js", "packages/economy-scene/pkg/economy_bridge.js")]],
+      [[holding(page, "\0/repo/packages/economy-scene/src/worker.ts?worker"), worker], [named("assets/index-abc.js", "packages/economy-scene/src/worker.ts")]],
+      [[holding(page, "/repo/node_modules/@shamble/economy-scene/src/view.ts"), worker], [named("assets/index-abc.js", "node_modules/@shamble/economy-scene/src/view.ts")]],
+    ];
+    for (const [chunks, lines] of cases) expect(devChunkProblems(scene, chunks, "/repo"), lines[0]).toEqual(lines);
+    // It refuses to pass on nothing, in its own words.
+    expect(devChunkProblems(scene, [], "/repo")).toEqual(["the player's run reported no chunk: the economy scene's chunk check read nothing"]);
+    expect(devChunkProblems(scene, [worker], "/repo")).toEqual([
+      "no entry chunk from the player's page (packages/client/index.html): the economy scene's chunk check cannot know it read the player's run",
+    ]);
+  });
+
+  test("its files: none in a production build, each breach named alone; its page and its mark in a development build", () => {
+    expect(devFileProblems(scene, player, true)).toEqual([]);
+    const breaches = [
+      [own[0], "economy.html: the economy scene's page in a production build"],
+      [own[3], "economy-assets/economy_bridge_bg-abc.wasm: a file of the economy scene's folder in a production build"],
+      [file("assets/index-def.js", 'x="shamble-economy-scene"'), "assets/index-def.js: the economy scene's mark in a production build"],
+      [file("assets/index-def.css", '[data-scene="shamble-economy-scene"]{color:red}'), "assets/index-def.css: the economy scene's mark in a production build"],
+      // N4: the mark in any file: an image, a source map, binary bytes.
+      [file("assets/x.svg", "<svg>shamble-economy-scene</svg>"), "assets/x.svg: the economy scene's mark in a production build"],
+      [file("economy.html.map", '{"sources":["shamble-economy-scene"]}'), "economy.html.map: the economy scene's mark in a production build"],
+      [file("assets/x.wasm", "\0asm\x01\0\0\0\xff\xc3shamble-economy-scene\x80"), "assets/x.wasm: the economy scene's mark in a production build"],
+    ];
+    for (const [breach, line] of breaches) expect(devFileProblems(scene, [...player, breach], true), breach.name).toEqual([line]);
+    // N4: and in the content bundle.
+    expect(devFileProblems(scene, swap(player, "content.json", '{"note":"shamble-economy-scene"}'), true)).toEqual(["content.json: the economy scene's mark in a production build"]);
+    // The one-page rule names every other page in a production build, but each development-only page's: those have their own.
+    expect(otherPageProblems([...player, own[0], file("editor.html"), file("tool.html"), file("sub/economy.html")], true)).toEqual([
+      "tool.html: a page other than index.html in a production build",
+      "sub/economy.html: a page other than index.html in a production build",
+    ]);
+    expect(otherPageProblems([...player, file("tool.html"), file("about.htm"), file("logo.svg")], false)).toEqual([]);
+    const noPage = "economy.html: a development build without the economy scene's page";
+    const noMark = `a development build without the economy scene's mark ("shamble-economy-scene") in a script of economy-assets/: its run built nothing of the scene`;
+    expect(devFileProblems(scene, [...player, ...own], false)).toEqual([]);
+    expect(devFileProblems(scene, [...player, ...own.slice(1)], false)).toEqual([noPage]);
+    // N4: its script by its ending in any case.
+    expect(devFileProblems(scene, [...player, own[0], file("economy-assets/economy-abc.JS", 'x="shamble-economy-scene"')], false)).toEqual([]);
+    // The mark in the player's folder, or in the scene's folder but in no script, is not the scene's run.
+    expect(devFileProblems(scene, [...player, own[0], file("assets/economy-abc.js", 'x="shamble-economy-scene"'), file("economy-assets/a.css", '[data-scene="shamble-economy-scene"]{}')], false)).toEqual([noMark]);
+  });
+
+  test("its run rule: every file before it kept, the tool's among them; every new file its page or under its folder", () => {
+    const tools = [file("editor.html", "tool"), file("editor-assets/editor-abc.js", "tool")];
+    const before = [...player, ...tools, file("serve.mjs", "serve()")];
+    const after = [...before, ...own];
+    expect(devRunProblems(scene, before, after)).toEqual([]);
+    expect(devRunProblems(scene, before, swap(after, "editor-assets/editor-abc.js", "tool;"))).toEqual(["editor-assets/editor-abc.js: a file of the level tool's run, changed by the economy scene's run"]);
+    expect(devRunProblems(scene, before, after.filter(({ name }) => name !== "content.json"))).toEqual(["content.json: a file of the player's run, gone after the economy scene's run"]);
+    for (const name of ["favicon.svg", "assets/economy-abc.js", "editor-assets/economy-abc.js", "economy-assets.js", "sub/economy.html"]) {
+      expect(devRunProblems(scene, before, [...after, file(name, "x")]), name).toEqual([`${name}: written by the economy scene's run outside economy.html and economy-assets/`]);
+    }
+    expect(devRunProblems(scene, [], after)).toEqual(["the page's folder held no file before the economy scene's run: its run rule read nothing"]);
+    // The tool's run writing under the scene's names is the tool's breach: another run's names excuse no write.
+    const toolBefore = [...player, file("serve.mjs", "serve()")];
+    expect(editorRunProblems(toolBefore, [...toolBefore, ...tools, own[1]])).toEqual(["economy-assets/economy-abc.js: written by the level tool's run outside editor.html and editor-assets/"]);
+  });
+});
+
+describe("the look test's page: beside the player's in a development build, in no production build, with no Worker and no WebAssembly (EARLY-LOOK (a))", () => {
+  const file = (name, text = "") => ({ name, bytes: Buffer.from(text, "latin1") });
+  const swap = (files, name, text) => files.map((each) => (each.name === name ? file(name, text) : each));
+  const look = devPage("look");
+  const player = [file("index.html", '<script type="module" crossorigin src="./assets/index-abc.js"></script>'), file("assets/index-abc.js", "boot()"), file("content.json", "{}")];
+  const own = [
+    file("look.html", '<script type="module" crossorigin src="./look-assets/look-abc.js"></script>'),
+    file("look-assets/look-abc.js", 'document.documentElement.dataset.look="shamble-look-page"'),
+  ];
+
+  test("the look test's mark is the one its page sets, its page is the file its run builds, and its entry alone names no Worker", () => {
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const main = readFileSync(path.join(root, "packages/client/src/look-page/main.ts"), "utf8");
+    const mark = /^export const LOOK_MARK = "([^"]+)";$/m.exec(main);
+    expect(mark, "LOOK_MARK in packages/client/src/look-page/main.ts, written on one line").not.toBeNull();
+    expect(mark?.[1]).toBe(LOOK_MARK);
+    expect(main).toMatch(/^document\.documentElement\.dataset\["look"\] = LOOK_MARK;$/m);
+    expect([LOOK_PAGE, LOOK_ASSETS]).toEqual(["look.html", "look-assets"]);
+    expect(readFileSync(path.join(root, "packages/client/src/look-page", LOOK_PAGE), "utf8")).toContain('<script type="module" src="./main.ts"></script>');
+    expect([look.page, look.assets, look.mark]).toEqual([LOOK_PAGE, LOOK_ASSETS, LOOK_MARK]);
+    // Every entry says whether its run has a Worker; the one without names no WebAssembly (null there is not "the players' own").
+    for (const page of DEV_PAGES) expect(typeof page.worker, page.run).toBe("boolean");
+    expect(DEV_PAGES.filter((page) => !page.worker).map(({ run, wasm }) => [run, wasm])).toEqual([["look", null]]);
+  });
+
+  test("the split: the look test's page and its folder are its run's; names that only look like them are another run's", () => {
+    const names = ["look.html", "look-assets/look-abc.js", "look-assets/sub/hatch-abc.png", "economy.html", "economy-assets/look.html", "editor-assets/look-abc.js"];
+    const near = ["index.html", "look-assets.js", "look-assetsx/a.js", "look.htm", "sub/look.html", "assets/look.html", "assets/look-abc.js"];
+    const files = [...names, ...near].map((name) => file(name, name));
+    const runs = filesByRun(files);
+    expect(runs.look.map(({ name }) => name)).toEqual(names.slice(0, 3));
+    expect(runs.scene.map(({ name }) => name)).toEqual(["economy.html", "economy-assets/look.html"]);
+    expect(runs.tool.map(({ name }) => name)).toEqual(["editor-assets/look-abc.js"]);
+    expect(runs.player.map(({ name }) => name)).toEqual(near);
+    expect(runs.look[0]).toBe(files[0]);
+  });
+
+  test("the stricter rule of a run with no Worker: no script holds the Wasm's glue or names WebAssembly, no file is a WebAssembly module", () => {
+    const wasm = "\0asm\x01\0\0\0";
+    const glue = (name) => `${name}: the Wasm's glue in a run with no Worker`;
+    const word = (name) => `${name}: a script names WebAssembly in a run with no WebAssembly`;
+    const aModule = (name) => `${name}: a WebAssembly file in a run with no WebAssembly`;
+    expect(noWasmProblems(own)).toEqual([]);
+    expect(noWasmProblems([])).toEqual([]);
+    // What is no script is not read for the glue or the word: a style, a page, a text file; and three bytes are no module.
+    expect(noWasmProblems([...own, file("look-assets/a.css", "/* WebAssembly __wbg_ */"), file("look.html", "WebAssembly"), file("look-assets/js", "__wbg_"), file("look-assets/a.bin", "\0as")])).toEqual([]);
+    const cases = [
+      [file("look-assets/look-def.js", "wasm.__wbindgen_malloc(1)"), glue],
+      [file("look-assets/look-def.js", "__wbg_init()"), glue],
+      [file("look-assets/look-def.js", "WebAssembly.validate(b)"), word],
+      // The word alone, with no dot after it: reached through the global object, or kept under another name.
+      [file("look-assets/look-def.js", 'const w = globalThis["WebAssembly"]'), word],
+      [file("look-assets/look-def.js", "const W = WebAssembly; W"), word],
+      // A script by its other endings, and in capitals: the zip's server lower-cases an ending before it serves the file.
+      [file("look-assets/look-def.mjs", "__wbg_init()"), glue],
+      [file("look-assets/look-def.cjs", "WebAssembly.compile(b)"), word],
+      [file("look-assets/LOOK-DEF.JS", "WebAssembly.compile(b)"), word],
+      [file("look-assets/look-def.Mjs", "wasm.__wbindgen_free(1)"), glue],
+      // A Worker's chunk made in this run is a script of it like any other.
+      [file("look-assets/worker-abc.js", "wasm.__wbindgen_malloc(1)"), glue],
+      // A module by its ending, in either case, whatever its bytes; and by its bytes, whatever its name.
+      [file("look-assets/a.wasm", "x"), aModule],
+      [file("look-assets/A.WASM", "x"), aModule],
+      [file("look-assets/model-abc.bin", wasm), aModule],
+      [file("look-assets/hatch-abc.png", `${wasm}rest`), aModule],
+    ];
+    for (const [breach, line] of cases) expect(noWasmProblems([...own, breach]), breach.name).toEqual([line(breach.name)]);
+    // Each breach is its own line: the glue and the word in one script, and a module's bytes under a script's name.
+    expect(noWasmProblems([file("look-assets/a.js", "__wbg_init(); WebAssembly.instantiate(b)"), file("look-assets/b.js", wasm)])).toEqual([glue("look-assets/a.js"), word("look-assets/a.js"), aModule("look-assets/b.js")]);
+  });
+
+  test("no chunk of the player's run holds the look test's code, however its name is written; the client's other files are not its code", () => {
+    const page = {
+      fileName: "assets/index-abc.js",
+      isEntry: true,
+      facadeModuleId: "/repo/packages/client/index.html",
+      moduleIds: ["/repo/packages/client/src/main.ts", "/repo/packages/client/src/picture.ts", "/repo/packages/client/src/render/view.ts"],
+    };
+    const worker = { fileName: "assets/worker-abc.js", isEntry: true, facadeModuleId: "/repo/packages/sim-worker/src/worker.ts", moduleIds: ["/repo/packages/sim-worker/pkg/sim_wasm.js"] };
+    const holding = (chunk, ...modules) => ({ ...chunk, moduleIds: [...chunk.moduleIds, ...modules] });
+    const named = (chunk, modules) => `${chunk}: the look test's code in the player's run (${modules})`;
+    // The client's own files, its picture interface and its render folder among them, are the player's.
+    expect(devChunkProblems(look, [page, worker], "/repo")).toEqual([]);
+    // A folder or a file that only starts like the look test's folder, that folder's name in another package, and the
+    // scene's code (its own check's), are not the look test's.
+    const near = ["/repo/packages/client/src/look-page-old/a.ts", "/repo/packages/client/src/look-page.ts", "/repo/packages/editor/src/look-page/a.ts", "/repo/packages/economy-scene/src/main.ts"];
+    expect(devChunkProblems(look, [holding(page, ...near), worker], "/repo")).toEqual([]);
+    const cases = [
+      [[holding(page, "/repo/packages/client/src/look-page/main.ts"), worker], [named("assets/index-abc.js", "packages/client/src/look-page/main.ts")]],
+      [[page, holding(worker, "/repo/packages/client/src/look-page/hatch/lines.ts")], [named("assets/worker-abc.js", "packages/client/src/look-page/hatch/lines.ts")]],
+      [[holding(page, "\0/repo/packages/client/src/look-page/main.ts?v=1"), worker], [named("assets/index-abc.js", "packages/client/src/look-page/main.ts")]],
+      [[holding(page, "/repo/node_modules/@shamble/client/src/look-page/main.ts"), worker], [named("assets/index-abc.js", "node_modules/@shamble/client/src/look-page/main.ts")]],
+    ];
+    for (const [chunks, lines] of cases) expect(devChunkProblems(look, chunks, "/repo"), lines[0]).toEqual(lines);
+    // It refuses to pass on nothing, in its own words.
+    expect(devChunkProblems(look, [], "/repo")).toEqual(["the player's run reported no chunk: the look test's chunk check read nothing"]);
+    expect(devChunkProblems(look, [worker], "/repo")).toEqual([
+      "no entry chunk from the player's page (packages/client/index.html): the look test's chunk check cannot know it read the player's run",
+    ]);
+  });
+
+  test("its files: none in a production build, each breach named alone; its page and its mark in a development build", () => {
+    expect(devFileProblems(look, player, true)).toEqual([]);
+    const breaches = [
+      [own[0], "look.html: the look test's page in a production build"],
+      [file("look-assets/hatch-abc.png", "x"), "look-assets/hatch-abc.png: a file of the look test's folder in a production build"],
+      [file("assets/index-def.js", 'x="shamble-look-page"'), "assets/index-def.js: the look test's mark in a production build"],
+      [file("assets/index-def.css", '[data-look="shamble-look-page"]{color:red}'), "assets/index-def.css: the look test's mark in a production build"],
+    ];
+    for (const [breach, line] of breaches) expect(devFileProblems(look, [...player, breach], true), breach.name).toEqual([line]);
+    // The one-page rule leaves the look test's page to its own rule and names every other, a near name among them.
+    expect(otherPageProblems([...player, own[0], file("looks.html"), file("sub/look.html")], true)).toEqual([
+      "looks.html: a page other than index.html in a production build",
+      "sub/look.html: a page other than index.html in a production build",
+    ]);
+    const noPage = "look.html: a development build without the look test's page";
+    const noMark = `a development build without the look test's mark ("shamble-look-page") in a script of look-assets/: its run built nothing of the look test`;
+    expect(devFileProblems(look, [...player, ...own], false)).toEqual([]);
+    expect(devFileProblems(look, [...player, own[1]], false)).toEqual([noPage]);
+    // The mark in the player's folder, or in its own folder but in no script, is not its run.
+    expect(devFileProblems(look, [...player, own[0], file("assets/look-abc.js", 'x="shamble-look-page"'), file("look-assets/a.css", '[data-look="shamble-look-page"]{}')], false)).toEqual([noMark]);
+  });
+
+  test("its run rule: every file before it kept, the tool's and the scene's among them; every new file its page or under its folder", () => {
+    const others = [file("editor.html", "tool"), file("editor-assets/editor-abc.js", "tool"), file("economy.html", "scene"), file("economy-assets/economy-abc.js", "scene")];
+    const before = [...player, ...others, file("serve.mjs", "serve()")];
+    const after = [...before, ...own];
+    expect(devRunProblems(look, before, after)).toEqual([]);
+    expect(devRunProblems(look, before, swap(after, "economy-assets/economy-abc.js", "scene;"))).toEqual(["economy-assets/economy-abc.js: a file of the economy scene's run, changed by the look test's run"]);
+    expect(devRunProblems(look, before, swap(after, "editor-assets/editor-abc.js", "tool;"))).toEqual(["editor-assets/editor-abc.js: a file of the level tool's run, changed by the look test's run"]);
+    expect(devRunProblems(look, before, after.filter(({ name }) => name !== "content.json"))).toEqual(["content.json: a file of the player's run, gone after the look test's run"]);
+    for (const name of ["favicon.svg", "assets/look-abc.js", "economy-assets/look-abc.js", "look-assets.js", "sub/look.html"]) {
+      expect(devRunProblems(look, before, [...after, file(name, "x")]), name).toEqual([`${name}: written by the look test's run outside look.html and look-assets/`]);
+    }
+    expect(devRunProblems(look, [], after)).toEqual(["the page's folder held no file before the look test's run: its run rule read nothing"]);
+    // The scene's run writing under the look test's names is the scene's breach: another run's names excuse no write.
+    const sceneBefore = [...player, file("serve.mjs", "serve()")];
+    expect(devRunProblems(devPage("scene"), sceneBefore, [...sceneBefore, others[2], own[1]])).toEqual(["look-assets/look-abc.js: written by the economy scene's run outside economy.html and economy-assets/"]);
+  });
+});
+
+describe("the two runs' files kept apart, and the build's refusals as one list (L2: the advisor agent's conditions 6 and 13)", () => {
+  const file = (name, text) => ({ name, bytes: Buffer.from(text, "latin1") });
+
+  test("one split: the tool's page and its folder are the tool's run's, every other file the player's, each handed on as it came", () => {
+    const names = ["index.html", "assets/index-abc.js", "assets/editor.html", "editor.html", "editor-assets/editor-abc.js", "editor-assets/sub/sim_wasm_bg-abc.wasm"];
+    const near = ["editor-assets.js", "editor-assetsx/a.js", "editor.htm", "sub/editor.html", "content.json", "replay/lane-walk.rec"];
+    const files = [...names, ...near].map((name) => file(name, name));
+    const { player, tool } = filesByRun(files);
+    expect(tool.map(({ name }) => name)).toEqual(["editor.html", "editor-assets/editor-abc.js", "editor-assets/sub/sim_wasm_bg-abc.wasm"]);
+    expect(player.map(({ name }) => name)).toEqual(["index.html", "assets/index-abc.js", "assets/editor.html", ...near]);
+    expect(tool[0]).toBe(files[3]);
+    expect(filesByRun([])).toEqual({ player: [], tool: [], scene: [], look: [] });
+  });
+
+  const players = Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 7]);
+  const other = Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 8]);
+  const markers = DEV_MARKERS.join(" ");
+  // A development build as the build reads it: the player's page with its markers, Worker, WebAssembly, content and
+  // replay; the tool's page with its mark, the game's start (the tool's copy of the game holds the markers too), and
+  // the tool's own Worker and WebAssembly.
+  const player = [
+    file("index.html", '<script type="module" crossorigin src="./assets/index-abc.js"></script>'),
+    file("assets/index-abc.js", `boot(); ${markers}`),
+    file("assets/worker-abc.js", "wasm.__wbindgen_malloc(1)"),
+    { name: "assets/sim_wasm_bg-abc.wasm", bytes: players },
+    file("content.json", "{}"),
+    ...REPLAY_FILES.map((name) => file(name, "x")),
+  ];
+  const tool = [
+    file("editor.html", '<script type="module" crossorigin src="./editor-assets/editor-abc.js"></script>'),
+    file("editor-assets/editor-abc.js", 'document.documentElement.dataset.tool="shamble-level-tool"'),
+    file("editor-assets/start-abc.js", `startGame(); ${markers}`),
+    file("editor-assets/worker-abc.js", "wasm.__wbindgen_malloc(1)"),
+    { name: "editor-assets/sim_wasm_bg-abc.wasm", bytes: players },
+  ];
+  // The economy scene's page with its mark, its own Worker and its bridge's WebAssembly.
+  const bridge = Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 9]);
+  const scene = [
+    file("economy.html", '<script type="module" crossorigin src="./economy-assets/economy-abc.js"></script>'),
+    file("economy-assets/economy-abc.js", 'document.documentElement.dataset.scene="shamble-economy-scene"'),
+    file("economy-assets/worker-abc.js", "wasm.__wbindgen_malloc(1)"),
+    { name: "economy-assets/economy_bridge_bg-abc.wasm", bytes: bridge },
+  ];
+  const chunks = [
+    { fileName: "assets/index-abc.js", isEntry: true, facadeModuleId: "/repo/packages/client/index.html", moduleIds: ["/repo/packages/client/src/main.ts"] },
+    { fileName: "assets/worker-abc.js", isEntry: true, facadeModuleId: "/repo/packages/sim-worker/src/worker.ts", moduleIds: ["/repo/packages/sim-worker/src/worker.ts"] },
+  ];
+  // The look test's page with its mark: one script, no Worker and no WebAssembly.
+  const look = [
+    file("look.html", '<script type="module" crossorigin src="./look-assets/look-abc.js"></script>'),
+    file("look-assets/look-abc.js", 'document.documentElement.dataset.look="shamble-look-page"'),
+  ];
+  const serve = file("serve.mjs", "serve()");
+  /**
+   * What the build read of a development build made of these files: the tool's run wrote exactly the tool's, then the
+   * scene's run exactly the scene's, then the look test's exactly its own (each run's folder after it is the next
+   * run's before). The look test's read carries no Worker's chunk and no WebAssembly.
+   */
+  const development = (players_ = player, tools = tool, scenes = scene, looks = look) => {
+    const files = [...players_, ...tools, ...scenes, ...looks];
+    return {
+      production: false,
+      files,
+      rows: files.map(({ name, bytes }) => ({ name, raw: bytes.length })),
+      playersWasm: players,
+      stamp: walkedStamp({ twin: Buffer.from("twin"), devTwin: Buffer.from("dev twin"), production: players }),
+      root: "/repo",
+      player: { chunks, worker: "assets/worker-abc.js" },
+      tool: { worker: "editor-assets/worker-abc.js", before: [...players_, serve], after: [...players_, ...tools, serve] },
+      scene: { worker: "economy-assets/worker-abc.js", wasm: bridge, before: [...players_, ...tools, serve], after: [...players_, ...tools, ...scenes, serve] },
+      look: { worker: null, wasm: null, before: [...players_, ...tools, ...scenes, serve], after: [...files, serve] },
+    };
+  };
+  const swap = (files, name, text) => files.map((each) => (each.name === name ? file(name, text) : each));
+  const drop = (files, name) => files.filter((each) => each.name !== name);
+  // A production build's player files: no development markers, no replay.
+  const shipped = swap(player, "assets/index-abc.js", "boot()").filter(({ name }) => !REPLAY_FILES.includes(name));
+
+  test("a development build of every run passes, and so does a production build of the player's run alone", () => {
+    expect(builtPageProblems(development())).toEqual([]);
+    expect(builtPageProblems({ ...development(shipped, [], [], []), production: true, tool: null, scene: null, look: null })).toEqual([]);
+  });
+
+  test("each rule's breach reaches the build's list, alone and by its own words", () => {
+    const base = development();
+    const run = (line) => `the level tool's run: ${line}`;
+    const cases = [
+      [{ ...base, rows: [{ name: "assets/big.bin", raw: MAX_SERVED_BYTES }] }, ["assets/big.bin: a served file reaches 25 MiB"]],
+      [development(swap(player, "index.html", "<script>boot()</script>")), ["index.html: an inline script"]],
+      [development(swap(player, "assets/index-abc.js", `__wbg_init(); ${markers}`)), ["assets/index-abc.js: the Wasm's glue outside the Worker's chunk"]],
+      // The markers are read from the player's files alone: the tool's copy holding one does not stand in.
+      [development(swap(player, "assets/index-abc.js", `boot(); ${DEV_MARKERS.slice(1).join(" ")}`)), [`a development build without ${JSON.stringify(DEV_MARKERS[0])}: the marker list is out of date`]],
+      [{ ...base, stamp: undefined }, ["the built-file check left no stamp: the players' WebAssembly was not walked"]],
+      // The players' WebAssembly in the player's run, which the tool's copy cannot stand in for.
+      [development(drop(player, "assets/sim_wasm_bg-abc.wasm")), ["no file is the players' WebAssembly: the Worker would have nothing to load"]],
+      [development(drop(player, "content.json")), ["content.json: the page holds no content bundle"]],
+      [development(drop(player, REPLAY_FILES[0])), [`${REPLAY_FILES[0]}: a development build without this file of the replay`]],
+      [
+        { ...base, player: { ...base.player, chunks: [{ ...chunks[0], moduleIds: [...chunks[0].moduleIds, "/repo/packages/editor/src/main.ts"] }, chunks[1]] } },
+        ["assets/index-abc.js: the level tool's code in the player's run (packages/editor/src/main.ts)"],
+      ],
+      [development(player, drop(tool, "editor.html")), ["editor.html: a development build without the level tool's page"]],
+      // The tool's run with its own Worker chunk: glue in its page's chunks, WebAssembly named there, its Worker
+      // chunk not among its files (the player's is not the tool's), its WebAssembly gone, or another beside it.
+      [development(player, swap(tool, "editor-assets/start-abc.js", `__wbg_init(); ${markers}`)), [run("editor-assets/start-abc.js: the Wasm's glue outside the Worker's chunk")]],
+      [
+        development(player, swap(tool, "editor-assets/editor-abc.js", 'document.documentElement.dataset.tool="shamble-level-tool"; WebAssembly.validate(b)')),
+        [run("editor-assets/editor-abc.js: the page's code names WebAssembly")],
+      ],
+      [
+        { ...base, tool: { ...base.tool, worker: "assets/worker-abc.js" } },
+        [run("the Worker's chunk (assets/worker-abc.js) is not among the built scripts: the glue check cannot tell the page's code from the Worker's")],
+      ],
+      [development(player, drop(tool, "editor-assets/sim_wasm_bg-abc.wasm")), [run("no file is the players' WebAssembly: the Worker would have nothing to load")]],
+      [development(player, [...tool, { name: "editor-assets/devtools_bg.wasm", bytes: other }]), [run("editor-assets/devtools_bg.wasm: a WebAssembly file that is not the players' own")]],
+      [{ ...base, tool: { ...base.tool, after: [...base.tool.after, file("favicon.svg", "x")] } }, ["favicon.svg: written by the level tool's run outside editor.html and editor-assets/"]],
+      [{ ...base, tool: null }, ["a development build without the level tool's run read: its rules read nothing"]],
+      [{ ...development([...shipped, tool[0]], [], [], []), production: true, tool: null, scene: null, look: null }, ["editor.html: the level tool's page in a production build"]],
+    ];
+    for (const [read, lines] of cases) expect(builtPageProblems(read), lines[0]).toEqual(lines);
+  });
+
+  test("the scene's run: each breach of its rules reaches the build's list, alone and by its own words", () => {
+    const base = development();
+    const run = (line) => `the economy scene's run: ${line}`;
+    const page = 'document.documentElement.dataset.scene="shamble-economy-scene"';
+    const cases = [
+      [
+        { ...base, player: { ...base.player, chunks: [{ ...chunks[0], moduleIds: [...chunks[0].moduleIds, "/repo/packages/economy-scene/src/main.ts"] }, chunks[1]] } },
+        ["assets/index-abc.js: the economy scene's code in the player's run (packages/economy-scene/src/main.ts)"],
+      ],
+      [development(player, tool, drop(scene, "economy.html")), ["economy.html: a development build without the economy scene's page"]],
+      [
+        development(player, tool, swap(scene, "economy-assets/economy-abc.js", "boot()")),
+        [`a development build without the economy scene's mark ("shamble-economy-scene") in a script of economy-assets/: its run built nothing of the scene`],
+      ],
+      // Its run with its own Worker chunk: the bridge's glue in its page's chunk, WebAssembly named there, its Worker
+      // chunk not among its files (the tool's is not the scene's).
+      [development(player, tool, swap(scene, "economy-assets/economy-abc.js", `${page}; __wbg_init()`)), [run("economy-assets/economy-abc.js: the Wasm's glue outside the Worker's chunk")]],
+      [development(player, tool, swap(scene, "economy-assets/economy-abc.js", `${page}; WebAssembly.validate(b)`)), [run("economy-assets/economy-abc.js: the page's code names WebAssembly")]],
+      [
+        { ...base, scene: { ...base.scene, worker: "editor-assets/worker-abc.js" } },
+        [run("the Worker's chunk (editor-assets/worker-abc.js) is not among the built scripts: the glue check cannot tell the page's code from the Worker's")],
+      ],
+      // Its WebAssembly is the bridge's: gone, the players' in its place, another beside it, none read.
+      [development(player, tool, drop(scene, "economy-assets/economy_bridge_bg-abc.wasm")), [run("no file is the economy bridge's WebAssembly: the Worker would have nothing to load")]],
+      [
+        development(player, tool, [...drop(scene, "economy-assets/economy_bridge_bg-abc.wasm"), { name: "economy-assets/sim_wasm_bg-abc.wasm", bytes: players }]),
+        [run("economy-assets/sim_wasm_bg-abc.wasm: a WebAssembly file that is not the economy bridge's own"), run("no file is the economy bridge's WebAssembly: the Worker would have nothing to load")],
+      ],
+      [development(player, tool, [...scene, { name: "economy-assets/devtools_bg.wasm", bytes: other }]), [run("economy-assets/devtools_bg.wasm: a WebAssembly file that is not the economy bridge's own")]],
+      [{ ...base, scene: { ...base.scene, wasm: undefined } }, [run("the economy bridge's WebAssembly was not read: the Wasm rule read nothing")]],
+      // Its run wrote only its own: a file of the player's or of the tool's changed, a new file outside its page and folder.
+      [{ ...base, scene: { ...base.scene, after: swap(base.scene.after, "content.json", "{ }") } }, ["content.json: a file of the player's run, changed by the economy scene's run"]],
+      [
+        { ...base, scene: { ...base.scene, after: swap(base.scene.after, "editor-assets/editor-abc.js", "x") } },
+        ["editor-assets/editor-abc.js: a file of the level tool's run, changed by the economy scene's run"],
+      ],
+      [
+        { ...base, scene: { ...base.scene, after: [...base.scene.after, file("editor-assets/economy-abc.js", "x")] } },
+        ["editor-assets/economy-abc.js: written by the economy scene's run outside economy.html and economy-assets/"],
+      ],
+      // A third run's names excuse no write of another run: the tool's run writing under the scene's folder is the tool's breach.
+      [
+        { ...base, tool: { ...base.tool, after: [...base.tool.after, file("economy-assets/worker-abc.js", "x")] } },
+        ["economy-assets/worker-abc.js: written by the level tool's run outside editor.html and editor-assets/"],
+      ],
+      [{ ...base, scene: null }, ["a development build without the economy scene's run read: its rules read nothing"]],
+    ];
+    for (const [read, lines] of cases) expect(builtPageProblems(read), lines[0]).toEqual(lines);
+  });
+
+  test("a production build holds none of the scene's files: its page, its folder (the bridge's WebAssembly among them), its mark; each breach said once", () => {
+    const production = (extra) => ({ ...development([...shipped, ...extra], [], [], []), production: true, tool: null, scene: null, look: null });
+    const cases = [
+      // The scene's page by its own rule alone: the one-page rule leaves it to that rule.
+      [[scene[0]], ["economy.html: the economy scene's page in a production build"]],
+      [[scene[3]], ["economy-assets/economy_bridge_bg-abc.wasm: a file of the economy scene's folder in a production build"]],
+      [[file("assets/index-def.js", 'x="shamble-economy-scene"')], ["assets/index-def.js: the economy scene's mark in a production build"]],
+      // The bridge's WebAssembly in the player's own folder is not the players'.
+      [[{ name: "assets/economy_bridge_bg-abc.wasm", bytes: bridge }], ["assets/economy_bridge_bg-abc.wasm: a WebAssembly file that is not the players' own"]],
+      // A page that is no page of ours is said by the one-page rule, once.
+      [[file("tool.html", "<!doctype html>")], ["tool.html: a page other than index.html in a production build"]],
+      // N4: the scene's page name in another case is no page of ours, said once; an image with the mark, two breaches.
+      [[file("Economy.HTML", "<!doctype html>")], ["Economy.HTML: a page other than index.html in a production build"]],
+      [[file("ICON.SVG", "<svg/>")], ["ICON.SVG: a page other than index.html in a production build"]],
+      [[file("economy.html.map", "shamble-economy-scene")], ["economy.html.map: the economy scene's mark in a production build"]],
+      [
+        [file("assets/x.svg", "<svg>shamble-economy-scene</svg>")],
+        ["assets/x.svg: a page other than index.html in a production build", "assets/x.svg: the economy scene's mark in a production build"],
+      ],
+    ];
+    for (const [extra, lines] of cases) expect(builtPageProblems(production(extra)), lines[0]).toEqual(lines);
+  });
+
+  test("the look test's run: each breach of its rules reaches the build's list, alone and by its own words", () => {
+    const base = development();
+    const run = (line) => `the look test's run: ${line}`;
+    const page = 'document.documentElement.dataset.look="shamble-look-page"';
+    const cases = [
+      [
+        { ...base, player: { ...base.player, chunks: [{ ...chunks[0], moduleIds: [...chunks[0].moduleIds, "/repo/packages/client/src/look-page/main.ts"] }, chunks[1]] } },
+        ["assets/index-abc.js: the look test's code in the player's run (packages/client/src/look-page/main.ts)"],
+      ],
+      [development(player, tool, scene, drop(look, "look.html")), ["look.html: a development build without the look test's page"]],
+      [
+        development(player, tool, scene, swap(look, "look-assets/look-abc.js", "boot()")),
+        [`a development build without the look test's mark ("shamble-look-page") in a script of look-assets/: its run built nothing of the look test`],
+      ],
+      // Its run has no Worker and no WebAssembly: the glue and the word in its script.
+      [development(player, tool, scene, swap(look, "look-assets/look-abc.js", `${page}; __wbg_init()`)), [run("look-assets/look-abc.js: the Wasm's glue in a run with no Worker")]],
+      [development(player, tool, scene, swap(look, "look-assets/look-abc.js", `${page}; WebAssembly.validate(b)`)), [run("look-assets/look-abc.js: a script names WebAssembly in a run with no WebAssembly")]],
+      // A Worker's chunk made in its run is a script of it like any other: the glue there is refused too.
+      [development(player, tool, scene, [...look, file("look-assets/worker-abc.js", "wasm.__wbindgen_malloc(1)")]), [run("look-assets/worker-abc.js: the Wasm's glue in a run with no Worker")]],
+      // No WebAssembly file at all: by its ending alone, whatever its bytes; and by its bytes under another name, the
+      // players' own no more than another.
+      [development(player, tool, scene, [...look, file("look-assets/sim_wasm_bg-abc.wasm", "x")]), [run("look-assets/sim_wasm_bg-abc.wasm: a WebAssembly file in a run with no WebAssembly")]],
+      [development(player, tool, scene, [...look, { name: "look-assets/model-abc.bin", bytes: other }]), [run("look-assets/model-abc.bin: a WebAssembly file in a run with no WebAssembly")]],
+      [development(player, tool, scene, [...look, { name: "look-assets/sim-abc.bin", bytes: players }]), [run("look-assets/sim-abc.bin: a WebAssembly file in a run with no WebAssembly")]],
+      // Its run wrote only its own: a file of the player's or of the scene's changed, a new file outside its page and folder.
+      [{ ...base, look: { ...base.look, after: swap(base.look.after, "content.json", "{ }") } }, ["content.json: a file of the player's run, changed by the look test's run"]],
+      [
+        { ...base, look: { ...base.look, after: swap(base.look.after, "economy-assets/economy-abc.js", "x") } },
+        ["economy-assets/economy-abc.js: a file of the economy scene's run, changed by the look test's run"],
+      ],
+      [{ ...base, look: { ...base.look, after: [...base.look.after, file("assets/look-abc.js", "x")] } }, ["assets/look-abc.js: written by the look test's run outside look.html and look-assets/"]],
+      // A fourth run's names excuse no write of another run: the scene's run writing under the look test's folder is the scene's breach.
+      [
+        { ...base, scene: { ...base.scene, after: [...base.scene.after, file("look-assets/look-abc.js", "x")] } },
+        ["look-assets/look-abc.js: written by the economy scene's run outside economy.html and economy-assets/"],
+      ],
+      [{ ...base, look: null }, ["a development build without the look test's run read: its rules read nothing"]],
+    ];
+    for (const [read, lines] of cases) expect(builtPageProblems(read), lines[0]).toEqual(lines);
+  });
+
+  test("the build's two lists of runs cannot disagree in silence: no Worker's chunk read for a run that has one, or one read for the run that has none", () => {
+    const base = development();
+    const none = "the Worker's chunk (null) is not among the built scripts: the glue check cannot tell the page's code from the Worker's";
+    const disagree = "the look test's run: its read carries a Worker's chunk or a WebAssembly, and its entry names neither: the build's two lists of runs disagree";
+    // A Worker's chunk with no glue and no WebAssembly beside it: the stricter rule finds nothing in the files themselves.
+    const withWorker = development(player, tool, scene, [...look, file("look-assets/worker-abc.js", "run()")]);
+    const cases = [
+      // No Worker's chunk handed on for a run whose entry has a Worker (the build's list would name none for it).
+      [{ ...base, tool: { ...base.tool, worker: null } }, [`the level tool's run: ${none}`]],
+      [{ ...base, scene: { ...base.scene, worker: null, wasm: null } }, [`the economy scene's run: ${none}`, "the economy scene's run: the economy bridge's WebAssembly was not read: the Wasm rule read nothing"]],
+      // A Worker's chunk or a WebAssembly handed on for the look test's run, whose entry names neither: said once.
+      [{ ...withWorker, look: { ...withWorker.look, worker: "look-assets/worker-abc.js" } }, [disagree]],
+      [{ ...base, look: { ...base.look, wasm: bridge } }, [disagree]],
+      [{ ...withWorker, look: { ...withWorker.look, worker: "look-assets/worker-abc.js", wasm: players } }, [disagree]],
+    ];
+    for (const [read, lines] of cases) expect(builtPageProblems(read), lines[0]).toEqual(lines);
+    // That Worker's chunk among the files is no breach by itself (the stricter rule read it), and a read that names
+    // neither passes, as null or with both left out.
+    expect(builtPageProblems(withWorker)).toEqual([]);
+    expect(builtPageProblems({ ...base, look: { before: base.look.before, after: base.look.after } })).toEqual([]);
+  });
+
+  test("a production build holds none of the look test's files: its page, its folder, its mark; each breach said once", () => {
+    const production = (extra) => ({ ...development([...shipped, ...extra], [], [], []), production: true, tool: null, scene: null, look: null });
+    const cases = [
+      // The look test's page by its own rule alone: the one-page rule leaves it to that rule.
+      [[look[0]], ["look.html: the look test's page in a production build"]],
+      [[file("look-assets/hatch-abc.png", "x")], ["look-assets/hatch-abc.png: a file of the look test's folder in a production build"]],
+      [[file("assets/index-def.js", 'x="shamble-look-page"')], ["assets/index-def.js: the look test's mark in a production build"]],
+      // Its built script is two breaches, each said: a file of its folder, and its mark.
+      [[look[1]], ["look-assets/look-abc.js: a file of the look test's folder in a production build", "look-assets/look-abc.js: the look test's mark in a production build"]],
+      // The wider rule (#104's N4) holds the look test too: its page's name in another case is a page all the same, said
+      // by the one-page rule; and its mark is refused in a file that is no script and no style, a picture among them.
+      [[file("Look.HTML", "<!doctype html>")], ["Look.HTML: a page other than index.html in a production build"]],
+      [[file("assets/hatch-abc.png", "\x89PNG shamble-look-page")], ["assets/hatch-abc.png: the look test's mark in a production build"]],
+    ];
+    for (const [extra, lines] of cases) expect(builtPageProblems(production(extra)), lines[0]).toEqual(lines);
   });
 });

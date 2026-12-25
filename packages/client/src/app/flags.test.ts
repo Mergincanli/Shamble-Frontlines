@@ -2,8 +2,20 @@ import { expect, test } from "vitest";
 import { readFlags } from "./flags.ts";
 
 test("no query: the game's own settings", () => {
-  expect(readFlags("", false)).toEqual({ devtools: false, forceWebGL: false, padBytes: 0, runLabel: "" });
-  expect(readFlags("", true)).toEqual({ devtools: true, forceWebGL: false, padBytes: 0, runLabel: "" });
+  expect(readFlags("", false)).toEqual({ devtools: false, forceWebGL: false, padBytes: 0, runLabel: "", replaySteps: 0 });
+  expect(readFlags("", true)).toEqual({ devtools: true, forceWebGL: false, padBytes: 0, runLabel: "", replaySteps: 0 });
+});
+
+test("?replay-steps is one to six digits and nothing else, in development builds only", () => {
+  expect(readFlags("?replay-steps=300", true).replaySteps).toBe(300);
+  expect(readFlags("?replay-steps=0", true).replaySteps).toBe(0);
+  expect(readFlags("?replay-steps=999999", true).replaySteps).toBe(999_999);
+  expect(readFlags("?replay-steps=300", false).replaySteps).toBe(0);
+  // What `Number` would take and a count of steps is not: an exponent, a hex number, a sign, a fraction, spaces, a
+  // seventh digit, nothing.
+  for (const steps of ["1e5", "0x10", "+5", "-1", "1.5", " 7", "7 ", "1000000", "", "abc"]) {
+    expect(readFlags(`?replay-steps=${encodeURIComponent(steps)}`, true).replaySteps, steps).toBe(0);
+  }
 });
 
 test("?backend=webgl forces the fallback in every build; other values do not", () => {

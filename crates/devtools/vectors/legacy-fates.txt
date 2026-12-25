@@ -1,0 +1,424 @@
+# What became of every value of the old game's tuning file (docs/legacy-tuning.json), read by
+# packages/client/scripts/legacy-report.mjs, which checks each line. A field a line, tab-separated: its path (a list's
+# places as `[*]`; an exact place wins over it), its fate, where it went, and why.
+#   kept       the game's file holds the same value, to the bit
+#   converted  the same thing in another unit or name; the last part names the rule (legacy-report.mjs, RULES)
+#   replaced   another value: his Testlines Export's (its key in content/source/testlines-export.json named), or a decision's (its name in docs/DECISIONS.md or its archive)
+#   dropped    never read by the old game's code, or a decision's name
+#   waits      not in the game yet, and when it comes: shoot-2 (Shoot's second half), throw and feel (Slice 1's change-sets
+#              9 and 11), guns (the rifle and the Retro Lancer with shoot-2, the shotgun and the bow with throw, the Molotov and
+#              the Beam Katana with slice-4), picture (the picture track), slice-2 (bots and units; what their abilities do, the
+#              riot shield too, with slice-4), slice-4 (the loop; the player's rank later still, LOOP_V2 §8), slice-5 (the editor).
+#              The thing comes, not the old number: a decision's or LOOP_V2's number stands (money, tech, times). The captured
+#              silo never comes: uplinks take its place (LOOP_V2 §4), and §14's resource silo is another thing.
+# A table of the look group or of running values takes one line (`ANIM.**`), and so do a table's changes by a map (`boot TBOX`).
+T.accel	converted	content/movement/soldier.json#speed_up_time_to_90pct_s, content/movement/soldier.json#stop_time_to_10pct_s	ln10/x
+T.adsCam	kept	content/camera/follow.json#ads_camera	the same
+T.adsMoveMult	kept	content/movement/soldier.json#ads_speed_multiplier	the same
+T.arenaX	waits	slice-2	the first committed map's size
+T.arenaZ	waits	slice-2	the first committed map's size
+T.barHealth	waits	slice-4	the buildings
+T.bodyMult	waits	shoot-2	head, body and legs (HIT-SHAPE)
+T.camBack	replaced	content/camera/follow.json#distance_m	Export values.camera.distance_m
+T.camDeadX	kept	content/camera/follow.json#dead_zone_x	the same
+T.camDeadY	kept	content/camera/follow.json#dead_zone_y	the same
+T.camHeight	replaced	content/camera/follow.json#height_m	Export values.camera.height_m
+T.camKickDamping	waits	feel	the blast's fragments, dust, scorch and shake
+T.camKickImpulse	waits	feel	the blast's fragments, dust, scorch and shake
+T.camKickRange	waits	feel	the blast's fragments, dust, scorch and shake
+T.camKickStiffness	waits	feel	the blast's fragments, dust, scorch and shake
+T.camLerp	kept	content/camera/follow.json#camera_follow_rate_per_s	the same
+T.camLookLean	dropped	-	never read
+T.camPosLean	dropped	-	never read
+T.camPushLerp	replaced	content/camera/follow.json#edge_push_rate_per_s	Export values.camera_framing.edge_push_rate_per_s
+T.camYawBase	replaced	content/camera/follow.json#turn_deg	Export values.camera.turn_deg
+T.camYawLerp	kept	content/camera/follow.json#turn_follow_rate_per_s	the same
+T.camYawSens	kept	content/camera/follow.json#camera_turn_rad_per_px	the same
+T.concussionStrength	waits	feel	the blast's fragments, dust, scorch and shake
+T.dustLife	waits	feel	the blast's fragments, dust, scorch and shake
+T.eliteCount	dropped	-	never read
+T.eliteHealth	waits	slice-2	the bots; none is an elite any more
+T.enemyBurst	dropped	-	never read
+T.enemyBurstPause	waits	slice-2	the bots
+T.enemyCount	dropped	-	never read
+T.enemyDamage	dropped	-	never read
+T.enemyDetect	waits	slice-2	the bots
+T.enemyFireInterval	waits	slice-2	the bots
+T.enemyHealth	waits	slice-2	the bots
+T.enemyMoveSpeed	waits	slice-2	the bots
+T.enemyPreferRange	dropped	-	never read
+T.enemyRange	waits	slice-2	the bots
+T.enemyRespawn	waits	slice-2	the bots
+T.enemySiegeDamage	waits	slice-4	the buildings
+T.enemySpread	waits	slice-2	the bots
+T.fov	replaced	content/camera/follow.json#lens_vertical_fov_deg	Export values.camera.lens_vertical_fov_deg
+T.fovADS	replaced	content/camera/follow.json#lens_vertical_fov_deg	Export values.camera.lens_vertical_fov_deg
+T.foxPanMax	replaced	content/camera/follow.json#ads_slide_reach_m	Export values.aim_down_sights.ads_slide_reach_m
+T.fragChunks	waits	feel	the blast's fragments, dust, scorch and shake
+T.fragCount	waits	feel	the blast's fragments, dust, scorch and shake
+T.fragFriction	waits	feel	the blast's fragments, dust, scorch and shake
+T.fragGravity	waits	feel	the blast's fragments, dust, scorch and shake
+T.fragLaunchAngle	waits	feel	the blast's fragments, dust, scorch and shake
+T.fragLife	waits	feel	the blast's fragments, dust, scorch and shake
+T.fragRestitution	waits	feel	the blast's fragments, dust, scorch and shake
+T.fragSpeed	waits	feel	the blast's fragments, dust, scorch and shake
+T.gravity	kept	content/movement/soldier.json#gravity_m_per_s2	the same
+T.grenadeBuildingDamage	waits	slice-4	the buildings
+T.grenadeDamage	waits	throw	the grenade
+T.grenadeMax	waits	throw	the grenade
+T.grenadeRadius	waits	throw	the grenade
+T.headMult	waits	shoot-2	head, body and legs (HIT-SHAPE)
+T.hqHealth	waits	slice-4	the buildings
+T.incomeBase	dropped	-	never read
+T.incomeRefinery	dropped	-	never read
+T.jumpV	converted	content/movement/soldier.json#jump_reach_m	x²/2g + step
+T.killReward	waits	slice-4	the money
+T.legMult	waits	shoot-2	head, body and legs (HIT-SHAPE)
+T.lookAheadBase	replaced	content/camera/follow.json#look_ahead_base_m	Export values.camera_framing.look_ahead_base_m
+T.lookAheadFloor	replaced	content/camera/follow.json#look_ahead_min_m	Export values.camera_framing.look_ahead_min_m
+T.lookAheadHip	replaced	content/camera/follow.json#look_ahead_max_m	Export values.camera_framing.look_ahead_max_m
+T.lookBackRange	replaced	content/camera/follow.json#look_back_range_m	Export values.camera_framing.look_back_range_m
+T.lookFwdGain	kept	content/camera/follow.json#look_ahead_gain	the same
+T.lookFwdRange	replaced	content/camera/follow.json#look_forward_range_m	Export values.camera_framing.look_forward_range_m
+T.lookLerp	replaced	content/camera/follow.json#look_follow_rate_per_s	LOOK-FOLLOW
+T.lookSideGain	dropped	-	never read
+T.lookSideMax	replaced	content/camera/follow.json#look_side_max_m	Export values.camera_framing.look_side_max_m
+T.maxLean	dropped	-	never read
+T.meleeCooldown	dropped	-	never read
+T.meleeDamage	dropped	-	never read
+T.meleeRange	dropped	-	never read
+T.moveSpeed	kept	content/movement/soldier.json#walk_speed_m_per_s	the same
+T.playerHealth	waits	slice-2	the soldier's own health and return
+T.posBackMax	replaced	content/camera/follow.json#camera_shift_back_m	Export values.camera_framing.camera_shift_back_m
+T.posFwdGain	dropped	-	never read
+T.posFwdMax	replaced	content/camera/follow.json#camera_shift_forward_m	Export values.camera_framing.camera_shift_forward_m
+T.posSideGain	dropped	-	never read
+T.posSideMax	replaced	content/camera/follow.json#camera_shift_side_m	Export values.camera_framing.camera_shift_side_m
+T.powerHealth	waits	slice-4	the buildings
+T.refHealth	waits	slice-4	the buildings
+T.regenDelay	waits	slice-2	the soldier's own health and return
+T.regenRate	waits	slice-2	the soldier's own health and return
+T.respawnDelay	dropped	-	RESPAWN-TIME
+T.resupplyCost	waits	slice-4	the money
+T.scorchLife	waits	feel	the blast's fragments, dust, scorch and shake
+T.scorchRadius	waits	feel	the blast's fragments, dust, scorch and shake
+T.shieldArcCos	waits	slice-2	the riot shield
+T.shieldBlock	waits	slice-2	the riot shield
+T.shieldCost	dropped	-	never read
+T.shieldMoveMult	waits	slice-2	the riot shield
+T.shockRadius	waits	feel	the blast's fragments, dust, scorch and shake
+T.sprintMult	dropped	-	never read
+T.startCredits	waits	slice-4	the money
+T.stepUp	kept	content/movement/soldier.json#step_up_m	the same
+T.weaponPitchMax	waits	shoot-2	how far a gun aims up and down
+TUNE.ai.losCapS	waits	slice-2	the bots
+TUNE.ai.losPerS	waits	slice-2	the bots
+TUNE.ai.losRecheckS	waits	slice-2	the bots
+TUNE.ai.retargetS	waits	slice-2	the bots
+TUNE.ai.roles[*]	waits	slice-2	the bots
+TUNE.ff	waits	slice-2	three teams
+TUNE.fx.botCullR	waits	slice-2	the bots
+TUNE.fx.botSfxR	waits	slice-2	the bots
+TUNE.spawn.doorOut	waits	slice-2	three teams
+TUNE.spawn.lateral	waits	slice-2	three teams
+TUNE.teams.size	waits	slice-2	three teams
+TEAMS[*].faction	waits	slice-2	three teams
+TEAMS[*].id	waits	slice-2	three teams
+TEAMS[*].name	waits	slice-2	three teams
+TEAMS[*].short	dropped	-	never read
+WEAPONS[*].auto	waits	guns	with each gun
+WEAPONS[2].auto	waits	shoot-2	it fires while held today; a field once a gun differs (the rifle)
+WEAPONS[*].cost	waits	guns	with each gun
+WEAPONS[*].damage	waits	guns	with each gun
+WEAPONS[2].damage	kept	content/weapons/smg.json#damage	the same
+WEAPONS[*].era	waits	guns	with each gun
+WEAPONS[*].fireInterval	waits	guns	with each gun
+WEAPONS[2].fireInterval	kept	content/weapons/smg.json#fire_interval_s	the same
+WEAPONS[*].id	waits	guns	with each gun
+WEAPONS[2].id	converted	content/weapons/smg.json#id	renamed
+WEAPONS[*].mag	waits	guns	with each gun
+WEAPONS[2].mag	kept	content/weapons/smg.json#magazine	the same
+WEAPONS[*].minLevel	waits	guns	with each gun
+WEAPONS[*].name	waits	guns	with each gun
+WEAPONS[*].pellets	waits	guns	with each gun
+WEAPONS[2].pellets	waits	throw	one ray a shot today; a field once a gun differs (the shotgun)
+WEAPONS[*].range	waits	guns	with each gun
+WEAPONS[2].range	kept	content/weapons/smg.json#range_m	the same
+WEAPONS[*].recoil	waits	guns	with each gun
+WEAPONS[2].recoil	replaced	content/weapons/smg.json#recoil_view_kick	Export values.smg.recoil_view_kick
+WEAPONS[*].reload	waits	guns	with each gun
+WEAPONS[2].reload	kept	content/weapons/smg.json#reload_time_s	the same
+WEAPONS[*].reserve	waits	guns	with each gun
+WEAPONS[2].reserve	waits	slice-4	spare rounds, refilled at the barracks and at supply points
+WEAPONS[*].short	dropped	-	never read
+WEAPONS[*].spreadADS	waits	guns	with each gun
+WEAPONS[2].spreadADS	replaced	content/weapons/smg.json#spread_rest_ads_rad	SPREAD-SIGHTS
+WEAPONS[*].spreadDecay	waits	guns	with each gun
+WEAPONS[2].spreadDecay	replaced	content/source/testlines-export.json#values.smg.spread_recovery_rad_per_s	Export values.smg.spread_recovery_rad_per_s
+WEAPONS[*].spreadHip	waits	guns	with each gun
+WEAPONS[2].spreadHip	replaced	content/weapons/smg.json#spread_rest_rad	Export values.smg.spread_rest_rad
+WEAPONS[*].spreadMax	waits	guns	with each gun
+WEAPONS[2].spreadMax	replaced	content/source/testlines-export.json#values.smg.spread_max_rad	Export values.smg.spread_max_rad
+WEAPONS[*].spreadPerShot	waits	guns	with each gun
+WEAPONS[2].spreadPerShot	replaced	content/source/testlines-export.json#values.smg.spread_per_shot_rad	Export values.smg.spread_per_shot_rad
+WEAPONS[*].tracer	waits	guns	with each gun
+WEAPONS[2].tracer	waits	feel	the tracer's colour: a stand-in of the page's own until then
+WEAPONS[*].headMult	waits	guns	with each gun
+WEAPONS[2].falloffEnd	kept	content/weapons/smg.json#falloff_end_m	the same
+WEAPONS[2].falloffMin	kept	content/weapons/smg.json#falloff_min_share	the same
+WEAPONS[2].falloffStart	kept	content/weapons/smg.json#falloff_start_m	the same
+WEAPONS[*].arcDeg	waits	guns	with each gun
+WEAPONS[*].impact	waits	guns	with each gun
+WEAPONS[*].melee	waits	guns	with each gun
+WEAPONS[*].swingDur	waits	guns	with each gun
+WEAPONS[*].burst	waits	guns	with each gun
+WEAPONS[*].burstInterval	waits	guns	with each gun
+WEAPONS[*].charge	waits	guns	with each gun
+WEAPONS[*].special	waits	guns	with each gun
+UNIT_TYPES[*].ability	waits	slice-2	the units
+UNIT_TYPES[*].accent	waits	slice-2	the units
+UNIT_TYPES[*].altWpn	waits	slice-2	the units
+UNIT_TYPES[*].burst	waits	slice-2	the units
+UNIT_TYPES[*].cost	waits	slice-2	the units
+UNIT_TYPES[*].enemyDmg	waits	slice-2	the units
+UNIT_TYPES[*].enemyRange	waits	slice-2	the units
+UNIT_TYPES[*].fireInterval	waits	slice-2	the units
+UNIT_TYPES[*].id	waits	slice-2	the units
+UNIT_TYPES[*].maxHealth	waits	slice-2	the units
+UNIT_TYPES[*].name	waits	slice-2	the units
+UNIT_TYPES[*].preferRange	waits	slice-2	the units
+UNIT_TYPES[*].speedMult	waits	slice-2	the units
+UNIT_TYPES[*].sprintMult	waits	slice-2	the units
+UNIT_TYPES[0].sprintMult	replaced	content/movement/soldier.json#sprint_multiplier	Export values.movement.sprint_multiplier
+UNIT_TYPES[*].swapCd	waits	slice-2	the units
+UNIT_TYPES[*].tier	waits	slice-2	the units
+UNIT_TYPES[*].wpn	waits	slice-2	the units
+UNIT_TYPES[*].banzaiCd	waits	slice-2	the units
+UNIT_TYPES[*].banzaiDur	waits	slice-2	the units
+UNIT_TYPES[*].lunge	waits	slice-2	the units
+UNIT_TYPES[*].bayonetCd	waits	slice-2	the units
+UNIT_TYPES[*].bayonetDur	waits	slice-2	the units
+VEHICLE_TYPES[*].cost	waits	slice-4	the Juggernaut
+VEHICLE_TYPES[*].desc	dropped	-	never read
+VEHICLE_TYPES[*].id	waits	slice-4	the Juggernaut
+VEHICLE_TYPES[*].maxHealth	waits	slice-4	the Juggernaut
+VEHICLE_TYPES[*].name	waits	slice-4	the Juggernaut
+VEHICLE_TYPES[*].seats	dropped	-	never read
+VEHICLE_TYPES[*].tier	waits	slice-4	the Juggernaut
+SOLDIER_KIT.face	waits	picture	what the soldier wears
+SOLDIER_KIT.feet	waits	picture	what the soldier wears
+SOLDIER_KIT.hair	waits	picture	what the soldier wears
+SOLDIER_KIT.headgear	waits	picture	what the soldier wears
+SOLDIER_KIT.legs	waits	picture	what the soldier wears
+SOLDIER_KIT.torso	waits	picture	what the soldier wears
+SOLDIER_KIT.webbing	waits	picture	what the soldier wears
+ELITE_KIT.face	waits	picture	what the soldier wears
+ELITE_KIT.feet	waits	picture	what the soldier wears
+ELITE_KIT.hair	waits	picture	what the soldier wears
+ELITE_KIT.headgear	waits	picture	what the soldier wears
+ELITE_KIT.legs	waits	picture	what the soldier wears
+ELITE_KIT.torso	waits	picture	what the soldier wears
+ELITE_KIT.webbing	waits	picture	what the soldier wears
+RIFLE_TIERS[*].name	dropped	-	never read
+RIFLE_TIERS[*].reload	dropped	-	never read
+RIFLE_TIERS[*].span	waits	slice-4	the old rifle ladder, shown nowhere: ADR 0005 does not port it (GE17)
+RULES_DEFAULT.eco.resupply	waits	slice-4	the rules a map may set
+RULES_DEFAULT.harv.dock	waits	slice-4	the rules a map may set
+RULES_DEFAULT.harv.load	waits	slice-4	the rules a map may set
+RULES_DEFAULT.harv.respawn	dropped	-	WALK-HARVESTERS
+RULES_DEFAULT.silo.capture	waits	slice-4	the rules a map may set
+RULES_DEFAULT.tbox.active	waits	slice-4	the rules a map may set
+RULES_DEFAULT.tbox.capture	waits	slice-4	the rules a map may set
+RULES_DEFAULT.tbox.first	dropped	-	TECH-BOX
+RULES_DEFAULT.tbox.gap	waits	slice-4	the rules a map may set
+ECO.eraCost[*]	waits	slice-4	the money and the tech
+ECO.eraNames[*]	waits	slice-4	the money and the tech
+ECO.payHarvester	dropped	-	WALK-INCOME
+ECO.paySilo	waits	slice-4	the money and the tech
+ECO.payTrickle	waits	slice-4	the money and the tech
+ECO.payTrickleDead	waits	slice-4	the money and the tech
+ECO.techBox	waits	slice-4	the money and the tech
+ECO.techHarvester	waits	slice-4	the money and the tech
+ECO.techPerHeadshot	waits	slice-4	the money and the tech
+ECO.techPerKill	waits	slice-4	the money and the tech
+SILO.captureTime	waits	slice-4	the silo
+SILO.points[*].x	waits	slice-4	the silo
+SILO.points[*].z	waits	slice-4	the silo
+SILO.pool[*].x	waits	slice-4	the silo
+SILO.pool[*].z	waits	slice-4	the silo
+SILO.range	waits	slice-4	the silo
+TBOX.activeTime	waits	slice-4	the tech box
+TBOX.captureTime	waits	slice-4	the tech box
+TBOX.firstDelay	dropped	-	TECH-BOX
+TBOX.gap	waits	slice-4	the tech box
+TBOX.names[*]	waits	slice-4	the tech box
+TBOX.points[*].name	waits	slice-4	the tech box
+TBOX.points[*].x	waits	slice-4	the tech box
+TBOX.points[*].z	waits	slice-4	the tech box
+TBOX.pool[*].name	waits	slice-4	the tech box
+TBOX.pool[*].x	waits	slice-4	the tech box
+TBOX.pool[*].z	waits	slice-4	the tech box
+TBOX.range	waits	slice-4	the tech box
+HARV.dockTime	waits	slice-4	the harvesters
+HARV.fieldGrp	waits	slice-4	the harvesters
+HARV.fieldX	waits	slice-4	the harvesters
+HARV.fieldZ	waits	slice-4	the harvesters
+HARV.hp	waits	slice-4	the harvesters
+HARV.lanes	waits	slice-4	the harvesters
+HARV.loadTime	waits	slice-4	the harvesters
+HARV.respawn	dropped	-	WALK-HARVESTERS
+HARV.speed	waits	slice-4	the harvesters
+JUG.fireInterval	waits	slice-4	the Juggernaut
+JUG.maxSpeed	waits	slice-4	the Juggernaut
+JUG.range	dropped	-	never read
+JUG.rippleMs	waits	slice-4	the Juggernaut
+JUG.speed	dropped	-	never read
+JUG.targetH	waits	slice-4	the Juggernaut
+JUG_PILOT.aimTurn	waits	slice-4	the Juggernaut
+JUG_PILOT.moveSpeed	waits	slice-4	the Juggernaut
+JUG_PILOT.turn	waits	slice-4	the Juggernaut
+JUG_CANNON.damage	waits	slice-4	the Juggernaut
+JUG_CANNON.headMult	dropped	-	never read
+JUG_CANNON.range	waits	slice-4	the Juggernaut
+JUG_CANNON.tracer	waits	slice-4	the Juggernaut
+T_CHARGE.bow.capApex	waits	throw	the bow's shot
+T_CHARGE.bow.col	waits	throw	the bow's shot
+T_CHARGE.bow.floor	waits	throw	the bow's shot
+T_CHARGE.bow.grav	waits	throw	the bow's shot
+T_CHARGE.bow.pitch	waits	throw	the bow's shot
+T_CHARGE.bow.sMax	waits	throw	the bow's shot
+T_CHARGE.bow.sMin	waits	throw	the bow's shot
+T_CHARGE.bow.time	waits	throw	the bow's shot
+T_CHARGE.jav.col	dropped	-	never read
+T_CHARGE.jav.floor	dropped	-	never read
+T_CHARGE.jav.grav	dropped	-	never read
+T_CHARGE.jav.pitch	dropped	-	never read
+T_CHARGE.jav.sMax	dropped	-	never read
+T_CHARGE.jav.sMin	dropped	-	never read
+T_CHARGE.max	waits	throw	the grenade's throw
+T_CHARGE.nade.col	waits	throw	the grenade's throw
+T_CHARGE.nade.floor	waits	throw	the grenade's throw
+T_CHARGE.nade.grav	waits	throw	the grenade's throw
+T_CHARGE.nade.pitch	waits	throw	the grenade's throw
+T_CHARGE.nade.sMax	waits	throw	the grenade's throw
+T_CHARGE.nade.sMin	waits	throw	the grenade's throw
+STAM.lockUntil	converted	content/movement/soldier.json#sprint_returns_at_pct	100x
+STAM.max	kept	content/movement/soldier.json#sprint_time_from_full_s	the same
+STAM.regen	converted	content/movement/soldier.json#stamina_refill_time_s	1/x
+FIRE_H	replaced	content/movement/soldier.json#gun_height_m	Export constants.shot_geometry.gun_height_m
+EJUMP_REACH	converted	content/movement/soldier.json#jump_reach_m	rounded
+AIM_ARC_N	waits	throw	the grenade
+GROUND_W	waits	slice-2	the first committed map's size
+GRID_SIZE	waits	slice-5	a map drawn as text: the old editor's cell
+FIXED_DT	replaced	content/source/testlines-export.json#values.simulation.step_rate_hz	Export values.simulation.step_rate_hz
+BTN.ADS	dropped	-	never read
+BTN.FIRE	dropped	-	never read
+BTN.GRENADE	dropped	-	never read
+BTN.MELEE	dropped	-	never read
+BTN.RELOAD	dropped	-	never read
+BTN.SHIELD	dropped	-	never read
+BTN.SPRINT	dropped	-	never read
+BODY.crouchDrop	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.headR	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.headY	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.legBotY	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.legR	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.legTopY	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.torsoBotY	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.torsoR	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.torsoTopY	waits	shoot-2	head, body and legs (HIT-SHAPE)
+PART.body	waits	shoot-2	head, body and legs (HIT-SHAPE)
+PART.head	waits	shoot-2	head, body and legs (HIT-SHAPE)
+PART.legs	waits	shoot-2	head, body and legs (HIT-SHAPE)
+RANK_TIERS[*].metal	waits	slice-4	the player's rank
+RANK_TIERS[*].motif	waits	slice-4	the player's rank
+RANK_TIERS[*].name	waits	slice-4	the player's rank
+RANK_TIERS[*].upTo	waits	slice-4	the player's rank
+RANK_TIERS[*].n	waits	slice-4	the player's rank
+RANK_TIERS[*].rockers	waits	slice-4	the player's rank
+RANK_TIERS[*].star	waits	slice-4	the player's rank
+PRESTIGE[*].center	waits	slice-4	the player's rank
+PRESTIGE[*].gem	waits	slice-4	the player's rank
+PRESTIGE[*].label	waits	slice-4	the player's rank
+PRESTIGE[*].metal	waits	slice-4	the player's rank
+PRESTIGE[*].points	waits	slice-4	the player's rank
+PRESTIGE[*].wreath	waits	slice-4	the player's rank
+ROMAN[*]	dropped	-	never read
+GUN_WORDS[*]	waits	feel	the comic words
+KILL_WORDS[*]	waits	feel	the comic words
+CAM_STYLES.1.adsCam	kept	content/camera/follow.json#presets[0].ads_camera	the same
+CAM_STYLES.1.camBack	kept	content/camera/follow.json#presets[0].distance_m	the same
+CAM_STYLES.1.camHeight	kept	content/camera/follow.json#presets[0].height_m	the same
+CAM_STYLES.1.fov	kept	content/camera/follow.json#presets[0].lens_vertical_fov_deg	the same
+CAM_STYLES.1.fovADS	kept	content/camera/follow.json#presets[0].lens_vertical_fov_deg	the same
+CAM_STYLES.1.id	converted	content/camera/follow.json#presets[0].id	renamed
+CAM_STYLES.1.yaw	converted	content/camera/follow.json#presets[0].turn_deg	degrees
+CAM_STYLES.2.adsCam	kept	content/camera/follow.json#presets[1].ads_camera	the same
+CAM_STYLES.2.camBack	kept	content/camera/follow.json#presets[1].distance_m	the same
+CAM_STYLES.2.camHeight	kept	content/camera/follow.json#presets[1].height_m	the same
+CAM_STYLES.2.fov	kept	content/camera/follow.json#presets[1].lens_vertical_fov_deg	the same
+CAM_STYLES.2.fovADS	kept	content/camera/follow.json#presets[1].lens_vertical_fov_deg	the same
+CAM_STYLES.2.id	converted	content/camera/follow.json#presets[1].id	renamed
+CAM_STYLES.2.yaw	converted	content/camera/follow.json#presets[1].turn_deg	degrees
+CAM_STYLES.3.adsCam	kept	content/camera/follow.json#presets[2].ads_camera	the same
+CAM_STYLES.3.camBack	kept	content/camera/follow.json#presets[2].distance_m	the same
+CAM_STYLES.3.camHeight	kept	content/camera/follow.json#presets[2].height_m	the same
+CAM_STYLES.3.fov	kept	content/camera/follow.json#presets[2].lens_vertical_fov_deg	the same
+CAM_STYLES.3.fovADS	kept	content/camera/follow.json#presets[2].lens_vertical_fov_deg	the same
+CAM_STYLES.3.id	converted	content/camera/follow.json#presets[2].id	renamed
+CAM_STYLES.3.yaw	converted	content/camera/follow.json#presets[2].turn_deg	degrees
+CAM_STYLES.4.adsCam	kept	content/camera/follow.json#presets[3].ads_camera	the same
+CAM_STYLES.4.camBack	kept	content/camera/follow.json#presets[3].distance_m	the same
+CAM_STYLES.4.camHeight	kept	content/camera/follow.json#presets[3].height_m	the same
+CAM_STYLES.4.fov	kept	content/camera/follow.json#presets[3].lens_vertical_fov_deg	the same
+CAM_STYLES.4.fovADS	kept	content/camera/follow.json#presets[3].lens_vertical_fov_deg	the same
+CAM_STYLES.4.id	converted	content/camera/follow.json#presets[3].id	renamed
+CAM_STYLES.4.yaw	converted	content/camera/follow.json#presets[3].turn_deg	degrees
+CAM_STYLES.5.adsCam	kept	content/camera/follow.json#presets[4].ads_camera	the same
+CAM_STYLES.5.camBack	kept	content/camera/follow.json#presets[4].distance_m	the same
+CAM_STYLES.5.camHeight	kept	content/camera/follow.json#presets[4].height_m	the same
+CAM_STYLES.5.fov	kept	content/camera/follow.json#presets[4].lens_vertical_fov_deg	the same
+CAM_STYLES.5.fovADS	kept	content/camera/follow.json#presets[4].lens_vertical_fov_deg	the same
+CAM_STYLES.5.id	converted	content/camera/follow.json#presets[4].id	renamed
+CAM_STYLES.5.yaw	converted	content/camera/follow.json#presets[4].turn_deg	degrees
+VIG_W	waits	picture	the comic pictures of a kill, if he keeps them (OQ-0003-15)
+WR_DEPLOY_MS	waits	slice-4	the menu before a match
+RR_C	waits	picture	the look of the reload's sign on the screen (a plain bar stands in)
+OCC_FADE	waits	picture	his soldier behind a thing: buildings never fade, he gets a window (LOOK_V2 §13)
+SFX.ctx	waits	feel	the sound's volume and its running values
+SFX.master	waits	feel	the sound's volume and its running values
+SFX.muted	waits	feel	the sound's volume and its running values
+ENV_DEFAULT.**	look	-	ADR 0003's look proof
+SUN_R.**	look	-	ADR 0003's look proof
+INK.**	look	-	ADR 0003's look proof
+WORLD_OUTLINE.**	look	-	ADR 0003's look proof
+CHAR_OUTLINE.**	look	-	ADR 0003's look proof
+RIM_COL.**	look	-	ADR 0003's look proof
+OUTLINE_GROUND_Y.**	look	-	ADR 0003's look proof
+TEAM_COL.**	look	-	ADR 0003's look proof
+TEAM_HEX.**	look	-	ADR 0003's look proof
+FACTION_PALETTES.**	look	-	ADR 0003's look proof
+CHAR_DEFAULT.**	look	-	ADR 0003's look proof
+CHAR_MALE.**	look	-	ADR 0003's look proof
+CHAR_FEMALE.**	look	-	ADR 0003's look proof
+CPARTS.**	look	-	ADR 0003's look proof
+GUN_KIT.**	look	-	ADR 0003's look proof
+BK.COVER.drystone.height	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.drystone.los	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.drystone.thickness	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.fence.height	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.fence.los	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.fence.thickness	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.hedge.height	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.hedge.los	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.COVER.hedge.thickness	waits	slice-2	a rule beside its look proof: what stops a step, a shot and the sight (LEVEL-A5, LEVEL-C6)
+BK.**	look	-	ADR 0003's look proof
+MELEE_IDLE.**	look	-	ADR 0003's look proof
+ANIM.**	look	-	ADR 0003's look proof
+ARM_L1.**	look	-	ADR 0003's look proof
+NAV.**	state	-	a running value, no tuning
+AI_STATE.**	state	-	a running value, no tuning
+boot BK	map	-	the trees' and the props' kinds, what blocks a step and a shot with them
+boot HARV	map	-	the map's own data
+boot TBOX	map	-	the map's own data
+boot SILO	map	-	the map's own data

@@ -45,9 +45,21 @@ test("a block of zero bytes fails", () => {
   });
 });
 
-test("a block shorter than the header fails and is not read", () => {
-  for (const byteLength of [0, HASH_AT, header.stride - 1]) {
+test("a block too short to hold the hash fails and is not read", () => {
+  for (const byteLength of [0, HASH_AT, HASH_AT + 3]) {
     expect(checkLayoutHash(new ArrayBuffer(byteLength))).toEqual({ ok: false, reason: "too-short", byteLength });
+  }
+});
+
+test("the hash is judged before the header's length: an older, shorter block is named by its hash", () => {
+  // The header holds more than the tick and the hash now. A block that ends right after the hash (the whole header
+  // of the layout before) is refused for its hash when it carries another one, and as too short when it carries
+  // this layout's: its header is not all there.
+  expect(header.stride).toBeGreaterThan(HASH_AT + 4);
+  const old = (LAYOUT_HASH ^ 0x5a5a_5a5a) >>> 0;
+  for (const byteLength of [HASH_AT + 4, header.stride - 1]) {
+    expect(checkLayoutHash(blockWith(lowestFirst(old), byteLength))).toEqual({ ok: false, reason: "layout-hash", expected: LAYOUT_HASH, found: old });
+    expect(checkLayoutHash(blockWith(lowestFirst(LAYOUT_HASH), byteLength))).toEqual({ ok: false, reason: "too-short", byteLength });
   }
 });
 

@@ -10,6 +10,8 @@ pub enum ElementType {
     U8,
     /// Four bytes, unsigned, little-endian.
     U32,
+    /// Four bytes: a single-precision float, little-endian.
+    F32,
 }
 
 impl ElementType {
@@ -19,6 +21,7 @@ impl ElementType {
         match self {
             Self::U8 => "u8",
             Self::U32 => "u32",
+            Self::F32 => "f32",
         }
     }
 
@@ -27,7 +30,7 @@ impl ElementType {
     pub const fn size(self) -> u32 {
         match self {
             Self::U8 => 1,
-            Self::U32 => 4,
+            Self::U32 | Self::F32 => 4,
         }
     }
 }
@@ -43,13 +46,15 @@ pub struct Field {
     pub offset: u32,
 }
 
-/// One section of the block: rows of `stride` bytes, each holding `fields`.
+/// One section of the block: `rows` rows of `stride` bytes, each holding `fields`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Section {
     /// The section's name, unique in the table, formed like a field's name.
     pub name: &'static str,
     /// The size of one row in bytes, a multiple of the section's largest field.
     pub stride: u32,
+    /// How many rows the section holds, one or more: the block always holds them all, used or not.
+    pub rows: u32,
     /// The row's fields; none overlaps another.
     pub fields: &'static [Field],
 }
@@ -75,32 +80,116 @@ impl Section {
 
 /// The block's sections, in the order they are written. The header is first and has one row; `tick` at 0 and
 /// `layout_hash` at 4 never move, because the page reads the hash before it trusts any other offset. Each entity
-/// section adds its row count to the header when it enters.
+/// section adds its row count to the header when it enters: `soldier_count` is how many rows of `soldiers` hold a
+/// soldier (0 until the first snapshot that carries one).
 ///
 /// `echo` is the input the local server last applied for this player, as its snapshot carried it back: the held
 /// buttons, and the 16 press counters packed four to a word (button `k` in byte `k % 4` of word `k / 4`), as the
 /// page posts them. `link` is the endpoint's count of messages sent, received and refused (by either side, in
 /// local play), and the number of the page's post from which the last command the server ran was built.
+///
+/// `own` is the receiving player's own part. `soldier` is his soldier's id (as a row's `id`), all ones until the
+/// first snapshot that carries him; `team` the team the join gave him; `stamina` his share of a full bar, 0 to 255,
+/// 255 only when it is full; `own_flags` bit 0 says his sprint is locked (his stamina ran out and is not back at its
+/// share), bit 1 that he holds an aim: only then are `aim_x`, `aim_y` and `aim_z` that point, in metres; while he
+/// holds none they are 0; bit 2 that the one try to end the reload under way early is used up. `rounds` is how many
+/// rounds his gun holds, and `reload` what is left of the reload under way in the simulation's time units, 3,000 a
+/// second: 0 when none is. The byte at 7 is spare and 0.
+///
+/// `soldiers` has one row per slot of the match, the row's number the slot; a row with no soldier is all zero. Every
+/// soldier the newest snapshot brought has his row: the player's own and the others (the dummy and the hit closes
+/// lane 1's D2). `id` is the soldier's id as one number, the slot in the high 16 bits and the generation in the low 16
+/// (a new generation in a row means he was placed there, never moved there). `pos` is his feet and `vel` his speed, in
+/// metres and metres a second (another soldier's speed is not sent: 0); `facing_x` and `facing_z` are the direction he
+/// faces across the map, of length 1, as the simulation holds it bit for bit: a direction, not an angle (whoever draws
+/// him turns it into one). `flags`: bit 0 a soldier holds the row, bit 1 he is alive, bit 2 he stands on something,
+/// bit 3 he sprints, bit 5 he aims down the sights (the wire's own bits; bit 4, the wire's lock of his sprint, is
+/// never set here); the other three are 0. `ready` is 1 while his gun is up, else 0: he does not sprint and the wait
+/// after a sprint is over. The gap between two shots does not count: a gun that fires stays ready between its shots
+/// (`sim::weapon::ready`). Another soldier's gun is his own to know: 0. `health` is his health in hundredths of a
+/// point; 0 when he is down. The byte at 39 is spare and 0.
+///
+/// `shots` holds the shots of the snapshots taken since the block before, in the order they came, `shot_count` of
+/// them (the header's); a row past the count is all zero. `shooter` is the soldier who fired, as a row's `id`;
+/// `start_x` to `start_z` where the shot started and `end_x` to `end_z` where it stopped, in metres, the bits the
+/// snapshot brought; `gun` the gun's rank in the match; `stop` what stopped it: 0 nothing (a cast with no number), 1
+/// its reach, 2 the floor, 3 a shape, 4 a soldier's body. The bytes at 30 and 31 are spare and 0. `hit` is the soldier
+/// it hit, as a row's `id`, and `damage` the damage it did him, in hundredths of a point; a shot that hit nobody has a
+/// `hit` of all ones and a `damage` of 0. Each block's shots are new ones: the page takes them once, from the block
+/// they came in.
 #[rustfmt::skip]
 pub const BLOCK_LAYOUT: &[Section] = &[
-    Section { name: "header", stride: 8, fields: &[
-        Field { name: "tick",        ty: ElementType::U32, offset: 0 },
-        Field { name: "layout_hash", ty: ElementType::U32, offset: 4 },
+    Section { name: "header", stride: 16, rows: 1, fields: &[
+        Field { name: "tick",          ty: ElementType::U32, offset: 0 },
+        Field { name: "layout_hash",   ty: ElementType::U32, offset: 4 },
+        Field { name: "soldier_count", ty: ElementType::U32, offset: 8 },
+        Field { name: "shot_count",    ty: ElementType::U32, offset: 12 },
     ] },
-    Section { name: "echo", stride: 20, fields: &[
+    Section { name: "echo", stride: 20, rows: 1, fields: &[
         Field { name: "held",          ty: ElementType::U32, offset: 0 },
         Field { name: "presses_0_3",   ty: ElementType::U32, offset: 4 },
         Field { name: "presses_4_7",   ty: ElementType::U32, offset: 8 },
         Field { name: "presses_8_11",  ty: ElementType::U32, offset: 12 },
         Field { name: "presses_12_15", ty: ElementType::U32, offset: 16 },
     ] },
-    Section { name: "link", stride: 16, fields: &[
+    Section { name: "link", stride: 16, rows: 1, fields: &[
         Field { name: "sent",      ty: ElementType::U32, offset: 0 },
         Field { name: "received",  ty: ElementType::U32, offset: 4 },
         Field { name: "refused",   ty: ElementType::U32, offset: 8 },
         Field { name: "post_used", ty: ElementType::U32, offset: 12 },
     ] },
+    Section { name: "own", stride: 28, rows: 1, fields: &[
+        Field { name: "soldier",   ty: ElementType::U32, offset: 0 },
+        Field { name: "team",      ty: ElementType::U8,  offset: 4 },
+        Field { name: "stamina",   ty: ElementType::U8,  offset: 5 },
+        Field { name: "own_flags", ty: ElementType::U8,  offset: 6 },
+        Field { name: "aim_x",     ty: ElementType::F32, offset: 8 },
+        Field { name: "aim_y",     ty: ElementType::F32, offset: 12 },
+        Field { name: "aim_z",     ty: ElementType::F32, offset: 16 },
+        Field { name: "rounds",    ty: ElementType::U32, offset: 20 },
+        Field { name: "reload",    ty: ElementType::U32, offset: 24 },
+    ] },
+    Section { name: "soldiers", stride: 44, rows: SOLDIER_ROWS, fields: &[
+        Field { name: "id",       ty: ElementType::U32, offset: 0 },
+        Field { name: "pos_x",    ty: ElementType::F32, offset: 4 },
+        Field { name: "pos_y",    ty: ElementType::F32, offset: 8 },
+        Field { name: "pos_z",    ty: ElementType::F32, offset: 12 },
+        Field { name: "vel_x",    ty: ElementType::F32, offset: 16 },
+        Field { name: "vel_y",    ty: ElementType::F32, offset: 20 },
+        Field { name: "vel_z",    ty: ElementType::F32, offset: 24 },
+        Field { name: "facing_x", ty: ElementType::F32, offset: 28 },
+        Field { name: "facing_z", ty: ElementType::F32, offset: 32 },
+        Field { name: "flags",    ty: ElementType::U8,  offset: 36 },
+        Field { name: "team",     ty: ElementType::U8,  offset: 37 },
+        Field { name: "ready",    ty: ElementType::U8,  offset: 38 },
+        Field { name: "health",   ty: ElementType::U32, offset: 40 },
+    ] },
+    Section { name: "shots", stride: 40, rows: SHOT_ROWS, fields: &[
+        Field { name: "shooter", ty: ElementType::U32, offset: 0 },
+        Field { name: "start_x", ty: ElementType::F32, offset: 4 },
+        Field { name: "start_y", ty: ElementType::F32, offset: 8 },
+        Field { name: "start_z", ty: ElementType::F32, offset: 12 },
+        Field { name: "end_x",   ty: ElementType::F32, offset: 16 },
+        Field { name: "end_y",   ty: ElementType::F32, offset: 20 },
+        Field { name: "end_z",   ty: ElementType::F32, offset: 24 },
+        Field { name: "gun",     ty: ElementType::U8,  offset: 28 },
+        Field { name: "stop",    ty: ElementType::U8,  offset: 29 },
+        Field { name: "hit",     ty: ElementType::U32, offset: 32 },
+        Field { name: "damage",  ty: ElementType::U32, offset: 36 },
+    ] },
 ];
+
+/// The rows of the `soldiers` section: the soldiers one match holds (`sim::soldiers::MAX_SOLDIERS`).
+pub const SOLDIER_ROWS: u32 = {
+    assert!(sim::soldiers::MAX_SOLDIERS <= u32::MAX as usize);
+    sim::soldiers::MAX_SOLDIERS as u32
+};
+
+/// The rows of the `shots` section: the most shots one snapshot carries (`protocol::messages::MAX_SHOTS`).
+pub const SHOT_ROWS: u32 = {
+    assert!(protocol::messages::MAX_SHOTS <= u32::MAX as usize);
+    protocol::messages::MAX_SHOTS as u32
+};
 
 /// The hash of `BLOCK_LAYOUT`, written into every block's header and printed into the generated TypeScript.
 pub const LAYOUT_HASH: u32 = layout_hash(BLOCK_LAYOUT);
@@ -108,14 +197,14 @@ pub const LAYOUT_HASH: u32 = layout_hash(BLOCK_LAYOUT);
 // A block of zero bytes must never pass the page's check.
 const _: () = assert!(LAYOUT_HASH != 0);
 
-/// Where a section that starts at `start` ends, which is where the next one starts. Every section so far has
-/// exactly one row; a section with more rows brings its count into the header, and into this function, when it
-/// enters. The one place that knows it: the block writer's offsets and the generated TypeScript both come from here.
+/// Where a section that starts at `start` ends, which is where the next one starts: its rows times its stride
+/// further on. The one place that knows it: the block writer's offsets and the generated TypeScript both come from
+/// here.
 #[must_use]
 pub const fn end_of(section: Section, start: u32) -> u32 {
     // A section starts at a multiple of its alignment, so the page's typed-array views bind with no copy.
     assert!(start.is_multiple_of(section.align()));
-    start + section.stride
+    start + section.rows * section.stride
 }
 
 /// Where each section of a table starts, in bytes from the block's start, and where the last one ends.
@@ -205,8 +294,9 @@ const SECTION_TAG: u8 = 0x02;
 const FIELD_TAG: u8 = 0x01;
 
 /// FNV-1a, 32 bits (RFC 9923), over one byte stream that states every value of the table. Per section: the section
-/// tag, its name, 0x00, its stride; per field: the field tag, its name, 0x00, its type's name, 0x00, its offset.
-/// Numbers are `u32`, little-endian. It detects drift between the writer and the page; it is not a security check.
+/// tag, its name, 0x00, its stride, its rows; per field: the field tag, its name, 0x00, its type's name, 0x00, its
+/// offset. Numbers are `u32`, little-endian. It detects drift between the writer and the page; it is not a security
+/// check.
 #[must_use]
 pub const fn layout_hash(sections: &[Section]) -> u32 {
     let mut hash = FNV_OFFSET_BASIS;
@@ -217,12 +307,14 @@ pub const fn layout_hash(sections: &[Section]) -> u32 {
         let Section {
             name,
             stride,
+            rows,
             fields,
         } = sections[s];
         hash = fnv1a(hash, &[SECTION_TAG]);
         hash = fnv1a(hash, name.as_bytes());
         hash = fnv1a(hash, &[0]);
         hash = fnv1a(hash, &stride.to_le_bytes());
+        hash = fnv1a(hash, &rows.to_le_bytes());
         let mut f = 0;
         while f < fields.len() {
             let Field { name, ty, offset } = fields[f];
@@ -250,19 +342,26 @@ const fn fnv1a(mut hash: u32, bytes: &[u8]) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::ElementType::{U8, U32};
+    use super::ElementType::{F32, U8, U32};
     use super::*;
 
     const fn field(name: &'static str, ty: ElementType, offset: u32) -> Field {
         Field { name, ty, offset }
     }
 
+    /// A section of one row.
     const fn section(name: &'static str, stride: u32, fields: &'static [Field]) -> Section {
         Section {
             name,
             stride,
+            rows: 1,
             fields,
         }
+    }
+
+    /// The same section with this many rows.
+    const fn of_rows(section: Section, rows: u32) -> Section {
+        Section { rows, ..section }
     }
 
     fn name_is_plain(name: &str) -> bool {
@@ -283,6 +382,9 @@ mod tests {
             let (stride, align) = (section.stride, section.align());
             if stride == 0 || stride % align != 0 {
                 return Some(format!("{name}: stride {stride} is no multiple of {align}"));
+            }
+            if section.rows == 0 {
+                return Some(format!("{name}: it has no row"));
             }
             for (j, field) in section.fields.iter().enumerate() {
                 let (own, at, size) = (field.name, field.offset, field.ty.size());
@@ -313,9 +415,12 @@ mod tests {
         None
     }
 
-    /// One good table with both element types.
+    /// One good table with every element type, its second section of three rows.
     #[rustfmt::skip]
-    const GOOD: &[Section] = &[section("row", 8, &[field("a", U32, 4), field("b", U8, 0), field("c", U8, 3)])];
+    const GOOD: &[Section] = &[
+        section("row", 8, &[field("a", U32, 4), field("b", U8, 0), field("c", U8, 3)]),
+        of_rows(section("rows", 8, &[field("a", F32, 0), field("b", U8, 4)]), 3),
+    ];
     /// One table per rule, each breaking only that rule.
     #[rustfmt::skip]
     const BAD: &[(&str, &[Section])] = &[
@@ -324,6 +429,8 @@ mod tests {
         ("a section name used twice",     &[section("row", 4, &[]), section("row", 4, &[])]),
         ("a field name used twice",       &[section("row", 4, &[field("a", U8, 0), field("a", U8, 1)])]),
         ("a stride of 0",                 &[section("row", 0, &[])]),
+        ("no row",                        &[of_rows(section("row", 4, &[]), 0)]),
+        ("an unaligned float",            &[section("row", 8, &[field("a", F32, 2)])]),
         ("a stride off its alignment",    &[section("row", 6, &[field("a", U32, 0)])]),
         ("an unaligned field",            &[section("row", 8, &[field("a", U32, 2)])]),
         ("a field past the row's end",    &[section("row", 4, &[field("a", U8, 4)])]),
@@ -357,6 +464,9 @@ mod tests {
     const CHANGED: &[(&str, &[Section])] = &[
         ("section name", &[section("firsu", 8, &[field("a", U32, 0), field("b", U8, 4)]), SECOND]),
         ("stride",       &[section("first", 12, &[field("a", U32, 0), field("b", U8, 4)]), SECOND]),
+        ("row count",    &[of_rows(FIRST, 2), SECOND]),
+        ("row count of the second section", &[FIRST, of_rows(SECOND, 2)]),
+        ("a float for a whole number", &[section("first", 8, &[field("a", F32, 0), field("b", U8, 4)]), SECOND]),
         ("field name",   &[section("first", 8, &[field("a", U32, 0), field("d", U8, 4)]), SECOND]),
         ("field type",   &[section("first", 8, &[field("a", U32, 0), field("b", U32, 4)]), SECOND]),
         ("field offset", &[section("first", 8, &[field("a", U32, 0), field("b", U8, 5)]), SECOND]),
@@ -371,11 +481,13 @@ mod tests {
         ("section count, one more",     &[FIRST, SECOND, section("third", 4, &[])]),
         ("section count, one less",     &[FIRST]),
     ];
-    /// Two tables that keep the rules and would give one byte stream without the tag bytes.
+    /// Two tables that keep the rules and would give one byte stream without the tag bytes: the second one's
+    /// section `b` has a stride and a row count whose eight bytes are the first one's `u8`, 0x00, the offset 0x100
+    /// and the `c` of its next field's name.
     #[rustfmt::skip]
     const TAG_PAIR: [&[Section]; 2] = [
-        &[section("a", 0xFFFF_FFFF, &[field("b", U8, 0x7A79_7800), field("c", U8, 0)])],
-        &[section("a", 0xFFFF_FFFF, &[]), section("b", 0x0000_3875, &[field("xyzc", U8, 0)])],
+        &[section("a", 0xFFFF_FFFF, &[field("b", U8, 0x100), field("cxyz", U8, 0)])],
+        &[section("a", 0xFFFF_FFFF, &[]), of_rows(section("b", 0x0000_3875, &[field("xyz", U8, 0)]), 0x6300_0001)],
     ];
 
     #[test]
@@ -393,14 +505,19 @@ mod tests {
         }
 
         // Known answers, from a second implementation of the byte stream this file's doc describes (a script, not
-        // this code): they hold the function itself still, whatever the block's own table becomes.
-        assert_eq!(layout_hash(BASE), 0x9adb_ecc7);
+        // this code; it gave the answers of the stream without the rows before it gave these): they hold the
+        // function itself still, whatever the block's own table becomes.
+        assert_eq!(layout_hash(BASE), 0x5c96_8a8d);
         assert_eq!(layout_hash(&[]), FNV_OFFSET_BASIS);
         for table in TAG_PAIR {
             assert_eq!(broken_rule(table), None);
         }
-        assert_eq!(layout_hash(TAG_PAIR[0]), 0x4265_359c);
-        assert_eq!(layout_hash(TAG_PAIR[1]), 0xbd51_cd2f);
+        assert_eq!(layout_hash(TAG_PAIR[0]), 0xdf17_8262);
+        assert_eq!(layout_hash(TAG_PAIR[1]), 0xf024_b003);
+        // The block's own table, by a script of the same kind (written from this file's doc; it gives 0xc8e3660b, the
+        // dummy and the hit's table, for the table before the owner's rounds and reload): the number the page checks
+        // every block against.
+        assert_eq!(LAYOUT_HASH, 0xce77_4043);
     }
 
     const EMPTY: Section = section("empty", 4, &[]);
@@ -433,11 +550,32 @@ mod tests {
                 assert_eq!(super::field(section.name, own.name), Some(*own));
             }
         }
-        // Each section starts where the one before it ends.
-        let starts = ["header", "echo", "link", "links"].map(section_offset);
-        assert_eq!(starts, [Some(0), Some(8), Some(28), None]);
-        assert_eq!(BLOCK_BYTES, 44);
+        // Each section starts where the one before it ends: a section of several rows ends its rows times its
+        // stride further on.
+        let starts = [
+            "header", "echo", "link", "own", "soldiers", "shots", "links",
+        ]
+        .map(section_offset);
+        assert_eq!(
+            starts,
+            [
+                Some(0),
+                Some(16),
+                Some(36),
+                Some(52),
+                Some(80),
+                Some(2_192),
+                None
+            ]
+        );
+        assert_eq!(
+            (SOLDIER_ROWS, SHOT_ROWS, BLOCK_BYTES),
+            (48, 48, 80 + 48 * 44 + 48 * 40)
+        );
+        assert_eq!(BLOCK_BYTES, 4_112);
         assert_eq!(offsets::<2>(BASE), ([0, 8], 16));
+        assert_eq!(offsets::<2>(GOOD), ([0, 8], 32));
+        assert_eq!(end_of(of_rows(FIRST, 5), 16), 56);
         // A name the table does not hold gives nothing, at run time without a panic.
         assert_eq!(super::section("headers"), None);
         assert_eq!(super::field("header", "ticks"), None);

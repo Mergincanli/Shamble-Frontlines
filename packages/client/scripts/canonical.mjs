@@ -12,22 +12,15 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { canonicalText, sorted } from "../src/camera/canonical-text.mjs";
 import { readPlain, writePlain } from "./testlines.mjs";
+
+// The form itself is the page's and this script's one copy of the rule (the camera panel's "copy values" calls it too).
+export { canonicalText, sorted };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 /** A content path: a kind's folder and an id's file. (The loader's own rule is stricter; this keeps the script in its folder.) */
 export const CONTENT_PATH = /^(maps|movement)\/[a-z0-9][a-z0-9_-]{0,63}\.json$/;
-
-/** A value with every object's keys in the order of their bytes; lists keep their order. A minus zero is refused. */
-export function sorted(value) {
-  if (Array.isArray(value)) return value.map(sorted);
-  if (typeof value === "object" && value !== null) return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]));
-  if (Object.is(value, -0)) throw new Error("the file holds a minus zero, which this form cannot keep: write 0");
-  return value;
-}
-
-/** The text in canonical form. Throws on a text that is not JSON. */
-export const canonicalText = (text) => `${JSON.stringify(sorted(JSON.parse(text)), null, 2)}\n`;
 
 /** Rewrites the content file at `contentPath` under `base`. Returns what to print. */
 export function run(contentPath, base = root) {

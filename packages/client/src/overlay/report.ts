@@ -23,6 +23,91 @@ export interface SceneRows {
   readonly regions: number;
 }
 
+/**
+ * The page's own soldier as the newest block holds him (the shape is stated here: nothing of the page's other parts is
+ * imported): his feet in metres, his speed over the ground, his stamina as a share of a full bar, and the point he
+ * aims at, `null` while he holds no aim.
+ */
+export interface SoldierRows {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** The way he faces, in radians: 0 faces +z, a quarter turn +x. */
+  readonly facing: number;
+  readonly speed: number;
+  readonly grounded: boolean;
+  readonly sprinting: boolean;
+  /** Whether the server has him aiming down the sights. */
+  readonly aiming: boolean;
+  readonly stamina: number;
+  readonly sprintLocked: boolean;
+  readonly aim: readonly [number, number, number] | null;
+}
+
+/**
+ * The page's own soldier's gun, as every block so far showed it (the link's latch; the shape is stated here): up
+ * (`ready`), down while he sprints, down in the wait after a sprint (`waiting`), or no soldier of his yet; how many
+ * waits the page saw end with the gun up; and the last one's length in ticks (0 before the first).
+ */
+export interface GunRows {
+  readonly state: "none" | "ready" | "sprinting" | "waiting";
+  readonly waits: number;
+  readonly lastWaitTicks: number;
+}
+
+/**
+ * His magazine and reload as every block so far showed them (the link's watch, soldier/reload-watch.ts): the rounds and
+ * what is left of a reload now; the reloads that began, ran out by themselves and were ended by a hit; what the block
+ * before the last hit had left; and the clicks heard.
+ */
+export interface ReloadRows {
+  readonly rounds: number;
+  readonly rest: number;
+  readonly began: number;
+  readonly ended: number;
+  readonly hits: number;
+  readonly hitWith: number;
+  readonly clicks: number;
+}
+
+/**
+ * The shots as the page took and drew them (shot/): the shots the blocks brought; the effects begun (one a shot
+ * played); the shots never played (a full pool, or too old when their frame came) and the effects cut short at the
+ * plain lines' most; the shots heard and not; and the click-to-flash time, from a press of fire made while his gun
+ * was still to the frame that drew his flash: the newest, the median of the last 20, and how many are held (in
+ * milliseconds; no number before the first).
+ */
+export interface ShotRows {
+  readonly taken: number;
+  readonly drawn: number;
+  readonly unplayed: number;
+  readonly cut: number;
+  readonly heard: number;
+  readonly unheard: number;
+  readonly clickToFlash: number;
+  readonly clickToFlashMedian: number;
+  readonly clickToFlashCount: number;
+}
+
+/**
+ * The other soldiers, the dummies (the dummy and the hit): how many the newest block holds and how many of them are
+ * down, the first one's health in points (`null` with none), and how many falls and returns the blocks showed.
+ */
+export interface DummyRows {
+  readonly count: number;
+  readonly down: number;
+  readonly firstHealth: number | null;
+  readonly falls: number;
+  readonly returns: number;
+}
+
+/**
+ * The paced replay of a recording (the readout's "Replay lane-walk" button): not asked for, running, or its verdict:
+ * how many steps ran, the first step (from 1) whose shared hash was not its hashes file's (`null`: every one was), and
+ * how many of the page's input posts the Worker ignored meanwhile. Never a hash.
+ */
+export type ReplayRows = "none" | "running" | { readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number };
+
 /** Everything the readout and the copy report show. It never holds the match seed or the state hash. */
 export interface ReportData {
   readonly header: RunHeader;
@@ -74,6 +159,83 @@ export interface ReportData {
   readonly content: ContentRows;
   /** `null` while the empty floor is drawn. */
   readonly scene: SceneRows | null;
+  /** `null` until a block holds the page's own soldier. */
+  readonly soldier: SoldierRows | null;
+  readonly gun: GunRows;
+  /** Whether the match plays other gun numbers than its content's, by the live gun panel: a reading then says so. */
+  readonly gunTuned: boolean;
+  readonly reload: ReloadRows;
+  readonly shots: ShotRows;
+  readonly dummies: DummyRows;
+  /** How many soldiers the newest block says the match holds. */
+  readonly soldiers: number;
+  /** How far between the two blocks the last frame was drawn: 0 is the older, 1 the newer. */
+  readonly blend: number;
+  /** The drawn camera's turn about the soldier as the last frame eased it, in radians (the picture's `cameraYaw`). */
+  readonly cameraYaw: number;
+  /**
+   * What the picture reads back from what it draws (its `drawnOwnTurn`, `drawnSegments` and `drawnLensDeg`): the turn the
+   * page's own soldier's figure stands at, in radians (`null` while he has none), how many segments of the sights' line
+   * are drawn, and the angle the last frame was drawn at, his gun's kick in it. The browser tests hold the page's turn,
+   * the line and the kick by them.
+   */
+  readonly drawnOwnTurn: number | null;
+  readonly drawnSegments: number | null;
+  readonly drawnLensDeg: number | null;
+  readonly replay: ReplayRows;
+}
+
+/** The replay in words: the readout's line and the report's first row say the same. */
+function replayWords(replay: ReplayRows): string {
+  if (replay === "none") return "not run";
+  if (replay === "running") return "running";
+  const verdict = replay.firstDifference === null ? "hashes equal" : `the hashes differ from step ${replay.firstDifference}`;
+  return `${verdict} · ${replay.steps} steps · ${replay.ignoredPosts} posts ignored`;
+}
+
+/** The soldier in words, for the readout: where he is, how fast, on what, and his stamina. */
+function soldierWords(soldier: SoldierRows | null): string {
+  if (soldier === null) return "none yet";
+  const stamina = `stamina ${Math.round(soldier.stamina * 100)} %${soldier.sprintLocked ? " (sprint locked)" : ""}`;
+  const place = `${fixed(soldier.x, 2)}, ${fixed(soldier.y, 2)}, ${fixed(soldier.z, 2)}`;
+  const pace = `${soldier.sprinting ? " · sprinting" : ""}${soldier.aiming ? " · aiming" : ""}`;
+  return `at ${place} · ${fixed(soldier.speed, 2)} m/s · ${soldier.grounded ? "on the ground" : "in the air"}${pace} · ${stamina}`;
+}
+
+/** His rounds and reloads in words: the rounds now, whether one runs, and how many began and were hit. */
+function reloadWords(reload: ReloadRows): string {
+  return `${reload.rounds} rounds${reload.rest > 0 ? ", loading" : ""} · reloads: ${reload.began} (${reload.hits} hit)`;
+}
+
+/** The gun in words, for the readout: its state now, and the waits after a sprint that the page saw end. */
+function gunWords(gun: GunRows): string {
+  const last = gun.waits === 0 ? "none yet" : `${gun.lastWaitTicks} ticks`;
+  return `${gun.state === "none" ? "none yet" : gun.state} · waits: ${gun.waits} · last wait: ${last}`;
+}
+
+/** The shots in words, for the readout: how many came, were drawn, went unplayed or were cut, were heard, and the click-to-flash time. */
+function shotWords(shots: ShotRows): string {
+  const timed =
+    shots.clickToFlashCount === 0
+      ? "no reading yet"
+      : `${ms(shots.clickToFlash)} (median ${ms(shots.clickToFlashMedian)} of ${shots.clickToFlashCount})`;
+  return `${shots.taken} taken · ${shots.drawn} drawn · ${shots.unplayed} unplayed · ${shots.cut} cut · ${shots.heard} heard · click to flash: ${timed}`;
+}
+
+/**
+ * The dummies in words, for the end of the soldiers' line: how many, how many down, the first one's health, and the
+ * falls and returns; nothing in a match that never held one. Not a line of their own: the readout lies over the
+ * picture's whole width, and a line more would cover the places just below it that the browser tests put the cursor on.
+ */
+function dummyWords(dummies: DummyRows): string {
+  if (dummies.count === 0 && dummies.falls === 0) return "";
+  const health = dummies.firstHealth === null ? "none" : fixed(dummies.firstHealth, 2);
+  return ` · dummies: ${dummies.count} (${dummies.down} down) · first's health: ${health} · falls: ${dummies.falls} · returns: ${dummies.returns}`;
+}
+
+/** A point in metres, to the centimetre. */
+function pointWords(point: readonly [number, number, number] | null): string {
+  return point === null ? "none yet" : point.map((part) => fixed(part, 2)).join(", ");
 }
 
 /** The content in words, for the readout. */
@@ -125,12 +287,19 @@ export function readoutLines(data: ReportData): string[] {
     data.scene === null
       ? "scene: empty"
       : `scene: ${data.scene.map} · ${data.scene.boxes} boxes · ${data.scene.ramps} ramps · ${data.scene.regions} regions`,
+    `soldier: ${soldierWords(data.soldier)}`,
+    `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}${dummyWords(data.dummies)}`,
+    // His rounds and reloads on the gun's own line: a line more would lay the readout over more of the picture.
+    `gun: ${gunWords(data.gun)} · ${reloadWords(data.reload)}${data.gunTuned ? " · tuned live" : ""}`,
+    `shots: ${shotWords(data.shots)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
     pause === null
       ? "last pause: none yet"
       : `last pause: ${fixed(pause.hiddenMs / 1000, 1)} s hidden · ticks while hidden: ${pause.ticksWhileHidden} (a match that ran on: about ${Math.round((pause.hiddenMs / 1000) * data.tickHz)})`,
     `isolation: ${data.header.crossOriginIsolated ? "yes" : "no"} · commit: ${data.header.commit}`,
+    // The replay's line stands only once a replay was asked for: the readout stays as short as it was.
+    ...(data.replay === "none" ? [] : [`replay: ${replayWords(data.replay)}`]),
   ];
 }
 
@@ -194,6 +363,47 @@ export function formatReport(data: ReportData): string {
           ["scene.ramps", data.scene.ramps] as [string, number],
           ["scene.regions", data.scene.regions] as [string, number],
         ]),
+    ...(data.soldier === null
+      ? [["soldier", "(none yet)"] as [string, string]]
+      : [
+          ["soldier.x", fixed(data.soldier.x, 3)] as [string, string],
+          ["soldier.y", fixed(data.soldier.y, 3)] as [string, string],
+          ["soldier.z", fixed(data.soldier.z, 3)] as [string, string],
+          ["soldier.facing", fixed(data.soldier.facing, 3)] as [string, string],
+          ["soldier.speed", fixed(data.soldier.speed, 3)] as [string, string],
+          ["soldier.grounded", data.soldier.grounded] as [string, boolean],
+          ["soldier.sprinting", data.soldier.sprinting] as [string, boolean],
+          ["soldier.aiming", data.soldier.aiming] as [string, boolean],
+          ["soldier.stamina", fixed(data.soldier.stamina, 3)] as [string, string],
+          ["soldier.sprintLocked", data.soldier.sprintLocked] as [string, boolean],
+          ["soldier.aim", pointWords(data.soldier.aim)] as [string, string],
+        ]),
+    ["gun.state", data.gun.state],
+    ["gun.waits", data.gun.waits],
+    ["gun.lastWaitTicks", data.gun.waits === 0 ? "(none)" : data.gun.lastWaitTicks],
+    ["gun.tunedLive", data.gunTuned],
+    ...Object.entries(data.reload).map(([name, value]): [string, number] => [`reload.${name}`, value]),
+    ["shots.taken", data.shots.taken],
+    ["shots.drawn", data.shots.drawn],
+    ["shots.unplayed", data.shots.unplayed],
+    ["shots.cut", data.shots.cut],
+    ["shots.heard", data.shots.heard],
+    ["shots.unheard", data.shots.unheard],
+    ["shots.clickToFlash", ms(data.shots.clickToFlash)],
+    ["shots.clickToFlashMedian", ms(data.shots.clickToFlashMedian)],
+    ["shots.clickToFlashCount", data.shots.clickToFlashCount],
+    ["soldiers", data.soldiers],
+    ["blend", fixed(data.blend, 3)],
+    ["cameraYaw", fixed(data.cameraYaw, 3)],
+    ["drawnOwnTurn", data.drawnOwnTurn === null ? "(none)" : fixed(data.drawnOwnTurn, 3)],
+    ["drawnSegments", data.drawnSegments ?? "(none)"],
+    ["drawnLensDeg", data.drawnLensDeg === null ? "(none)" : fixed(data.drawnLensDeg, 3)],
+    ["replay", replayWords(data.replay)],
+    ["dummies.count", data.dummies.count],
+    ["dummies.down", data.dummies.down],
+    ["dummies.firstHealth", data.dummies.firstHealth === null ? "(none)" : fixed(data.dummies.firstHealth, 2)],
+    ["dummies.falls", data.dummies.falls],
+    ["dummies.returns", data.dummies.returns],
     ...(data.worker === null
       ? [["worker", "(no report yet)"] as [string, string]]
       : Object.entries(data.worker).map(([name, value]): [string, string | number | boolean] => [
