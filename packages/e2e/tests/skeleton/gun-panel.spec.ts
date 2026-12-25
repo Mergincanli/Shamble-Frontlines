@@ -214,7 +214,7 @@ test("Q turns the panel to the gun he takes up: each gun keeps what was tuned on
   await swap("rifle");
   await expect(shows("sprint_to_fire_delay_s")).toHaveText("0.25");
   await expect(shows("spread_rest_rad")).toHaveText("0.022");
-  await expect(panel.locator(".row").first()).toContainText("its reload sets the pace");
+  await expect(panel.locator(".row").first()).toContainText("reload decides");
   await type("sprint_to_fire_delay_s", "1");
   await type("recoil_view_kick", "10");
   await expect.poll(tuned).toBe("smg, rifle");

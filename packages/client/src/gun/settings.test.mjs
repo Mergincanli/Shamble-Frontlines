@@ -54,7 +54,7 @@ test("a number the content could not hold is named with its ends; one past the s
   const [smg, rifle] = new GunsHeld(GUNS).guns;
   expect([smg.reloadS, rifle.reloadS]).toEqual([0, 1.4]);
   expect(beside("fire_interval_s", SMG.fire_interval_s, smg.reloadS)).toBe("833 a minute");
-  expect([0.2, 1.39, 1.4, 2].map((value) => beside("fire_interval_s", value, rifle.reloadS))).toEqual(["its reload sets the pace", "its reload sets the pace", "43 a minute", "30 a minute"]);
+  expect([0.2, 1.39, 1.4, 2].map((value) => beside("fire_interval_s", value, rifle.reloadS))).toEqual(["reload decides", "reload decides", "43 a minute", "30 a minute"]);
 });
 
 test("the numbers in force are the last the match took: a refusal goes back to them once nothing later is out; the kick never waits", () => {

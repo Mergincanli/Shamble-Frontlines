@@ -75,10 +75,10 @@ export function outside({ name, limits: { low, high } }: GunSlider, value: numbe
 
 /**
  * What stands beside a number, for one who thinks in shots a minute and degrees: "" where the number says it all. A time
- * between two shots under `reloadS` (`HeldGun`) sets no pace.
+ * between two shots under `reloadS` (`HeldGun`) sets no pace: the reload does. Each fits the panel's narrow last column.
  */
 export function beside(name: GunNumber, value: number, reloadS: number): string {
-  if (name === "fire_interval_s") return value < reloadS ? "its reload sets the pace" : `${Math.round(60 / value)} a minute`;
+  if (name === "fire_interval_s") return value < reloadS ? "reload decides" : `${Math.round(60 / value)} a minute`;
   if (name === "spread_rest_rad" || name === "spread_rest_ads_rad") return `${((value * 180) / Math.PI).toFixed(1)} degrees`;
   return "";
 }

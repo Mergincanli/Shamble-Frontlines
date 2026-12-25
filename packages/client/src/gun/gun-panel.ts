@@ -37,7 +37,7 @@ export function mountGunPanel(host: HTMLElement, guns: readonly Weapon[], link: 
   const copy = copyValues(document, () => copyText(held.guns));
   const title = make("h2");
   host.replaceChildren(title);
-  const legend = make("p", guns.length > 1 ? "Live in this match only. Q shows your other gun. Copy values gives both guns' numbers, to keep them." : "Live in this match only. Copy values to keep them.");
+  const legend = make("p", guns.length > 1 ? "Live in this match only. Q shows your other gun. Copy values takes both." : "Live in this match only. Copy values to keep them.");
   legend.className = "legend";
   host.append(legend);
   const refused = make("p");
