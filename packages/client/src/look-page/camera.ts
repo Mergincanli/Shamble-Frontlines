@@ -38,6 +38,15 @@ export function framing(camera: GameCamera = GAME_CAMERA): Framing {
   };
 }
 
+/**
+ * The page's framing: the same eye and lens, aimed at the unit's `look_height_m` point instead of the point ahead of it,
+ * so the whole unit is in view. The angle the unit is seen at and its pixels per metre stay the game's (camera.test.ts):
+ * only where it sits on the picture changes.
+ */
+export function unitFraming(camera: GameCamera = GAME_CAMERA): Framing {
+  return { eye: [0, camera.height_m, camera.distance_m], target: [0, camera.look_height_m, 0], fovDeg: camera.lens_vertical_fov_deg };
+}
+
 const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Point, b: Point): Point => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

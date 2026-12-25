@@ -5,7 +5,7 @@
 // reaches the drawing through this object alone.
 import * as THREE from "three/webgpu";
 import type { Picture, PictureInfo, RenderCounters } from "../picture.ts";
-import { framing, PICTURE } from "./camera.ts";
+import { PICTURE, unitFraming } from "./camera.ts";
 import { groundMaterial, type HatchWay, type InkLook, type LineControls, lineControls, lineOutput, scenePass, unitMaterial } from "./ink.ts";
 import { buildStandIn } from "./stand-in.ts";
 import { DARK, GROUND, INK, LINE_START, linearOf, PAGE_VALUES, tonesOf } from "./values.ts";
@@ -72,7 +72,7 @@ export function createLookPicture(): LookPicture {
   let lastGpu: number | null = null;
 
   const buildHalf = (to: THREE.WebGPURenderer, way: HatchWay): Half => {
-    const view = framing();
+    const view = unitFraming();
     const camera = new THREE.PerspectiveCamera(view.fovDeg, width / height, 1, 300);
     camera.position.set(...view.eye);
     camera.lookAt(...view.target);
@@ -92,10 +92,11 @@ export function createLookPicture(): LookPicture {
     return { mesh, pass, pipeline, controls, materials: [groundPaint, unitPaint], geometries: [groundShape, standIn.geometry] };
   };
 
-  /** One clear of the whole canvas, then each half's pipeline into its own viewport (G3: one clear wipes it all). */
+  /**
+   * Each half's pipeline into its own viewport. Their quads cover the whole canvas, so nothing clears it: a clear made
+   * outside a pipeline goes through the renderer's frame-buffer target and is copied over both halves (G3).
+   */
   const drawBoth = (to: THREE.WebGPURenderer): void => {
-    to.setViewport(0, 0, PICTURE.width, PICTURE.height);
-    to.clear();
     HALVES.forEach((way, at) => {
       const half = halves.get(way);
       if (half === undefined) return;
