@@ -76,6 +76,8 @@ test("warm, the aim line's update leaves nothing on the heap, in every kind of f
   // The two stops no segment shows are read from the shot's own path, and both plants did plant.
   expect(read.stops).toEqual({ reach: true, floor: true });
   expect(read.planted).toEqual({ a: 64, b: true });
+  // His shots did kick the view (each call of their loop checks that they jolted his gun).
+  expect(read.kicked).toBe(true);
 
   // Every call's frame was of its loop's kind, and every window's whole is its reading and its rest.
   const shorts = (loop) => (loop.short === 0 ? "none" : loop.short === loop.calls ? "all" : "some");
