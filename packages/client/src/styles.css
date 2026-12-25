@@ -43,7 +43,7 @@ body {
   opacity: 0.45;
 }
 
-/* The rounds in his gun, at the bottom right; and the reload's bar, whose middle stands below the cursor (hud/ammo.ts
+/* The gun in his hand and its rounds, at the bottom right; and the reload's bar, whose middle stands below the cursor (hud/ammo.ts
    moves it): the fill runs over a marked band, which goes dark when the reload's one try is used up. */
 #ammo,
 #reload {
@@ -57,6 +57,12 @@ body {
   font-size: 18px;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000;
+}
+
+#ammo .gun {
+  font-size: 14px;
+  text-align: right;
+  text-transform: uppercase;
 }
 
 #ammo b {

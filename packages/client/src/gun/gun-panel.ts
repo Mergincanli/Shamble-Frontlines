@@ -7,7 +7,7 @@ import { GUN_PLAIN } from "./plain.ts";
 import { beside, copyText, gunNumbers, gunSliders, type GunSlider, outside, TunedNumbers } from "./settings.ts";
 
 // The live gun panel (his order of 2026-12-11: development builds only, modelled on the camera panel, with copy of the
-// values): a slider for each of five numbers of the match's gun, "Reset" and "Copy values". Four of them are the
+// values): a slider for each of five numbers of the gun he starts with, whichever is in his hand, "Reset" and "Copy values". Four of them are the
 // simulation's: they are asked of the running match when a slider is let go or a value typed, and the match either
 // plays all four from its next tick or keeps the ones it has, and the panel says which. The fifth, the view's kick, is
 // the page's own and changes as the slider moves. It saves nothing: the copied text is the way to the content. In a
@@ -33,7 +33,7 @@ export function mountGunPanel(host: HTMLElement, gun: Weapon, link: GunPanelLink
   const words = new PlainWords(host);
   const copy = copyValues(document, () => copyText(gun.id, numbers.inForce));
   host.replaceChildren(make("h2", `Gun: ${gun.id}`));
-  const legend = make("p", "Live in this match only. Copy values to keep them.");
+  const legend = make("p", `Live in this match only, and for the ${gun.id} only. Copy values to keep them.`);
   legend.className = "legend";
   host.append(legend);
   const refused = make("p");

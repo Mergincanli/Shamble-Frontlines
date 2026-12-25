@@ -1,6 +1,6 @@
 // The magazine and the reload in Chromium: the fire button held empties his gun, which loads by itself; R loads one that
 // is not full; R again inside the marked band ends the reload at once, and outside it does nothing but use the try up;
-// Ctrl+R stays the browser's. The counter and the bar are read in every drawn frame beside the newest block's numbers.
+// Ctrl+R stays the browser's. Q changes to the rifle, with its own rounds and band, and a swap ends a reload. The counter and the bar are read in every drawn frame beside the newest block's numbers.
 import { expect, type Page, test } from "@playwright/test";
 import { builtText, needsBuild, type Report, report, running } from "./report.ts";
 
@@ -25,7 +25,8 @@ async function reload(page: Page, done: (row: Report["reload"]) => boolean, what
   return (await report(page)).reload;
 }
 
-test("held fire empties the gun, which loads by itself; R loads it, R in the band ends that at once, R too early uses the try up, Ctrl+R is the browser's", async ({ page }) => {
+test("held fire empties the gun, which loads by itself; R loads it, R in the band ends that at once, R too early uses the try up, Ctrl+R is the browser's; Q brings the rifle and its own reload", async ({ page }) => {
+  test.setTimeout(120_000);
   const gun = JSON.parse(builtText("weapons/smg.json")) as Record<string, number>;
   const [magazine = 0, seconds = 0, start = 0, wide = 0] = ["magazine", "reload_time_s", "active_reload_window_start_pct", "active_reload_window_width_pct"].map((name) => gun[name]);
   const units = seconds * 3000;
@@ -121,6 +122,29 @@ test("held fire empties the gun, which loads by itself; R loads it, R in the ban
   const after = await report(page);
   expect([after.reload.began, after.presses.made - before.presses.made]).toEqual([3, 0]);
   await expect(page.locator("#overlay pre")).toContainText(`last wait: none yet · ${magazine - 1} rounds · reloads: 3 (1 hit)`);
-  expect([after.errors, after.messages.refused, after.presses.lost ?? 0, after.presses.doubled ?? 0]).toEqual([0, 0, 0, 0]);
+
+  // Q: the rifle, full, under its own name; that is no reload. Its one shot starts one by itself, and R in its band hits it.
+  const rifle = JSON.parse(builtText("weapons/rifle.json")) as Record<string, number>;
+  await page.evaluate((share) => Object.assign(window, { __ahead: 0.5, __pressed: null, __pressAt: share }), rifle["active_reload_window_start_pct"]);
+  await page.keyboard.press("KeyQ");
+  await expect(page.locator("#ammo")).toHaveText(`rifle${rifle["magazine"]} / ${rifle["magazine"]}`);
+  await expect(page.locator("#overlay pre")).toContainText("gun: rifle ready");
+  expect((await report(page)).reload).toMatchObject({ rounds: rifle["magazine"], rest: 0, began: 3, ended: 2, hits: 1 });
+  await page.mouse.click(at.x, at.y);
+  row = await reload(page, (now) => now.rest === 0 && now.hits === 2, "the rifle's band is hit");
+  expect(row).toMatchObject({ rounds: rifle["magazine"], began: 4, ended: 2 });
+  // Q in its next reload: the SMG as he left it, no bar, and nothing counted. Q again: the empty rifle loads from the start.
+  await page.mouse.click(at.x, at.y);
+  await reload(page, (now) => now.began === 5, "the second shot starts a reload");
+  await page.keyboard.press("KeyQ");
+  await expect(page.locator("#ammo")).toHaveText(`smg${magazine - 1} / ${magazine}`);
+  await expect(page.locator("#reload")).toBeHidden();
+  expect((await report(page)).reload).toMatchObject({ rounds: magazine - 1, rest: 0, began: 5, ended: 2, hits: 2 });
+  await page.keyboard.press("KeyQ");
+  row = await reload(page, (now) => now.began === 6, "the empty rifle loads again");
+  expect(row.rest).toBeGreaterThan((rifle["reload_time_s"] ?? Number.NaN) * 1500);
+  expect(await page.locator("#reload .band").evaluate((band) => band.style.left)).toBe(`${rifle["active_reload_window_start_pct"]}%`);
+  const end = await report(page);
+  expect([end.errors, end.messages.refused, end.presses.lost ?? 0, end.presses.doubled ?? 0]).toEqual([0, 0, 0, 0]);
   console.log(`the band: pressed at a bar shown ${shown.toFixed(1)} % full, judged at ${judged.toFixed(1)} %: ${(((judged - shown) * units) / 10_000).toFixed(0)} ticks later, at ${after.fps.toFixed(0)} frames a second; ${after.reload.clicks} clicks heard`);
 });

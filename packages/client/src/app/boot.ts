@@ -9,6 +9,7 @@ import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
 import { AmmoHud, ammoParts } from "../hud/ammo.ts";
 import { StaminaBar, staminaMeter } from "../hud/stamina.ts";
+import type { Weapon } from "@shamble/types";
 import { AimLine, LINE_REACH_M } from "../cast/line.ts";
 import { buildCastWorld } from "../cast/world.ts";
 import { drawnTip, ShotEffects } from "../shot/effects.ts";
@@ -98,29 +99,42 @@ export async function startGame(source: ContentSource): Promise<void> {
   let delivered: { readonly files: readonly ContentFile[]; readonly scene: SceneRows } | null = null;
   let sights: AimLine | null = null;
   let bodyHeightM = 0;
-  // What his own shot does to the picture for a moment, in every build: the view's kick, his gun's own number, and
-  // the jolt of his drawn gun (shot/kick.ts).
+  // What his own shot does to the picture for a moment, in every build: the view's kick, the number of the gun that
+  // shot, and the jolt of his drawn gun (shot/kick.ts).
   const kick = new ViewKick(feel);
   // Whether a development build's gun panel has the match play other numbers than its content's: the readout says so.
   let gunTuned = false;
-  // His rounds and his reload's bar, in every build: they show once the match's gun is read.
+  // His rounds and his reload's bar, in every build: they show once the match's guns are read.
   const ammo = new AmmoHud(ammoParts(document.body));
+  // His guns by rank and how far each one's line reaches; and the rank in his hand, which the newest block gives. What
+  // the page shows of the gun is set once, on a change of it. A rank the content does not hold is no gun.
+  let guns: readonly Weapon[] = [];
+  let reachesM: readonly number[] = [];
+  let inHand = 0;
+  const takeUp = (rank: number): void => {
+    inHand = rank;
+    ammo.arm(guns[rank] ?? null);
+    // The line reaches as far as the gun does; with no gun, as far as the aim does.
+    if (sights !== null) sights.reachM = reachesM[rank] ?? LINE_REACH_M;
+  };
   const content = new PageContent((read) => {
     picture.setContent(read.picture);
-    // The line reaches as far as the match's gun does; with no gun, as far as the aim does.
-    const reach = read.sights.rangeM ?? LINE_REACH_M;
-    sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM, reach, read.sights.hitSizeM);
+    sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM, LINE_REACH_M, read.sights.hitSizeM);
     bodyHeightM = read.picture.bodyHeightM;
-    kick.strength = read.gun?.recoil_view_kick ?? 0;
-    if (read.gun !== null) ammo.arm(read.gun);
+    ({ guns } = read);
+    reachesM = read.sights.rangesM;
+    guns.forEach((gun, rank) => {
+      kick.strengths[rank] = gun.recoil_view_kick;
+    });
+    takeUp(link.reload.gun);
     if (__SHAMBLE_DEVTOOLS__) {
       const drawn = picture.inventory() ?? [];
       const count = (kind: string): number => drawn.filter((object) => object.kind === kind).length;
       delivered = { files: read.files, scene: { map: read.picture.map.id, boxes: count("box"), ramps: count("ramp"), regions: count("region") } };
-      const { gun } = read;
-      if (gun !== null && gunHost !== null && panelHost !== null) {
+      const [gun] = guns;
+      if (gun !== undefined && gunHost !== null && panelHost !== null) {
         const [host, neighbour] = [gunHost, panelHost];
-        // The live gun panel, in a chunk of its own that a production build never holds.
+        // The live gun panel, for the gun he starts with, in a chunk of its own that a production build never holds.
         void import("../gun/gun-panel.ts").then(({ mountGunPanel }) =>
           mountGunPanel(
             host,
@@ -128,7 +142,7 @@ export async function startGame(source: ContentSource): Promise<void> {
             {
               tune: (numbers, answered) => link.tuneGun(numbers, answered),
               kick: (strength) => {
-                kick.strength = strength;
+                kick.strengths[0] = strength;
               },
               tuned: (live) => {
                 gunTuned = live;
@@ -325,6 +339,7 @@ export async function startGame(source: ContentSource): Promise<void> {
       // From the newest block held, which is readable between frames too (the picked pair is a frame's own).
       soldier: readOwn(link.newestView),
       gun: link.gun?.rows() ?? { state: "none", waits: 0, lastWaitTicks: 0 },
+      gunName: guns[link.reload.gun]?.id ?? "no gun",
       // A replayed match keeps the gun it was recorded with.
       gunTuned: gunTuned && link.replayState === "none",
       reload: { ...link.reload.rows(), clicks: sound.clicks },
@@ -420,6 +435,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     link.pick();
     const present = link.ownSoldier !== NO_SOLDIER;
     stamina.show(link.ownStamina, (link.ownFlags & OWN_SPRINT_LOCKED) !== 0, present);
+    if (link.reload.gun !== inHand) takeUp(link.reload.gun);
     ammo.show(link.reload.rounds, link.reload.rest, (link.ownFlags & OWN_RELOAD_TRIED) !== 0, present, cursorX, cursorY, width, height);
     const changed = link.reload.takeChange();
     if (changed !== RELOAD_SAME) sound.click(clickRates[changed] ?? 1);
@@ -432,7 +448,8 @@ export async function startGame(source: ContentSource): Promise<void> {
     // then start from.
     const tick = tickOf(link.newer);
     const own = live ? ownId(link.newer) : NO_SOLDIER;
-    kick.advance(timeMs, own === NO_SOLDIER ? 0 : link.shots.dueFrom(tick, own));
+    if (own === NO_SOLDIER) kick.advance(timeMs, 0, 0);
+    else kick.advance(timeMs, link.shots.dueFrom(tick, own, 0), link.shots.dueFrom(tick, own, 1));
     let ownTurn = Number.NaN;
     if (sights !== null) {
       sights.update(link.older, link.newer, link.blend, ray, aiming, live, link.posts | 0, kick.jolt);

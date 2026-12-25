@@ -22,7 +22,7 @@ const fireCount = (keys: KeyboardInput): number => (keys.word(1) >>> 24) & 0xff;
 
 test("each key is its button: held while down, counted once per press, by the key's place and not its letter", () => {
   const keys = new KeyboardInput();
-  expect(BUTTON_NAMES).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB", "R"]);
+  expect(BUTTON_NAMES).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB", "R", "Q"]);
   const codes = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ShiftLeft"];
   codes.forEach((code, button) => {
     expect(keys.key(code, true, false, 10 + button)).toBe(true);
@@ -37,7 +37,7 @@ test("each key is its button: held while down, counted once per press, by the ke
   // The counts never go back.
   expect(words(keys)).toEqual([0x0101_0101, 0x0000_0101, 0, 0]);
   // A key that is not the game's is nobody's: nothing changes, and the browser keeps it.
-  for (const code of ["KeyQ", "Enter", "", "keyw"]) expect(keys.key(code, true, false, 30)).toBe(false);
+  for (const code of ["KeyE", "Enter", "", "keyw"]) expect(keys.key(code, true, false, 30)).toBe(false);
   expect([keys.held, keys.presses, keys.changedAt, keys.changes]).toEqual([0, 6, 20, 12]);
 });
 

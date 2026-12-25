@@ -117,7 +117,13 @@ test("with a gun the line reaches its range as the simulation holds it, with non
   expect(ends(new AimLine(EMPTY, GUN, CLOSE, BODY, Math.fround(55)))).toEqual([[55, G, 0], [55, G, 0]]);
   expect(ends(new AimLine(EMPTY, GUN, CLOSE, BODY, Math.fround(40.3)))).toEqual([[Math.fround(40.3), G, 0], [Math.fround(40.3), G, 0]]);
   expect(ends(new AimLine(EMPTY, GUN, CLOSE, BODY))).toEqual([[LINE_REACH_M, G, 0], [LINE_REACH_M, G, 0]]);
-  // His gun down (the wait after a sprint): the same line, darker; a short shot's red stays red.
+  // A swap: the same line then reaches as far as the gun he took up, and back.
+  const swapped = new AimLine(EMPTY, GUN, CLOSE, BODY, Math.fround(55));
+  for (const reach of [300, 55]) {
+    swapped.reachM = reach;
+    expect(ends(swapped)).toEqual([[reach, G, 0], [reach, G, 0]]);
+  }
+  // His gun down (the wait after a sprint or a swap): the same line, darker; a short shot's red stays red.
   const line = new AimLine(EMPTY, GUN, CLOSE, BODY);
   line.update(null, blockOf({ at: [0, 0, 0], ready: false }), 1, down(5, 0), true, true, 1);
   expect([segments(line), colours(line)]).toEqual([

@@ -11,14 +11,15 @@ const HEADER = BLOCK_LAYOUT.header;
 const SHOTS = BLOCK_LAYOUT.shots;
 const FIELD = SHOTS.fields;
 
-/** A block of tick `tick` holding these shots: each a shooter's id and a number its six floats are made from. */
-function blockOf(tick: number, shots: readonly (readonly [number, number])[], count = shots.length): DataView {
+/** A block of tick `tick` holding these shots: each a shooter's id, a number its six floats are made from, and its gun. */
+function blockOf(tick: number, shots: readonly (readonly [number, number, number?])[], count = shots.length): DataView {
   const view = new DataView(new ArrayBuffer(BLOCK_BYTES));
   view.setUint32(HEADER.offset + HEADER.fields.tick.offset, tick, true);
   view.setUint32(HEADER.offset + HEADER.fields.shot_count.offset, count, true);
-  shots.forEach(([shooter, made], at) => {
+  shots.forEach(([shooter, made, gun = 0], at) => {
     const row = SHOTS.offset + at * SHOTS.stride;
     view.setUint32(row + FIELD.shooter.offset, shooter, true);
+    view.setUint8(row + FIELD.gun.offset, gun);
     const floats = [FIELD.start_x, FIELD.start_y, FIELD.start_z, FIELD.end_x, FIELD.end_y, FIELD.end_z];
     floats.forEach((field, n) => view.setFloat32(row + field.offset, made + n / 4, true));
   });
@@ -89,14 +90,17 @@ test("a full pool drops its oldest shot, and counts it; a block of another match
   expect(events.waiting).toBe(0);
 });
 
-test("the shots due of one shooter are counted, and stay in the pool: another's, and one not yet due, are not his", () => {
+test("the shots due of one shooter's gun are counted, and stay in the pool: another's, his other gun's, and one not yet due, are not", () => {
   const events = new ShotEvents();
   events.take(blockOf(1, [[7, 1], [9, 2], [7, 3]]));
   events.take(blockOf(2, [[7, 4]]));
-  expect([events.dueFrom(1, 7), events.dueFrom(1, 9), events.dueFrom(1, 5), events.dueFrom(2, 7), events.dueFrom(0, 7)]).toEqual([2, 1, 0, 3, 0]);
-  expect(events.waiting).toBe(4);
+  expect([events.dueFrom(1, 7, 0), events.dueFrom(1, 9, 0), events.dueFrom(1, 5, 0), events.dueFrom(2, 7, 0), events.dueFrom(0, 7, 0)]).toEqual([2, 1, 0, 3, 0]);
+  // The tick he swapped in and the one after: a shot of each gun.
+  events.take(blockOf(3, [[7, 5, 1], [9, 6, 1]]));
+  expect([events.dueFrom(3, 7, 0), events.dueFrom(3, 7, 1), events.dueFrom(2, 7, 1)]).toEqual([3, 1, 0]);
+  expect(events.waiting).toBe(6);
   // One too old to be played is no kick either.
-  expect(events.dueFrom(12, 7)).toBe(1);
+  expect(events.dueFrom(12, 7, 0)).toBe(1);
 });
 
 // The shot's review (NA-2, EA-1): a block that repeats the newest tick is the same match, whose tick brought no

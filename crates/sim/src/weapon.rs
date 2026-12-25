@@ -782,6 +782,37 @@ mod tests {
         }
     }
 
+    /// The two guns the simulation's tests fire are the content's own files as a match takes them: all but the rifle's two
+    /// spreads, 0.022 rad from the hip and 0.006 at the sights. Its damage is whole at every distance it reaches.
+    #[test]
+    fn the_tests_two_guns_are_the_contents_own() {
+        let take = |path: &str, text: &str| {
+            let Ok(content::Document::Weapon(table)) = content::load_file(path, text.as_bytes())
+            else {
+                panic!("{path} reads as a weapon");
+            };
+            Gun::take(&table).expect("a gun a match can play")
+        };
+        let smg = include_str!("../../../content/weapons/smg.json");
+        assert_eq!(take("weapons/smg.json", smg), SMG);
+        let rifle = include_str!("../../../content/weapons/rifle.json");
+        let rifle = take("weapons/rifle.json", rifle);
+        let (hip, sights) = (rifle.spread_tan, rifle.spread_tan_sights);
+        assert_eq!(
+            rifle,
+            Gun {
+                spread_tan: hip,
+                spread_tan_sights: sights,
+                ..RIFLE
+            }
+        );
+        // The tangents of so small angles lie a hair above the angles themselves.
+        assert!(hip > 0.022 && hip < 0.022_01 && sights > 0.006 && sights < 0.006_001);
+        for metres in [0.0, 10.0, 100.0, 299.9, 300.0] {
+            assert_eq!(crate::shot::damage_at(&rifle, metres), 3_400, "{metres} m");
+        }
+    }
+
     #[test]
     fn a_weapon_table_gives_the_guns_rules_in_whole_units() {
         // His SMG's numbers: 216 units a shot, a wait of 450 with the tick that sets it, a keep of 450; 55 m and no

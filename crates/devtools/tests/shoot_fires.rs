@@ -1,6 +1,6 @@
 //! The trigger's recording fires where its script says (what `walk_reaches.rs` is to the movement recordings): a
 //! recording is compared on every target, and it proves nothing about the gun unless the fire button really reaches
-//! it. Everything here is read in his row, his weapon's ten bytes, his flags, the tick's shots and (the dummy and the
+//! it. Everything here is read in his row, his weapon's bytes, his flags, the tick's shots and (the dummy and the
 //! hit) the yard dummy's row, after every step of the route replayed natively on its frozen content. A route whose
 //! clicks were emptied would replay equal everywhere and fail here.
 

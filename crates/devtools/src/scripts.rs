@@ -666,7 +666,7 @@ pub fn walk(content: &Content) -> Recording {
 /// and on the grass south of it, where nothing stands in his way; then (the dummy and the hit) east across the grass
 /// to the yard's dummy, which he fires at until it falls and stays by while it stands again; last (the walkers) he
 /// fires at a spot in the line of the yard's first walker, which walks through his fire. What the route does is
-/// read in his row, his weapon's ten bytes, the tick's shots and the dummy's row: `tests/shoot_fires.rs` reads them
+/// read in his row, his weapon's bytes, the tick's shots and the dummy's row: `tests/shoot_fires.rs` reads them
 /// after every step and holds what the comments here say. His SMG fires every 0.072 s, 2.16 ticks: held, its shots
 /// leave on the ticks 0, 3, 5, 7, 9, 11, 13, 16 and so on. Since the reload its magazine holds 36: the reload button is
 /// pressed twice, where he fires nothing for long enough, so that it runs dry in the long hold and across the walker's
