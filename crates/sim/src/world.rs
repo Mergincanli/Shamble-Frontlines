@@ -32,17 +32,19 @@ pub const BUTTONS: usize = 16;
 
 /// The buttons the step reads, by their place in the page's keyboard order (packages/client/src/input/keyboard.ts:
 /// W 0, A 1, S 2, D 3, Space 4, Shift 5): the jump and the sprint (rust-reviewer's block 19, Q4). Aiming down the
-/// sights is the next one, 6, a button of the page that is no key of its keyboard (his ROWS-6-7), and the fire
-/// button the one after it, 7.
+/// sights is the next one, 6, a button of the page that is no key of its keyboard (his ROWS-6-7), the fire button the
+/// one after it, 7, and the reload button 8, a key again.
 pub const BUTTON_JUMP: usize = 4;
 pub const BUTTON_SPRINT: usize = 5;
 pub const BUTTON_AIM: usize = 6;
 pub const BUTTON_FIRE: usize = 7;
+pub const BUTTON_RELOAD: usize = 8;
 const _: () = assert!(
     BUTTON_JUMP < BUTTONS
         && BUTTON_SPRINT < BUTTONS
         && BUTTON_AIM < BUTTONS
         && BUTTON_FIRE < BUTTONS
+        && BUTTON_RELOAD < BUTTONS
 );
 
 /// The one player's slot and team, in one home: read by `World::new`, which puts his soldier there, and by the room's
@@ -415,8 +417,9 @@ const TICK: u16 = {
 /// fresh one in every field but its generation (the advisor agent's condition 10): the slot's next generation, alive
 /// and standing (the spawn is the point on the ground between his feet; the tick's standing corrects a mismatch),
 /// facing as the spawn says, on `team`, his stamina full and his health whole. Whole is a dummy's full health, his
-/// own row's too: a stand-in that nothing lowers here, as no dummy shoots (condition 3). Nothing where a soldier
-/// holds the slot or the slot is past the table.
+/// own row's too: a stand-in that nothing lowers here, as no dummy shoots (condition 3). In a match with a gun the
+/// player's soldier gets it loaded, nothing waiting; a dummy's row holds no round, as it never fires. Nothing where a
+/// soldier holds the slot or the slot is past the table.
 fn stand(
     soldiers: &mut Soldiers<MAX_SOLDIERS>,
     slot: u16,
@@ -431,6 +434,9 @@ fn stand(
         row.team = team;
         row.stamina = rules.stamina_full;
         row.health = rules.dummy_health;
+        if let (PLAYER_SLOT, Some(gun)) = (slot, &rules.gun) {
+            row.weapon = Weapon::loaded(gun);
+        }
     }
 }
 
@@ -504,7 +510,8 @@ impl World {
     /// It answers whether the jump was pressed since the record before the fold, and the tick's fire value: the
     /// button as the record holds it, whether its press counter moved since the record before the fold (a press,
     /// however far one command moved it), whether more than one command moved it (a second press: the room runs
-    /// two commands in a tick when it catches up), and the aim a shot of this tick takes. A press takes the aim of
+    /// two commands in a tick when it catches up), whether the reload button's moved (one press, as the jump's, however
+    /// many commands moved it), and the aim a shot of this tick takes. A press takes the aim of
     /// its own command: his row's right after the first command whose counter differs from the record before the
     /// fold, whatever the commands after it aim at. With no press it is his row's aim after the whole fold.
     fn fold(&mut self, commands: &[PlayerCommand]) -> (bool, Fire) {
@@ -543,6 +550,7 @@ impl World {
                 Some(aim) if pressed(BUTTON_FIRE) => aim,
                 _ => held_aim,
             },
+            reload: pressed(BUTTON_RELOAD),
         };
         (pressed(BUTTON_JUMP), fire)
     }
@@ -898,6 +906,16 @@ mod tests {
     fn world(first: u8, start_tick: u32) -> World {
         let (rules, spawns) = constants();
         World::new(&setup(first, start_tick), &rules, &spawns)
+    }
+
+    /// A match on `rules` at the same spawn: with a gun in them, his soldier has it loaded.
+    fn world_on(rules: &Rules, first: u8) -> World {
+        World::new(&setup(first, 0), rules, &constants().1)
+    }
+
+    /// A match that has a gun, his SMG (`armed`).
+    fn armed_world(first: u8) -> World {
+        world_on(armed(), first)
     }
 
     /// A match on a map with no spawn: no soldier.
@@ -1358,7 +1376,7 @@ mod tests {
     /// (condition 11 of the shot's plan; the dummy's health, counts down and hit since).
     #[test]
     fn every_reader_of_the_state_gets_the_same_fields_in_the_same_order() {
-        let mut world = world(0, 0);
+        let mut world = armed_world(0);
         for shots in [0, 1] {
             let mut names = Names::default();
             world.visit(&mut names);
@@ -1895,15 +1913,18 @@ mod tests {
     fn a_press_or_a_hold_fires_and_many_presses_in_one_tick_are_at_most_two() {
         let fire = 1 << BUTTON_FIRE;
         let after = |ticks: &[Vec<PlayerCommand>]| {
-            let mut world = world(0, 0);
+            let mut world = armed_world(0);
             for commands in ticks {
                 armed_step(&mut world, commands);
             }
             row(&world, 0).weapon
         };
+        // The magazine's 36 rounds, less the shot's.
+        let rest = Weapon::loaded(&weapon::SMG);
         let shot = Weapon {
             cooldown: 216,
-            ..Weapon::NONE
+            ammo: 35,
+            ..rest
         };
         let press = |count: u8| buttons(0, counted(BUTTON_FIRE, count));
         assert_eq!(after(&[vec![press(1)]]), shot);
@@ -1915,23 +1936,23 @@ mod tests {
         assert_eq!(after(&[(1..=30).map(press).collect()]), kept);
         assert_eq!(after(&[vec![buttons(fire, [0; BUTTONS])]]), shot);
         // Nothing held and nothing pressed: the gun is at rest.
-        assert_eq!(after(&[vec![buttons(0, [0; BUTTONS])]]), Weapon::NONE);
+        assert_eq!(after(&[vec![buttons(0, [0; BUTTONS])]]), rest);
         // The wrap: a press at 255, the gap run out over three ticks with no command, then the counter at 0 fires
         // again; with the counter still at 255 nothing does.
         let then = |last: u8| [vec![press(255)], vec![], vec![], vec![], vec![press(last)]];
-        assert_eq!(after(&then(0)), shot);
-        assert_eq!(after(&then(255)), Weapon::NONE);
+        assert_eq!(after(&then(0)), Weapon { ammo: 34, ..shot });
+        assert_eq!(after(&then(255)), Weapon { ammo: 35, ..rest });
     }
 
     /// A press in each of two commands every tick (the room catching up at its cap, tick after tick) fires at a
-    /// hold's rate: on each of 100 ticks his gun's timers are the holder's and only the kept click's bit differs, so
-    /// both fire the same shots.
+    /// hold's rate: on each of 76 ticks, a magazine less its last round, his gun's timers are the holder's and only the
+    /// kept click's bit differs, so both fire the same shots.
     #[test]
     fn two_presses_every_tick_fire_at_a_hold_s_rate() {
-        let (mut holds, mut presses) = (world(0, 0), world(0, 0));
+        let (mut holds, mut presses) = (armed_world(0), armed_world(0));
         let held = buttons(1 << BUTTON_FIRE, [0; BUTTONS]);
         let (mut count, mut shots, mut kept) = (0_u8, [0_u32; 2], 0_u32);
-        for tick in 0..100 {
+        for tick in 0..76 {
             let gaps = [&holds, &presses].map(|it| row(it, 0).weapon.cooldown);
             let pair =
                 [1, 2].map(|more| buttons(0, counted(BUTTON_FIRE, count.wrapping_add(more))));
@@ -1952,9 +1973,9 @@ mod tests {
                 *shots += u32::from(now.cooldown > gap);
             }
         }
-        // Shot n on tick ceil(216 n / 100): 46 of the 100 ticks. The presser's click is kept on the 54 between, and
+        // Shot n on tick ceil(216 n / 100): 35 of the 76 ticks. The presser's click is kept on the 41 between, and
         // on tick 0 by its second press.
-        assert_eq!((shots, kept), ([46, 46], 55));
+        assert_eq!((shots, kept), ([35, 35], 42));
     }
 
     /// A slot with no soldier has no gun to fire: on a map with no spawn, 30 ticks of fire held, a press more in
@@ -2007,7 +2028,7 @@ mod tests {
             (his.flags & SPRINTING != 0, raise, flags, cooldown)
         };
         // The tap: ten ticks of sprint, one press on tick 10 with the sprint key held throughout.
-        let mut world = world(0, 0);
+        let mut world = armed_world(0);
         let mut ticks = Vec::new();
         for tick in 0..18 {
             armed_step(&mut world, &[run(sprint, u8::from(tick >= 10))]);
@@ -2031,7 +2052,7 @@ mod tests {
         );
         // The button held from tick 5 of a sprint: no sprint on any tick it is held, the first shot on tick 10
         // (five ticks after the sprint's end), and the sprint back on the tick the button is let go.
-        let mut world = self::world(0, 0);
+        let mut world = armed_world(0);
         let mut ticks = Vec::new();
         for tick in 0..16 {
             let held = if (5..14).contains(&tick) {
@@ -2076,6 +2097,7 @@ mod tests {
             pressed,
             again: false,
             aim,
+            reload: false,
         };
         // What the case is, the command before it, its commands, the fire value and the row's aim after the fold.
         let cases: [(&str, PlayerCommand, &[PlayerCommand], Fire, AimCm); 7] = [
@@ -2142,19 +2164,22 @@ mod tests {
 
     /// The owner's part alone: `weapon::step`, handed the gun's rules, its own state, his row's sprint flag of the
     /// tick and the tick's fire value, leaves the weapon bytes the whole step leaves in his row, tick for tick,
-    /// over 3,000 ticks that sprint, hold, tap and stop. It is handed no world and no random stream.
+    /// over 3,000 ticks that sprint, hold, tap, reload and stop. It is handed no world and no random stream.
     #[test]
     fn the_weapon_s_step_alone_leaves_the_weapon_bytes_the_whole_step_leaves() {
         let (sprint, fire) = (1 << BUTTON_SPRINT, 1 << BUTTON_FIRE);
-        let mut world = world(0, 0);
-        let mut alone = Weapon::NONE;
+        let mut world = armed_world(0);
+        let mut alone = Weapon::loaded(&weapon::SMG);
         let mut random = crate::ChaCha8::new(&[3; SEED_BYTES], 0);
-        let mut count = 0_u8;
-        let (mut shots, mut sprinted, mut kept) = (0_u32, 0_u32, 0_u32);
+        let mut presses = [0_u8; BUTTONS];
+        let (mut shots, mut sprinted, mut kept, mut loads) = (0_u32, 0_u32, 0_u32, 0_u32);
         for tick in 0..3_000_u32 {
-            // A tap on one tick in 32: each holds a sprint off for six ticks, so more would leave him no sprint.
-            let tap = random.next_u32() & 0b1_1111 == 0;
-            count = count.wrapping_add(u8::from(tap));
+            // A tap on one tick in 32: each holds a sprint off for six ticks, so more would leave him no sprint. And
+            // the reload button on one in 64.
+            let bits = random.next_u32();
+            let (tap, reload) = (bits & 0b1_1111 == 0, bits >> 5 & 0b11_1111 == 0);
+            presses[BUTTON_FIRE] = presses[BUTTON_FIRE].wrapping_add(u8::from(tap));
+            presses[BUTTON_RELOAD] = presses[BUTTON_RELOAD].wrapping_add(u8::from(reload));
             let mut held = 0;
             if tick / 64 % 2 == 0 {
                 held |= sprint;
@@ -2164,7 +2189,7 @@ mod tests {
             }
             let command = PlayerCommand {
                 move_x: 127,
-                ..buttons(held, counted(BUTTON_FIRE, count))
+                ..buttons(held, presses)
             };
             armed_step(&mut world, &[command]);
             let his = row(&world, 0);
@@ -2174,20 +2199,24 @@ mod tests {
                 pressed: tap,
                 again: false,
                 aim: AimCm::NONE,
+                reload,
             };
+            let before = alone.reload;
             let answer = weapon::step(&weapon::SMG, &mut alone, sprinting, handed);
             assert_eq!(alone, his.weapon, "tick {tick}");
             shots += u32::from(answer.is_some());
             sprinted += u32::from(sprinting);
             kept += u32::from(alone.flags & weapon::CLICK_KEPT != 0);
+            loads += u32::from(before > 0 && alone.reload == 0);
         }
-        // The script did its work: shots, sprinting ticks and ticks with a kept click, each many times.
-        assert_eq!((shots, sprinted, kept), (490, 813, 161));
+        // The script did its work: shots, sprinting ticks, ticks with a kept click and whole reloads, each many times.
+        assert_eq!((shots, sprinted, kept, loads), (270, 841, 129, 20));
     }
 
     /// The weapon's ten bytes follow the pull, before his health, in their order: the gun (1), the flags (1), the gap
     /// (2), the wait (2), the rounds (2), the reload (2). A tap on tick 0 starts a gap of 216; a sprinting tick takes
     /// 100 of it and sets the wait to 550; a second tap, in the wait, is kept: flags 1, the gap at 16, the wait at 450.
+    /// The shot leaves 35 rounds of 36, and a press of the reload button then drops the click and sets 5,700.
     #[test]
     fn the_weapon_s_ten_bytes_follow_the_pull() {
         let sprint = 1 << BUTTON_SPRINT;
@@ -2195,26 +2224,37 @@ mod tests {
             move_x: 127,
             ..buttons(sprint, counted(BUTTON_FIRE, count))
         };
-        let mut world = world(0, 0);
+        let mut world = armed_world(0);
         let mut bytes = Vec::new();
         let mut weapon_bytes = |world: &World| {
             world.write_shared_state(&mut bytes);
             <[u8; 10]>::try_from(&bytes[22 + 60..22 + 70]).expect("ten bytes")
         };
         armed_step(&mut world, &[run(1)]);
-        assert_eq!(weapon_bytes(&world), [0, 0, 216, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(weapon_bytes(&world), [0, 0, 216, 0, 0, 0, 35, 0, 0, 0]);
         armed_step(&mut world, &[run(1)]);
-        assert_eq!(weapon_bytes(&world), [0, 0, 116, 0, 0x26, 0x02, 0, 0, 0, 0]);
+        assert_eq!(
+            weapon_bytes(&world),
+            [0, 0, 116, 0, 0x26, 0x02, 35, 0, 0, 0]
+        );
         armed_step(&mut world, &[run(2)]);
-        assert_eq!(weapon_bytes(&world), [0, 1, 16, 0, 0xC2, 0x01, 0, 0, 0, 0]);
+        assert_eq!(weapon_bytes(&world), [0, 1, 16, 0, 0xC2, 0x01, 35, 0, 0, 0]);
         assert_eq!(
             row(&world, 0).weapon,
             Weapon {
                 flags: weapon::CLICK_KEPT,
                 cooldown: 16,
                 raise: 450,
+                ammo: 35,
                 ..Weapon::NONE
             }
+        );
+        let mut presses = counted(BUTTON_FIRE, 2);
+        presses[BUTTON_RELOAD] = 1;
+        armed_step(&mut world, &[buttons(0, presses)]);
+        assert_eq!(
+            weapon_bytes(&world),
+            [0, 0, 0, 0, 0x5E, 0x01, 35, 0, 0x44, 0x16]
         );
     }
 
@@ -2228,14 +2268,14 @@ mod tests {
             move_x: 127,
             ..buttons(1 << BUTTON_SPRINT, counted(BUTTON_FIRE, count))
         };
-        let mut a = world(3, 0);
+        let mut a = armed_world(3);
         for tick in 0..13 {
             armed_step(&mut a, &[run(u8::from(tick >= 10))]);
         }
         let waiting = Weapon {
             flags: weapon::CLICK_KEPT,
             raise: 250,
-            ..Weapon::NONE
+            ..Weapon::loaded(&weapon::SMG)
         };
         assert_eq!(row(&a, 0).weapon, waiting);
         let mut bytes = Vec::new();
@@ -2256,6 +2296,114 @@ mod tests {
         assert!(row(&b, 0).flags & SPRINTING != 0);
     }
 
+    /// The reload button in the world: its press counter moved in a tick is one press, whether one command moved it or
+    /// two, by one or by many; the button held with no press is none; and the press is not the fire button's. A reload
+    /// shows as its 5,700 units.
+    #[test]
+    fn the_reload_button_s_counter_is_one_press_a_tick() {
+        let command = |count: u8| buttons(0, counted(BUTTON_RELOAD, count));
+        let shot = buttons(0, counted(BUTTON_FIRE, 1));
+        let after = |commands: &[PlayerCommand]| {
+            let mut world = armed_world(0);
+            armed_step(&mut world, &[shot]);
+            let fired = |mut it: PlayerCommand| {
+                it.presses[BUTTON_FIRE] = 1;
+                it
+            };
+            let commands: Vec<PlayerCommand> = commands.iter().copied().map(fired).collect();
+            armed_step(&mut world, &commands);
+            let Weapon { ammo, reload, .. } = row(&world, 0).weapon;
+            (ammo, reload)
+        };
+        for one_press in [
+            &[command(1)][..],
+            &[command(200)],
+            &[command(1), command(2)],
+            &[command(1), command(1)],
+        ] {
+            assert_eq!(after(one_press), (35, 5_700), "{one_press:?}");
+        }
+        let held = buttons(1 << BUTTON_RELOAD, [0; BUTTONS]);
+        for no_press in [&[][..], &[held], &[command(3), command(0)]] {
+            assert_eq!(after(no_press), (35, 0), "{no_press:?}");
+        }
+    }
+
+    /// T-F for the reload: what is left of it, the rounds and the kept click live in the state. Copy A fires a round,
+    /// reloads and clicks in the reload's last part; copy B is rebuilt from A's shared bytes in the middle of the
+    /// reload. Both are handed the same commands from there and are equal at every tick, to the kept click's shot and past
+    /// it.
+    #[test]
+    fn a_world_restored_in_a_reload_ends_it_as_the_original() {
+        let command = |fire: u8, reload: u8| {
+            let mut presses = counted(BUTTON_FIRE, fire);
+            presses[BUTTON_RELOAD] = reload;
+            buttons(0, presses)
+        };
+        let mut a = armed_world(3);
+        armed_step(&mut a, &[command(1, 0)]);
+        armed_step(&mut a, &[command(1, 1)]);
+        for _ in 0..30 {
+            armed_step(&mut a, &[]);
+        }
+        let halfway = Weapon {
+            ammo: 35,
+            reload: 2_700,
+            ..Weapon::NONE
+        };
+        assert_eq!(row(&a, 0).weapon, halfway);
+        let mut bytes = Vec::new();
+        a.write_shared_state(&mut bytes);
+        let mut b = read_shared(&bytes, &setup(3, 0));
+        let (mut bytes_a, mut bytes_b) = (Vec::new(), Vec::new());
+        let mut seen = Vec::new();
+        for tick in 1..=30 {
+            let commands = [command(1 + u8::from(tick >= 24), 1)];
+            armed_step(&mut a, &commands);
+            armed_step(&mut b, &commands);
+            a.write_shared_state(&mut bytes_a);
+            b.write_shared_state(&mut bytes_b);
+            assert_eq!(bytes_a, bytes_b, "tick {tick}");
+            seen.push((row(&b, 0).weapon.ammo, row(&b, 0).weapon.reload));
+        }
+        assert_eq!(seen[25], (35, 100));
+        assert_eq!(
+            seen[26],
+            (35, 0),
+            "loaded, and the kept click's shot is out"
+        );
+    }
+
+    /// Who gets a full gun (rules 7 and 8 of the reload's plan): the player's soldier, at the match's start and when he
+    /// is stood up again. He cannot fall in play yet, so his return is shown on the soldiers' table alone. A dummy's row
+    /// holds no round and starts no reload, whatever he presses; nor does his own in a match without a gun.
+    #[test]
+    fn the_player_s_soldier_stands_up_with_a_full_gun_and_nobody_else_has_one() {
+        let rules = &yard().0;
+        let loaded = Weapon::loaded(&weapon::SMG);
+        let mut world = yard_world(rules);
+        assert_eq!(row(&world, 0).weapon, loaded);
+        for count in 1..=100 {
+            let mut presses = [count; BUTTONS];
+            presses[BUTTON_JUMP] = 0;
+            yard_step(&mut world, rules, &[buttons(1 << BUTTON_FIRE, presses)]);
+            for slot in 1..MAX_SOLDIERS {
+                assert_eq!(row(&world, slot).weapon, Weapon::NONE, "row {slot}");
+            }
+        }
+        assert_ne!(row(&world, 0).weapon, loaded);
+        let felled = SoldierId {
+            slot: PLAYER_SLOT,
+            generation: 1,
+        };
+        assert!(world.soldiers.despawn(felled));
+        let spawn = &yard().2[0];
+        stand(&mut world.soldiers, PLAYER_SLOT, spawn, rules, PLAYER_TEAM);
+        let back = row(&world, 0);
+        assert_eq!((back.generation, back.weapon), (2, loaded));
+        assert_eq!(row(&self::world(0, 0), 0).weapon, Weapon::NONE);
+    }
+
     /// The test bundle's rules with its own made gun (0.05 rad of spread from the hip, 0.02 at the sights, 40 m).
     fn made() -> &'static Rules {
         static MADE: std::sync::OnceLock<Rules> = std::sync::OnceLock::new();
@@ -2274,7 +2422,7 @@ mod tests {
     /// match on `seed`: each tick's shots, in order, with the tick's row and the stream's place after it.
     fn burst(rules: &Rules, seed: u8, ticks: usize, aim: bool) -> Vec<(Shot, Soldier, u64)> {
         let held = (1 << BUTTON_FIRE) | if aim { 1 << BUTTON_AIM } else { 0 };
-        let mut world = world(seed, 0);
+        let mut world = world_on(rules, seed);
         let mut seen = Vec::new();
         for _ in 0..ticks {
             let statics = &lent().1;
@@ -2297,7 +2445,7 @@ mod tests {
     #[test]
     fn a_shot_leaves_from_where_the_push_leaves_its_shooter() {
         let click = buttons(0, counted(BUTTON_FIRE, 1));
-        let (mut alone, mut pushed) = (world(0, 0), world(0, 0));
+        let (mut alone, mut pushed) = (armed_world(0), armed_world(0));
         let his = row(&pushed, 0);
         let id = pushed
             .soldiers
@@ -2352,7 +2500,7 @@ mod tests {
                 "shot {count}"
             );
         }
-        let mut world = world(0, 0);
+        let mut world = armed_world(0);
         armed_step(&mut world, &[buttons(1 << BUTTON_FIRE, [0; BUTTONS])]);
         assert_eq!(world.shots().len(), 1);
         armed_step(&mut world, &[buttons(0, [0; BUTTONS])]);
@@ -2418,7 +2566,7 @@ mod tests {
     /// same, before its row is written: the row ends where it starts, stopped by nothing.
     #[test]
     fn a_refused_shot_draws_its_word_and_ends_where_it_starts() {
-        let mut world = world(0, 0);
+        let mut world = armed_world(0);
         if let Some(his) = world.soldiers.occupied_mut(PLAYER_SLOT) {
             his.facing = [0.0, 0.0];
         }
@@ -2904,7 +3052,7 @@ mod tests {
         let mut world = yard_world(rules);
         let _ = hits(&mut world, rules, 13);
         for after in 1..=120 {
-            yard_step(&mut world, rules, &[]);
+            yard_step(&mut world, rules, &[buttons(0, [0; BUTTONS])]);
             let up = row(&world, 2).flags & ALIVE != 0;
             assert_eq!(up, after == 120, "tick {after} after the fall");
             if !up {

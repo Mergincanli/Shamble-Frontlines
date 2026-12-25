@@ -236,9 +236,9 @@ test("a camera table builds as its file writes it, its angle override is the wor
 });
 
 // The weapon table (Shoot's first half, "the trigger"; the damage and the falloff since the dummy and the hit; the
-// view's kick since the gun tuning panel): the eleven numbers that have a reader so far, by the file's own key
-// names. A number of his Export that no code reads yet is no member.
-test("a weapon table builds as its file writes it, with eleven numbers and no more", () => {
+// view's kick since the gun tuning panel; the magazine and the reload since the reload): the fifteen numbers that have
+// a reader so far, by the file's own key names. A number that no code reads yet is no member.
+test("a weapon table builds as its file writes it, with fifteen numbers and no more", () => {
   const weapon: Weapon = {
     id: "test-smg",
     fire_interval_s: 0.09,
@@ -252,10 +252,14 @@ test("a weapon table builds as its file writes it, with eleven numbers and no mo
     falloff_end_m: 30,
     falloff_min_share: 0.3,
     recoil_view_kick: 2.5,
+    magazine: 60,
+    reload_time_s: 1.5,
+    active_reload_window_start_pct: 50,
+    active_reload_window_width_pct: 15,
   };
-  // @ts-expect-error the magazine has no reader yet, so it is no field of the table
-  const more: Weapon = { ...weapon, magazine: 36 };
+  // @ts-expect-error spare rounds have no reader yet, so they are no field of the table
+  const more: Weapon = { ...weapon, reserve: 180 };
   // @ts-expect-error every number is a number
   const worded: Weapon = { ...weapon, range_m: "far" };
-  expect([Object.keys(weapon).length, Object.keys(more).length, worded.id]).toEqual([12, 13, "test-smg"]);
+  expect([Object.keys(weapon).length, Object.keys(more).length, worded.id]).toEqual([16, 17, "test-smg"]);
 });

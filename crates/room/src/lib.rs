@@ -1325,15 +1325,19 @@ mod tests {
             flags: 0,
             cooldown: 0,
             raise: 0,
-            ammo: 0,
+            // The test gun's full magazine.
+            ammo: 60,
             reload: 0,
         };
         let (mut holds, mut presses, mut jumps) = (armed(), armed(), armed());
         let (mut counter, mut jumped) = (0u8, 0u8);
         let (mut shots, mut cooldowns) = ([0u32; 3], [0u16; 3]);
         let (mut kept, mut both_fired, mut waits) = (0u32, 0u32, 0u32);
-        let unkept = |mut soldier: OwnSoldier| {
+        // A soldier less the kept click's bit, his rounds and the shots he fired made one: the whole magazine.
+        let unkept = |soldier: &OwnSoldier, shots: u32| {
+            let mut soldier = soldier.clone();
             soldier.weapon.flags &= !WEAPON_CLICK_KEPT;
+            soldier.weapon.ammo += u16::try_from(shots).expect("a few shots");
             soldier
         };
         for at in 0..150u16 {
@@ -1380,7 +1384,9 @@ mod tests {
             kept += u32::from(presser.weapon.flags & WEAPON_CLICK_KEPT != 0);
             waits += u32::from(holder.weapon.raise != 0);
             if firing {
-                assert_eq!(unkept(presser.clone()), *holder, "tick {tick}");
+                let whole = unkept(holder, shots[0]);
+                assert_eq!(whole.weapon.ammo, 60, "tick {tick}");
+                assert_eq!(unkept(presser, shots[1]), whole, "tick {tick}");
                 both_fired += 1;
             }
             // The jumper's first stretch: none of his commands runs, so his gun rests while the other two fire.

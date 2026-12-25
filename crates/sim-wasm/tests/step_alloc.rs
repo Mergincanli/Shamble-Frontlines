@@ -153,6 +153,8 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     // reads it: it takes no memory either, from its first call on (it has no buffer).
     let before = TAKEN.get();
     let (mut hashes, mut shots, mut gap) = (0u64, 0u32, 0u16);
+    // The reloads that ran to their end: the script presses the reload button too, once in every 16 ticks.
+    let (mut loads, mut reload) = (0u32, 0u16);
     // The shots that reached the block: each went through the snapshot's codec and the endpoint (the shot's pull
     // request, the advisor agent's condition 14), read from the header's count.
     let count_at = client_endpoint::layout::field("header", "shot_count")
@@ -167,6 +169,8 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
         hashes ^= local.shared_hash();
         let weapon = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)].weapon;
         (shots, gap) = (shots + u32::from(weapon.cooldown > gap), weapon.cooldown);
+        loads += u32::from(reload > 0 && weapon.reload == 0);
+        reload = weapon.reload;
         let block = local.block();
         let word = [0, 1, 2, 3].map(|at| block[count_at + at]);
         carried += u32::from_le_bytes(word);
@@ -179,9 +183,9 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     assert_ne!(std::hint::black_box(hashes), 0);
     assert_eq!(local.room().counters().commands_run, 18_002);
     assert_eq!(local.room().counters().refused(), 0);
-    // The run did the work it counts: his gun fired, a fifth of the rays met nothing and a fifth were no ray, his
+    // The run did the work it counts: his gun fired and was loaded, a fifth of the rays met nothing and a fifth were no ray, his
     // row holds an aim, and he has walked off his spawn.
-    assert!(shots > 1_000, "{shots} shots");
+    assert!(shots > 400 && loads > 200, "{shots} shots, {loads} reloads");
     assert_eq!(carried, shots, "every shot reached the block, once");
     let readout = local.endpoint().readout();
     assert!(readout.rays_missed > 3_500 && readout.rays_refused > 3_500);

@@ -11,8 +11,9 @@
 //!
 //! The match has his gun (the trigger's step 6: before it the rules held none, and the fire bit and its counter did
 //! nothing here). On every tick his weapon's bytes are ones the gun's step can leave, he never sprints while the
-//! record holds the fire button, no shot leaves on two ticks in a row, and no other row's weapon moves; shots, waits
-//! after a sprint and kept clicks all come up.
+//! record holds the fire button, no shot leaves on two ticks in a row, a magazine gives no more shots than it holds and
+//! none in a reload, and no other row's weapon moves; shots, waits after a sprint, kept clicks and whole reloads all
+//! come up.
 //!
 //! Mustafa's DEPART-4C b (2026-11-28): 2,000,000 commands per CI run, in the release line (the mark's 10 million are
 //! a nightly job's, and the mark stays open in lane 1's status file, PM-0004-60, until that job runs); a debug build
@@ -25,8 +26,8 @@ use sim::rules::Rules;
 use sim::soldiers::{AIMING, ALL_FLAGS, GROUNDED, SPRINTING, spawn_points};
 use sim::weapon::{self, Gun, Weapon};
 use sim::{
-    BUTTON_AIM, BUTTON_FIRE, BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand,
-    SEED_BYTES, Secret, SpawnPoint, StateSink, World,
+    BUTTON_AIM, BUTTON_FIRE, BUTTON_JUMP, BUTTON_RELOAD, BUTTONS, MatchSetup, PLAYER_SLOT,
+    PlayerCommand, SEED_BYTES, Secret, SpawnPoint, StateSink, World,
 };
 
 /// How many commands the run feeds.
@@ -35,6 +36,8 @@ const COMMANDS: u64 = if cfg!(debug_assertions) {
 } else {
     2_000_000
 };
+/// A tick in the units his gun's timers count.
+const TICK_UNITS: u16 = 100;
 /// A match's length in ticks: a minute, so the run starts from every spawn of the scene many times over.
 const TICKS: u32 = 1_800;
 
@@ -115,10 +118,10 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
     let (mut walked, mut airborne, mut highest, mut fastest) = (0.0_f64, 0_u64, 0.0_f32, 0.0_f32);
     // The ticks he aimed down the sights, the ticks he sprinted, and the switches from an aimed tick to a sprint.
     let (mut aimed, mut sprinted, mut aim_to_sprint) = (0_u64, 0_u64, 0_u64);
-    // His gun: the ticks a shot left on (his weapon's gap rose), those in the wait after a sprint, and those with a
-    // click kept.
+    // His gun: the ticks a shot left on (his weapon's gap rose), those in the wait after a sprint, those with a click
+    // kept, and the reloads that ran to their end.
     let gun = rules.gun.expect("the match has his gun");
-    let (mut shots, mut waits, mut kept) = (0_u64, 0_u64, 0_u64);
+    let (mut shots, mut waits, mut kept, mut loads) = (0_u64, 0_u64, 0_u64, 0_u64);
     let mut counts = QueryCounts::default();
     // Which of the 65,536 move pairs were fed.
     let mut pairs = vec![false; 1 << 16];
@@ -131,8 +134,16 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
         let mut table = spawns.clone();
         table.rotate_left(matches as usize % spawns.len());
         let mut world = World::new(&setup, &rules, &table);
-        let (mut presses, mut jump_presses) = ([0_u8; BUTTONS], 0_u8);
+        let mut presses = [0_u8; BUTTONS];
+        let (mut jump_presses, mut reload_presses) = (0_u8, 0_u8);
         let mut shot_before = false;
+        assert_eq!(
+            world.soldiers().rows()[usize::from(PLAYER_SLOT)].weapon,
+            Weapon::loaded(&gun),
+            "match {matches}: he starts with a full gun"
+        );
+        // The shots out of the magazine in his gun.
+        let mut out = 0_u16;
         for tick in 0..TICKS {
             if fed >= COMMANDS {
                 break;
@@ -168,6 +179,12 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
                     presses[BUTTON_JUMP] = jump_presses;
                 }
                 jump_presses = presses[BUTTON_JUMP];
+                // And three stretches of 512 commands in four leave the reload button alone, so that his gun also
+                // fires: with any counter it reloads nearly all the time.
+                if (fed / 512) % 4 != 0 {
+                    presses[BUTTON_RELOAD] = reload_presses;
+                }
+                reload_presses = presses[BUTTON_RELOAD];
                 // The aim: "no aim yet", or any point the type can hold (most of them far outside the map).
                 let aim = if random.below(4) == 0 {
                     AimCm::NONE
@@ -219,16 +236,17 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
                     across(row.velocity)
                 );
             }
-            // His gun under any command: the one gun there is, no flag bit but the kept click's, both timers inside
-            // the gun's own numbers, the magazine and the reload at 0; no sprinting tick while the record holds the
-            // fire button; never a shot on two ticks in a row (his SMG's gap is 2.16 ticks); and nobody else's
-            // weapon moves.
+            // His gun under any command: the one gun there is, no flag bit no flag has, its three timers inside the gun's
+            // own numbers; the rounds in it and the shots out of it are its magazine, and it is never empty without a
+            // reload; no sprinting tick while the record holds the fire button; never a shot on two ticks in a row (his
+            // SMG's gap is 2.16 ticks), nor in a reload; and nobody else's weapon moves.
             let his = row.weapon;
             assert!(
                 (his.gun, his.flags & !weapon::ALL_FLAGS) == (0, 0)
                     && his.cooldown <= gun.interval
                     && his.raise <= gun.raise
-                    && (his.ammo, his.reload) == (0, 0),
+                    && his.reload <= gun.reload
+                    && (his.ammo > 0 || his.reload > 0),
                 "{at}: {his:?}"
             );
             let fires = world.player().buttons & (1 << BUTTON_FIRE) != 0;
@@ -240,6 +258,14 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
             assert!(!(shot && shot_before), "{at}: two shots in a row");
             shot_before = shot;
             shots += u64::from(shot);
+            let rest = earlier.weapon.reload;
+            assert!(!(shot && rest > TICK_UNITS), "{at}: a shot in a reload");
+            if rest > 0 && his.reload == 0 {
+                out = 0;
+                loads += 1;
+            }
+            out += u16::from(shot);
+            assert_eq!(his.ammo + out, gun.magazine, "{at}: his magazine");
             // The tick's list of shots: his one shot when his gun fired, and none else (3B-ONE-PER-TICK). Its
             // numbers are finite: the reading of the whole state above covers its rows.
             let listed = world.shots();
@@ -296,7 +322,8 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
          among them; he walked {walked:.0} m, \
          was in the air for {airborne} ticks, stood as high as {highest} m and went as fast as {fastest} m/s; \
          he aimed on {aimed} ticks, sprinted on {sprinted} and went from aiming to a sprint {aim_to_sprint} times; \
-         {shots} shots left, his gun waited after a sprint on {waits} ticks and kept a click on {kept}; \
+         {shots} shots left, his gun waited after a sprint on {waits} ticks and kept a click on {kept}, and was \
+         loaded {loads} times; \
          {counts:?}; {:.1} s",
         fed_pairs,
         started.elapsed().as_secs_f64()
@@ -333,10 +360,10 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
         "{sprinted} sprinted ticks, {aim_to_sprint} from aiming, in {ticks} ticks"
     );
     assert!(fastest > rules.walk * 1.2, "{fastest} m/s");
-    // The buttons' range reaches the fire button too: shots left on a good part of the ticks, his gun waited after
-    // sprints, and clicks were kept.
+    // The buttons' range reaches the fire button and the reload's too: shots left, his gun waited after sprints, clicks
+    // were kept, and it was loaded many times.
     assert!(
-        shots > ticks / 8 && waits > ticks / 10 && kept > ticks / 10,
-        "{shots} shots, {waits} waiting ticks, {kept} with a click kept, in {ticks} ticks"
+        shots > ticks / 8 && waits > ticks / 10 && kept > ticks / 10 && loads > ticks / 1_000,
+        "{shots} shots, {waits} waiting ticks, {kept} with a click kept, {loads} reloads, in {ticks} ticks"
     );
 }

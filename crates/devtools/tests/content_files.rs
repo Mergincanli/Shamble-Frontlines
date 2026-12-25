@@ -435,12 +435,12 @@ fn his_export() -> String {
     .expect("his Export is text")
 }
 
-/// Two of the gun's values reach the loader by the same second route as the movement table's five below (the
-/// trigger): the fire interval and the range, the two of the gun's six numbers that stand once in its file. A row sent
+/// Six of the gun's values reach the loader by the same second route as the movement table's five below: the fire
+/// interval, the range, and the magazine and the reload's three, each a number no other of its fields holds. A row sent
 /// to the wrong field would show on them. (The wait after a sprint and the kept click are both 0.15 s, and both
 /// spreads 0: equal values show no swap, and the hand-over's own tests hold each row to the field of its name.)
 #[test]
-fn two_of_his_guns_values_reach_the_loader_by_a_second_route() {
+fn six_of_his_guns_values_reach_the_loader_by_a_second_route() {
     let export = his_export();
     let smg = read_plain(&repository().join("content/weapons"), "smg.json")
         .unwrap_or_else(|why| panic!("{why}"));
@@ -450,6 +450,16 @@ fn two_of_his_guns_values_reach_the_loader_by_a_second_route() {
     for (name, loaded) in [
         ("fire_interval_s", weapon.fire_interval_s),
         ("range_m", weapon.range_m),
+        ("magazine", weapon.magazine),
+        ("reload_time_s", weapon.reload_time_s),
+        (
+            "active_reload_window_start_pct",
+            weapon.active_reload_window_start_pct,
+        ),
+        (
+            "active_reload_window_width_pct",
+            weapon.active_reload_window_width_pct,
+        ),
     ] {
         let value = his_value(&export, "smg", name);
         assert_eq!(

@@ -363,8 +363,10 @@ mod tests {
             (on_ledge, 45),
         ] {
             let mut game = Match::on(&map);
+            // A reload of one unit is over before his next shot is due: his trigger never waits for it.
             game.rules.gun = Some(Gun {
                 damage: 0.01,
+                reload: 1,
                 ..SMG
             });
             let (mut shots, mut falling, mut pushed) = (0, 0, 0.0_f32);

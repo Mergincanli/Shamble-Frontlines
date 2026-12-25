@@ -637,8 +637,8 @@ mod tests {
         // Two commands have run by tick 3 (the first step carried the join), each with one press of button 0. His
         // soldier stands in row 0 at the test map's one spawn, (0, 0, -5), facing +x (its 90 degrees), occupied,
         // alive and grounded (flags 7), with full stamina (the test movement's 8 s of sprint: 288,000,000 units,
-        // 0x112a8800 in little-endian bytes), no move and no aim yet (x -32,768 by its bits), his gun at rest (he
-        // has not sprinted and the fire button is not button 0), and his health whole (the test movement's dummy's
+        // 0x112a8800 in little-endian bytes), no move and no aim yet (x -32,768 by its bits), his gun at rest and
+        // full (the test gun's 60 rounds; he has not sprinted and the fire button is not button 0), and his health whole (the test movement's dummy's
         // 150 points, his stand-in); the other 47 rows hold no soldier, and no slot counts down to a return.
         let row = |slot: usize, values: [&str; 25]| {
             #[rustfmt::skip]
@@ -655,7 +655,7 @@ mod tests {
         #[rustfmt::skip]
         let his = row(0, [
             "1", "[7]", "[0]", zero, zero, "-5 (bits c0a00000)", zero, zero, zero, "[0, 136, 42, 17, 0, 0, 0, 0]",
-            "1 (bits 3f800000)", zero, "[0, 0]", "32768", "0", "0", zero, zero, "[0]", "[0]", "0", "0", "0", "0",
+            "1 (bits 3f800000)", zero, "[0, 0]", "32768", "0", "0", zero, zero, "[0]", "[0]", "0", "0", "60", "0",
             "15000",
         ]);
         #[rustfmt::skip]
@@ -704,7 +704,8 @@ mod tests {
         #[rustfmt::skip]
         let his_row = [
             &[1, 0, 7, 0][..], &[0; 8], &[0x00, 0x00, 0xa0, 0xc0], &[0; 12], &[0, 136, 42, 17, 0, 0, 0, 0],
-            &[0x00, 0x00, 0x80, 0x3f], &[0; 4], &[0, 0], &[0x00, 0x80, 0, 0, 0, 0], &[0; 8], &[0; 10],
+            &[0x00, 0x00, 0x80, 0x3f], &[0; 4], &[0, 0], &[0x00, 0x80, 0, 0, 0, 0], &[0; 8],
+            &[0, 0, 0, 0, 0, 0, 60, 0, 0, 0],
             &u16::to_le_bytes(15_000),
         ]
         .concat();

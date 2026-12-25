@@ -198,7 +198,8 @@ fn the_weapon_the_shot_or_the_dummy(name: &str) -> bool {
 
 /// A reader of the state that hashes its canonical bytes less the fields `leave` names, counting those it leaves
 /// out, noting whether one of them held a byte that is not zero, and counting the bytes it keeps: `shared` is the
-/// hash where the authority's part begins, and `hash` at the end the whole state's. The seed comes as a `Secret`,
+/// hash where the authority's part begins, and `hash` at the end the whole state's. The rounds, which the state had room
+/// for before there were any, it takes as the 0 they were. The seed comes as a `Secret`,
 /// which it folds in without seeing it (E2-3).
 struct Less {
     leave: fn(&str) -> bool,
@@ -226,7 +227,8 @@ impl Less {
             self.left_out += 1;
             self.left_not_zero |= bytes.iter().any(|byte| *byte != 0);
         } else {
-            self.hash.write(bytes);
+            let rounds = name == "soldier.weapon.ammo";
+            self.hash.write(if rounds { &[0, 0] } else { bytes });
             self.bytes += bytes.len();
         }
     }
@@ -260,15 +262,28 @@ impl StateSink for Less {
 }
 
 /// The committed recording `name` as the hashes of before have it: `walk` ends where its slopes' stretches begin, which
-/// came after them all.
+/// came after them all, and the reload button is never pressed.
 fn before_the_slopes(name: &str) -> Recording {
     let bytes = read(&format!("{name}.rec"));
     let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+    assert_eq!((sim::BUTTON_RELOAD / 4, sim::BUTTON_RELOAD % 4), (2, 0));
+    for step in &mut recording.steps {
+        step.presses[2] &= !0xFF;
+    }
     if name == "walk" {
         assert!(recording.steps.len() > WALK_STEPS_BEFORE_SLOPES);
         recording.steps.truncate(WALK_STEPS_BEFORE_SLOPES);
     }
     recording
+}
+
+/// A frozen content with a magazine no recording empties, 1,000 rounds for its 36: the gun of before the reload.
+fn bottomless(frozen: Vec<u8>) -> Vec<u8> {
+    let text = String::from_utf8(frozen).expect("the frozen content is text");
+    let magazine = "\\\"magazine\\\": 36";
+    assert_eq!(text.matches(magazine).count(), 1);
+    text.replace(magazine, "\\\"magazine\\\": 1000")
+        .into_bytes()
 }
 
 /// The trigger made the soldier's row ten bytes longer and changed nothing a recording of before can see: no
@@ -304,7 +319,11 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
                 whole: less.hash.finish(),
             });
             let his = world.soldiers().rows()[usize::from(sim::PLAYER_SLOT)];
-            waiting += usize::from(his.weapon != Weapon::NONE);
+            let full = Weapon {
+                ammo: 36,
+                ..Weapon::NONE
+            };
+            waiting += usize::from(his.weapon != full);
         }
         assert_eq!(lines.len(), recording.steps.len());
         let text = hashes_text(&bytes, &lines);
@@ -312,7 +331,7 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
         assert_eq!(hex(&sha256(below.as_bytes())), before, "{name}");
         waits.push((name, waiting));
     }
-    // The ticks on which his weapon's bytes were not all zero: he sprints only in `walk`.
+    // The ticks on which his gun was not at rest and full: he sprints only in `walk`.
     assert_eq!(waits, [("first-loop", 0), ("lane-walk", 0), ("walk", 409)]);
 }
 
@@ -321,7 +340,8 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
 /// fields left out, and the dummy's (each row's health and each slot's count down, which no recording alone
 /// counts), every tick's two hashes are main's of before (4ba45194), for all four recordings, so every shared column
 /// is main's byte for byte; `shoot` by its route of before played alone, as it now plays on with the yard's dummy
-/// (read part by part in `shoot_fires.rs`). And in `shoot` the shot's fields left out did not stay zero: its 345
+/// (read part by part in `shoot_fires.rs`). So the magazine and the reload changed no shot while there are rounds: the
+/// gun here has more than the route fires (`bottomless`). And in `shoot` the shot's fields left out did not stay zero: its 345
 /// shots are the tick's lists' 345 rows, one a tick at most, and the stream's place counts them.
 #[test]
 fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
@@ -343,7 +363,8 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
             recording.header.mode = MODE_ALONE;
             recording.steps.truncate(old_route);
         }
-        let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
+        let content = bottomless(frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}")));
+        recording.header.content_hash = sha256(&content);
         let mut replay = Replay::new(&recording, &content).expect("this build replays it");
         let (mut lines, mut not_zero, mut rows) = (Vec::new(), 0_usize, 0_usize);
         while let Some(with) = replay.next() {
@@ -415,10 +436,11 @@ fn without_the_walkers() -> Vec<u8> {
 /// The walkers, the aim taken along with a body and the view time changed no match of before: on the content without
 /// the walkers every tick's two hashes are main's, with nothing left out, for the three recordings with nobody else in
 /// them (`walk` up to its slopes) and for `shoot` up to its last part, the yard's dummy hit, felled and back among
-/// them. Nor did the slope limit: the table is version 6 here, and every hash is still that of before.
+/// them. Nor did the slope limit: the table is version 6 here, and every hash is still that of before. Nor the magazine
+/// and the reload while there are rounds: the gun's magazine is one no route empties, and the rounds are read as 0.
 #[test]
 fn the_hashes_of_before_the_walkers_come_back() {
-    let before_them = without_the_walkers();
+    let before_them = bottomless(without_the_walkers());
     for (name, before) in BEFORE_THE_WALKERS {
         let bytes = read(&format!("{name}.rec"));
         let mut recording = before_the_slopes(name);
@@ -426,8 +448,17 @@ fn the_hashes_of_before_the_walkers_come_back() {
         if name == "shoot" {
             recording.steps.truncate(1_396);
         }
-        let replay = Replay::new(&recording, &before_them).expect("this build replays it");
-        let lines: Vec<TickHashes> = replay.collect();
+        let mut replay = Replay::new(&recording, &before_them).expect("this build replays it");
+        let mut lines = Vec::new();
+        while let Some(with) = replay.next() {
+            let mut whole = Less::new(|_| false);
+            replay.sim().local().room().world().visit(&mut whole);
+            lines.push(TickHashes {
+                tick: with.tick,
+                shared: whole.shared,
+                whole: whole.hash.finish(),
+            });
+        }
         assert_eq!(lines.len(), recording.steps.len());
         let text = hashes_text(&bytes, &lines);
         let (_, below) = text.split_once('\n').expect("a first line");

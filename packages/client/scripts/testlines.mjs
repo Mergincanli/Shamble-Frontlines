@@ -60,14 +60,15 @@ export const MOVEMENT_HIS_WORD = [{ field: "slope_limit_deg", value: 45, word: "
  * Unlike the camera's, the gun's file stays his Export's: `--check` holds it as it holds the movement table.
  */
 // The format and version are the weapon kind's own (crates/content/src/weapon.rs; a test ties the two).
-export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 3 };
+export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 4 };
 /**
  * The names of his Export's `smg` group that the game has no reader for yet: no row reads them, and each moves from
  * this list to a row of the table in the change that brings its reader. Every other name of the group has a row (a
  * field of the gun's file, or a value the game is built for), so no number of the gun changes in a later Export
- * unseen: a name with neither a row nor a place here is refused, and so is a name here that his Export lacks.
+ * unseen: a name with neither a row nor a place here is refused, and so is a name here that his Export lacks. None
+ * waits since the magazine and the reload came.
  */
-export const WEAPON_LATER = ["magazine", "reload_time_s", "active_reload_window_start_pct", "active_reload_window_width_pct"];
+export const WEAPON_LATER = [];
 /**
  * His word since for the gun: two numbers that stand in the gun's file in place of his Export's number or beside
  * it. Each was a recommendation put to him in the builder chat's words, which his one answer took as put ("all as

@@ -453,7 +453,7 @@ fn the_room_keeps_its_rules_whatever_arrives() {
         "the room: {ran} commands run ({late} late), {pressed} presses granted, missing, queue full and turned away {others:?}; he aimed in {aimed} snapshots, which carried {shots} shots"
     );
     assert!(
-        ran > 30_000 && late > 100 && pressed > 30_000 && aimed > 10_000 && shots > 10_000,
+        ran > 30_000 && late > 100 && pressed > 30_000 && aimed > 10_000 && shots > 8_000,
         "{totals:?} {pressed} {aimed} {shots}"
     );
     assert_eq!(joins, u64::from(MATCHES));

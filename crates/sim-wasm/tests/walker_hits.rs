@@ -30,7 +30,8 @@ fn file(path: &str, text: &[u8]) -> content::Document {
     content::load_file(path, text).expect("it loads")
 }
 
-/// The scene's match on open ground, its walkers where they are, he at (`x`, `z`), and a gun that hardly hurts.
+/// The scene's match on open ground, its walkers where they are, he at (`x`, `z`), and a gun that hardly hurts and is
+/// loaded again before its next shot is due.
 fn a_match([x, z]: [f32; 2]) -> LocalMatch {
     let scene = include_bytes!("../../../content/maps/test-scene.json");
     let table = include_bytes!("../../../content/movement/soldier.json");
@@ -52,6 +53,7 @@ fn a_match([x, z]: [f32; 2]) -> LocalMatch {
     his.expect("his spawn").at = [x.into(), 0.0, z.into()];
     let gun = Gun {
         damage: 0.01,
+        reload: 1,
         ..Gun::take(&gun).expect("his gun plays")
     };
     let rules = Rules {

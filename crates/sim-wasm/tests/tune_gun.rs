@@ -36,6 +36,14 @@ fn game() -> Vec<u8> {
     .into_bytes()
 }
 
+/// The same with a magazine no test here empties.
+fn deep() -> Vec<u8> {
+    let text = String::from_utf8(game()).expect("text");
+    let deep = text.replace(r#"\"magazine\": 36"#, r#"\"magazine\": 1000"#);
+    assert_ne!(text, deep);
+    deep.into_bytes()
+}
+
 fn a_match(bundle: &[u8]) -> Sim {
     Sim::create(&[7; SEED_BYTES], MODE_LOCAL_TARGETS, 0, bundle).expect("a local match")
 }
@@ -49,8 +57,15 @@ fn gun(sim: &Sim) -> Gun {
 }
 
 /// Every number of a gun, the floats by their bits.
-fn bits(gun: &Gun) -> [u32; 10] {
-    let timers = [gun.interval, gun.raise, gun.click_keep].map(u32::from);
+fn bits(gun: &Gun) -> [u32; 12] {
+    let counts = [
+        gun.interval,
+        gun.raise,
+        gun.click_keep,
+        gun.magazine,
+        gun.reload,
+    ]
+    .map(u32::from);
     let floats = [
         gun.range_m,
         gun.spread_tan,
@@ -61,9 +76,9 @@ fn bits(gun: &Gun) -> [u32; 10] {
         gun.falloff_min,
     ]
     .map(f32::to_bits);
-    let mut all = [0; 10];
-    all[..3].copy_from_slice(&timers);
-    all[3..].copy_from_slice(&floats);
+    let mut all = [0; 12];
+    all[..5].copy_from_slice(&counts);
+    all[5..].copy_from_slice(&floats);
     all
 }
 
@@ -126,7 +141,7 @@ fn the_content_s_own_numbers_are_the_gun_the_match_began_with_and_every_tick_is_
 
 #[test]
 fn each_of_the_four_numbers_is_the_one_the_next_shots_go_by_and_nothing_else_of_the_gun_moves() {
-    let mut sim = a_match(&game());
+    let mut sim = a_match(&deep());
     let began = gun(&sim);
     // The SMG's pace: 2.16 ticks a shot.
     let shots = held_fire(&mut sim, 1, 60);

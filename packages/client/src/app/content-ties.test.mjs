@@ -140,6 +140,8 @@ test("the weapon table's number fields are the loader's own, and the line's reac
   // His damage and falloff: 8 points a hit, full to 15 m, down to a fifth at 35 m; and his kick, 0: none shows.
   expect(read.ok && [read.value.damage, read.value.falloff_start_m, read.value.falloff_end_m, read.value.falloff_min_share]).toEqual([8, 15, 35, 0.2]);
   expect(read.ok && read.value.recoil_view_kick).toBe(0);
+  // His magazine and reload: 36 rounds, 1.9 s, and a band from 40 % of the reload on, 20 % wide.
+  expect(read.ok && [read.value.magazine, read.value.reload_time_s, read.value.active_reload_window_start_pct, read.value.active_reload_window_width_pct]).toEqual([36, 1.9, 40, 20]);
 });
 
 // One list of cases for the loader's read and the page's (crates/content/src/camera_cases.json; the Rust half is

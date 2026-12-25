@@ -1015,10 +1015,12 @@ mod tests {
         for _ in 0..20 {
             held(&mut sim, 1 << sim::BUTTON_SPRINT);
         }
-        let sprinting = Weapon {
-            raise: 700,
+        // The test gun's 60 rounds, nothing waiting.
+        let rest = Weapon {
+            ammo: 60,
             ..Weapon::NONE
         };
+        let sprinting = Weapon { raise: 700, ..rest };
         assert!(his(&sim).flags & SPRINTING != 0);
         assert_eq!(his(&sim).weapon, sprinting);
         // The sprint key let go: the wait runs down from the first tick he does not sprint on.
@@ -1030,7 +1032,7 @@ mod tests {
             }
         }
         assert_eq!(waits[..8], [600, 500, 400, 300, 200, 100, 0, 0]);
-        assert_eq!(his(&sim).weapon, Weapon::NONE);
+        assert_eq!(his(&sim).weapon, rest);
         // The fire button held: the first shot starts the test gun's gap.
         let mut gaps = Vec::new();
         for _ in 0..6 {

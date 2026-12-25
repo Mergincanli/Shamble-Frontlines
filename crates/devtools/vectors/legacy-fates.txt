@@ -137,7 +137,7 @@ WEAPONS[2].fireInterval	kept	content/weapons/smg.json#fire_interval_s	the same
 WEAPONS[*].id	waits	guns	with each gun
 WEAPONS[2].id	converted	content/weapons/smg.json#id	renamed
 WEAPONS[*].mag	waits	guns	with each gun
-WEAPONS[2].mag	waits	shoot-2	the magazine and the reload (AMMO-HALF)
+WEAPONS[2].mag	kept	content/weapons/smg.json#magazine	the same
 WEAPONS[*].minLevel	waits	guns	with each gun
 WEAPONS[*].name	waits	guns	with each gun
 WEAPONS[*].pellets	waits	guns	with each gun
@@ -147,9 +147,9 @@ WEAPONS[2].range	kept	content/weapons/smg.json#range_m	the same
 WEAPONS[*].recoil	waits	guns	with each gun
 WEAPONS[2].recoil	replaced	content/weapons/smg.json#recoil_view_kick	Export values.smg.recoil_view_kick
 WEAPONS[*].reload	waits	guns	with each gun
-WEAPONS[2].reload	waits	shoot-2	the magazine and the reload (AMMO-HALF)
+WEAPONS[2].reload	kept	content/weapons/smg.json#reload_time_s	the same
 WEAPONS[*].reserve	waits	guns	with each gun
-WEAPONS[2].reserve	waits	shoot-2	the magazine and the reload (AMMO-HALF)
+WEAPONS[2].reserve	waits	slice-4	spare rounds, refilled at the barracks and at supply points
 WEAPONS[*].short	dropped	-	never read
 WEAPONS[*].spreadADS	waits	guns	with each gun
 WEAPONS[2].spreadADS	replaced	content/weapons/smg.json#spread_rest_ads_rad	SPREAD-SIGHTS
@@ -383,7 +383,7 @@ CAM_STYLES.5.id	converted	content/camera/follow.json#presets[4].id	renamed
 CAM_STYLES.5.yaw	converted	content/camera/follow.json#presets[4].turn_deg	degrees
 VIG_W	waits	picture	the comic pictures of a kill, if he keeps them (OQ-0003-15)
 WR_DEPLOY_MS	waits	slice-4	the menu before a match
-RR_C	waits	shoot-2	the reload ring on the screen
+RR_C	waits	picture	the look of the reload's sign on the screen (a plain bar stands in)
 OCC_FADE	waits	picture	his soldier behind a thing: buildings never fade, he gets a window (LOOK_V2 §13)
 SFX.ctx	waits	feel	the sound's volume and its running values
 SFX.master	waits	feel	the sound's volume and its running values
