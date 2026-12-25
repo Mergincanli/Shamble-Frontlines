@@ -39,7 +39,13 @@
   about 56°, the barrel's lower side, are seen; the new assertion holds faces tilted past 57° never facing the
   camera). Its re-run was refused by auto mode's classifier; Mustafa is asked at the turn's end. Red-first breaks of
   the pure modules are still to do.
-- **Next:** `ink.ts`, `look-picture.ts`, `look.css`, `look.html`, `main.ts` by the plan's revision 2
-  (`.gate/notes/look-page/plan.md`, section 9); renders at 1920 × 1080 by a script under `.gate/`. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
+- **Also written, uncommitted (2026-12-25, 18:00 UTC):** `values.test.ts` (the lightness rule), `ink.ts`,
+  `look-picture.ts`, `look.css`, `look.html`, `main.ts`; the tones were lifted so none falls under the dark parts'
+  lightness. CI's type check passes on the folder and its tests. The code is not pushed until the refused test run
+  is allowed (pushing would have CI run it instead). The PNG export left out first (size, and it needs a data
+  address). Builds by `.gate/look-builds.mjs` into `.gate/dist-look-development` and `-production`; renders by
+  `.gate/look-render.mjs <build> <label> [webgl]`.
+- **Next:** the builds, the renders (WebGPU and the WebGL 2 fallback), the line widths measured across a straight
+  edge, red-first breaks of the pure modules, then the review pass. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
