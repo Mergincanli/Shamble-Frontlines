@@ -61,10 +61,15 @@
   triangles, 8 programs; SwiftShader frame times are no GPU numbers).
 - **Widths (0 degree render, linear light):** outline 5.50 px, inside lines 2.39 and 2.40 px (read in sRGB the
   outline's partial pixels look lighter: 4.99 px). Size 1,053 counted lines.
-- **Review pass running (2026-12-25, 18:25 UTC):** art-director, graphics-engineer, perf-auditor on head f7c413d0,
-  from `.gate/notes/look-page/review-brief.md`; their notes `review-*.md` there. The Brave list's draft:
-  `.gate/notes/look-page/brave-list.md`.
-- **Next:** one fix pass by SMALL-FIX; a fresh development build; the zip and the Brave list in this chat; the pull
-  request text; READY with the full head in this chat (his Advisor opens the pull request; CI runs on it). Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
+- **Review pass (on f7c413d0):** art-director REVISE (High A strokes as light as the shadow; High B broken inner edges
+  with the inside lines off; two Medium page texts); graphics-engineer APPROVE (GE-R1 stroke fade, GE-R2 the vent
+  frame's missed contour, GE-R3 the normal target's clear); perf-auditor APPROVE (Lows only). Notes in
+  `.gate/notes/look-page/review-*.md`. His Advisor (scheduled run, 19:45 Amsterdam): draft #138 is open; Q1 to Q5 are
+  the page's start values; Q3: a stroke may be darker than the tone under it; both Highs fixed in code; no e2e test.
+- **Fix pass pushed 919ea999:** all of the above (outline only at the silhouette; contours by a surface-plane test and
+  creases are the switchable inside lines; strokes #3A3632 at 28 %, hatched areas average 29.3 and 29.0; the fade to
+  mean ink; the clear; the page texts). Tests 10 of 10; red-first breaks 2 of 2. CI started on it.
+- **Next:** the fix pass's renders (`.gate/look-renders/fixpass-webgl2/`), the art-director's one look at both Highs'
+  fixes, the card out, the zip and the Brave list in this chat, READY with the full head and the pull request text. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
