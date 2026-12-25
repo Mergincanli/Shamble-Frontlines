@@ -179,10 +179,13 @@ export function lineOutput(
       const there = normals.sample(at);
       const bothUnit = centreUnit.mul(there.a).greaterThan(0.5);
       outline = min(outline, select(abs(there.a.sub(centreUnit)).greaterThan(0.5), float(reach), none));
-      const offPlane = abs(dot(placeAt(at).sub(centrePlace), centreNormal)).greaterThan(edges.planeStepM);
+      // Off either surface's plane, the centre's or the tap's, so a curved part seen nearly edge-on inks its own side too.
+      const thereNormal = unpackRGBToNormal(there.rgb);
+      const apart = placeAt(at).sub(centrePlace);
+      const offPlane = max(abs(dot(apart, centreNormal)), abs(dot(apart, thereNormal))).greaterThan(edges.planeStepM);
       contour = min(contour, select(bothUnit.and(offPlane), float(reach), none));
       if (reach <= 2) {
-        const turns = bothUnit.and(creasesHere).and(dot(unpackRGBToNormal(there.rgb), centreNormal).lessThan(edges.creaseCos));
+        const turns = bothUnit.and(creasesHere).and(dot(thereNormal, centreNormal).lessThan(edges.creaseCos));
         crease = min(crease, select(turns, float(reach), none));
       }
     }
