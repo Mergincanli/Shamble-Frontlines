@@ -11,7 +11,8 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - Look test page: no browser test (one in packages/e2e asked, outside its folder); renders on the WebGL 2 fallback only (headless WebGPU drops). old 22
-- (decision) Look test page's own values, asked of his Advisor: Q1 steel grey, Q2 tones, Q3 strokes, Q4 vehicle red, Q5 painted recesses.
+- (decision) Look test page's own values Q1 to Q5: his Advisor's start values of 2026-12-25, defaults for his veto.
+- (decision) Whether the line where one part overlaps another belongs to the outline (rule 8c does not say): his call on the look page.
 - M1 (Medium): Look brief: header rule (:26-27) would decide two points kept open. old 28
 - (decision) Checker default (1), veto open: WARN and FAIL thresholds per row. old 28
 - (decision) Checker default (2), veto open: textured or coloured files HELD. old 28
