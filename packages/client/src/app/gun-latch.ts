@@ -4,8 +4,8 @@ import { GUN_NONE, GUN_READY, GUN_WAITING } from "../soldier/rows.ts";
 const WORDS = ["none", "ready", "sprinting", "waiting"] as const;
 
 /**
- * The readout's memory of the page's own soldier's gun (development builds). The wait after a sprint lasts a few
- * ticks and the readout is rewritten a few times a second: read from the newest block alone, most waits would
+ * The readout's memory of the page's own soldier's gun (development builds). The wait after a sprint or a swap
+ * lasts a few ticks and the readout is rewritten a few times a second: read from the newest block alone, most waits would
  * never show. So the link hands every block here, once, and what the readout shows is held: the gun's
  * state now, how many waits ended with the gun up, and how long the last of them was, in ticks. Whole numbers only;
  * a block makes nothing.

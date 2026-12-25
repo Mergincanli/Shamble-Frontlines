@@ -20,7 +20,7 @@ const EXPORT = "content/source/testlines-export.json";
 /** When a value that waits comes in (the list's header says what each one is). */
 const WHEN = ["shoot-2", "throw", "feel", "guns", "picture", "slice-2", "slice-4", "slice-5"];
 /** The old game's names for what the game's files name anew. */
-const NAMES = new Map([[1, "classic"], [2, "tactical"], [3, "iso"], [4, "iso-plus"], [5, "foxhole"], ["shabzon", "smg"]]);
+const NAMES = new Map([[1, "classic"], [2, "tactical"], [3, "iso"], [4, "iso-plus"], [5, "foxhole"], ["shabzon", "smg"], ["amk", "rifle"]]);
 /** How a value was brought over into another unit; the game's file holds it to 3 decimals. */
 const RULES = {
   "ln10/x": (x) => Math.LN10 / x,

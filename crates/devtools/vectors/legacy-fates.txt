@@ -6,7 +6,7 @@
 #   replaced   another value: his Testlines Export's (its key in content/source/testlines-export.json named), or a decision's (its name in docs/DECISIONS.md or its archive)
 #   dropped    never read by the old game's code, or a decision's name
 #   waits      not in the game yet, and when it comes: shoot-2 (Shoot's second half), throw and feel (Slice 1's change-sets
-#              9 and 11), guns (the rifle and the Retro Lancer with shoot-2, the shotgun and the bow with throw, the Molotov and
+#              9 and 11), guns (the Retro Lancer with shoot-2, the shotgun and the bow with throw, the Molotov and
 #              the Beam Katana with slice-4), picture (the picture track), slice-2 (bots and units; what their abilities do, the
 #              riot shield too, with slice-4), slice-4 (the loop; the player's rank later still, LOOP_V2 §8), slice-5 (the editor).
 #              The thing comes, not the old number: a decision's or LOOP_V2's number stands (money, tech, times). The captured
@@ -127,41 +127,57 @@ TEAMS[*].id	waits	slice-2	three teams
 TEAMS[*].name	waits	slice-2	three teams
 TEAMS[*].short	dropped	-	never read
 WEAPONS[*].auto	waits	guns	with each gun
-WEAPONS[2].auto	waits	shoot-2	it fires while held today; a field once a gun differs (the rifle)
+WEAPONS[0].auto	waits	shoot-2	it fires while held today, as the SMG does; a field once he wants a click a shot
+WEAPONS[2].auto	waits	shoot-2	it fires while held today; a field once a gun differs
 WEAPONS[*].cost	waits	guns	with each gun
 WEAPONS[*].damage	waits	guns	with each gun
+WEAPONS[0].damage	kept	content/weapons/rifle.json#damage	the same
 WEAPONS[2].damage	kept	content/weapons/smg.json#damage	the same
 WEAPONS[*].era	waits	guns	with each gun
 WEAPONS[*].fireInterval	waits	guns	with each gun
+WEAPONS[0].fireInterval	kept	content/weapons/rifle.json#fire_interval_s	the same
 WEAPONS[2].fireInterval	kept	content/weapons/smg.json#fire_interval_s	the same
 WEAPONS[*].id	waits	guns	with each gun
+WEAPONS[0].id	converted	content/weapons/rifle.json#id	renamed
 WEAPONS[2].id	converted	content/weapons/smg.json#id	renamed
 WEAPONS[*].mag	waits	guns	with each gun
+WEAPONS[0].mag	kept	content/weapons/rifle.json#magazine	the same
 WEAPONS[2].mag	kept	content/weapons/smg.json#magazine	the same
 WEAPONS[*].minLevel	waits	guns	with each gun
 WEAPONS[*].name	waits	guns	with each gun
 WEAPONS[*].pellets	waits	guns	with each gun
+WEAPONS[0].pellets	waits	throw	one ray a shot today; a field once a gun differs (the shotgun)
 WEAPONS[2].pellets	waits	throw	one ray a shot today; a field once a gun differs (the shotgun)
 WEAPONS[*].range	waits	guns	with each gun
+WEAPONS[0].range	kept	content/weapons/rifle.json#range_m	the same
 WEAPONS[2].range	kept	content/weapons/smg.json#range_m	the same
 WEAPONS[*].recoil	waits	guns	with each gun
+WEAPONS[0].recoil	kept	content/weapons/rifle.json#recoil_view_kick	the same
 WEAPONS[2].recoil	replaced	content/weapons/smg.json#recoil_view_kick	Export values.smg.recoil_view_kick
 WEAPONS[*].reload	waits	guns	with each gun
+WEAPONS[0].reload	kept	content/weapons/rifle.json#reload_time_s	the same
 WEAPONS[2].reload	kept	content/weapons/smg.json#reload_time_s	the same
 WEAPONS[*].reserve	waits	guns	with each gun
+WEAPONS[0].reserve	waits	slice-4	spare rounds, refilled at the barracks and at supply points
 WEAPONS[2].reserve	waits	slice-4	spare rounds, refilled at the barracks and at supply points
 WEAPONS[*].short	dropped	-	never read
 WEAPONS[*].spreadADS	waits	guns	with each gun
+WEAPONS[0].spreadADS	kept	content/weapons/rifle.json#spread_rest_ads_rad	the same
 WEAPONS[2].spreadADS	replaced	content/weapons/smg.json#spread_rest_ads_rad	SPREAD-SIGHTS
 WEAPONS[*].spreadDecay	waits	guns	with each gun
+WEAPONS[0].spreadDecay	kept	content/source/testlines-export.json#values.rifle.spread_recovery_rad_per_s	the same
 WEAPONS[2].spreadDecay	replaced	content/source/testlines-export.json#values.smg.spread_recovery_rad_per_s	Export values.smg.spread_recovery_rad_per_s
 WEAPONS[*].spreadHip	waits	guns	with each gun
+WEAPONS[0].spreadHip	kept	content/weapons/rifle.json#spread_rest_rad	the same
 WEAPONS[2].spreadHip	replaced	content/weapons/smg.json#spread_rest_rad	Export values.smg.spread_rest_rad
 WEAPONS[*].spreadMax	waits	guns	with each gun
+WEAPONS[0].spreadMax	kept	content/source/testlines-export.json#values.rifle.spread_max_rad	the same
 WEAPONS[2].spreadMax	replaced	content/source/testlines-export.json#values.smg.spread_max_rad	Export values.smg.spread_max_rad
 WEAPONS[*].spreadPerShot	waits	guns	with each gun
+WEAPONS[0].spreadPerShot	kept	content/source/testlines-export.json#values.rifle.spread_per_shot_rad	the same
 WEAPONS[2].spreadPerShot	replaced	content/source/testlines-export.json#values.smg.spread_per_shot_rad	Export values.smg.spread_per_shot_rad
 WEAPONS[*].tracer	waits	guns	with each gun
+WEAPONS[0].tracer	waits	feel	the tracer's colour: a stand-in of the page's own until then
 WEAPONS[2].tracer	waits	feel	the tracer's colour: a stand-in of the page's own until then
 WEAPONS[*].headMult	waits	guns	with each gun
 WEAPONS[2].falloffEnd	kept	content/weapons/smg.json#falloff_end_m	the same

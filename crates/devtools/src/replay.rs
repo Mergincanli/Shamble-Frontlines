@@ -640,13 +640,13 @@ mod tests {
         // 0x112a8800 in little-endian bytes), no move and no aim yet (x -32,768 by its bits), his gun at rest and
         // full (the test gun's 60 rounds; he has not sprinted and the fire button is not button 0), and his health whole (the test movement's dummy's
         // 150 points, his stand-in); the other 47 rows hold no soldier, and no slot counts down to a return.
-        let row = |slot: usize, values: [&str; 25]| {
+        let row = |slot: usize, values: [&str; 26]| {
             #[rustfmt::skip]
-            const NAMES: [&str; 25] = [
+            const NAMES: [&str; 26] = [
                 "generation", "flags", "team", "position.x", "position.y", "position.z", "velocity.x", "velocity.y",
                 "velocity.z", "stamina", "facing.x", "facing.z", "held_move", "aim_cm.x", "aim_cm.y", "aim_cm.z",
                 "pull.x", "pull.z", "weapon.gun", "weapon.flags", "weapon.cooldown", "weapon.raise", "weapon.ammo",
-                "weapon.reload", "health",
+                "weapon.reload", "weapon.stowed", "health",
             ];
             let line = |(name, value)| format!("row {slot} soldier.{name} = {value}\n");
             NAMES.into_iter().zip(values).map(line).collect::<String>()
@@ -655,13 +655,13 @@ mod tests {
         #[rustfmt::skip]
         let his = row(0, [
             "1", "[7]", "[0]", zero, zero, "-5 (bits c0a00000)", zero, zero, zero, "[0, 136, 42, 17, 0, 0, 0, 0]",
-            "1 (bits 3f800000)", zero, "[0, 0]", "32768", "0", "0", zero, zero, "[0]", "[0]", "0", "0", "60", "0",
+            "1 (bits 3f800000)", zero, "[0, 0]", "32768", "0", "0", zero, zero, "[0]", "[0]", "0", "0", "60", "0", "0",
             "15000",
         ]);
         #[rustfmt::skip]
         let empty = [
             "0", "[0]", "[0]", zero, zero, zero, zero, zero, zero, "[0, 0, 0, 0, 0, 0, 0, 0]", zero, zero, "[0, 0]", "0",
-            "0", "0", zero, zero, "[0]", "[0]", "0", "0", "0", "0", "0",
+            "0", "0", zero, zero, "[0]", "[0]", "0", "0", "0", "0", "0", "0",
         ];
         let others: String = (1..48).map(|slot| row(slot, empty)).collect();
         let standing = [
@@ -694,8 +694,8 @@ mod tests {
             .expect("the start");
         assert!(start.starts_with("tick = 0\nplayer.buttons = 0\n"));
         assert_eq!(state_at(&recording, &bundle(), 13), Ok(None));
-        // The shared bytes: the tick, the buttons, the sixteen counts, then the 48 rows of 72 bytes, his first (ten
-        // of his weapon's, at rest, then his health's two).
+        // The shared bytes: the tick, the buttons, the sixteen counts, then the 48 rows of 74 bytes, his first
+        // (twelve of his weapon's, at rest, then his health's two).
         let bytes = shared_bytes_at(&recording, &bundle(), 3)
             .expect("it replays")
             .expect("tick 3 is reached");
@@ -705,12 +705,12 @@ mod tests {
         let his_row = [
             &[1, 0, 7, 0][..], &[0; 8], &[0x00, 0x00, 0xa0, 0xc0], &[0; 12], &[0, 136, 42, 17, 0, 0, 0, 0],
             &[0x00, 0x00, 0x80, 0x3f], &[0; 4], &[0, 0], &[0x00, 0x80, 0, 0, 0, 0], &[0; 8],
-            &[0, 0, 0, 0, 0, 0, 60, 0, 0, 0],
+            &[0, 0, 0, 0, 0, 0, 60, 0, 0, 0, 0, 0],
             &u16::to_le_bytes(15_000),
         ]
         .concat();
-        assert_eq!(bytes[22..94], his_row);
-        assert!(bytes[94..].iter().all(|byte| *byte == 0));
+        assert_eq!(bytes[22..96], his_row);
+        assert!(bytes[96..].iter().all(|byte| *byte == 0));
         // Two runs that differ in one held button differ in that field, by name.
         let mut other = small("a");
         other.steps[2].held = 3;

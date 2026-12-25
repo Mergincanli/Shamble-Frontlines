@@ -33,13 +33,13 @@ import { AT_REST, gunTip } from "../soldier/stand-in.ts";
 export const SEGMENTS_MOST = 7;
 /**
  * A segment's colour by `Picture.plainLines`' numbers: the plain line's; the red of a shot that stops short; and the
- * plain line's darker grey, which it takes while his gun is not up (his row's `ready`: the wait after a sprint).
+ * plain line's darker grey, which it takes while his gun is not up (his row's `ready`: the wait after a sprint or a swap).
  */
 export const PLAIN = 0;
 export const RED = 1;
 export const DARK = 2;
 /**
- * How far the line is drawn in a match with no gun, in metres: the aim's own reach. A match's gun brings its range
+ * How far the line is drawn in a match with no gun, in metres: the aim's own reach. The gun in his hand brings its range
  * (`AimLine`'s `reachM`), and the line then ends where the shot's reach does.
  */
 export const LINE_REACH_M = AIM_REACH_M;
@@ -89,8 +89,9 @@ export function floorUnder(world: CastWorld, point: Float32Array, out: Float32Ar
  * The page's own aim, its own soldier's turn and his sights' line, frame by frame. Made once a match with the
  * match's world (`buildCastWorld`; none when the map is one the copy refuses: then nothing is turned or drawn), the
  * movement table's numbers (the gun's height, the close aim's distance and his body's height), the line's reach:
- * the match's gun's range as the simulation holds it (`Math.fround` of the table's `range_m`, as `Gun::take`'s
- * `as f32`; content.ts), or, in a match with no gun, the aim's own reach (`LINE_REACH_M`); and the movement table's
+ * the range of the gun in his hand as the simulation holds it (`Math.fround` of the table's `range_m`, as `Gun::take`'s
+ * `as f32`; content.ts), or, in a match with no gun, the aim's own reach (`LINE_REACH_M`), which the page sets anew
+ * at a swap; and the movement table's
  * hit cylinder (its radius and height and a level shot's grace: the dummy and the hit), with which the aim and the
  * shot meet the other soldiers who stand in the frame's picture (`drawnOthers`), as the endpoint casts among them.
  * Without it no body is met.
@@ -102,12 +103,13 @@ export class AimLine {
   readonly points = new Float32Array(SEGMENTS_MOST * 6);
   readonly colours = new Uint8Array(SEGMENTS_MOST);
   count = 0;
+  /** How far the line reaches, in metres: the gun in his hand sets it. */
+  reachM: number;
 
   readonly #world: CastWorld | null;
   readonly #gunHeightM: number;
   readonly #closeAimM: number;
   readonly #bodyHeightM: number;
-  readonly #reachM: number;
   /** The soldier the facing and the aim below are held for: a new one takes the server's. */
   #soldier = NO_SOLDIER;
   /** The page's facing for him, the unit vector across the map (x, z), and the aim it holds for him, in centimetres. */
@@ -139,7 +141,7 @@ export class AimLine {
     this.#gunHeightM = gunHeightM;
     this.#closeAimM = closeAimM;
     this.#bodyHeightM = bodyHeightM;
-    this.#reachM = reachM;
+    this.reachM = reachM;
     this.#meetsBodies = hitSizeM !== null;
     if (hitSizeM !== null) this.#bodies.size.set(hitSizeM);
   }
@@ -217,10 +219,10 @@ export class AimLine {
     const tip = this.#tip;
     const path = this.#path;
     if (!gunTip(pose, this.#bodyHeightM, tip, jolt)) return;
-    if (!shotPath(world, bodies, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, this.#reachM, path)) return;
+    if (!shotPath(world, bodies, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, this.reachM, path)) return;
     const stop = path.stop;
     const aimed = path.aim;
-    // The plain parts are darker while his gun is not up: in the wait after a sprint, which aiming ends.
+    // The plain parts are darker while his gun is not up: in the wait after a sprint, which aiming ends, or after a swap.
     const plain = ownGun(newer) === GUN_READY ? PLAIN : DARK;
     // The plain line ends at the aimed point when the shot reaches it, else where the shot stops (along a kept
     // facing the path's aimed point is its stop, so the two are one).

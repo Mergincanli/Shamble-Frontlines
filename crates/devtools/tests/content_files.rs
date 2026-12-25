@@ -353,11 +353,11 @@ fn the_bundle_is_written_outside_the_content_folder_and_never_through_a_link() {
 }
 
 /// The repository's own `content/`: the walk finds his camera table (from change-set 4c's step 4), his movement
-/// table, the test scene and his gun's table (from Shoot's first half, the trigger) and nothing else, the loader
+/// table, the test scene and his two guns' tables (the SMG, then the rifle) and nothing else, the loader
 /// takes each file and the whole, and the check writes nothing (what `content_bundle --check` says, held in the job
 /// CI already has).
 #[test]
-fn the_repositorys_content_is_his_camera_the_test_scene_his_movement_table_and_his_gun_and_the_loader_takes_each()
+fn the_repositorys_content_is_his_camera_the_test_scene_his_movement_table_and_his_guns_and_the_loader_takes_each()
  {
     let content = repository().join("content");
     let files = walk(&content).unwrap_or_else(|why| panic!("{why}"));
@@ -368,6 +368,7 @@ fn the_repositorys_content_is_his_camera_the_test_scene_his_movement_table_and_h
             "camera/follow.json",
             "maps/test-scene.json",
             "movement/soldier.json",
+            "weapons/rifle.json",
             "weapons/smg.json"
         ]
     );
@@ -377,12 +378,12 @@ fn the_repositorys_content_is_his_camera_the_test_scene_his_movement_table_and_h
     // The page's camera: the one camera table, under the id the page asks for (content.ts, `LOCAL_CAMERA`).
     assert_eq!(set.cameras().len(), 1);
     assert!(set.camera("follow").is_some());
-    // The match's gun: the one weapon table.
-    assert_eq!(set.weapons().len(), 1);
-    assert!(set.weapon("smg").is_some());
+    // The match's guns: the two weapon tables.
+    assert_eq!(set.weapons().len(), 2);
+    assert!(set.weapon("smg").is_some() && set.weapon("rifle").is_some());
     let said = run(&content, None).unwrap_or_else(|why| panic!("{why}"));
     assert!(
-        said.starts_with("4 content files, a bundle of ") && said.ends_with("nothing written"),
+        said.starts_with("5 content files, a bundle of ") && said.ends_with("nothing written"),
         "{said}"
     );
 }
@@ -533,12 +534,12 @@ fn five_of_his_values_reach_the_loader_by_a_second_route() {
     }
 }
 
-/// The three bundles a match is made on today each make a match on their one movement document and their one
-/// weapon document (B5 (c), rust-reviewer's row 33): the content crate's test bundle, the repository's own
-/// `content/`, and the first recording's frozen bundle. His soldier stands in slot 0 with that document's full
+/// The three bundles a match is made on today each make a match on their one movement document and their one or two
+/// weapon documents (B5 (c), rust-reviewer's row 33): the content crate's test bundle, the repository's own
+/// `content/` (his SMG and his rifle), and the first recording's frozen bundle. His soldier stands in slot 0 with that document's full
 /// stamina.
 #[test]
-fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document_and_their_one_gun() {
+fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document_and_their_guns() {
     let files = walk(&repository().join("content")).unwrap_or_else(|why| panic!("{why}"));
     let ours = bundle(&files).unwrap_or_else(|why| panic!("{why}"));
     let recordings = Path::new(env!("CARGO_MANIFEST_DIR")).join("recordings");
@@ -548,15 +549,16 @@ fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document_a
         (
             "the test bundle",
             content::bundle::test_bundle().into_bytes(),
+            1,
         ),
-        ("the repository's content", ours.into_bytes()),
-        ("first-loop's frozen bundle", frozen),
+        ("the repository's content", ours.into_bytes(), 2),
+        ("first-loop's frozen bundle", frozen, 1),
     ];
-    for (name, bytes) in bundles {
+    for (name, bytes, guns) in bundles {
         let set = content::load(&bytes).unwrap_or_else(|why| panic!("{name}: {}", why.message()));
         assert_eq!(
             (set.movements().len(), set.weapons().len()),
-            (1, 1),
+            (1, guns),
             "{name}"
         );
         let rules = sim::rules::Rules::take(&set.movements()[0]).expect("its movement table plays");
@@ -564,5 +566,6 @@ fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document_a
         let sim = made.unwrap_or_else(|why| panic!("{name}: {}", why.message()));
         let row = sim.local().room().world().soldiers().rows()[usize::from(sim::PLAYER_SLOT)];
         assert_eq!(row.stamina, rules.stamina_full, "{name}");
+        assert_eq!(row.weapon.stowed > 0, guns == 2, "{name}");
     }
 }

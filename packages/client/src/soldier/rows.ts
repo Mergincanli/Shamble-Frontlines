@@ -40,7 +40,7 @@ export const NO_SOLDIER = 0xffff_ffff;
 /**
  * His gun, as `ownGun` reads it from his row: no row of his; up (the row's `ready` byte, which the endpoint writes
  * from the simulation's own answer, and which stays 1 in the gap between two shots); down while he sprints; and down
- * in the wait after a sprint.
+ * in the wait after a sprint or a swap of his guns.
  */
 export const GUN_NONE = 0;
 export const GUN_READY = 1;

@@ -23,6 +23,7 @@ const POST_USED = LINK.offset + LINK.fields.post_used.offset;
 const OWN_SOLDIER = OWN.offset + OWN.fields.soldier.offset;
 const OWN_STAMINA = OWN.offset + OWN.fields.stamina.offset;
 const OWN_FLAGS = OWN.offset + OWN.fields.own_flags.offset;
+const OWN_GUN = OWN.offset + OWN.fields.gun.offset;
 const OWN_ROUNDS = OWN.offset + OWN.fields.rounds.offset;
 const OWN_RELOAD = OWN.offset + OWN.fields.reload.offset;
 /** How many of the newest blocks the page holds: the frame is drawn between two of them (`blend.ts`). */
@@ -129,7 +130,7 @@ export class WorkerLink {
   readonly #gun: GunLatch | null = __SHAMBLE_DEVTOOLS__ ? new GunLatch() : null;
   // And its tally of the other soldiers, the dummies: their falls and returns between two refreshes too.
   readonly #dummies: DummyTally | null = __SHAMBLE_DEVTOOLS__ ? new DummyTally() : null;
-  // His rounds and his reload, from every block: a frame may draw past the one a reload ended in.
+  // His gun in hand, its rounds and its reload, from every block: a frame may draw past the one a reload ended in.
   readonly #reload = new ReloadWatch();
   // The shots every block brought, taken once as it arrives, until a frame plays them (shot/events.ts).
   readonly #shots = new ShotEvents();
@@ -250,7 +251,7 @@ export class WorkerLink {
     return this.#ownFlags;
   }
 
-  /** The owner's rounds and reload as every block so far showed them. */
+  /** The owner's gun in hand, its rounds and its reload as every block so far showed them. */
   get reload(): ReloadWatch {
     return this.#reload;
   }
@@ -537,7 +538,7 @@ export class WorkerLink {
     this.#ownSoldier = view.getUint32(OWN_SOLDIER, true);
     this.#ownStamina = view.getUint8(OWN_STAMINA);
     this.#ownFlags = view.getUint8(OWN_FLAGS);
-    this.#reload.take(this.#tick, this.#tickHz, this.#ownSoldier, view.getUint32(OWN_ROUNDS, true), view.getUint32(OWN_RELOAD, true));
+    this.#reload.take(this.#tick, this.#tickHz, this.#ownSoldier, view.getUint8(OWN_GUN), view.getUint32(OWN_ROUNDS, true), view.getUint32(OWN_RELOAD, true));
     // His gun, from every block and not only the ones a readout's refresh falls on: a replay's blocks too, since the
     // readout shows the soldier of whatever match the blocks are of.
     if (__SHAMBLE_DEVTOOLS__ && this.#gun !== null) this.#gun.take(this.#tick, ownGun(view));

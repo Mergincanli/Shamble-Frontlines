@@ -2,7 +2,7 @@
 // 2026-11-27): the bundle's format and version the page checks after the Worker's `ready`, each kind's format and
 // newest version, and the kinds' folders (content.ts). Plain JavaScript, so that it reads the source with Node's own
 // module: the page's packages have no Node types.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
   ADS_CAMERAS,
@@ -23,6 +23,7 @@ import {
   MOVEMENT_NUMBERS,
   MOVEMENT_VERSION,
   PRESET_NUMBERS,
+  START_GUN,
   WEAPON_FORMAT,
   WEAPON_NUMBERS,
   WEAPON_VERSION,
@@ -142,6 +143,13 @@ test("the weapon table's number fields are the loader's own, and the line's reac
   expect(read.ok && read.value.recoil_view_kick).toBe(0);
   // His magazine and reload: 36 rounds, 1.9 s, and a band from 40 % of the reload on, 20 % wide.
   expect(read.ok && [read.value.magazine, read.value.reload_time_s, read.value.active_reload_window_start_pct, read.value.active_reload_window_width_pct]).toEqual([36, 1.9, 40, 20]);
+});
+
+test("the gun he starts with is the simulation's, by its name, and the game's content holds it and one more", () => {
+  const wasm = readFileSync(new URL("../../../../crates/sim-wasm/src/lib.rs", import.meta.url), "utf8");
+  expect(/^pub const START_GUN: &str = "([a-z0-9_]+)";$/m.exec(wasm)?.[1]).toBe(START_GUN);
+  const ids = readdirSync(new URL("../../../../content/weapons/", import.meta.url)).map((name) => name.replace(".json", ""));
+  expect(ids.sort()).toEqual(["rifle", START_GUN]);
 });
 
 // One list of cases for the loader's read and the page's (crates/content/src/camera_cases.json; the Rust half is

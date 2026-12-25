@@ -2,7 +2,7 @@
 // crates/client-endpoint/src/layout.rs. Do not edit. To write it again:
 // SHAMBLE_WRITE_TYPES=1 cargo test -p client-endpoint
 
-export const LAYOUT_HASH = 0xce774043;
+export const LAYOUT_HASH = 0xb3ee1670;
 
 export const BLOCK_LAYOUT = {
   header: {
@@ -48,6 +48,7 @@ export const BLOCK_LAYOUT = {
       team: { offset: 4, type: "u8" },
       stamina: { offset: 5, type: "u8" },
       own_flags: { offset: 6, type: "u8" },
+      gun: { offset: 7, type: "u8" },
       aim_x: { offset: 8, type: "f32" },
       aim_y: { offset: 12, type: "f32" },
       aim_z: { offset: 16, type: "f32" },

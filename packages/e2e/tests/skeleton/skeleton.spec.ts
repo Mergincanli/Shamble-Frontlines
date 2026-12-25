@@ -111,6 +111,7 @@ for (const [name, query] of [["the default backend", ""], ["the forced WebGL 2 f
       { path: "camera/follow.json", format: "shamble-camera", version: 3 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
       { path: "movement/soldier.json", format: "shamble-movement", version: 6 },
+      { path: "weapons/rifle.json", format: "shamble-weapon", version: 4 },
       { path: "weapons/smg.json", format: "shamble-weapon", version: 4 },
     ]);
     await expect(page.locator("#overlay pre")).toContainText("scene: test-scene · 22 boxes · 7 ramps · 6 regions");

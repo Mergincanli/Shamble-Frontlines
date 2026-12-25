@@ -58,11 +58,12 @@ const _: () = {
             && wire::SOLDIER_AIMING == soldiers::AIMING
     );
     assert!(wire::SOLDIER_FLAGS == soldiers::ALL_FLAGS);
-    // His weapon's flags the same way: the kept click and the used try are the same bits on both sides, and the wire's
+    // His weapon's flags the same way: the kept click and the two used tries are the same bits on both sides, and the wire's
     // mask is every flag the weapon's state has.
     assert!(
         wire::WEAPON_CLICK_KEPT == weapon::CLICK_KEPT
             && wire::WEAPON_RELOAD_TRIED == weapon::RELOAD_TRIED
+            && wire::WEAPON_STOWED_TRIED == weapon::STOWED_TRIED
             && wire::WEAPON_FLAGS == weapon::ALL_FLAGS
     );
     // A shot's stop kinds are the simulation's on the wire, and the wire's list holds every shot a tick can have:
@@ -163,6 +164,7 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
                 raise,
                 ammo,
                 reload,
+                stowed,
             },
         health,
     } = *row;
@@ -188,6 +190,7 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
             raise,
             ammo,
             reload,
+            stowed,
         },
         health,
     }
@@ -209,7 +212,8 @@ const JOIN_SLOT: u8 = {
 /// How far ahead of the tick being run a command's tick may lie; one further ahead is dropped.
 pub const LEAD_MAX_TICKS: u32 = 8;
 
-/// The most commands of one player the room runs in one tick, when several are due at once.
+/// The most commands of one player the room runs in one tick, when several are due at once. A command that swaps his
+/// guns is the last of its tick: what is due after it waits for the next.
 pub const CATCH_UP_CAP: usize = 2;
 
 /// The one mode so far. Provisional, as the mode hash is: both come with the content data.
@@ -333,13 +337,13 @@ impl Room {
         &self.world
     }
 
-    /// The match's gun as the next tick reads it, when the match has one.
+    /// The match's first gun (the one he starts with) as the next tick reads it, when the match has one.
     #[must_use]
     pub const fn gun(&self) -> Option<&Gun> {
         self.rules.gun.as_ref()
     }
 
-    /// Gives the match another gun from the next tick on: local play's own call, for a development build's gun panel
+    /// Gives the match another first gun from the next tick on: local play's own call, for a development build's gun panel
     /// (GUN-LIVE (a), a default for his veto). No message a client sends leads here. It must come between two steps,
     /// which `&mut` holds: no tick sees two guns. His weapon's own timers run on as they stand.
     pub const fn set_gun(&mut self, gun: Gun) {
@@ -543,6 +547,11 @@ impl Room {
             *place = next.command;
             self.last_run = Some(next);
             ran = ran.saturating_add(1);
+            // What he pressed after a swap is for the gun he took up: it runs in the next tick, as on time.
+            let swaps = |presses: [u8; BUTTONS]| presses[sim::BUTTON_SWAP];
+            if swaps(next.command.presses) != swaps(self.world.player().presses) {
+                break;
+            }
         }
         let handed = run.get(..ran).unwrap_or(&[]);
         #[cfg(test)]
@@ -653,12 +662,18 @@ mod tests {
     /// weapon document (0.09 s between two shots, 0.2 s after a sprint, a click kept within 0.1 s): a match with a
     /// trigger, as a local match is made.
     fn armed() -> Room {
+        armed_with(|_| None)
+    }
+
+    /// That room, his second gun made from the first.
+    fn armed_with(second: impl Fn(sim::weapon::Gun) -> Option<sim::weapon::Gun>) -> Room {
         let set = content::load(content::bundle::test_bundle().as_bytes())
             .expect("the test bundle loads");
         let (rules, map) = test_bundle();
         let gun = sim::weapon::Gun::take(&set.weapons()[0]).expect("its weapon plays");
         let rules = Rules {
             gun: Some(gun),
+            second: second(gun),
             ..rules
         };
         let statics = StaticWorld::build(&map).expect("the map builds");
@@ -784,10 +799,10 @@ mod tests {
             "no snapshot while nobody has joined"
         );
         let rejected = |reason| Some(Control::JoinRejected(JoinRejected { reason }));
-        // The version before this one (a weapon without the reload's try) and the one after are both refused, and the
-        // first.
-        assert_eq!(PROTOCOL_VERSION, 5);
-        for other in [1, 4, 6] {
+        // The version before this one (a weapon with no second gun behind it) and the one after are both refused, and
+        // the first.
+        assert_eq!(PROTOCOL_VERSION, 6);
+        for other in [1, 5, 7] {
             assert_eq!(
                 answer(&mut room, &join(other, HASH)),
                 rejected(RejectReason::ProtocolVersion)
@@ -1271,17 +1286,6 @@ mod tests {
         assert_eq!(row(&room).aim_cm.x, 1_089);
     }
 
-    /// The fire button through the real messages, on three clients with the same moves. One holds the button. One
-    /// never holds it and presses once every tick. One moves the counter by two a tick. Fire runs on commands 5 to
-    /// 39 and from 90 on (there with the sprint key held too); 40 to 59 he stands; 60 to 89 he sprints along +x.
-    ///
-    /// Held: every snapshot carries each one's weapon as his row holds it, field for field. While both fire, the
-    /// presser's two timers are the holder's on every tick, so a press every tick fires at a hold's rate and no
-    /// faster; his record differs from the holder's only by the kept click's bit, which the holder never has. His
-    /// last click before he stops is kept (his own click, the sandbox's rule): one shot more than the holder, and
-    /// never more than one. The one whose counter jumps has each such command refused at the door and counted: his
-    /// gun rests while the others fire, and a jump he has stood out counts as one press, so he ends with fewer
-    /// shots than the holder.
     /// The shot's pull request: each snapshot carries the tick's shots, his own among them, field for field from the
     /// world's list (floats by their bits, the made gun's spread turning them), its rows past the count none; a tick
     /// with no shot carries none. A second of fire held with the test gun (0.09 s a shot) fires 11 times, on ticks 0,
@@ -1318,6 +1322,17 @@ mod tests {
         assert_eq!(carried, 11);
     }
 
+    /// The fire button through the real messages, on three clients with the same moves. One holds the button. One
+    /// never holds it and presses once every tick. One moves the counter by two a tick. Fire runs on commands 5 to
+    /// 39 and from 90 on (there with the sprint key held too); 40 to 59 he stands; 60 to 89 he sprints along +x.
+    ///
+    /// Held: every snapshot carries each one's weapon as his row holds it, field for field. While both fire, the
+    /// presser's two timers are the holder's on every tick, so a press every tick fires at a hold's rate and no
+    /// faster; his record differs from the holder's only by the kept click's bit, which the holder never has. His
+    /// last click before he stops is kept (his own click, the sandbox's rule): one shot more than the holder, and
+    /// never more than one. The one whose counter jumps has each such command refused at the door and counted: his
+    /// gun rests while the others fire, and a jump he has stood out counts as one press, so he ends with fewer
+    /// shots than the holder.
     #[test]
     fn a_press_every_tick_fires_at_a_hold_s_rate_and_a_jumping_counter_is_refused() {
         use protocol::messages::WEAPON_CLICK_KEPT;
@@ -1330,6 +1345,7 @@ mod tests {
             // The test gun's full magazine.
             ammo: 60,
             reload: 0,
+            stowed: 0,
         };
         let (mut holds, mut presses, mut jumps) = (armed(), armed(), armed());
         let (mut counter, mut jumped) = (0u8, 0u8);
@@ -1368,11 +1384,11 @@ mod tests {
                 let (wire, now) = (soldier.weapon, row(room).weapon);
                 let wire = (
                     (wire.gun, wire.flags, wire.cooldown),
-                    (wire.raise, wire.ammo, wire.reload),
+                    (wire.raise, wire.ammo, wire.reload, wire.stowed),
                 );
                 let state = (
                     (now.gun, now.flags, now.cooldown),
-                    (now.raise, now.ammo, now.reload),
+                    (now.raise, now.ammo, now.reload, now.stowed),
                 );
                 assert_eq!(wire, state, "tick {tick}");
                 sent.push(soldier);
@@ -1452,6 +1468,45 @@ mod tests {
         // Caught up, the tick with no command still sprints: the wait starts over on it.
         assert_eq!(pair_in_the_room(24, 5, false), (1, 600, 0, 0));
         assert_eq!(pair_in_the_room(24, 5, true), (1, 700, 1, 0));
+    }
+
+    /// Q in one command and a click, or a second Q, in the next, both a datagram late: each is for the gun it was pressed
+    /// on, as on time and a tick later (netcode-architect's review of the rifle). The click is the second gun's shot,
+    /// once its wait is over, and two swaps are two.
+    #[test]
+    fn what_he_pressed_after_a_swap_is_for_the_new_gun_though_both_come_late() {
+        let run = |second: usize, late: bool| {
+            let mut room = armed_with(Some);
+            let made = |n: u16| {
+                let mut sent = command(n, 1 + u32::from(n), 0);
+                sent.buttons = 0;
+                sent.presses = [0; BUTTONS];
+                sent.presses[sim::BUTTON_SWAP] = u8::from(n >= 5);
+                sent.presses[second] += u8::from(n >= 6);
+                wishing(sent, 0, 0, AimPoint::NONE)
+            };
+            let (mut shots, mut swaps, mut hand) = (Vec::new(), Vec::new(), 0);
+            for n in 0..24u16 {
+                match (late, n) {
+                    (true, 5) => {}
+                    (true, 6) => offer(&mut room, &[made(6), made(5)], None),
+                    _ => offer(&mut room, &[made(n)], None),
+                }
+                let gun = step(&mut room).soldier.expect("his soldier").weapon.gun;
+                if gun != hand {
+                    swaps.push(n);
+                }
+                hand = gun;
+                shots.extend(room.world().shots().iter().map(|shot| (n, shot.gun)));
+            }
+            assert_eq!(room.counters().refused(), 0);
+            (swaps, shots)
+        };
+        // The second gun's wait is the test gun's, 0.2 s and the tick that sets it.
+        assert_eq!(run(sim::BUTTON_FIRE, false), (vec![5], vec![(12, 1)]));
+        assert_eq!(run(sim::BUTTON_FIRE, true), (vec![6], vec![(13, 1)]));
+        assert_eq!(run(sim::BUTTON_SWAP, false), (vec![5, 6], vec![]));
+        assert_eq!(run(sim::BUTTON_SWAP, true), (vec![6, 7], vec![]));
     }
 
     /// The sights through the real messages (4d; netcode-architect's count, A1 and A2): the aiming button is bit 6 of

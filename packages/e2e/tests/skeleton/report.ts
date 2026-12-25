@@ -38,8 +38,10 @@ export interface Report {
   content: "holding" | "none" | "refused" | { path: string; format: string; version: number }[];
   scene: { map: string; boxes: number; ramps: number; regions: number } | null;
   soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; aiming: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
-  /** His gun as every block so far showed it: its state now, the waits after a sprint that ended, the last one's ticks. */
+  /** His gun as every block so far showed it: its state now, the waits after a sprint or a swap that ended, the last one's ticks. */
   gun: { state: "none" | "ready" | "sprinting" | "waiting"; waits: number; lastWaitTicks: number };
+  /** The gun in his hand, by its id in the content. */
+  gunName: string;
   /** Whether the match plays other gun numbers than its content's (the live gun panel). */
   gunTuned: boolean;
   /** His rounds and what is left of his reload, the reloads begun, ended and hit, what the last hit left, and the clicks heard. */

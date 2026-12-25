@@ -38,13 +38,13 @@ async function open(page: Page): Promise<{ at: { x: number; y: number }; rest: S
   const at = { x: size.width / 2, y: size.height - 80 };
   await page.mouse.move(at.x, at.y);
   expect(await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.id, [at.x, at.y])).toBe("view");
-  await expect(page.locator("#key-diagram span")).toHaveText(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB", "R"]);
+  await expect(page.locator("#key-diagram span")).toHaveText(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB", "R", "Q"]);
   const rest = await soldier(page, (own) => own.speed === 0 && own.grounded && !own.sprinting, "the soldier stands");
   const start = await report(page);
   const wait = Math.ceil((numbers("weapons/smg.json")["sprint_to_fire_delay_s"] ?? Number.NaN) * start.tickHz);
   expect(wait).toBeGreaterThan(1);
   expect(start.gun).toEqual({ state: "ready", waits: 0, lastWaitTicks: 0 });
-  await expect(page.locator("#overlay pre")).toContainText("gun: ready · waits: 0 · last wait: none yet");
+  await expect(page.locator("#overlay pre")).toContainText("gun: smg ready · waits: 0 · last wait: none yet");
   return { at, rest, walk, sprint, wait };
 }
 
@@ -144,7 +144,7 @@ test("fire held ends a sprint on the tick and keeps it off; a short click breaks
   await page.mouse.down();
   await expect(box(page, FIRE)).toHaveClass("lit");
   expect(await gun(page, (row) => row.waits > 0, "the gun's row counted the wait after the sprint")).toEqual({ state: "ready", waits: 1, lastWaitTicks: wait });
-  await expect(page.locator("#overlay pre")).toContainText(`gun: ready · waits: 1 · last wait: ${wait} ticks`);
+  await expect(page.locator("#overlay pre")).toContainText(`gun: smg ready · waits: 1 · last wait: ${wait} ticks`);
   await page.waitForTimeout(700);
   await expect(box(page, FIRE)).toHaveClass("lit");
   const heldTo = (await report(page)).tick;
@@ -463,6 +463,18 @@ test.describe("the dummy", () => {
     const end = await report(page);
     expect([end.errors, end.messages.refused]).toEqual([0, 0]);
     console.log(`the dummy: he stood ${off.toFixed(2)} m from it, the aim on its body at ${JSON.stringify(aimed.aim)}; the first hit ${(hits[0]?.tick ?? 0) - pressedAt} ticks after the press, ${hits.length} hits ${gaps.join(" ")} ticks apart, its fall at tick ${fall.tick} and its return ${back.tick - fall.tick} ticks after; ${end.shots.taken} shots taken, ${end.shots.drawn} drawn`);
+
+    // The rifle on the same spot: one shot takes its whole damage off at once. From the hip its spread of 0.022 rad is
+    // 11 cm here, inside the body, so whatever the page's seed it hits. Then the SMG again.
+    const rifle = numbers("weapons/rifle.json");
+    await page.keyboard.press("KeyQ");
+    await expect(page.locator("#overlay pre")).toContainText("gun: rifle ready");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await report(page)).dummies.firstHealth, { message: "the rifle's one hit", timeout: 20_000, intervals: [50] }).not.toBe(health);
+    expect((await report(page)).dummies.firstHealth).toBe(health - (rifle["damage"] ?? Number.NaN));
+    await page.keyboard.press("KeyQ");
+    await expect(page.locator("#overlay pre")).toContainText("gun: smg ready");
 
     // The walker: the cursor rests on the middle of the line target_yard_b_walk walks, and fire is held until something
     // falls there and stands again. A hit proves little here: a resting cursor hits at every pass whatever the server
