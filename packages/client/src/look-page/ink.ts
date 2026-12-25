@@ -7,8 +7,8 @@ import {
   abs,
   attribute,
   clamp,
-  colorToDirection,
-  directionToColor,
+  unpackRGBToNormal,
+  packNormalToRGB,
   dot,
   float,
   fract,
@@ -94,7 +94,7 @@ export function unitMaterial(way: HatchWay, look: InkLook): THREE.MeshBasicNodeM
   const where = way === "engine" ? float(1).sub(step(look.hatchBelowNdotL, ndl)) : step(0.5, paint);
   const material = new THREE.MeshBasicNodeMaterial();
   material.colorNode = mix(tone, vec3(...look.strokeColour), stroke.mul(where));
-  material.mrtNode = mrt({ normal: vec4(directionToColor(normalView), float(1)) });
+  material.mrtNode = mrt({ normal: vec4(packNormalToRGB(normalView), float(1)) });
   return material;
 }
 
@@ -114,7 +114,7 @@ class SizedPass extends THREE.PassNode {
     super(THREE.PassNode.COLOR, scene, camera, { samples: 0 });
     this.fixedWidth = width;
     this.fixedHeight = height;
-    this.setMRT(mrt({ output, normal: vec4(directionToColor(normalView), float(0)) }));
+    this.setMRT(mrt({ output, normal: vec4(packNormalToRGB(normalView), float(0)) }));
   }
 
   override setSize(): void {
@@ -151,7 +151,7 @@ export function lineOutput(
   const here = uv();
   const centre = normals.sample(here);
   const centreUnit = centre.a;
-  const centreNormal = colorToDirection(centre.rgb);
+  const centreNormal = unpackRGBToNormal(centre.rgb);
   const viewZ = (at: THREE.Node) => perspectiveDepthToViewZ(depths.sample(at).x, near, far);
   const centreZ = viewZ(here);
   const none = float(99);
@@ -168,7 +168,7 @@ export function lineOutput(
       const steps = bothUnit.and(abs(viewZ(at).sub(centreZ)).greaterThan(edges.depthStepM));
       outline = min(outline, select(meets.or(steps), float(reach), none));
       if (reach <= 2) {
-        const turns = bothUnit.and(dot(colorToDirection(there.rgb), centreNormal).lessThan(edges.creaseCos));
+        const turns = bothUnit.and(dot(unpackRGBToNormal(there.rgb), centreNormal).lessThan(edges.creaseCos));
         inside = min(inside, select(turns, float(reach), none));
       }
     }
