@@ -14,7 +14,11 @@
   their start; LOOK_RECORD section 11's open items and every Proposal. A missing look rule is a question for his
   Advisor, not a guess. The look's sources: his artwork as the record and the style sheet describe it.
 - **Size:** stop line 1,800 counted lines (his Advisor's, size only); one line in this chat at 1,500.
-- **Done:** the branch restarted at today's main; the reading list started.
+- **Done:** the branch restarted at today's main. MATRIX-FIX holds: `turnOf` (model-check.mjs:230-235) compares
+  entries 0 to 11 with the identity and never entry 15, so a matrix whose entry 15 is not 1 passes. Read: the picture
+  status file, the stub, the first seat's card, EARLY-LOOK's conditions (the page draws through the interface file's
+  shape; his Brave look before the merge), LOOK_V2 sections 12, 18 and 19, `picture.ts`. No outline or hatching code
+  exists in `src/render/` today, so the page builds the engine's lines and hatching itself.
 - **Next:** read the list (CLAUDE.md, docs/status/picture.md, LOOK_V2, LOOK_RECORD, UNIT_STYLE_SHEET, EARLY-LOOK's
   conditions, the first seat's card, the stub and `picture.ts`); check MATRIX-FIX; the short plan (what the stand-in
   is made of, how each hatching is drawn, frame cost with its method, size by parts); one plan review by the advisor
