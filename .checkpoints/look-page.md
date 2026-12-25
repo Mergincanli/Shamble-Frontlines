@@ -27,7 +27,12 @@
   page's object is typed by `picture.ts`'s `Picture` (start, loop, counters, resize, stop); `picture.ts` unchanged.
   About 1,080 counted lines. Three missing look values (steel grey, the tones, the strokes) go to his Advisor as
   questions; a browser test in `packages/e2e/` is outside the folder: asked, not done.
-- **Next:** the plan review (the advisor agent, engine-architect, graphics-engineer), its conditions written in; then
-  build, judged in the game's camera at 1080p. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
+- **Plan review done (2026-12-25):** the advisor agent APPROVE on 17 conditions, engine-architect APPROVE on 7,
+  graphics-engineer REVISE on 11 (it settled the drawing: one canvas, one renderer, two half-size scene passes, two
+  render pipelines); all written in as the plan's revision 2 (notes outside git). The go to build is his Advisor's;
+  the merge waits for his Brave look. Questions Q1 to Q5 (steel grey; tones; strokes; the vehicle red; how many
+  recesses carry paint), a browser test, a REPO_MAP line and the size (near 2,050 against 1,800) asked in this chat.
+- **Next:** `npm ci` in the main folder; MATRIX-FIX red first; then the page by revision 2, judged in the game's
+  camera at 1080p; the first push of real code names the branch and full head in this chat. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
