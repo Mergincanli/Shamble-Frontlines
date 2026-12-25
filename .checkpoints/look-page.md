@@ -49,7 +49,14 @@
   tests 8 of 8, with the asset tests 68 of 68; red-first breaks 8 of 8 caught (a missed one, the vent well's floor,
   closed by one more assertion); both builds pass their own checks (the look run writes one script and one
   stylesheet under `look-assets/`). About 1,030 counted lines.
-- **Next:** the renders (WebGPU, then the WebGL 2 fallback), the line widths measured across a straight edge, the
-  production build compared with main's, then the review pass (art-director, graphics-engineer, perf-auditor). Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
+- **Since (pushed to c228f1b8):** 5405f394 three's renamed normal-packing functions; 6ce7a3b8 the page draws (a clear
+  outside the pipelines went through the frame-buffer target and blanked the canvas; the camera's eye and lens aimed
+  at the unit, its angle and scale tested unchanged); c228f1b8 picture.md and REPO_MAP lines. Headless WebGPU loses
+  its device here even with timestamps off (SwiftShader), so the renders are the WebGL 2 fallback's; WebGPU is his
+  Brave check. Scripts: `.gate/look-render.mjs`, `.gate/look-widths.mjs`, `.gate/look-main-builds.mjs` (main's
+  worktree `.gate/look-main-6a138847`, its node_modules a link).
+- **Next:** the fallback renders at 0, 35, 125, 215, 305 degrees, inside lines on and off; the widths measured at 0
+  degrees; the before picture and the production compare from main's builds; then the review pass (art-director,
+  graphics-engineer, perf-auditor), one fix pass, the zip, READY. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
