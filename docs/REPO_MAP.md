@@ -132,7 +132,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `packages/client/src/cast/` | The page's copy of the simulation's cast, aim and shot, for the aim line: presentation only, numbers only, no three and no DOM |
 | `packages/client/src/gun/` | The live gun tuning panel, development builds only: five numbers of the running match's gun, Reset and Copy values |
 | `packages/client/src/harness/` | Measuring helpers: frame times and what names a run |
-| `packages/client/src/hud/` | The page's own HUD, in every build: the stamina bar |
+| `packages/client/src/hud/` | The page's own HUD, in every build: the stamina bar, the rounds and the reload's bar |
 | `packages/client/src/input/` | Keyboard and mouse: the actions table, buttons by physical key, press counts, the move, the cursor and the camera turn |
 | `packages/client/src/look-page/` | The look test page (the picture track's): look.html and main.ts, in development builds only, no Worker, no WebAssembly |
 | `packages/client/src/overlay/` | The development readout, its Copy report button and the key diagram; cut from production builds |

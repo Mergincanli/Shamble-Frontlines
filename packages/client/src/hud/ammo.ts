@@ -29,9 +29,12 @@ export interface AmmoParts {
   readonly fill: PartLike;
 }
 
-/** How near the bar's middle may come to the window's sides and its bottom, in CSS pixels: it is never cut off. */
+/** How near the bar's middle may come to the window's sides, in CSS pixels: it is never cut off. */
 export const BAR_SIDE_PX = 72;
+/** With the cursor nearer to the window's bottom than this, the bar stands above it: below, the mouse's arrow would cover the band. */
 export const BAR_BOTTOM_PX = 44;
+/** How much higher than below the cursor that is. */
+export const BAR_ABOVE_PX = 62;
 
 export class AmmoHud {
   readonly #parts: AmmoParts;
@@ -90,7 +93,7 @@ export class AmmoHud {
       band.classList.toggle("tried", tried);
     }
     const x = Math.round(Math.max(BAR_SIDE_PX, Math.min(cursorX, width - BAR_SIDE_PX)));
-    const y = Math.round(Math.min(cursorY, height - BAR_BOTTOM_PX));
+    const y = Math.round(cursorY > height - BAR_BOTTOM_PX ? cursorY - BAR_ABOVE_PX : cursorY);
     if (x !== this.#x || y !== this.#y) {
       this.#x = x;
       this.#y = y;

@@ -116,7 +116,7 @@ test("a reload's click is a short burst of its own at the pitch it is asked for,
   sound.click(feel.click_rate_hit);
   sound.play(1);
   // 0.03 s of the click beside 0.09 s of the shot.
-  expect(voices.map((voice) => [voice.started, (voice.buffer as { length: number }).length, voice.playbackRate.value])).toEqual([[1, 1_440, 1.8], [1, 4_320, 1]]);
+  expect(voices.map((voice) => [voice.started, (voice.buffer as { length: number }).length, voice.playbackRate.value])).toEqual([[1, 1_440, 0.3], [1, 4_320, 1]]);
   expect([sound.clicks, sound.played, sound.unheard, sound.voices]).toEqual([1, 1, 0, 1]);
   // Three pitches, one for each thing a click says.
   expect(new Set([feel.click_rate_began, feel.click_rate_ended, feel.click_rate_hit]).size).toBe(3);

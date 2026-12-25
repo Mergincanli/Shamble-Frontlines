@@ -202,6 +202,11 @@ function soldierWords(soldier: SoldierRows | null): string {
   return `at ${place} · ${fixed(soldier.speed, 2)} m/s · ${soldier.grounded ? "on the ground" : "in the air"}${pace} · ${stamina}`;
 }
 
+/** His rounds and reloads in words: the rounds now, whether one runs, and how many began and were hit. */
+function reloadWords(reload: ReloadRows): string {
+  return `${reload.rounds} rounds${reload.rest > 0 ? ", loading" : ""} · reloads: ${reload.began} (${reload.hits} hit)`;
+}
+
 /** The gun in words, for the readout: its state now, and the waits after a sprint that the page saw end. */
 function gunWords(gun: GunRows): string {
   const last = gun.waits === 0 ? "none yet" : `${gun.lastWaitTicks} ticks`;
@@ -284,9 +289,9 @@ export function readoutLines(data: ReportData): string[] {
       : `scene: ${data.scene.map} · ${data.scene.boxes} boxes · ${data.scene.ramps} ramps · ${data.scene.regions} regions`,
     `soldier: ${soldierWords(data.soldier)}`,
     `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}${dummyWords(data.dummies)}`,
-    `gun: ${gunWords(data.gun)}${data.gunTuned ? " · tuned live" : ""}`,
+    // His rounds and reloads on the gun's own line: a line more would lay the readout over more of the picture.
+    `gun: ${gunWords(data.gun)} · ${reloadWords(data.reload)}${data.gunTuned ? " · tuned live" : ""}`,
     `shots: ${shotWords(data.shots)}`,
-    `reload: ${data.reload.rounds} rounds · ${data.reload.rest > 0 ? "loading" : "loaded"} · ${data.reload.began} begun · ${data.reload.ended} ended · ${data.reload.hits} hit`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
     pause === null

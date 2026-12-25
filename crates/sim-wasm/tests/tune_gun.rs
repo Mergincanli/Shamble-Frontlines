@@ -57,13 +57,15 @@ fn gun(sim: &Sim) -> Gun {
 }
 
 /// Every number of a gun, the floats by their bits.
-fn bits(gun: &Gun) -> [u32; 12] {
+fn bits(gun: &Gun) -> [u32; 14] {
     let counts = [
         gun.interval,
         gun.raise,
         gun.click_keep,
         gun.magazine,
         gun.reload,
+        gun.band_from,
+        gun.band_to,
     ]
     .map(u32::from);
     let floats = [
@@ -76,9 +78,9 @@ fn bits(gun: &Gun) -> [u32; 12] {
         gun.falloff_min,
     ]
     .map(f32::to_bits);
-    let mut all = [0; 12];
-    all[..5].copy_from_slice(&counts);
-    all[5..].copy_from_slice(&floats);
+    let mut all = [0; 14];
+    all[..7].copy_from_slice(&counts);
+    all[7..].copy_from_slice(&floats);
     all
 }
 

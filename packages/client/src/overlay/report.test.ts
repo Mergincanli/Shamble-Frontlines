@@ -63,7 +63,7 @@ const DATA: ReportData = {
 
 test("the replay has a line of its own only once it was asked for, and the report always says where it stands", () => {
   // Not asked for: the readout is as short as it was, and the report says so beside the camera's turn.
-  expect(readoutLines(DATA)).toHaveLength(15);
+  expect(readoutLines(DATA)).toHaveLength(14);
   expect(formatReport(DATA)).toContain("\nblend: 0.420\ncameraYaw: 1.117\ndrawnOwnTurn: 1.571\ndrawnSegments: 2\ndrawnLensDeg: 13.850\nreplay: not run\n");
   // What the picture reads back from what it draws is the report's alone too. Where the picture gives none (he has
   // no figure; a picture that reads nothing back), the report says so.
@@ -71,7 +71,7 @@ test("the replay has a line of its own only once it was asked for, and the repor
   expect(formatReport({ ...DATA, drawnOwnTurn: -0.0004, drawnSegments: 0 })).toContain("\ndrawnOwnTurn: 0.000\ndrawnSegments: 0\n");
   const lines = (replay: ReportData["replay"]): [string | undefined, string] => {
     const data = { ...DATA, replay };
-    return [readoutLines(data)[15], formatReport(data).split("\n").find((line) => line.startsWith("replay: ")) ?? ""];
+    return [readoutLines(data)[14], formatReport(data).split("\n").find((line) => line.startsWith("replay: ")) ?? ""];
   };
   expect(lines("running")).toEqual(["replay: running", "replay: running"]);
   // The verdict: every hash was the recording's own, or the first step whose hash was not. Never a hash itself.
@@ -93,9 +93,8 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
     "scene: test-scene · 17 boxes · 6 ramps · 6 regions",
     "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · on the ground · stamina 87 %",
     "aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42",
-    "gun: ready · waits: 2 · last wait: 5 ticks",
+    "gun: ready · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit)",
     "shots: 14 taken · 13 drawn · 1 unplayed · 0 cut · 12 heard · click to flash: 61.25 ms (median 58.50 ms of 9)",
-    "reload: 31 rounds · loading · 3 begun · 1 ended · 1 hit",
     "presses: 12 made · 12 echoed · 0 lost · 0 doubled",
     "errors: 0",
     "last pause: 61.2 s hidden · ticks while hidden: 0 (a match that ran on: about 1837)",
@@ -111,12 +110,12 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
   expect(readoutLines({ ...fallback, webgpuOffered: true })[0]).toBe(
     "backend: WebGL 2 fallback, because WebGPU did not start (ANGLE (SwiftShader))",
   );
-  expect(webgpu[13]).toBe("last pause: none yet");
-  expect(readoutLines({ ...DATA, errors: 2, lastError: "boom" })[12]).toBe("errors: 2 (last: boom)");
+  expect(webgpu[12]).toBe("last pause: none yet");
+  expect(readoutLines({ ...DATA, errors: 2, lastError: "boom" })[11]).toBe("errors: 2 (last: boom)");
   // A press is not called lost while its echo may still be on its way; afterwards it is, and one that came back
   // unmade is doubled, each with its own number.
   const presses = (echoed: number, lost: number | null, doubled: number | null) =>
-    readoutLines({ ...DATA, presses: { made: 12, echoed, lost, doubled } })[11];
+    readoutLines({ ...DATA, presses: { made: 12, echoed, lost, doubled } })[10];
   expect(presses(11, null, null)).toBe("presses: 12 made · 11 echoed · (counting)");
   expect(presses(10, 2, 0)).toBe("presses: 12 made · 10 echoed · 2 lost · 0 doubled");
   expect(presses(12, 1, 1)).toBe("presses: 12 made · 12 echoed · 1 lost · 1 doubled");
@@ -147,16 +146,17 @@ test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no 
 // readout that is rewritten a few times a second.
 test("the gun's line: its state now, the waits after a sprint the page saw end, and the last one's length in ticks", () => {
   const line = (gun: ReportData["gun"]): string | undefined => readoutLines({ ...DATA, gun })[8];
-  expect(line(DATA.gun)).toBe("gun: ready · waits: 2 · last wait: 5 ticks");
-  expect(line({ state: "sprinting", waits: 2, lastWaitTicks: 5 })).toBe("gun: sprinting · waits: 2 · last wait: 5 ticks");
-  expect(line({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toBe("gun: waiting · waits: 0 · last wait: none yet");
-  expect(line({ state: "none", waits: 0, lastWaitTicks: 0 })).toBe("gun: none yet · waits: 0 · last wait: none yet");
+  expect(line(DATA.gun)).toBe("gun: ready · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit)");
+  expect(line({ state: "sprinting", waits: 2, lastWaitTicks: 5 })).toBe("gun: sprinting · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit)");
+  expect(line({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toBe("gun: waiting · waits: 0 · last wait: none yet · 31 rounds, loading · reloads: 3 (1 hit)");
+  expect(line({ state: "none", waits: 0, lastWaitTicks: 0 })).toBe("gun: none yet · waits: 0 · last wait: none yet · 31 rounds, loading · reloads: 3 (1 hit)");
+  expect(readoutLines({ ...DATA, reload: { ...DATA.reload, rounds: 36, rest: 0 } })[8]).toContain(" · 36 rounds · reloads: 3 (1 hit)");
   // The report: one named value per line; before the first wait its length is none, never a 0 that reads as a wait.
   const rows = (gun: ReportData["gun"]): string[] => formatReport({ ...DATA, gun }).split("\n").filter((row) => row.startsWith("gun."));
   expect(rows(DATA.gun)).toEqual(["gun.state: ready", "gun.waits: 2", "gun.lastWaitTicks: 5", "gun.tunedLive: false"]);
   expect(rows({ state: "waiting", waits: 0, lastWaitTicks: 0 })).toEqual(["gun.state: waiting", "gun.waits: 0", "gun.lastWaitTicks: (none)", "gun.tunedLive: false"]);
   // While the live gun panel has the match play other numbers than its content's, both say so.
-  expect(readoutLines({ ...DATA, gunTuned: true })[8]).toBe("gun: ready · waits: 2 · last wait: 5 ticks · tuned live");
+  expect(readoutLines({ ...DATA, gunTuned: true })[8]).toBe("gun: ready · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit) · tuned live");
   expect(formatReport({ ...DATA, gunTuned: true })).toContain("\ngun.tunedLive: true\n");
 });
 

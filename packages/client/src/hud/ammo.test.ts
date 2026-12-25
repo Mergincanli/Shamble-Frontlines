@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { AmmoHud, BAR_BOTTOM_PX, BAR_SIDE_PX, type PartLike } from "./ammo.ts";
+import { AmmoHud, BAR_ABOVE_PX, BAR_BOTTOM_PX, BAR_SIDE_PX, type PartLike } from "./ammo.ts";
 
 const SMG = { magazine: 36, reload_time_s: 1.9, active_reload_window_start_pct: 40, active_reload_window_width_pct: 20 };
 
@@ -55,13 +55,16 @@ test("the band stands where the table puts it, the bar fills as the reload runs,
   expect(parts.band.on.has("tried")).toBe(false);
 });
 
-test("the bar follows the cursor in whole pixels and is never cut off by the window's edge", () => {
+test("the bar follows the cursor in whole pixels, is never cut off by the window's edge, and stands above the cursor at its bottom", () => {
   const { parts, hud, frame } = page();
   hud.arm(SMG);
   const at = (x: number, y: number): string => (frame(0, 3_000, { x, y }), parts.bar.style.transform);
   expect(at(400.4, 299.6)).toBe("translate(400px, 300px)");
   expect(at(0, 0)).toBe(`translate(${BAR_SIDE_PX}px, 0px)`);
-  expect(at(1280, 720)).toBe(`translate(${1280 - BAR_SIDE_PX}px, ${720 - BAR_BOTTOM_PX}px)`);
+  expect(at(1280, 720)).toBe(`translate(${1280 - BAR_SIDE_PX}px, ${720 - BAR_ABOVE_PX}px)`);
+  // The last place below the cursor, and the first above it.
+  const last = 720 - BAR_BOTTOM_PX;
+  expect([at(400, last), at(400, last + 1)]).toEqual([`translate(400px, ${last}px)`, `translate(400px, ${last + 1 - BAR_ABOVE_PX}px)`]);
 });
 
 test("a frame in which nothing changed touches nothing, and a cursor that moves while no reload runs moves no bar", () => {

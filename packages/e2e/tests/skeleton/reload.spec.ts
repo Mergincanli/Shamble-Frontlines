@@ -104,6 +104,8 @@ test("held fire empties the gun, which loads by itself; R loads it, R in the ban
   await page.evaluate((share) => Object.assign(window, { __pressed: null, __pressAt: share }), start);
   row = await reload(page, (now) => now.rest === 0, "the reload runs out");
   expect(row).toMatchObject({ began: 3, ended: 2, hits: 1 });
+  const again = (await page.evaluate(() => (window as unknown as Sampled).__pressed))?.fill ?? Number.NaN;
+  expect([again >= start, again < start + wide]).toEqual([true, true]);
   expect((await frames(page)).filter((frame) => frame.bar !== null).at(-1)?.bar?.tried).toBe(true);
 
   // Ctrl+R is no reload, and the page leaves it to the browser.
@@ -116,7 +118,7 @@ test("held fire empties the gun, which loads by itself; R loads it, R in the ban
   expect(await page.evaluate(() => document.body.getAttribute("data-taken"))).toBe("KeyR false");
   const after = await report(page);
   expect([after.reload.began, after.presses.made - before.presses.made]).toEqual([3, 0]);
-  await expect(page.locator("#overlay pre")).toContainText(`reload: ${magazine - 1} rounds · loaded · 3 begun · 2 ended · 1 hit`);
+  await expect(page.locator("#overlay pre")).toContainText(`last wait: none yet · ${magazine - 1} rounds · reloads: 3 (1 hit)`);
   expect([after.errors, after.messages.refused, after.presses.lost ?? 0, after.presses.doubled ?? 0]).toEqual([0, 0, 0, 0]);
   console.log(`the band: pressed at a bar shown ${shown.toFixed(1)} % full, judged at ${judged.toFixed(1)} %: ${(((judged - shown) * units) / 10_000).toFixed(0)} ticks later, at ${after.fps.toFixed(0)} frames a second; ${after.reload.clicks} clicks heard`);
 });

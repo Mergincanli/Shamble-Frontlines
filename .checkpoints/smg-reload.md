@@ -1,33 +1,33 @@
-# The SMG's magazine and reload (lane 1, Builder V11)
+# The SMG's magazine and reload (lane 1, Builder V11): the last card, with pull request #136's text
 
-Goal: his SMG holds 36 rounds and reloads in 1.9 s; pressing R again inside a timed band ends the reload at once.
-His words: AMMO-HALF (29 November), SCOPE-RELOAD (28 November). Plan: revision 2 with 15 conditions, approved.
-Branch: `claude/smg-reload-179815877015743`, from main 7872c7ec. One change-set; the band in commits of its own.
+Branch `claude/smg-reload-179815877015743`, from main 7872c7ec. Built, reviewed and fixed; this card leaves the tree next.
+Next: CI on the final head, the advisor agent's look at it, READY in the chat. His go is needed on that head.
 
-Done
-- Step 1: the weapon's content at version 4 (magazine, reload time, the band's start and width) and the plain magazine
-  and reload in the simulation: the empty gun reloads by itself, R reloads early, no shot in a reload, sprint and aim
-  go on, a full magazine at the start and on a return. All recordings made anew on the new content.
+## The pull request's text
 
-Next
-- Step 2: the band (12 ticks, from the 23rd to the 34th after the start; one try a reload), in commits of its own.
-- Step 3: the wire (protocol 5), the block's `own` section with rounds, reload and try, a `reload` recording.
-- Step 4: the page: R, the counter, the bar with the band, three clicks, the readout; one Chromium test; renders.
-- Step 5: the close: every browser test CI runs, three reviewers, one fix pass, the status file, CI, the look, READY.
-
-Defaults for his veto, in the pull request's text, the first one first
-- Spare rounds are not counted: a stand-in until his "limited but generous" rule comes with the barracks.
-- A hit in the band fills the gun and it can fire at once. One try a reload.
-- Fire ends a sprint in a reload too. Sprint and aim do not stop a reload.
-
-Limits set by his Advisor: stop at 3,200 counted lines; one line in the chat at 2,600, or past 1,800 before the page.
-His go is needed on the exact final head: `content/source/testlines-table.json` changes.
-
-Command rules
-1. Change and create files with Edit and Write, never sed -i; one written file per shell command.
-2. Every file written in a shell command is spelled with its full path, also after a cd: no variable, no wildcard.
-3. Writing and reading go in separate calls.
-4. git and gh always start their own command, never behind xargs, env or a wrapper.
-5. When the guard still asks about ordinary source, tests, content, docs or notes, rewrite the command in this form.
-
-Open questions for Mustafa: none that stop the work.
+- **What he gets:** the SMG holds 36 rounds. Empty, it reloads by itself in 1.9 s; R reloads one that is not full. A bar below the
+  cursor fills over a marked band (40 to 60 %): R in the band loads the gun at once, R outside it uses up the one try and the band
+  goes dark. A round counter at the bottom right, three short clicks. Ctrl+R still refreshes the page.
+- **His words:** AMMO-HALF (29 November), SCOPE-RELOAD (28 November). `content/source/testlines-table.json` changes (four rows), so it
+  merges only on his typed go for the exact final head.
+- **Default 1 for his veto:** spare rounds are not counted, so a reload always fills the gun. A stand-in: his "limited but generous,
+  refilled at the barracks and at supply points" comes with those places.
+- **Default 2:** a hit in the band ends the reload at once, not by a share of what is left. One try a reload, a quick R by reflex too.
+- **Default 3:** no shot leaves in a reload, and only a click in its last 0.15 s is kept. Sprint and aim do not stop it; fire ends a sprint.
+- **Default 4:** the empty gun reloads by itself on its last shot. A match start or a return gives a full magazine.
+- **The bar is a little late:** a tap is judged about one to two ticks (33 to 67 ms) after what the bar shows, of a band 0.4 s long; the
+  browser test measured one. The band is not shifted: that is his to feel. Online the tap needs its own moment: not built.
+- **The numbers** (36, 1.9 s, 40 %, 20 %) come from the saved Export in the repository; not compared with his Export of 2 December.
+- **Proof, rules:** each edge tick by tick, 1,000,000 random ticks against a second model, 2,000,000 hostile commands (never two hits a
+  reload, never more rounds than the magazine), a new recording equal in native code and in the players' file.
+- **Proof, page:** a browser test holds fire until the gun reloads by itself, presses R, hits the band, misses it, and presses Ctrl+R.
+  All 128 Chromium tests ran before the fix pass: 124 passed, three were red by my own readout line (fixed, green again), one stops at
+  its own guard on my machine and is CI's to judge. Firefox is CI's too. A reload costs the page about 74 bytes a frame, 13 without one.
+- **Reviews:** Rust, netcode and look approve; nothing Critical or High. Fixed: the readout line; two tests that held less than they
+  said; the bar now lies over the stamina bar and above the cursor at the window's bottom; a darker edge on the counter; the clicks.
+- **Default 5, look and sound (placeholders):** the bar's place, size and colours; the clicks get lower from start (1) to end (0.6) to hit
+  (0.3). Open for him: a flash after a hit, a sound after a miss.
+- **Lows, not carried:** two comments a little behind the code; the white marker is weak on orange; an open camera panel covers the counter
+  at 1280 x 720; for the prediction step: a reload that ends and begins between two blocks clicks not at all.
+- **To try in Brave:** empty the gun and wait; hit R in the band; miss it early and late; tap R by reflex as the gun runs empty (it uses the
+  try up: right?); reload in a sprint; Ctrl+R; hear which click is which. Does the bar sit where your eye is, and is 1.9 s right?
