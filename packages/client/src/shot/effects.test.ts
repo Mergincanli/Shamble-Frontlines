@@ -29,7 +29,7 @@ const OTHER = ((9 << 16) | 3) >>> 0;
 /** A shot's stop when a soldier's body stopped it (the block's layout). */
 const BODY = 4;
 
-type Shot = readonly [shooter: number, start: readonly [number, number, number], end: readonly [number, number, number], stop?: number];
+type Shot = readonly [shooter: number, start: readonly [number, number, number], end: readonly [number, number, number], stop?: number, gun?: number];
 
 /** A block of tick `tick` with these shots, and his soldier standing in row 5 at `feet`, facing +x. */
 function blockOf(tick: number, shots: readonly Shot[], feet: readonly [number, number, number] = [0, 0, 0], flags = SOLDIER_OCCUPIED | SOLDIER_ALIVE): DataView {
@@ -37,12 +37,13 @@ function blockOf(tick: number, shots: readonly Shot[], feet: readonly [number, n
   view.setUint32(HEADER.offset + HEADER.fields.tick.offset, tick, true);
   view.setUint32(HEADER.offset + HEADER.fields.shot_count.offset, shots.length, true);
   const shot = SHOTS.fields;
-  shots.forEach(([shooter, start, end, stop = 1], at) => {
+  shots.forEach(([shooter, start, end, stop = 1, gun = 0], at) => {
     const place = SHOTS.offset + at * SHOTS.stride;
     view.setUint32(place + shot.shooter.offset, shooter, true);
     [shot.start_x, shot.start_y, shot.start_z].forEach((part, n) => view.setFloat32(place + part.offset, start[n] ?? 0, true));
     [shot.end_x, shot.end_y, shot.end_z].forEach((part, n) => view.setFloat32(place + part.offset, end[n] ?? 0, true));
     view.setUint8(place + shot.stop.offset, stop);
+    view.setUint8(place + shot.gun.offset, gun);
   });
   const row = SOLDIERS.offset + 5 * SOLDIERS.stride;
   const field = SOLDIERS.fields;
@@ -102,6 +103,19 @@ test("his own shot leaves his gun as drawn and another's leaves where the server
   effects.start(events, 6, 2000, HIM, null);
   effects.draw(2000, NO_POINTS, NO_COLOURS, 0);
   expect([effects.ownStarted, segments(effects)[0]]).toEqual([1, [3, 1, 3, 4, 1, 3]]);
+});
+
+test("the shots a frame begins are counted by the gun they left, whoever shot them", () => {
+  const events = new ShotEvents();
+  const [from, to] = [[0, 1, 0], [9, 1, 0]] as const;
+  events.take(blockOf(1, [[HIM, from, to, 1, 1], [OTHER, from, to], [OTHER, from, to, 1, 1]]));
+  const effects = new ShotEffects(FEEL);
+  effects.start(events, 1, 0, HIM, null);
+  expect([effects.started, effects.startedSecond, effects.ownStarted]).toEqual([3, 2, 1]);
+  // The next frame's count is its own.
+  events.take(blockOf(2, [[HIM, from, to]]));
+  effects.start(events, 2, 33, HIM, null);
+  expect([effects.started, effects.startedSecond, effects.ownStarted]).toEqual([1, 0, 1]);
 });
 
 test("a shot that stopped where it started (a cast with no number) shows its flash and no tracer", () => {
@@ -285,7 +299,7 @@ test("held fire at a dummy at his gun's rate, with the aim line, the tracers, th
   expect(most).toBeLessThanOrEqual(PLAIN_LINES_MOST);
 });
 
-test("feel.json holds the effects' six numbers, the sound's five and its click's six, the kick's six and the health bar's four, each a positive number", () => {
+test("feel.json holds the effects' six numbers, the sound's five, its rifle's four and its click's six, the kick's six and the health bar's four, each a positive number", () => {
   // Typed as each reader takes it: a number missing or misnamed does not compile (the bar's: render/health-bars.test.ts).
   const effects: EffectFeel = feel;
   const sound: SoundFeel = feel;
@@ -294,6 +308,7 @@ test("feel.json holds the effects' six numbers, the sound's five and its click's
   expect([kick.kick_per_unit_deg, kick.kick_most_deg, kick.kick_fall_deg_per_s, kick.kick_at_lens_deg]).toEqual([0.68, 7, 15, 52]);
   expect([kick.jolt_back_m, kick.jolt_time_s]).toEqual([0.06, 0.08]);
   expect([effects.tracer_speed_m_per_s, effects.flash_time_s, sound.sound_peak, sound.sound_voices_most]).toEqual([250, 0.05, 0.25, 3]);
+  expect([sound.rifle_length_s, sound.rifle_decay_s, sound.rifle_smoothing, sound.rifle_peak]).toEqual([0.3, 0.06, 0.9, 0.4]);
   expect([effects.hit_cross_time_s, effects.hit_cross_size_m]).toEqual([0.2, 0.15]);
   expect(Object.keys(feel).sort()).toEqual([
     "click_decay_s",
@@ -316,6 +331,10 @@ test("feel.json holds the effects' six numbers, the sound's five and its click's
     "kick_fall_deg_per_s",
     "kick_most_deg",
     "kick_per_unit_deg",
+    "rifle_decay_s",
+    "rifle_length_s",
+    "rifle_peak",
+    "rifle_smoothing",
     "sound_decay_s",
     "sound_length_s",
     "sound_peak",

@@ -1,5 +1,5 @@
-// The shot's stand-in sound (the shot, Shoot's first half; his listen decides it, SHOT-EARS (a)): one short burst of
-// noise, worked out once in code into a Web Audio buffer, no sound file (GUN-WORK 6d). The noise comes from a
+// The shots' stand-in sounds (the shot, Shoot's first half; his listen decides them, SHOT-EARS (a)): for each gun one
+// short burst of noise, worked out once in code into a Web Audio buffer, no sound file (GUN-WORK 6d). The noise comes from a
 // generator of the page's own with a fixed seed, never `Math.random`, so the burst is the same on every page and a
 // Node test knows its length, its peak and its level exactly. It is low and capped: at most a few bursts sound at
 // once, and a shot past them is not heard, only counted. A browser plays nothing before the page is used, so the
@@ -15,8 +15,13 @@ export interface SoundFeel {
   readonly sound_smoothing: number;
   /** Its loudest sample, as a share of full scale. */
   readonly sound_peak: number;
-  /** How many bursts may sound at once. */
+  /** How many bursts may sound at once, both guns' together. */
   readonly sound_voices_most: number;
+  /** The second gun's burst, the rifle's in all content there is: the same four numbers of its own. */
+  readonly rifle_length_s: number;
+  readonly rifle_decay_s: number;
+  readonly rifle_smoothing: number;
+  readonly rifle_peak: number;
   /** The reload's click: a burst of the same noise with a length, a fade and a peak of its own. */
   readonly click_length_s: number;
   readonly click_decay_s: number;
@@ -55,7 +60,7 @@ export function noiseBurst(sampleRate: number, feel: SoundFeel): Float32Array<Ar
 }
 
 /**
- * The shots' sound on the page: the context and the burst's buffer, made on the first press of fire, and one voice
+ * The shots' sound on the page: the context and the bursts' buffers, made on the first press of fire, and one voice
  * for each shot begun while fewer than the feel's most sound. `make` makes the context: the browser's `AudioContext`,
  * or a stand-in in tests; a browser with no sound leaves the page silent.
  */
@@ -63,7 +68,8 @@ export class ShotSound {
   readonly #feel: SoundFeel;
   readonly #make: () => AudioContext;
   #context: AudioContext | null = null;
-  #buffer: AudioBuffer | null = null;
+  #first: AudioBuffer | null = null;
+  #second: AudioBuffer | null = null;
   #click: AudioBuffer | null = null;
   #clicks = 0;
   #silent = false;
@@ -102,7 +108,7 @@ export class ShotSound {
 
   /**
    * A press of fire or of the reload's key, inside its event (a browser lets a page start its sound only there): the
-   * first makes the context and the two buffers; each resumes a context the browser holds suspended.
+   * first makes the context and the three buffers; each resumes a context the browser holds suspended.
    */
   wake(): void {
     if (this.#silent) return;
@@ -112,14 +118,16 @@ export class ShotSound {
         const made = this.#make();
         context = made;
         const feel = this.#feel;
-        const [buffer, click] = [feel, { ...feel, sound_length_s: feel.click_length_s, sound_decay_s: feel.click_decay_s, sound_peak: feel.click_peak }].map((of) => {
+        const rifle = { ...feel, sound_length_s: feel.rifle_length_s, sound_decay_s: feel.rifle_decay_s, sound_smoothing: feel.rifle_smoothing, sound_peak: feel.rifle_peak };
+        const [first, second, click] = [feel, rifle, { ...feel, sound_length_s: feel.click_length_s, sound_decay_s: feel.click_decay_s, sound_peak: feel.click_peak }].map((of) => {
           const samples = noiseBurst(made.sampleRate, of);
           const filled = made.createBuffer(1, samples.length, made.sampleRate);
           filled.copyToChannel(samples, 0);
           return filled;
         });
         this.#context = context;
-        this.#buffer = buffer ?? null;
+        this.#first = first ?? null;
+        this.#second = second ?? null;
         this.#click = click ?? null;
       } catch {
         // No sound here: the page stays silent, and makes no second context on a later press.
@@ -142,16 +150,21 @@ export class ShotSound {
     this.#clicks += 1;
   }
 
-  /** `count` shots began this frame: each sounds the burst while a voice is free, and is counted unheard otherwise. */
-  play(count: number): void {
+  /** The shots that began this frame, by the gun they left: each sounds its gun's burst while a voice is free, and is counted unheard otherwise. */
+  play(first: number, second: number): void {
+    this.#sound(this.#first, first);
+    this.#sound(this.#second, second);
+  }
+
+  #sound(burst: AudioBuffer | null, count: number): void {
     for (let shot = 0; shot < count; shot += 1) {
       const context = this.#context;
-      if (context === null || this.#buffer === null || context.state !== "running" || this.#voices >= this.#feel.sound_voices_most) {
+      if (context === null || burst === null || context.state !== "running" || this.#voices >= this.#feel.sound_voices_most) {
         this.#unheard += 1;
         continue;
       }
       const voice = context.createBufferSource();
-      voice.buffer = this.#buffer;
+      voice.buffer = burst;
       voice.connect(context.destination);
       voice.addEventListener("ended", this.#ended, { once: true });
       voice.start();

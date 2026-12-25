@@ -461,7 +461,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     if (link.shots.due(tick) > 0) {
       const tipped = own !== NO_SOLDIER && drawnTip(link.older, link.newer, link.blend, ownTurn, bodyHeightM, tip, kick.jolt);
       effects.start(link.shots, tick, timeMs, own, tipped ? tip : null);
-      sound.play(effects.started);
+      sound.play(effects.started - effects.startedSecond, effects.startedSecond);
       if (effects.ownStarted > 0) latency?.flash(performance.timeOrigin + timeMs, effects.ownStarted);
     }
     effects.ride(link.older, link.newer, link.blend);
