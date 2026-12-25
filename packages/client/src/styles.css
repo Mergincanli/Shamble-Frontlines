@@ -42,3 +42,59 @@ body {
 #stamina.locked {
   opacity: 0.45;
 }
+
+/* The rounds in his gun, at the bottom right; and the reload's bar, whose middle stands below the cursor (hud/ammo.ts
+   moves it): the fill runs over a marked band, which goes dark when the reload's one try is used up. */
+#ammo,
+#reload {
+  position: fixed;
+  pointer-events: none;
+}
+
+#ammo {
+  right: 24px;
+  bottom: 28px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 4px #000;
+}
+
+#ammo b {
+  font-size: 32px;
+}
+
+#reload {
+  top: 0;
+  left: 0;
+  width: 120px;
+  height: 8px;
+  margin: 26px 0 0 -61px;
+  border: 1px solid #000;
+  background: rgb(0 0 0 / 60%);
+}
+
+#ammo[hidden],
+#reload[hidden] {
+  display: none;
+}
+
+#reload .band,
+#reload .fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+#reload .band {
+  background: #f2a93b;
+}
+
+#reload .band.tried {
+  background: #5a5a5a;
+}
+
+#reload .fill {
+  box-sizing: border-box;
+  border-right: 2px solid #fff;
+  background: rgb(255 255 255 / 45%);
+}

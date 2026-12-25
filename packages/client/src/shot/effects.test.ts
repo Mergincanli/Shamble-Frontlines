@@ -285,7 +285,7 @@ test("held fire at a dummy at his gun's rate, with the aim line, the tracers, th
   expect(most).toBeLessThanOrEqual(PLAIN_LINES_MOST);
 });
 
-test("feel.json holds the effects' six numbers, the sound's five, the kick's six and the health bar's four, each a positive number", () => {
+test("feel.json holds the effects' six numbers, the sound's five and its click's six, the kick's six and the health bar's four, each a positive number", () => {
   // Typed as each reader takes it: a number missing or misnamed does not compile (the bar's: render/health-bars.test.ts).
   const effects: EffectFeel = feel;
   const sound: SoundFeel = feel;
@@ -296,6 +296,12 @@ test("feel.json holds the effects' six numbers, the sound's five, the kick's six
   expect([effects.tracer_speed_m_per_s, effects.flash_time_s, sound.sound_peak, sound.sound_voices_most]).toEqual([250, 0.05, 0.25, 3]);
   expect([effects.hit_cross_time_s, effects.hit_cross_size_m]).toEqual([0.2, 0.15]);
   expect(Object.keys(feel).sort()).toEqual([
+    "click_decay_s",
+    "click_length_s",
+    "click_peak",
+    "click_rate_began",
+    "click_rate_ended",
+    "click_rate_hit",
     "flash_size_m",
     "flash_time_s",
     "health_bar_above_m",

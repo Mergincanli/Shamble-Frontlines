@@ -247,7 +247,7 @@ test("each frame is drawn between two held blocks, picked by the times their tic
   expect(viewTime()).toEqual([3, 1]);
 });
 
-test("the owner's soldier, stamina and flags are read once from every block", () => {
+test("the owner's soldier, stamina, flags, rounds and reload are read once from every block", () => {
   const { link, ready } = setUp();
   ready();
   expect([link.ownSoldier, link.ownStamina, link.ownFlags]).toEqual([0xffff_ffff, 0, 0]);
@@ -258,8 +258,12 @@ test("the owner's soldier, stamina and flags are read once from every block", ()
   view.setUint32(own.offset + own.fields.soldier.offset, (3 << 16) | 2, true);
   view.setUint8(own.offset + own.fields.stamina.offset, 130);
   view.setUint8(own.offset + own.fields.own_flags.offset, 3);
+  // Seven rounds, and 2,100 units of a reload left.
+  view.setUint32(own.offset + own.fields.rounds.offset, 7, true);
+  view.setUint32(own.offset + own.fields.reload.offset, 2_100, true);
   link.onMessage({ type: "block", buffer, dueAt: 0, startAt: 0, doneAt: 0 });
   expect([link.ownSoldier, link.ownStamina, link.ownFlags]).toEqual([0x0003_0002, 130, 3]);
+  expect([link.reload.rounds, link.reload.rest]).toEqual([7, 2_100]);
   // The slot is the id's high 16 bits, the generation its low 16.
   expect([link.ownSoldier >>> 16, link.ownSoldier & 0xffff]).toEqual([3, 2]);
 });

@@ -56,6 +56,21 @@ export interface GunRows {
 }
 
 /**
+ * His magazine and reload as every block so far showed them (the link's watch, soldier/reload-watch.ts): the rounds and
+ * what is left of a reload now; the reloads that began, ran out by themselves and were ended by a hit; what the block
+ * before the last hit had left; and the clicks heard.
+ */
+export interface ReloadRows {
+  readonly rounds: number;
+  readonly rest: number;
+  readonly began: number;
+  readonly ended: number;
+  readonly hits: number;
+  readonly hitWith: number;
+  readonly clicks: number;
+}
+
+/**
  * The shots as the page took and drew them (shot/): the shots the blocks brought; the effects begun (one a shot
  * played); the shots never played (a full pool, or too old when their frame came) and the effects cut short at the
  * plain lines' most; the shots heard and not; and the click-to-flash time, from a press of fire made while his gun
@@ -149,6 +164,7 @@ export interface ReportData {
   readonly gun: GunRows;
   /** Whether the match plays other gun numbers than its content's, by the live gun panel: a reading then says so. */
   readonly gunTuned: boolean;
+  readonly reload: ReloadRows;
   readonly shots: ShotRows;
   readonly dummies: DummyRows;
   /** How many soldiers the newest block says the match holds. */
@@ -270,6 +286,7 @@ export function readoutLines(data: ReportData): string[] {
     `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}${dummyWords(data.dummies)}`,
     `gun: ${gunWords(data.gun)}${data.gunTuned ? " · tuned live" : ""}`,
     `shots: ${shotWords(data.shots)}`,
+    `reload: ${data.reload.rounds} rounds · ${data.reload.rest > 0 ? "loading" : "loaded"} · ${data.reload.began} begun · ${data.reload.ended} ended · ${data.reload.hits} hit`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
     pause === null
@@ -360,6 +377,7 @@ export function formatReport(data: ReportData): string {
     ["gun.waits", data.gun.waits],
     ["gun.lastWaitTicks", data.gun.waits === 0 ? "(none)" : data.gun.lastWaitTicks],
     ["gun.tunedLive", data.gunTuned],
+    ...Object.entries(data.reload).map(([name, value]): [string, number] => [`reload.${name}`, value]),
     ["shots.taken", data.shots.taken],
     ["shots.drawn", data.shots.drawn],
     ["shots.unplayed", data.shots.unplayed],
