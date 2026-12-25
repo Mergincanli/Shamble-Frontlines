@@ -248,6 +248,9 @@ test("mark 6: bounds on every POSITION; identity on mesh nodes and the plain nod
   expect([under("holder", false, { scale: [1, 1 + 5e-7, 1] }), under("holder", false, { scale: [1, 1 + 2e-6, 1] })]).toEqual([[], ["6:not-identity"]]);
   expect(under("holder", false, { matrix: [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1] })).toEqual(["6:not-identity"]);
   expect(under("holder", false, { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 1] })).toEqual([]);
+  // MATRIX-FIX (his AUDIT-BUGS): entry 15 is held to 1 as well, within the same tolerance as the other entries.
+  expect(under("holder", false, { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2] })).toEqual(["6:not-identity"]);
+  expect(under("holder", false, { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 + 5e-7] })).toEqual([]);
   expect(under("holder", false, { rotation: [0, 0, 0, -1], scale: [1, 1, 1], translation: [0, 0.1, 0] })).toEqual([]);
   expect(under("hand_r", true, { rotation: turn("y", 10) })).toEqual([]);
   expect(under("socket_badge", false, { rotation: turn("y", 10) })).toEqual([]);

@@ -230,8 +230,9 @@ function markFive(doc, file, add) {
 function turnOf(node) {
   if (node.matrix !== undefined) {
     if (!numbersOf(node.matrix, 16)) return "a matrix that is no list of 16 numbers";
-    const unit = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
-    return unit.every((value, at) => Math.abs(node.matrix[at] - value) <= IDENTITY) ? null : "a matrix that turns or scales";
+    // Column-major: entries 12 to 14 are the translation, free; the rest are the identity's, entry 15 among them.
+    const unit = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, null, null, null, 1];
+    return unit.every((value, at) => value === null || Math.abs(node.matrix[at] - value) <= IDENTITY) ? null : "a matrix that turns or scales";
   }
   const parts = [];
   const turn = node.rotation;
