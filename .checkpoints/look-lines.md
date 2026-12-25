@@ -14,9 +14,11 @@
 - **Evidence under way:** three trees over a full turn (e91dfacf before 2a40eee7, main 81aee2b7, the head): scripts
   `.gate/look-turn.mjs`, `.gate/look-counts.mjs`, `.gate/look-widths*.mjs`; worktrees `.gate/look-main-81aee2b7`,
   `.gate/look-e91dfacf`. Condition 2: if rows of dots remain beside concave edges, stop and bring a delta for review.
-- **Condition 2 triggered:** the head keeps main's dot rows on the painted half at 40 to 65 degrees (the track well's
-  strip, a concave corner); the engine half's dots are gone. Plan delta D3 (`.gate/notes/look-lines/delta-d3.md`):
-  B counts only where A < 0 or the centre is edge-on. Under the advisor agent's review and a graphics-engineer read.
+- **Condition 2 triggered:** over the full turn the head (af11b8ad) only removes ink against main, but keeps 191/333
+  single dots per half (main 768/873, e91dfacf 9/8). D3 got REVISE and "not sound": the rows are 2 cm lifts, not
+  concave corners. Revised delta D4 (`delta-d4.md`): B counts where the tap lies a step behind along the line of sight
+  (A < -s |Nc.z|) or the centre is edge-on; tested on the graphics-engineer's replica (scratchpad `g*.bin`, `d4/`).
+  A variant D7 limits the edge-on fill to taps within 2 px (the 190 and 350 degree dots are on an edge-on frame wall).
 - **Next:** D3 after its review, or the Medium line if none passes; the full-turn counts and pass marks (conditions 3
   to 7); graphics-engineer and art-director, one fix pass, nothing pushed after them unread; READY (needs-mustafa: his
   typed go on the head, or his pick pasted here first); the change-set 6 plan draft (`cs6-plan.md`) to its review.
