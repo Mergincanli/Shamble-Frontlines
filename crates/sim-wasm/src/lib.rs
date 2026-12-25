@@ -134,6 +134,9 @@ impl CreateError {
     }
 }
 
+/// The weapon documents of the match's guns, by rank.
+type Documents = [Option<Weapon>; 2];
+
 /// What a local match is made of, from the content the loader took, each once and checked in this order: its map
 /// (`LOCAL_MAP`), its one movement document, its one or two weapon documents (`guns`), the map's static collision
 /// world, the movement document's rules, the weapon documents' guns, and the map's spawn table; with `targets`, the map's
@@ -146,7 +149,7 @@ impl CreateError {
 fn local_constants(
     set: &content::ContentSet,
     targets: bool,
-) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>, [Option<Weapon>; 2]), CreateError> {
+) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>, Documents), CreateError> {
     let map = set.map(LOCAL_MAP).ok_or(CreateError::MapMissing)?;
     let [movement] = set.movements() else {
         let found = set.movements().len();
@@ -191,7 +194,7 @@ fn guns(weapons: &[Weapon]) -> Result<(&Weapon, Option<&Weapon>), CreateError> {
 pub struct Sim {
     local: LocalMatch,
     /// The documents of the match's guns by rank, as the content holds them: what `tune_gun` puts its four numbers into.
-    weapons: [Option<Weapon>; 2],
+    weapons: Documents,
 }
 
 impl Sim {
