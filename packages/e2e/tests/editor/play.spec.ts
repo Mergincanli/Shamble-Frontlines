@@ -156,6 +156,8 @@ const PLAYER_REQUESTS = [
   "/assets/overlay-[hash].css", "/assets/report-[hash].js", "/assets/keys-[hash].js", "/assets/sim_wasm_bg-[hash].wasm", "/assets/panel-[hash].js",
   // The two live panels: the camera's and the gun's, and the pieces they share.
   "/assets/gun-panel-[hash].js", "/assets/settings-[hash].js", "/assets/settings-[hash].css",
+  // The development server's word on a saved content file: a built page loads it and hears nothing (content-watch.ts).
+  "/assets/content-watch-[hash].js",
 ].sort();
 
 /**

@@ -7,20 +7,16 @@ _Each item: its id (if it had one), its severity (if its source gave one), "secu
 in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `docs/archive/STATUS-to-2026-12-09.md`._
 
 ## State
-- Held by lane 1's builder chat: Builder V11 (before it Builder V10, old 22, and Builder V9, old 21).
-- Its order of work (his GUN-FIRST (a) and GUN-SIZE (a) of 2026-12-09, `docs/DECISIONS.md`): Shoot's first half, the SMG at
-  dummies (merged, 23 December); slopes and the end of Walk (his SLOPE-WHERE (b)); then ROADS-ROOM (his
-  Advisor's place for it), the link simulator and change-set 7.
-- Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries, AMMO-HALF to VISION-USE)
-  stand in `docs/archive/DECISIONS-to-2026-12-02.md`, not in `docs/DECISIONS.md` (lane 1's main-in of 2026-12-10).
-- Shoot's first half: the trigger (#123); the shot (#130); the dummy and the hit (#131: it closes NC-6 for standing bodies,
-  and D2); the gun tuning panel (#132); the walkers and the punch (#133).
-- The build plan's "kept out of the production build" (its line 225) no longer holds for the walkers: players' page has them too.
-- Slopes: a ramp over 45 degrees is no floor, he slides off it. For lane 3: the gym has no ramps at the limit yet, and
+- Held by Builder V11 (before: V10, old 22; V9, old 21).
+- Its order (his GUN-FIRST (a) and GUN-SIZE (a), `docs/DECISIONS.md`) after what is merged: the last checks
+  (BUILT-LAST (b)); by his Advisor, the SMG's magazine and reload; ROADS-ROOM, the link simulator, change-set 7.
+- Shoot's nine answers (AMMO-HALF to VISION-USE): `docs/archive/DECISIONS-to-2026-12-02.md`.
+- The build plan's line 225, "kept out of the production build", no longer holds for the walkers.
+- Slopes, for lane 3 (a ramp over 45 degrees is no floor now): the gym has no ramps at the limit yet;
   `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn, a placed spawn and "Play from here" on a too-steep one.
-- Closed by the shot: N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
-- Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
-  tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page (#115).
+- Closed: EASED (a) by the last checks; by the shot N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
+- Merged: Walk (#70, #75, #79, #80, #84, #87, #114, #134); Shoot's first half (#123, #130 to #133; #131 closes NC-6 for standing
+  bodies, and D2); the level tool's L1 and L2 (#92, #94); the look test page (#115).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (Low) Two steep ramps back to back: over their ridge he is set down up to 0.97 m in one tick (slopes' review; none on the map).
@@ -28,6 +24,8 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - (Low) A platform 2 cm or more under a steep ramp's top cannot be left over its face; a rise of 0.555 m plays by its base's height.
 - (Low) A steep lip up to 0.55 m high but 0.4 m long or longer is a wall; before slopes he walked up it.
 - (Low) A walkable ramp before a steep one upon a box: thrown up to 0.72 m at its side, as before slopes.
+- (Low) Round a wall's end, between a steep slope and a wall at its foot, he is thrown up to 0.85 m in one tick.
+- (Low) No test drives the page's own frame: its hand-over to the aim line is held by its text alone.
 - ROADS-ROOM (decision): Map file's next version (room for roads) unbuilt; timing on his veto. old 19
 - VISION-4D (decision): Sight check's eye height (1.65 m or 1.85 m): asked when it is built. old 21
 - SIZE-84: Queued work for Slice 1's end, not built. Also: planted breaks for Shoot's first half's tests (Walk's are done). old 21
@@ -108,7 +106,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - (decision) Tab comes back while D is still held: does the soldier stop or walk on?. old 78
 - PM-0004-31 and -35 (marks): The 48-soldier runs not run; the counter of unhandled results is built, 0 over the four recordings. old 79
 - P5: Readout cannot show the endpoint's rays_refused and rays_missed. old 80
-- EASED (a): Re-measure of every yard row eased from rest: not made. old 80
 - ruling 11 (Low): Spawn check: a start between faces 0.7 m apart stays in a wall. old 80
 - condition 4: Cursor ray's six numbers may allocate up to 192 B a frame, unmeasured. old 80
 - Firefox's -1.00 ms delivery reading blamed on its clock, unmeasured. old 80
@@ -186,12 +183,14 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - 4A-NA-4C: Met in part: shared length still a constant (SHARED_STATE_BYTES); header mode for Slice 2. old 97
 - C1 (security): Once authority is elsewhere the shared hash covers only the client's own world, tested. old 97
 - C3 (security): The server refuses to start a live match on a test seed. old 97
-- PM-0002-31 (mark): How content files reach the Worker in development: after Shoot's first half. old 106
-- PM-0003-42 (mark): Frame pacing and power for the frame-rate cap: after Shoot's first half. old 106
-- PM-0004-25 (mark): Whether Wasm simd128 may be turned on: after Shoot's first half. old 106
-- PM-0005-10 (mark): Development reload (checked at once, sim numbers next match): after Shoot's first half. old 106
-- PM-0005-14 (mark): Legacy tuning imported once, every value accounted for: after Shoot's first half. old 106
+- PM-0002-31 (mark): In Chromium a saved content file's check reaches the page in 0.2 s (a map's in 1.1 s); the save does not reload it,
+  a saved Worker source does. Open: content bytes in a running Worker; Edge, Firefox. old 106
+- PM-0003-42 (mark): Frame cap: a simulated table (`blend.test.ts`); paced replay, power and his pick open. old 106
+- PM-0004-25 (mark): simd128 stays off: four recordings equal in Node, read by hand; the mark's suite not run. old 106
+- PM-0005-10 (mark): 20 saves of the gun's damage checked in 0.22 s each, the running match's hashes equal; feel kits live: open. old 106
+- PM-0005-14 (mark): `legacy-report.mjs` lists every old value; 574 of the 725 that count wait for their slices. old 106
 - Players' file grew 4.7 times with the world: recorded, not gated. old 111
 - (security) Dev server serves a browser that sends no Sec-Fetch-Site as it serves a tool. old 111
-- (security) Tools follow a folder swapped for a link between their check and their open. old 111
+- (security) Tools follow a folder swapped for a link between check and open; so does the clearing of a left `.content.json.new`
+  (`runInto`, `content-queue.mjs`): it can delete one elsewhere. old 111
 - Nothing seen on WebGPU: render counts, map-time pipelines, a 0-wide canvas unmeasured. old 111

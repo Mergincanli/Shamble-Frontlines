@@ -285,7 +285,7 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   const page = file("assets/index-abc.js", "boot()");
   const dev = file(
     "assets/report-abc.js",
-    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "camera-panel", "The version of the camera format the file is written in.", "How far behind the soldier the camera stands, along the ground, in metres.", sim.tune_gun(1), "no gun the match can play has these numbers", "gun-panel", "The time between two shots while the trigger is held, in seconds.", "tuned live", fetch(`./replay/lane-walk.${e}`))',
+    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "camera-panel", "The version of the camera format the file is written in.", "How far behind the soldier the camera stands, along the ground, in metres.", sim.tune_gun(1), "no gun the match can play has these numbers", "gun-panel", "The time between two shots while the trigger is held, in seconds.", "tuned live", "content saved and taken", fetch(`./replay/lane-walk.${e}`))',
   );
   // The paced replay's own chunk of the Worker's bundle: the recording's reader, with its first refusal's words.
   const replayChunk = file("assets/replay-host-abc.js", 'throw Error("the bytes do not start with SHMBLREC: this is no recording")');
@@ -298,8 +298,8 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   expect(bundleProblems([worker, file("assets/index-abc.js", "WebAssembly.validate(b)")], true, entry)).toEqual([
     "assets/index-abc.js: the page's code names WebAssembly",
   ]);
-  expect(bundleProblems([worker, page, dev, replayChunk], true, entry)).toHaveLength(17);
-  expect(bundleProblems([worker, page], false, entry)).toHaveLength(17);
+  expect(bundleProblems([worker, page, dev, replayChunk], true, entry)).toHaveLength(18);
+  expect(bundleProblems([worker, page], false, entry)).toHaveLength(18);
   // The gun panel's two lie in the Worker's own chunk: a production Worker that still asked for another gun is named, by
   // the call alone too; the glue's own method, which every build holds, is no call.
   expect(bundleProblems([file(worker.name, `${worker.bytes} "no gun the match can play has these numbers: it fires at most 30 times a second"`), page], true, entry)).toEqual([
