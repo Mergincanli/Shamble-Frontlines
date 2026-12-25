@@ -55,8 +55,11 @@
   its device here even with timestamps off (SwiftShader), so the renders are the WebGL 2 fallback's; WebGPU is his
   Brave check. Scripts: `.gate/look-render.mjs`, `.gate/look-widths.mjs`, `.gate/look-main-builds.mjs` (main's
   worktree `.gate/look-main-6a138847`, its node_modules a link).
-- **Next:** the fallback renders at 0, 35, 125, 215, 305 degrees, inside lines on and off; the widths measured at 0
-  degrees; the before picture and the production compare from main's builds; then the review pass (art-director,
+- **Evidence so far:** the production build equals main 6a138847's in all 6 files with the commit stamp masked (the
+  head's stamp read `+changes`: files were edited during the build); the before picture (main's stub page) in
+  `.gate/look-renders/before-main/`; fallback renders in `.gate/look-renders/after-webgl2/` (6 draw calls, 1,278
+  triangles, 8 programs; SwiftShader frame times are no GPU numbers).
+- **Next:** the 0 degree render and the widths measured on it; then the review pass (art-director,
   graphics-engineer, perf-auditor), one fix pass, the zip, READY. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
