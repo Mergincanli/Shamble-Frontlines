@@ -34,8 +34,12 @@
   recesses carry paint), a browser test, a REPO_MAP line and the size (near 2,050 against 1,800) asked in this chat.
 - **MATRIX-FIX done:** 913521a0 (pushed; the first real code, named with its full head in this chat): `turnOf` holds
   every entry but the translation; red first (the entry-15-at-2 case failed on main's code), the asset tests 60 of 60.
-- **Next:** the page by the plan's revision 2 (`.gate/notes/look-page/plan.md`, section 9): `values.ts`, `camera.ts`
-  and `stand-in.ts` with their tests first (red first), then `ink.ts`, `look-picture.ts`, `look.css`, `look.html`,
-  `main.ts`; renders at 1920 × 1080 by a script under `.gate/`; judged in the game's camera at 1080p. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
+- **Written, not committed yet:** `values.ts`, `camera.ts` and its test (2 of 2 pass), `stand-in.ts` and its test.
+  The stand-in test's last assertion was corrected (its premise was wrong: painted undersides tilted down less than
+  about 56°, the barrel's lower side, are seen; the new assertion holds faces tilted past 57° never facing the
+  camera). Its re-run was refused by auto mode's classifier; Mustafa is asked at the turn's end. Red-first breaks of
+  the pure modules are still to do.
+- **Next:** `ink.ts`, `look-picture.ts`, `look.css`, `look.html`, `main.ts` by the plan's revision 2
+  (`.gate/notes/look-page/plan.md`, section 9); renders at 1920 × 1080 by a script under `.gate/`. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
