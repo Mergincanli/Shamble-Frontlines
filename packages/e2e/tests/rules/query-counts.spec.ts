@@ -13,7 +13,7 @@ import { readPlainFile } from "../../../sim-worker/boundary/plain-file.ts";
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const recordings = path.join(root, "crates/devtools/recordings");
 const ORIGIN = "http://rules.invalid";
-const NAMES = ["first-loop", "lane-walk", "walk", "shoot", "reload"];
+const NAMES = ["first-loop", "lane-walk", "walk", "shoot", "reload", "rifle"];
 
 test("each recording's replay asks the static world what the native replay asked, in the browser's WebAssembly", async ({ page }) => {
   await page.route(`${ORIGIN}/**`, (route) => {

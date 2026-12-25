@@ -319,7 +319,7 @@ fn each_planted_breach_of_the_state_rule_is_red() {
     }
     // A row's field written `_`, and the row's last fields left to `..`. Then the weapon, whose own pattern sits
     // inside the row's: one of its fields written `_`, and its last two left to `..`.
-    let weapon_close = "                ammo,\n                reload,\n            },\n        health,\n    } = row;";
+    let weapon_close = "                reload,\n                stowed,\n            },\n        health,\n    } = row;";
     for (old, new, field) in [
         (
             "        held_move,\n",
@@ -333,7 +333,7 @@ fn each_planted_breach_of_the_state_rule_is_red() {
         ),
         (
             weapon_close,
-            "                ammo,\n                reload: _,\n            },\n        health,\n    } = row;",
+            "                reload,\n                stowed: _,\n            },\n        health,\n    } = row;",
             "weapon",
         ),
         (

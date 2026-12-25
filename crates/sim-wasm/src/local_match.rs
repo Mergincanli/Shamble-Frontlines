@@ -98,7 +98,7 @@ impl<P: TransportPair> LocalMatch<P> {
         &self.room
     }
 
-    /// Gives the local server another gun from the next step on (`Room::set_gun`). The endpoint holds none: nothing of
+    /// Gives the local server another first gun from the next step on (`Room::set_gun`). The endpoint holds none: nothing of
     /// the gun is predicted yet.
     pub const fn set_gun(&mut self, gun: Gun) {
         self.room.set_gun(gun);
@@ -659,6 +659,7 @@ mod tests {
             raise,
             ammo,
             reload,
+            stowed,
         } = *weapon;
         let point = |bits: &[u32; 3]| {
             let [x, y, z] = bits.map(f32::from_bits);
@@ -686,6 +687,7 @@ mod tests {
                 raise,
                 ammo,
                 reload,
+                stowed,
             },
             health: *health,
         }
@@ -714,6 +716,7 @@ mod tests {
             raise,
             ammo,
             reload,
+            stowed,
         } = weapon;
         let floats = (position.to_array().into_iter().chain(velocity.to_array()))
             .chain(facing)
@@ -735,6 +738,7 @@ mod tests {
             u64::from(raise),
             u64::from(ammo),
             u64::from(reload),
+            u64::from(stowed),
         ];
         whole
             .into_iter()

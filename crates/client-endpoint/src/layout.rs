@@ -94,7 +94,7 @@ impl Section {
 /// share), bit 1 that he holds an aim: only then are `aim_x`, `aim_y` and `aim_z` that point, in metres; while he
 /// holds none they are 0; bit 2 that the one try to end the reload under way early is used up. `rounds` is how many
 /// rounds his gun holds, and `reload` what is left of the reload under way in the simulation's time units, 3,000 a
-/// second: 0 when none is. The byte at 7 is spare and 0.
+/// second: 0 when none is. `gun` is the rank of the gun he holds among the match's guns, 0 the one he starts with.
 ///
 /// `soldiers` has one row per slot of the match, the row's number the slot; a row with no soldier is all zero. Every
 /// soldier the newest snapshot brought has his row: the player's own and the others (the dummy and the hit closes
@@ -143,6 +143,7 @@ pub const BLOCK_LAYOUT: &[Section] = &[
         Field { name: "team",      ty: ElementType::U8,  offset: 4 },
         Field { name: "stamina",   ty: ElementType::U8,  offset: 5 },
         Field { name: "own_flags", ty: ElementType::U8,  offset: 6 },
+        Field { name: "gun",       ty: ElementType::U8,  offset: 7 },
         Field { name: "aim_x",     ty: ElementType::F32, offset: 8 },
         Field { name: "aim_y",     ty: ElementType::F32, offset: 12 },
         Field { name: "aim_z",     ty: ElementType::F32, offset: 16 },
@@ -514,10 +515,9 @@ mod tests {
         }
         assert_eq!(layout_hash(TAG_PAIR[0]), 0xdf17_8262);
         assert_eq!(layout_hash(TAG_PAIR[1]), 0xf024_b003);
-        // The block's own table, by a script of the same kind (written from this file's doc; it gives 0xc8e3660b, the
-        // dummy and the hit's table, for the table before the owner's rounds and reload): the number the page checks
-        // every block against.
-        assert_eq!(LAYOUT_HASH, 0xce77_4043);
+        // The block's own table, by a script of the same kind (written from this file's doc; it gives 0xce774043, the
+        // reload's table, for the table before the owner's gun): the number the page checks every block against.
+        assert_eq!(LAYOUT_HASH, 0xb3ee_1670);
     }
 
     const EMPTY: Section = section("empty", 4, &[]);

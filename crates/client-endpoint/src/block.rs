@@ -57,6 +57,7 @@ const OWN_SOLDIER: usize = word("own", "soldier");
 const OWN_TEAM: usize = byte("own", "team");
 const OWN_STAMINA: usize = byte("own", "stamina");
 const OWN_FLAGS: usize = byte("own", "own_flags");
+const OWN_GUN: usize = byte("own", "gun");
 const OWN_AIM: [usize; 3] = [
     float("own", "aim_x"),
     float("own", "aim_y"),
@@ -169,6 +170,7 @@ fn gun_up(soldier: &OwnSoldier) -> bool {
         raise,
         ammo,
         reload,
+        stowed,
     } = soldier.weapon;
     let state = Weapon {
         gun,
@@ -177,6 +179,7 @@ fn gun_up(soldier: &OwnSoldier) -> bool {
         raise,
         ammo,
         reload,
+        stowed,
     };
     weapon::ready(&state, soldier.flags & SOLDIER_SPRINTING != 0)
 }
@@ -315,7 +318,7 @@ impl BlockWriter {
             for at in OWN_AIM.into_iter().chain([OWN_ROUNDS, OWN_RELOAD]) {
                 put(at, 0);
             }
-            for at in [OWN_TEAM, OWN_STAMINA, OWN_FLAGS] {
+            for at in [OWN_TEAM, OWN_STAMINA, OWN_FLAGS, OWN_GUN] {
                 self.bytes[at] = 0;
             }
             return;
@@ -357,6 +360,7 @@ impl BlockWriter {
         self.bytes[OWN_TEAM] = own.team;
         self.bytes[OWN_STAMINA] = stamina_share(soldier.stamina, stamina_full);
         self.bytes[OWN_FLAGS] = own_flags;
+        self.bytes[OWN_GUN] = soldier.weapon.gun;
         self.bytes[ROW_FLAGS + row] = soldier.flags & ROW_FLAG_BITS;
         self.bytes[ROW_TEAM + row] = soldier.team;
         self.bytes[ROW_READY + row] = u8::from(gun_up(soldier));
@@ -433,6 +437,7 @@ mod tests {
             },
             pull: [0.125_f32, -0.25].map(f32::to_bits),
             weapon: OwnWeapon {
+                gun: 1,
                 ammo: 23,
                 reload: 4_100,
                 ..REST
@@ -449,6 +454,7 @@ mod tests {
         raise: 0,
         ammo: 0,
         reload: 0,
+        stowed: 0,
     };
 
     fn own(soldier: &OwnSoldier, slot: u8) -> Option<Own<'_>> {
@@ -517,8 +523,8 @@ mod tests {
         // Flags, his own team, `ready` (he walks with his gun up) and the spare byte; then his health.
         assert_eq!(writer.bytes()[row + 36..row + 40], [0b0111, 5, 1, 0]);
         assert_eq!(word(&writer, row + 40), 4_321);
-        // The owner's part: the join's team, half a bar (127 of 255), an aim held and no lock, the spare byte.
-        assert_eq!(writer.bytes()[56..60], [2, 127, 2, 0]);
+        // The owner's part: the join's team, half a bar (127 of 255), an aim held and no lock, his gun's rank.
+        assert_eq!(writer.bytes()[56..60], [2, 127, 2, 1]);
         let metres = [-32.01_f32, 0.55, 24.0];
         assert_eq!(floats(&writer, 60, 3), metres.map(f32::to_bits));
         assert_eq!(floats(&writer, 60, 3)[0], (-3_201.0_f32 / 100.0).to_bits());
@@ -552,8 +558,8 @@ mod tests {
 
     /// The row shows five flag bits and the owner two of them, whatever his state's flags hold, each of the row's at the
     /// wire's own bit: with every set of his state's bits, his sprint's lock among them, the row's bits 4, 6 and 7
-    /// are 0, so a locked soldier's row never shows 16, and the lock is the owner's bit 0; the owner's upper six
-    /// bits are 0 (bit 2 is his gun's). An aiming soldier's row shows 32, locked or not, and the owner's byte does not move with it.
+    /// are 0, so a locked soldier's row never shows 16, and the lock is the owner's bit 0; the owner's bit 2 is
+    /// his reload's used try, 0 here, and bits 3 to 7 are 0. An aiming soldier's row shows 32, locked or not, and the owner's byte does not move with it.
     #[test]
     fn the_row_s_flags_are_the_five_it_names_and_the_lock_is_the_owner_s() {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
@@ -575,21 +581,25 @@ mod tests {
         assert_eq!((SOLDIER_AIMING, aiming, locked_rows), (32, 16, 16));
     }
 
-    /// The owner's reload: his rounds and the reload's rest at their places over their whole width, and the used try as
-    /// the owner's bit 2, which the kept click beside it does not set; and all three are 0 again with no soldier.
+    /// The owner's weapon: his gun's rank, his rounds and the reload's rest at their places over their whole width, and the
+    /// used try as the owner's bit 2, which neither the kept click nor the put-away gun's try beside it sets; the put-away
+    /// gun's rounds show nowhere; and all four are 0 again with no soldier.
     #[test]
-    fn the_owner_s_part_holds_his_rounds_his_reload_and_the_used_try() {
+    fn the_owner_s_part_holds_his_gun_his_rounds_his_reload_and_the_used_try() {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
-        for (ammo, reload, flags, shown) in [
-            (36, 0, 0, 2),
-            (0, 5_700, 1, 2),
-            (7, 100, 2, 6),
-            (u16::MAX, u16::MAX, 3, 6),
+        for (gun, ammo, reload, flags, shown) in [
+            (0, 36, 0, 0, 2),
+            (1, 0, 5_700, 1, 2),
+            (1, 7, 100, 2, 6),
+            (0, 7, 100, 5, 2),
+            (u8::MAX, u16::MAX, u16::MAX, 7, 6),
         ] {
             let weapon = OwnWeapon {
+                gun,
                 ammo,
                 reload,
                 flags,
+                stowed: 0x5A5A,
                 ..REST
             };
             let soldier = OwnSoldier {
@@ -599,7 +609,7 @@ mod tests {
             writer.write(&Readout::default(), 0, own(&soldier, 3), &[], FULL, &[]);
             let words = [word(&writer, 72), word(&writer, 76)];
             assert_eq!(words, [ammo, reload].map(u32::from));
-            assert_eq!(writer.bytes()[58], shown);
+            assert_eq!(writer.bytes()[58..60], [shown, gun]);
         }
         writer.write(&Readout::default(), 0, None, &[], FULL, &[]);
         assert!(writer.bytes()[56..].iter().all(|byte| *byte == 0));
@@ -627,6 +637,7 @@ mod tests {
                 raise: weapon.raise,
                 ammo: weapon.ammo,
                 reload: weapon.reload,
+                stowed: weapon.stowed,
             };
             let ready = writer.bytes()[READY];
             assert_eq!(ready, u8::from(weapon::ready(&state, sprinting)));
@@ -641,6 +652,7 @@ mod tests {
             raise: 0,
             ammo: 65_535,
             reload: 65_535,
+            stowed: 65_535,
         };
         // He walks with his gun up; he sprints (the sprinting tick has set the wait, or a made state has not).
         let (up, walking) = block(false, REST);

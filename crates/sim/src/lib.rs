@@ -45,8 +45,8 @@ pub mod loop_rules;
 pub use rng::ChaCha8;
 pub use soldiers::SpawnPoint;
 pub use world::{
-    BUTTON_AIM, BUTTON_FIRE, BUTTON_JUMP, BUTTON_RELOAD, BUTTON_SPRINT, BUTTONS, MOVE_REACH,
-    MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, PlayerRecord, SEED_BYTES,
+    BUTTON_AIM, BUTTON_FIRE, BUTTON_JUMP, BUTTON_RELOAD, BUTTON_SPRINT, BUTTON_SWAP, BUTTONS,
+    MOVE_REACH, MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, PlayerRecord, SEED_BYTES,
     SHARED_STATE_BYTES, Secret, StateSink, TICK_HZ, World, move_in_reach,
 };
 

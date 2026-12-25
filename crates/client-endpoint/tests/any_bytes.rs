@@ -238,6 +238,7 @@ impl Random {
             raise: self.next() as u16,
             ammo: self.next() as u16,
             reload: self.next() as u16,
+            stowed: self.next() as u16,
         };
         OwnSoldier {
             generation: self.next() as u16,
@@ -443,8 +444,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     }
                     // A weapon flag bit that means nothing has no wire form, so the encoder would refuse the record
                     // and the endpoint would never meet it: the record is written without the bit, and the byte is
-                    // put back in its place (the record closes the snapshot, the weapon's ten bytes and his health's
-                    // two close the record, and the weapon's flags are the second of its ten).
+                    // put back in its place (the record closes the snapshot, the weapon's 12 bytes and his health's
+                    // two close the record, and the weapon's flags are the second of its 12).
                     let lie = snapshot.soldier.as_mut().and_then(|soldier| {
                         let flags = soldier.weapon.flags;
                         soldier.weapon.flags &= WEAPON_FLAGS;

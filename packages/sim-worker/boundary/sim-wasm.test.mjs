@@ -88,8 +88,8 @@ test("the block holds the player's soldier: the header counts him, his row is hi
   expect(read(view, soldiers, "flags")).toBe(0b0111);
   expect(Math.hypot(read(view, soldiers, "facing_x"), read(view, soldiers, "facing_z"))).toBeCloseTo(1, 6);
   expect([read(view, own, "stamina"), read(view, own, "own_flags")]).toEqual([255, 2]);
-  // His gun is full, his SMG's 36 rounds, and no reload is under way.
-  expect([read(view, own, "rounds"), read(view, own, "reload")]).toEqual([36, 0]);
+  // His first gun is in his hand and full, his SMG's 36 rounds, and no reload is under way.
+  expect(["gun", "rounds", "reload"].map((name) => read(view, own, name))).toEqual([0, 36, 0]);
   expect(["aim_x", "aim_y", "aim_z"].map((name) => read(view, own, name))).toEqual([3, 0, -4]);
   for (const name of ["pos_x", "pos_y", "pos_z", "vel_x", "vel_y", "vel_z"]) expect(Number.isFinite(read(view, soldiers, name)), name).toBe(true);
   // Every other row is zero.

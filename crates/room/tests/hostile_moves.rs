@@ -14,10 +14,9 @@
 //! applies when a command is due (not newer than the one before, the press pace) are not modelled here: they are
 //! seen to come up, and `any_bytes.rs` holds what they protect.
 //!
-//! The match has his gun (the trigger's step 6: before it the rules held none, and the fire bit and its counter did
-//! nothing here). In every snapshot the weapon record is his row's, field for field, and holds bytes the gun's step
-//! can leave; he never sprints while the room's record holds the fire button; no shot leaves on two ticks in a row;
-//! and shots, waits after a sprint, kept clicks and reloads all come up.
+//! The match has his two guns. In every snapshot the weapon record is his row's, field for field, and holds bytes the
+//! guns' step can leave; he never sprints while the room's record holds the fire button; no shot leaves on two ticks in
+//! a row; and shots of both guns, waits after a sprint, kept clicks and reloads all come up.
 //!
 //! Mustafa's DEPART-4C b (2026-11-28): 2,000,000 commands per CI run, in the release line; the mark's 10 million are
 //! a nightly job's, and the mark stays open in lane 1's status file (PM-0004-60) until that job runs. A debug build
@@ -35,8 +34,8 @@ use sim::rules::Rules;
 use sim::soldiers::spawn_points;
 use sim::weapon::Gun;
 use sim::{
-    BUTTON_AIM, BUTTON_FIRE, BUTTON_RELOAD, BUTTONS, MatchSetup, PLAYER_SLOT, SEED_BYTES, Secret,
-    SpawnPoint, StateSink,
+    BUTTON_AIM, BUTTON_FIRE, BUTTON_RELOAD, BUTTON_SWAP, BUTTONS, MatchSetup, PLAYER_SLOT,
+    SEED_BYTES, Secret, SpawnPoint, StateSink,
 };
 
 const HASH: [u8; 32] = [0xC4; 32];
@@ -118,7 +117,7 @@ impl Random {
     }
 }
 
-/// The repository's own test scene, his movement table and his gun, read by the game's loader: the rules, the static
+/// The repository's own test scene, his movement table and his two guns, read by the game's loader: the rules, the static
 /// world and the spawn table (ranked by id), as a room builds them for a match.
 fn constants() -> (Rules, StaticWorld, Vec<SpawnPoint>) {
     let scene = include_bytes!("../../../content/maps/test-scene.json");
@@ -131,13 +130,17 @@ fn constants() -> (Rules, StaticWorld, Vec<SpawnPoint>) {
     else {
         panic!("the loader takes his movement table");
     };
-    let table = include_bytes!("../../../content/weapons/smg.json");
-    let Ok(content::Document::Weapon(weapon)) = content::load_file("weapons/smg.json", table)
-    else {
-        panic!("the loader takes his weapon table");
+    let gun = |path: &str, table: &[u8]| {
+        let Ok(content::Document::Weapon(weapon)) = content::load_file(path, table) else {
+            panic!("the loader takes {path}");
+        };
+        Some(Gun::take(&weapon).expect("his gun plays"))
     };
+    let smg = include_bytes!("../../../content/weapons/smg.json");
+    let rifle = include_bytes!("../../../content/weapons/rifle.json");
     let rules = Rules {
-        gun: Some(Gun::take(&weapon).expect("his gun plays")),
+        gun: gun("weapons/smg.json", smg),
+        second: gun("weapons/rifle.json", rifle),
         ..Rules::take(&movement).expect("his table plays")
     };
     let statics = StaticWorld::build(&map).expect("the scene builds");
@@ -229,10 +232,10 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
     let (mut near, mut sweeps) = (0_u64, 0_u64);
     // The snapshots whose soldier aimed down the sights, and those whose soldier sprinted.
     let (mut aimed, mut sprinted) = (0_u64, 0_u64);
-    // His gun: the snapshots a shot left in (his weapon's gap rose), those in the wait after a sprint, those with a
-    // click kept, and those a reload ended in.
-    let gun = rules.gun.expect("the match has his gun");
-    let (mut shots, mut waits, mut kept, mut loads) = (0_u64, 0_u64, 0_u64, 0_u64);
+    // His guns: the snapshots a shot left in (his weapon's gap rose), a gun each, those in the wait after a sprint, those
+    // with a click kept, and those a reload ended in.
+    let guns = [&rules.gun, &rules.second].map(|gun| *gun.as_ref().expect("he has two guns"));
+    let (mut shots, mut waits, mut kept, mut loads) = ([0_u64; 2], 0_u64, 0_u64, 0_u64);
     while made < COMMANDS {
         // Matches start at 0 and, every other one, short of a multiple of 65,536 ticks: far from the counter's end,
         // where the step stops by design.
@@ -255,8 +258,8 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
         let (mut sequence, mut next_tick) = (matches.wrapping_mul(7919) as u16, start_tick);
         let mut presses = [0_u8; BUTTONS];
         let mut newest_snapshot = None;
-        // His weapon's gap and its reload in the snapshot before, and whether a shot left in it.
-        let (mut gap, mut reload, mut shot_before) = (0_u16, 0_u16, false);
+        // His weapon's gap, its reload and its rank in the snapshot before, and whether a shot left in it.
+        let (mut gap, mut reload, mut rank, mut shot_before) = (0_u16, 0_u16, 0_u8, false);
         let end = (made + PER_MATCH).min(COMMANDS);
         while made < end {
             let tick = room.world().tick();
@@ -297,14 +300,17 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
                     "match {matches}, command {made}: the wire's weapon"
                 );
                 assert_eq!(
-                    (wire.raise, wire.ammo, wire.reload),
-                    (his.raise, his.ammo, his.reload),
+                    (wire.raise, wire.ammo, wire.reload, wire.stowed),
+                    (his.raise, his.ammo, his.reload, his.stowed),
                     "match {matches}, command {made}: the wire's weapon"
                 );
+                let gun = guns[usize::from(wire.gun)];
+                let other = guns[usize::from(wire.gun ^ 1)];
                 assert!(
-                    (wire.gun, wire.flags & !WEAPON_FLAGS) == (0, 0)
+                    wire.flags & !WEAPON_FLAGS == 0
                         && (wire.flags & WEAPON_RELOAD_TRIED == 0 || wire.reload > 0)
-                        && wire.cooldown <= gun.interval
+                        && wire.stowed <= other.magazine
+                        && wire.cooldown <= u16::max(gun.interval, other.interval)
                         && wire.raise <= gun.raise
                         && wire.ammo <= gun.magazine
                         && wire.reload <= gun.reload
@@ -321,9 +327,11 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
                     !(shot && shot_before),
                     "match {matches}, command {made}: two shots in a row"
                 );
-                loads += u64::from(reload > 0 && wire.reload == 0);
+                // The gun he held as the tick began fired, and a reload is over when that gun is still in his hand.
+                loads += u64::from(reload > 0 && wire.reload == 0 && wire.gun == rank);
+                shots[usize::from(rank)] += u64::from(shot);
                 (gap, reload, shot_before) = (wire.cooldown, wire.reload, shot);
-                shots += u64::from(shot);
+                rank = wire.gun;
                 waits += u64::from(wire.raise != 0);
                 kept += u64::from(wire.flags & WEAPON_CLICK_KEPT != 0);
                 let mut finite = Finite(None);
@@ -341,10 +349,13 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
             for count in &mut presses {
                 *count = count.wrapping_add(u8::from(random.chance(15)));
             }
-            // Three stretches of 512 commands in four leave the reload button alone, so that his gun also fires: a
-            // press on 15 commands in 100 keeps it reloading nearly all the time.
+            // Three stretches of 512 commands in four press neither the reload button nor the swap's here (the breaking of
+            // the rules below still moves them), so that his gun also fires: a press on 15 commands in 100 keeps it
+            // reloading, or changing, nearly all the time.
             if (made / 512) % 4 != 0 {
-                presses[BUTTON_RELOAD] = before[BUTTON_RELOAD];
+                for button in [BUTTON_RELOAD, BUTTON_SWAP] {
+                    presses[button] = before[button];
+                }
             }
             // The move: every pair of two `i8` in turn, by an odd step around the 16-bit circle, so that each pair
             // comes once in every 65,536 commands and the pairs past the reach lie spread among the others.
@@ -462,7 +473,7 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
         "hostile moves: {made} commands made ({fed} fed with their copies) in {matches} matches and {steps} ticks; \
          {ran} ran ({late} late, {missing} sequences missing); false acks, ahead, move, aim, not newer, presses, \
          duplicates, stale, queue full, snapshots {others:?}; the movement swept {sweeps} times and found \
-         {near} shapes near him; he aimed in {aimed} snapshots and sprinted in {sprinted}; {shots} shots left, \
+         {near} shapes near him; he aimed in {aimed} snapshots and sprinted in {sprinted}; {shots:?} shots left, a gun each, \
          his gun waited after a sprint in {waits} snapshots, kept a click in {kept} and was loaded {loads} times; {:.1} s",
         started.elapsed().as_secs_f64()
     );
@@ -504,7 +515,11 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
     // The held bits and the press counters reach the fire button and the reload's too: shots left in a good part of the
     // snapshots, his gun waited after sprints, clicks were kept, and it was loaded many times.
     assert!(
-        shots > steps / 12 && waits > steps / 10 && kept > steps / 20 && loads > steps / 1_000,
-        "{shots} shots, {waits} waiting, {kept} with a click kept, {loads} reloads, in {steps} snapshots"
+        shots[0] > steps / 20
+            && shots[1] > steps / 2_000
+            && waits > steps / 10
+            && kept > steps / 20
+            && loads > steps / 1_000,
+        "{shots:?} shots, {waits} waiting, {kept} with a click kept, {loads} reloads, in {steps} snapshots"
     );
 }

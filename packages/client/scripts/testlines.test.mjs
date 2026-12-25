@@ -8,8 +8,8 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   CAMERA_GROUPS, CAMERA_HEADER, CAMERA_HIS_WORD, CAMERA_LEFT_OUT, CAMERA_NOT_CHECKED, CAMERA_SANDBOX_ROWS, CAMERA_WORDS, cameraFills, cameraPresets, cameraText, checkProblems, compareOld,
-  contentText, EXPORT_SHA256, HEADER, MAX_READ_BYTES, MOVEMENT_HIS_WORD, PATHS, PRESET_SIGHTS, presetId, presetTurn, readPlain, readRows, readSource, run as tool, tableMarkdown, WEAPON, WEAPON_HEADER, WEAPON_HIS_WORD,
-  WEAPON_LATER, weaponFills, weaponProblems, withFields, withPresets, writePlain,
+  contentText, EXPORT_SHA256, HEADER, MAX_READ_BYTES, MOVEMENT_HIS_WORD, PATHS, PRESET_SIGHTS, presetId, presetTurn, readPlain, readRows, readSource, RIFLE, run as tool, tableMarkdown, WEAPON, WEAPON_HEADER, WEAPON_HIS_WORD,
+  WEAPON_LATER, WEAPONS, weaponFills, weaponProblems, withFields, withPresets, writePlain,
 } from "./testlines.mjs";
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
@@ -49,7 +49,7 @@ const CONTENT = `{
 const rows = (change) => ({ ...TABLE, rows: change(structuredClone(TABLE.rows)) });
 const fills = () => readRows(EXPORT, TABLE).fills;
 /** A hand-over with no gun: the made-up Export above holds no gun's group, and its tests are the movement table's. */
-const NO_GUN = { ...WEAPON, group: null };
+const NO_GUN = [];
 /** One mode on a made-up tree, whose movement table holds no number of his word alone; with no tree, the tool as it is. */
 const run = (mode, ...tree) => (tree.length === 0 ? tool(mode) : tool(mode, tree[0], tree[1], tree[2], tree[3], tree[4], []));
 
@@ -412,6 +412,7 @@ describe("his Export and the game's first movement table, the repository's own f
     expect(run("--check")).toBe(
       `${PATHS.target}: 36 values, 23 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, and 1 by his word alone, each as the table and his word name it\n` +
         `${PATHS.weapon}: 15 values, 14 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
+        `${PATHS.rifle}: 15 values, 11 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, and 1 by his word alone, and 3 a default for his veto, each as the table and his word name it\n` +
         "content/camera/follow.json: left out of this check: its values started from his Export once and are tuned in the game from then on",
     );
   });
@@ -428,9 +429,9 @@ describe("his Export and the game's first movement table, the repository's own f
     const RENAMED = { "stamina.refill_time_from_empty_s": "stamina_refill_time_s", "measured.soldier_height_m": "body_height_m" };
     const GROUPS = ["movement", "jump", "stamina", "pushing", "aim_down_sights", "measured", "constants.shot_geometry"];
     const { rows } = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../..", PATHS.table), "utf8"));
-    // The gun's rows are held by the same rule, with no rename, in the gun's own tests: the rest are the soldier's.
-    const ofGun = ({ export: name }) => name?.split(".")[0] === WEAPON.group;
-    expect(rows.filter(ofGun).filter((row) => row.field !== undefined).map(({ export: name, field }) => [name.split(".")[0], name.split(".").at(-1) === field])).toEqual(Array(14).fill([WEAPON.group, true]));
+    // The guns' rows are held by the same rule, with no rename, in the guns' own tests: the rest are the soldier's.
+    const ofGun = ({ export: name }) => WEAPONS.some(({ group }) => group === name?.split(".")[0]);
+    expect(rows.filter(ofGun).filter((row) => row.field !== undefined).map(({ export: name, field }) => [name.split(".")[0], name.split(".").at(-1) === field])).toEqual([...Array(14).fill([WEAPON.group, true]), ...Array(11).fill([RIFLE.group, true])]);
     const filled = rows.filter((row) => row.field !== undefined && row.export !== undefined && !ofGun(row));
     expect(filled).toHaveLength(23);
     for (const { export: name, field } of filled) {
@@ -471,7 +472,7 @@ describe("his Export and the game's first movement table, the repository's own f
       expect(Number.isFinite(row.value), row.field).toBe(true);
       expect(row.sandbox, row.field).toMatch(/^src\/[a-z]+\.ts:\d+/);
     }
-    expect(new Set(rows.filter(({ export: name }) => name?.split(".")[0] !== WEAPON.group).map(({ field }) => field).filter(Boolean)).size).toBe(35);
+    expect(new Set(rows.filter(({ export: name }) => !WEAPONS.some(({ group }) => group === name?.split(".")[0])).map(({ field }) => field).filter(Boolean)).size).toBe(35);
   });
 });
 
@@ -482,6 +483,7 @@ describe("his Export and the game's first movement table, the repository's own f
 describe("the gun's hand-over", () => {
   /** A made-up gun: two fields from its group, one value the game is built for, one name that waits, two words. */
   const GUN = {
+    file: "weapon",
     header: { format: "shamble-weapon", id: "popgun", version: 1 },
     group: "popgun",
     later: ["weight_kg"],
@@ -511,20 +513,20 @@ describe("the gun's hand-over", () => {
 
   describe("its rules", () => {
     test("the rows of the gun's group fill the gun's file and no other row does; the movement table's rows are as they were", () => {
-      const { fills: movement, weapon, problems } = readRows(GUN_EXPORT, GUN_TABLE, GUN.group);
+      const { fills: movement, weapons, problems } = readRows(GUN_EXPORT, GUN_TABLE, [GUN]);
       expect(problems).toEqual([]);
       expect(movement).toEqual(fills());
       expect(contentText(movement)).toBe(CONTENT);
-      expect(weapon).toEqual([
+      expect(weapons.get("popgun")).toEqual([
         { field: "rate_s", place: "popgun.rate_s", sandbox: null, value: 0.1 },
         { field: "kick_rad", place: "popgun.kick_rad", sandbox: null, value: 0.3 },
         { field: "walk_speed_m_per_s", place: "popgun.walk_speed_m_per_s", sandbox: null, value: 9 },
       ]);
       // With no gun's group named, the same rows are the movement table's: its walking speed is then filled twice.
-      expect(readRows(GUN_EXPORT, GUN_TABLE, null).problems).toEqual(['row 9 ("popgun.walk_speed_m_per_s"): the field walk_speed_m_per_s is filled twice']);
+      expect(readRows(GUN_EXPORT, GUN_TABLE, NO_GUN).problems).toEqual(['row 9 ("popgun.walk_speed_m_per_s"): the field walk_speed_m_per_s is filled twice']);
       // Within the gun's file a field is filled once, and a header's name is no field there either.
-      expect(readRows(GUN_EXPORT, gunRows((list) => [...list, { export: "popgun.weight_kg", field: "rate_s" }]), GUN.group).problems).toEqual(['row 10 ("popgun.weight_kg"): the field rate_s is filled twice']);
-      expect(readRows(GUN_EXPORT, gunRows((list) => [{ ...list[0], field: "format" }, ...list.slice(1)]), GUN.group).problems).toEqual(['row 6 ("popgun.rate_s"): "format" is not a field\'s name']);
+      expect(readRows(GUN_EXPORT, gunRows((list) => [...list, { export: "popgun.weight_kg", field: "rate_s" }]), [GUN]).problems).toEqual(['row 10 ("popgun.weight_kg"): the field rate_s is filled twice']);
+      expect(readRows(GUN_EXPORT, gunRows((list) => [{ ...list[0], field: "format" }, ...list.slice(1)]), [GUN]).problems).toEqual(['row 6 ("popgun.rate_s"): "format" is not a field\'s name']);
     });
 
     test("the gun's file is its header, its rows and his word since: his word in the place of the Export's number, and his word alone", () => {
@@ -539,9 +541,9 @@ describe("the gun's hand-over", () => {
       expect(contentText(made, GUN.header)).toBe(GUN_TEXT);
       expect(weaponProblems(GUN_EXPORT, GUN_TABLE, GUN_TEXT, GUN)).toEqual([]);
       // The rows the table reads are not changed by the gun's hand-over: his word is laid over a copy.
-      expect(readRows(GUN_EXPORT, GUN_TABLE, GUN.group).weapon[1].value).toBe(0.3);
+      expect(readRows(GUN_EXPORT, GUN_TABLE, [GUN]).weapons.get("popgun")[1].value).toBe(0.3);
       // The table as people read it names the gun's file before a gun row's field, and his Export's own value.
-      expect(tableMarkdown(GUN_EXPORT, GUN_TABLE, GUN).split("\n").slice(-4)).toEqual([
+      expect(tableMarkdown(GUN_EXPORT, GUN_TABLE, [GUN]).split("\n").slice(-4)).toEqual([
         "| `popgun.rate_s` | s |  | the time between two pops | `weapons/popgun.json`: `rate_s` | 0.1 |",
         "| `popgun.kick_rad` | rad |  | its kick | `weapons/popgun.json`: `kick_rad` | 0.3 |",
         "| `popgun.bloom_rad` |  |  | the game is built without bloom | must be 0 | 0 |",
@@ -613,7 +615,7 @@ describe("the gun's hand-over", () => {
       // A row with no place in his Export names no group, so it is the movement table's and never the gun's: the
       // gun's file takes its numbers from his Export's group and from his word, and from nowhere else.
       const tabled = gunRows((list) => [...list, { field: "grace_s", value: 0.2, sandbox: "src/gun.ts:1" }]);
-      expect(readRows(GUN_EXPORT, tabled, GUN.group).fills.at(-1)).toEqual({ field: "grace_s", place: null, sandbox: "src/gun.ts:1", value: 0.2 });
+      expect(readRows(GUN_EXPORT, tabled, [GUN]).fills.at(-1)).toEqual({ field: "grace_s", place: null, sandbox: "src/gun.ts:1", value: 0.2 });
       expect(weaponFills(GUN_EXPORT, tabled, GUN)).toEqual(weaponFills(GUN_EXPORT, GUN_TABLE, GUN));
     });
   });
@@ -634,7 +636,7 @@ describe("the gun's hand-over", () => {
       return folder;
     };
     const at = (folder, name) => path.join(folder, PATHS[name]);
-    const go = (mode, folder, gun = GUN) => run(mode, folder, PATHS, pinned, undefined, gun);
+    const go = (mode, folder, ...guns) => run(mode, folder, PATHS, pinned, undefined, guns.length === 0 ? [GUN] : guns);
     beforeAll(() => {
       base = mkdtempSync(path.join(tmpdir(), "shamble-testlines-gun-"));
     });
@@ -683,9 +685,35 @@ describe("the gun's hand-over", () => {
       // His word's guard stops the write the same way: a later Export's own number is not written over his word.
       writeFileSync(at(folder, "table"), JSON.stringify(GUN_TABLE));
       expect(() => go("write-weapon", folder, { ...GUN, hisWord: [{ ...GUN.hisWord[0], replaces: 0.25 }] })).toThrow("no longer the 0.25 that his word (a made-up word) replaced with 0: ask him which holds");
-      expect(() => go("write-weapon", folder, NO_GUN)).toThrow("this hand-over names no gun group: nothing is written");
+      expect(() => run("write-weapon", folder, PATHS, pinned, undefined, NO_GUN)).toThrow("this hand-over names no gun group: nothing is written");
       expect(readdirSync(path.join(folder, "content/weapons"))).toEqual([]);
       expect(readFileSync(at(folder, "target"), "utf8")).toBe(CONTENT);
+    });
+
+    // Two guns (the rifle beside the SMG): each group's rows fill its own file, a field's name in both, and what neither
+    // his Export nor his word gives a gun stands in a list of its own, said as a default and never as his.
+    test("each gun of two has its own file; a default is said as one; and a refused second gun writes neither", () => {
+      const folder = tree("two");
+      const POT = { ...GUN, file: "rifle", header: { ...GUN.header, id: "potgun" }, group: "potgun", later: [], hisWord: [], defaults: [{ field: "grace_s", value: 7, word: "nobody's word" }] };
+      const exported = `${JSON.stringify({ ...GUN_EXPORT, values: { ...GUN_EXPORT.values, potgun: { rate_s: 5 } } }, null, 2)}\n`;
+      const both = (mode, guns = [GUN, POT]) => run(mode, folder, PATHS, sha256(exported), undefined, guns);
+      writeFileSync(at(folder, "export"), exported);
+      writeFileSync(at(folder, "manifest"), `file: ${PATHS.export}\nsha256: ${sha256(exported)}\n`);
+      writeFileSync(at(folder, "table"), JSON.stringify(gunRows((list) => [...list, { export: "potgun.rate_s", field: "rate_s" }])));
+      both("write");
+      expect(both("write-weapon").split("\n").map((line) => line.replace(/ \(sha256 \w+\.\.\.\)/, ""))).toEqual([
+        `${PATHS.weapon}: 4 values, 3 from his Export and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, written`,
+        `${PATHS.rifle}: 2 values, 1 from his Export and 0 from his sandbox, and 1 a default for his veto, written`,
+      ]);
+      expect(readFileSync(at(folder, "weapon"), "utf8")).toBe(GUN_TEXT);
+      const potText = '{\n  "format": "shamble-weapon",\n  "grace_s": 7,\n  "id": "potgun",\n  "rate_s": 5,\n  "version": 1\n}\n';
+      expect(readFileSync(at(folder, "rifle"), "utf8")).toBe(potText);
+      expect(both("--check").split("\n")).toHaveLength(4);
+      writeFileSync(at(folder, "rifle"), potText.replace("7", "8"));
+      expect(() => both("--check")).toThrow(`as the table names them:\n  ${PATHS.rifle}: grace_s is 8, and the default has 7 (nobody's word)`);
+      rmSync(at(folder, "weapon"));
+      expect(() => both("write-weapon", [GUN, { ...POT, defaults: [{ field: "rate_s", value: 1, word: "w" }] }])).toThrow("the default's rate_s: the field is filled twice");
+      expect(readdirSync(path.join(folder, "content/weapons"))).toEqual(["rifle.json"]);
     });
 
     test("the gun's file is not read or written through a link, nor into a folder that is one", () => {
@@ -728,7 +756,7 @@ describe("the gun's hand-over", () => {
       const fields = [...kind.matchAll(/^ {4}Field \{ name: "([a-z_0-9]+)",/gm)].map((found) => found[1]);
       expect(fields).toHaveLength(15);
       expect(Object.keys(JSON.parse(read("weapon"))).sort()).toEqual([...fields, ...Object.keys(WEAPON_HEADER)].sort());
-      expect(WEAPON).toEqual({ header: WEAPON_HEADER, group: "smg", later: WEAPON_LATER, hisWord: WEAPON_HIS_WORD });
+      expect(WEAPON).toEqual({ file: "weapon", header: WEAPON_HEADER, group: "smg", later: WEAPON_LATER, hisWord: WEAPON_HIS_WORD });
     });
 
     // The gun's group in his Export, name by name: each of its 17 names stands in exactly one of three places, so no
@@ -786,6 +814,26 @@ describe("the gun's hand-over", () => {
       // His damage and falloff, as his Export holds them: 8 points, full to 15 m, down to a fifth at 35 m; no kick; 36
       // rounds, a reload of 1.9 s and its band from 40 % on, 20 % wide.
       expect(others.slice(4).map((name) => gun[name])).toEqual([8, 15, 35, 0.2, 0, 36, 1.9, 40, 20]);
+    });
+
+    // The rifle: each of its 14 names in his Export stands in one place, eleven of them bit for bit in its file, the
+    // kept click is the SMG's word, and the falloff is a default nobody said: full damage as far as it reaches.
+    test("the rifle's file is what write-weapon gives: his Export's eleven bit for bit, his word's one, a default's three, and two names that wait", () => {
+      const { exp, table } = source();
+      const rifle = JSON.parse(read("rifle"));
+      expect(PATHS.rifle).toBe(`content/weapons/${RIFLE.header.id}.json`);
+      expect(weaponProblems(exp, table, read("rifle"), RIFLE)).toEqual([]);
+      expect(Object.keys(rifle)).toEqual(Object.keys(JSON.parse(read("weapon"))));
+      const ofRifle = table.rows.filter((row) => row.export?.split(".")[0] === "rifle");
+      const filled = ofRifle.filter((row) => row.field !== undefined).map(({ field }) => field);
+      expect(filled).toHaveLength(11);
+      for (const name of filled) expect(Object.is(rifle[name], exp.values.rifle[name]), name).toBe(true);
+      expect(filled.map((name) => rifle[name])).toEqual([0.2, 300, 0.25, 0.022, 0.006, 34, 2, 1, 3.5, 40, 20]);
+      expect(ofRifle.filter((row) => row.must_be !== undefined).map((row) => [row.export, row.must_be])).toEqual([["rifle.spread_per_shot_rad", 0]]);
+      expect([...ofRifle.map((row) => row.export.split(".")[1]), ...RIFLE.later].sort()).toEqual(Object.keys(exp.values.rifle).sort());
+      expect([rifle.click_kept_within_s, RIFLE.hisWord[0].value]).toEqual(Array(2).fill(WEAPON_HIS_WORD[1].value));
+      expect([rifle.falloff_start_m, rifle.falloff_end_m, rifle.falloff_min_share]).toEqual([rifle.range_m, rifle.range_m, 1]);
+      expect(Object.keys(exp.values.rifle).filter((name) => name.startsWith("falloff"))).toEqual([]);
     });
   });
 });

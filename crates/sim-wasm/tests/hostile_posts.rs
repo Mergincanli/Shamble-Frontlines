@@ -12,8 +12,8 @@
 //! while he does; and every number of the state is finite. The floats of the mark ("NaN, infinities") can enter only
 //! here: a command carries whole numbers alone.
 //!
-//! The match has his gun, so the same posts pull its trigger any way a page can: held, clicked, clicked by counts
-//! that move by anything. Held on every step: his weapon's bytes are lawful (`lawful`), he never sprints while the
+//! The match has his two guns, so the same posts pull the trigger and change the gun any way a page can: held, clicked,
+//! clicked by counts that move by anything. Held on every step: his weapon's bytes are lawful (`lawful`), he never sprints while the
 //! room's record holds the fire button, and no shot leaves on two ticks in a row. Two more tests post a burst of
 //! clicks beside a held button, and clicks with rays that are none beside the same clicks with no ray.
 //!
@@ -24,8 +24,8 @@ use sim::collision::RAY_REACH;
 use sim::soldiers::{AIMING, SPRINTING};
 use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, RELOAD_TRIED, Weapon};
 use sim::{
-    BUTTON_AIM, BUTTON_FIRE, BUTTON_RELOAD, PLAYER_SLOT, SEED_BYTES, Secret, StateSink,
-    move_in_reach,
+    BUTTON_AIM, BUTTON_FIRE, BUTTON_RELOAD, BUTTON_SWAP, PLAYER_SLOT, SEED_BYTES, Secret,
+    StateSink, move_in_reach,
 };
 use sim_wasm::{MODE_LOCAL, MODE_LOCAL_TARGETS, Sim};
 
@@ -106,7 +106,7 @@ impl Random {
     }
 }
 
-/// The repository's test scene, his movement table and his gun as a bundle: the content a local match is made on.
+/// The repository's test scene, his movement table and his two guns as a bundle: the content a local match is made on.
 fn bundle() -> Vec<u8> {
     let files = [
         (
@@ -118,6 +118,10 @@ fn bundle() -> Vec<u8> {
             include_str!("../../../content/movement/soldier.json"),
         ),
         (
+            "weapons/rifle.json",
+            include_str!("../../../content/weapons/rifle.json"),
+        ),
+        (
             "weapons/smg.json",
             include_str!("../../../content/weapons/smg.json"),
         ),
@@ -125,23 +129,35 @@ fn bundle() -> Vec<u8> {
     content::bundle::write(&files).into_bytes()
 }
 
-/// His gun's rules, from the weapon document the bundle holds.
-fn gun() -> Gun {
-    let table = include_bytes!("../../../content/weapons/smg.json");
-    let Ok(content::Document::Weapon(table)) = content::load_file("weapons/smg.json", table) else {
-        panic!("the loader takes his weapon table");
-    };
-    Gun::take(&table).expect("his table plays")
+/// His guns' rules by their rank, from the weapon documents the bundle holds: the SMG, then the rifle.
+fn guns() -> [Gun; 2] {
+    let smg = include_bytes!("../../../content/weapons/smg.json");
+    let rifle = include_bytes!("../../../content/weapons/rifle.json");
+    [
+        ("weapons/smg.json", &smg[..]),
+        ("weapons/rifle.json", rifle),
+    ]
+    .map(|(path, table)| {
+        let Ok(content::Document::Weapon(table)) = content::load_file(path, table) else {
+            panic!("the loader takes {path}");
+        };
+        Gun::take(&table).expect("his table plays")
+    })
 }
 
-/// Whether a weapon's bytes are ones the gun's step can leave, whatever was posted: the one gun there is, no flag
-/// bit no flag has, its timers inside the gun's own numbers, no more rounds than its magazine, and never empty, nor its
-/// reload's try used up, with no reload under way.
-fn lawful(gun: &Gun, weapon: &Weapon) -> bool {
-    (weapon.gun, weapon.flags & !ALL_FLAGS) == (0, 0)
-        && weapon.cooldown <= gun.interval
+/// Whether a weapon's bytes are ones the guns' step can leave, whatever was posted: one of the two guns, no flag bit no
+/// flag has, its timers inside that gun's own numbers (the gap may still be the other's), no more rounds in either gun
+/// than its magazine, and never empty, nor its reload's try used up, with no reload under way.
+fn lawful(guns: &[Gun; 2], weapon: &Weapon) -> bool {
+    let rank = usize::from(weapon.gun);
+    let (Some(gun), Some(other)) = (guns.get(rank), guns.get(rank ^ 1)) else {
+        return false;
+    };
+    weapon.flags & !ALL_FLAGS == 0
+        && weapon.cooldown <= u16::max(gun.interval, other.interval)
         && weapon.raise <= gun.raise
         && weapon.ammo <= gun.magazine
+        && weapon.stowed <= other.magazine
         && weapon.reload <= gun.reload
         && (weapon.ammo > 0 || weapon.reload > 0)
         && (weapon.flags & RELOAD_TRIED == 0 || weapon.reload > 0)
@@ -203,13 +219,14 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
     let (mut aimed, mut aims, mut moves) = (0_u32, 0_u32, 0_u32);
     // On how many steps he aimed down the sights.
     let mut sights = 0_u32;
-    // His gun: the steps a shot left on (his weapon's gap rose), those in the wait after a sprint, those with a click
-    // kept, and those a reload ended on; the gap and the reload after the step before, and whether a shot left on it.
-    let gun = gun();
-    let (mut shots, mut waits, mut kept, mut loads) = (0_u32, 0_u32, 0_u32, 0_u32);
-    let (mut gap, mut reload, mut shot_before) = (0_u16, 0_u16, false);
+    // His guns: the steps a shot left on (his weapon's gap rose), a gun each, those in the wait after a sprint, those with
+    // a click kept, and those a reload ended on; the gap, the reload and the rank after the step before, and whether a
+    // shot left on it.
+    let guns = guns();
+    let (mut shots, mut waits, mut kept, mut loads) = ([0_u32; 2], 0_u32, 0_u32, 0_u32);
+    let (mut gap, mut reload, mut rank, mut shot_before) = (0_u16, 0_u16, 0_u8, false);
     let (mut last_aim, mut last_move) = (AimCm::NONE, [0_i8; 2]);
-    let mut reload_presses = 0_u32;
+    let mut quiet_presses = 0_u32;
     let mut now = 0.0_f64;
     for number in 0..POSTS {
         // The post's number: the next one most often; else the same again, an earlier one, or any number.
@@ -235,13 +252,13 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
                 _ => *word,
             };
         }
-        // Three stretches of 512 posts in four leave the reload button's count alone (the third word's first byte), so
-        // that his gun also fires: with any count it reloads nearly all the time.
-        assert_eq!((BUTTON_RELOAD / 4, BUTTON_RELOAD % 4), (2, 0));
+        // Three stretches of 512 posts in four leave the reload button's count and the swap's alone (the third word's first
+        // two bytes), so that his guns also fire: with any count they reload, or change, nearly all the time.
+        assert_eq!((BUTTON_RELOAD, BUTTON_SWAP), (8, 9));
         if (number / 512) % 4 != 0 {
-            presses[2] = presses[2] & !0xFF | reload_presses;
+            presses[2] = presses[2] & !0xFFFF | quiet_presses;
         }
-        reload_presses = presses[2] & 0xFF;
+        quiet_presses = presses[2] & 0xFFFF;
         let [p0, p1, p2, p3] = presses;
         let [ox, oy, oz, dx, dy, dz] = random.ray();
         let [view, part] = random.view(sim.local().room().world().tick());
@@ -274,7 +291,7 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
         // The gun under any post: lawful bytes; no sprinting tick while the room's record holds the fire button;
         // and never a shot on two ticks in a row (his SMG's gap is 2.16 ticks, and one step is one tick).
         let his = row.weapon;
-        assert!(lawful(&gun, &his), "post {number}: {his:?}");
+        assert!(lawful(&guns, &his), "post {number}: {his:?}");
         let held_fire = room.world().player().buttons & (1 << BUTTON_FIRE) != 0;
         assert!(
             !(held_fire && row.flags & SPRINTING != 0),
@@ -282,9 +299,11 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
         );
         let shot = his.cooldown > gap;
         assert!(!(shot && shot_before), "post {number}: two shots in a row");
-        loads += u32::from(reload > 0 && his.reload == 0);
+        // The gun he held as the step began fired, and a reload is over when that gun is still in his hand.
+        loads += u32::from(reload > 0 && his.reload == 0 && his.gun == rank);
+        shots[usize::from(rank)] += u32::from(shot);
         (gap, reload, shot_before) = (his.cooldown, his.reload, shot);
-        shots += u32::from(shot);
+        rank = his.gun;
         waits += u32::from(his.raise != 0);
         kept += u32::from(his.flags & CLICK_KEPT != 0);
         let [x, y] = row.held_move;
@@ -311,7 +330,7 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
     let (counters, readout) = (room.counters(), sim.local().endpoint().readout());
     println!(
         "hostile posts: {POSTS} posts; {} commands ran; his aim was a point of the map after {aimed} steps and changed \
-         {aims} times, his move changed {moves} times; rays refused {} and missed {}; {shots} shots left, the gun \
+         {aims} times, his move changed {moves} times; rays refused {} and missed {}; {shots:?} shots left, a gun each, the gun \
          waited after a sprint on {waits} steps, kept a click on {kept} and was loaded {loads} times; {:.1} s",
         counters.commands_run,
         readout.rays_refused,
@@ -334,8 +353,12 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
     // And the fire button and the reload's: shots left on a good part of the steps and not on another, the gun waited
     // after sprints, clicks were kept, and it was loaded many times.
     assert!(
-        shots > POSTS / 8 && waits > POSTS / 20 && kept > POSTS / 25 && loads > POSTS / 1_000,
-        "{shots} shots, {waits} waiting steps, {kept} with a click kept, {loads} reloads, in {POSTS} steps"
+        shots[0] > POSTS / 20
+            && shots[1] > POSTS / 2_000
+            && waits > POSTS / 20
+            && kept > POSTS / 60
+            && loads > POSTS / 1_000,
+        "{shots:?} shots, {waits} waiting steps, {kept} with a click kept, {loads} reloads, in {POSTS} steps"
     );
 }
 
@@ -348,7 +371,7 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
 /// at rest with the rounds he has left, and it stays so to the end: no click is left to fire with no button touched.
 #[test]
 fn a_burst_of_clicks_fires_at_a_hold_s_rate_and_banks_no_shot() {
-    let (gun, bundle) = (gun(), bundle());
+    let (guns, bundle) = (guns(), bundle());
     let make = || Sim::create(&[7; SEED_BYTES], MODE_LOCAL, 0, &bundle).expect("a local match");
     let (mut burst, mut hold) = (make(), make());
     let mut clicks = 0_u8;
@@ -362,7 +385,7 @@ fn a_burst_of_clicks_fires_at_a_hold_s_rate_and_banks_no_shot() {
         step_on(&mut hold, number, held, 0, [0.0; 6]);
         let both = [weapon(&burst), weapon(&hold)];
         assert!(
-            both.iter().all(|his| lawful(&gun, his)),
+            both.iter().all(|his| lawful(&guns, his)),
             "{number}: {both:?}"
         );
         for (at, his) in both.iter().enumerate() {
@@ -381,6 +404,7 @@ fn a_burst_of_clicks_fires_at_a_hold_s_rate_and_banks_no_shot() {
         if number >= 74 {
             let rest = [36 - 29, 36 - 28].map(|ammo| Weapon {
                 ammo,
+                stowed: 1,
                 ..Weapon::NONE
             });
             assert_eq!(both, rest, "post {number}");

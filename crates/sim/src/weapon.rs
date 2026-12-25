@@ -27,13 +27,16 @@ const TICK: u16 = {
 pub const CLICK_KEPT: u8 = 1 << 0;
 /// A weapon flag: the one try to end the reload under way early is used up. Never set with no reload under way.
 pub const RELOAD_TRIED: u8 = 1 << 1;
+/// A weapon flag: the gun he put away went in a reload whose one try was used up. A miss stays a miss: taken up empty,
+/// that gun starts its reload with the try used, or two swaps would undo it.
+pub const STOWED_TRIED: u8 = 1 << 2;
 /// Every flag bit a weapon's state has.
-pub const ALL_FLAGS: u8 = CLICK_KEPT | RELOAD_TRIED;
+pub const ALL_FLAGS: u8 = CLICK_KEPT | RELOAD_TRIED | STOWED_TRIED;
 
-/// The weapon's part of a soldier's row: 10 bytes of the canonical state.
+/// The weapon's part of a soldier's row: 12 bytes of the canonical state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Weapon {
-    /// The gun he holds: its rank among the match's guns (0: the one there is).
+    /// The gun he holds: its rank among the match's guns (`Rules::gun_of`; 0 or 1).
     pub gun: u8,
     /// The flag bits above.
     pub flags: u8,
@@ -46,6 +49,8 @@ pub struct Weapon {
     pub ammo: u16,
     /// Units from the instant of the tick that wrote it until the reload under way is over: 0 when none is.
     pub reload: u16,
+    /// The rounds in the magazine of the gun he put away: 0 in a match with one gun.
+    pub stowed: u16,
 }
 
 impl Weapon {
@@ -57,10 +62,10 @@ impl Weapon {
         raise: 0,
         ammo: 0,
         reload: 0,
+        stowed: 0,
     };
 
-    /// The gun with a full magazine and nothing waiting: how the player's soldier gets it, at the start and on his
-    /// return.
+    /// The gun of rank 0 with a full magazine and nothing waiting, no second gun behind it.
     #[must_use]
     pub const fn loaded(gun: &Gun) -> Self {
         Self {
@@ -125,6 +130,26 @@ pub(crate) const SMG: Gun = Gun {
     falloff_start: 15.0,
     falloff_end: 35.0,
     falloff_min: 0.2,
+};
+
+/// His rifle as his table stands (0.2 s; 0.25 s and the tick that sets it; 0.15 s; 1 round; 3.5 s with the SMG's band;
+/// 34 points a hit at any distance it reaches), but with no spread, so a test's shots go straight.
+#[cfg(test)]
+pub(crate) const RIFLE: Gun = Gun {
+    interval: 600,
+    raise: 850,
+    click_keep: 450,
+    magazine: 1,
+    reload: 10_500,
+    band_from: 4_200,
+    band_to: 6_300,
+    range_m: 300.0,
+    spread_tan: 0.0,
+    spread_tan_sights: 0.0,
+    damage: 34.0,
+    falloff_start: 300.0,
+    falloff_end: 300.0,
+    falloff_min: 1.0,
 };
 
 /// A weapon table that no match can be played on, though every value is inside its range.
@@ -409,6 +434,31 @@ pub fn step(gun: &Gun, state: &mut Weapon, sprinting: bool, fire: Fire) -> Optio
         state.flags |= CLICK_KEPT;
     }
     Some(fire.aim)
+}
+
+/// The swap: he puts his gun away and takes up `next`, the other one. Run right after the tick's step, which is the old
+/// gun's whole: its shot, its click and its press of the reload button came first.
+///
+/// - Each gun keeps its rounds. The reload under way ends with the gun it was for, and no click is kept across a swap.
+/// - A gun taken up empty starts its reload from the beginning by itself, its try used up if that gun's last one was
+///   ([`STOWED_TRIED`]). One with rounds left has those, no reload runs, and the next one he starts has its try.
+/// - He may fire after the new gun's own wait after a sprint. The gap of the shot before runs on under it.
+pub const fn take_up(next: &Gun, state: &mut Weapon) {
+    let (was_tried, tried) = (
+        state.flags & STOWED_TRIED != 0,
+        state.flags & RELOAD_TRIED != 0,
+    );
+    (state.ammo, state.stowed) = (state.stowed, state.ammo);
+    state.gun ^= 1;
+    state.flags = if tried { STOWED_TRIED } else { 0 };
+    state.reload = 0;
+    state.raise = next.raise;
+    if state.ammo == 0 {
+        start_reload(next, state);
+        if was_tried {
+            state.flags |= RELOAD_TRIED;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1249,6 +1299,120 @@ mod tests {
         }
     }
 
+    /// A swap, by its rules, one row each: the gun put away, the one taken up. The rounds change places and the wait is the
+    /// new gun's own; the reload under way ends, the click kept is dropped, the gap runs on. A gun taken up empty starts
+    /// its reload, and a try used up in the reload the last swap ended is used up in that one. A gun taken up with
+    /// rounds left has them, and no try is used.
+    #[test]
+    fn a_swap_puts_one_gun_away_and_takes_the_other_up() {
+        let smg = |ammo, reload, flags, stowed| Weapon {
+            flags,
+            ammo,
+            reload,
+            stowed,
+            ..LOADED
+        };
+        let rifle = |ammo, reload, flags, stowed| Weapon {
+            gun: 1,
+            raise: RIFLE.raise,
+            ..smg(ammo, reload, flags, stowed)
+        };
+        let (kept, tried, away) = (CLICK_KEPT, RELOAD_TRIED, STOWED_TRIED);
+        for (what, before, after) in [
+            ("both full", smg(36, 0, 0, 1), rifle(1, 0, 0, 36)),
+            ("a click kept", smg(9, 0, kept, 1), rifle(1, 0, 0, 9)),
+            ("in a reload", smg(9, 3_000, 0, 1), rifle(1, 0, 0, 9)),
+            ("after a miss", smg(9, 90, tried, 1), rifle(1, 0, away, 9)),
+            ("to an empty gun", smg(9, 0, 0, 0), rifle(0, 10_500, 0, 9)),
+            (
+                "to a missed one",
+                smg(9, 0, away, 0),
+                rifle(0, 10_500, tried, 9),
+            ),
+            (
+                "from a missed one to a missed one",
+                smg(0, 3_000, tried | away, 0),
+                rifle(0, 10_500, tried | away, 0),
+            ),
+        ] {
+            let mut state = before;
+            take_up(&RIFLE, &mut state);
+            assert_eq!(state, after, "{what}");
+        }
+        // Back to a gun with rounds left whose reload was missed: no reload runs, and R starts one with its own try.
+        let mut state = rifle(1, 0, away, 9);
+        state.cooldown = 77;
+        take_up(&SMG, &mut state);
+        let (cooldown, raise) = (77, SMG.raise);
+        let taken = Weapon {
+            cooldown,
+            raise,
+            ..smg(9, 0, 0, 1)
+        };
+        assert_eq!(state, taken);
+        assert_eq!(step(&SMG, &mut state, false, RELOAD), None);
+        assert_eq!((state.reload, state.flags), (5_700, 0));
+    }
+
+    /// When the first shot leaves after a swap on tick 0, with fire held from tick 1: the new gun's own wait and the tick
+    /// that sets it, 6 ticks with his SMG and 9 with his rifle. The rifle's gap (600) is longer than his SMG's wait (550):
+    /// right after its shot a click on tick 1 is dropped (500 of the gap left, the keep 450) and one on tick 2 is kept.
+    #[test]
+    fn the_first_shot_after_a_swap_waits_the_new_gun_s_wait_and_what_is_left_of_the_gap() {
+        let first = |next: &Gun, mut state: Weapon, fire_at: &dyn Fn(u32) -> Fire| {
+            take_up(next, &mut state);
+            (1..20).find(|tick| step(next, &mut state, false, fire_at(*tick)).is_some())
+        };
+        let both = Weapon {
+            stowed: 1,
+            ..LOADED
+        };
+        let shot = Weapon {
+            gun: 1,
+            cooldown: RIFLE.interval,
+            ammo: 0,
+            reload: RIFLE.reload,
+            stowed: 36,
+            ..LOADED
+        };
+        let tap = |on: u32| move |tick| if tick == on { TAP } else { IDLE };
+        assert_eq!(first(&RIFLE, both, &|_| HELD), Some(9));
+        let rested = Weapon {
+            cooldown: 0,
+            ..shot
+        };
+        assert_eq!(first(&SMG, rested, &|_| HELD), Some(6));
+        assert_eq!(first(&SMG, rested, &tap(1)), Some(6));
+        assert_eq!(first(&SMG, shot, &|_| HELD), Some(6));
+        assert_eq!(first(&SMG, shot, &tap(1)), None);
+        assert_eq!(first(&SMG, shot, &tap(2)), Some(6));
+    }
+
+    /// The double click on a gun whose gap is one to two ticks past its keep, as his rifle's is: two clicks caught up in
+    /// one tick may lose the second, which on time was kept, and never give a shot more than on time. With his one round
+    /// no second click is ever kept: the reload starts with the shot.
+    #[test]
+    fn two_clicks_caught_up_on_his_rifle_never_give_a_shot_more_than_on_time() {
+        for magazine in [1, 5] {
+            let gun = Gun { magazine, ..RIFLE };
+            let clicks = |apart: u32, caught_up: bool| {
+                let mut state = Weapon::loaded(&gun);
+                plain_shots(&gun, &mut state, 20, |tick| match (tick, caught_up) {
+                    (0, false) => TAP,
+                    (_, false) if tick == apart => TAP,
+                    (_, true) if tick == apart => Fire { again: true, ..TAP },
+                    _ => IDLE,
+                })
+            };
+            for apart in 1..=6 {
+                let (on_time, late) = (clicks(apart, false), clicks(apart, true));
+                assert_eq!(late, [apart], "{magazine} rounds, {apart} apart");
+                let second = magazine > 1 && apart >= 2;
+                assert_eq!(on_time.len(), 1 + usize::from(second), "{apart} apart");
+            }
+        }
+    }
+
     /// The gun told a second time, plainly: every wait is an instant on one clock, in units since tick 0, and nothing
     /// is counted down.
     struct Plain {
@@ -1263,9 +1427,55 @@ mod tests {
         started: i64,
         tried: bool,
         hit: bool,
+        /// The gun put away: its rounds, and whether its reload's try was used up as he put it away.
+        away: (u16, bool),
     }
 
     impl Plain {
+        /// This many rounds in his hand and in the gun put away, and nothing waiting.
+        fn new(rounds: u16, away: u16) -> Self {
+            Self {
+                rounds,
+                gap: 0,
+                up: 0,
+                loaded: 0,
+                loading: false,
+                kept: false,
+                started: 0,
+                tried: false,
+                hit: false,
+                away: (away, false),
+            }
+        }
+
+        /// He takes up `next` at `now`.
+        fn swap(&mut self, next: &Gun, now: i64) {
+            let (rounds, missed) = core::mem::replace(&mut self.away, (self.rounds, self.tried));
+            self.rounds = rounds;
+            (self.loading, self.tried, self.kept) = (false, false, false);
+            (self.loaded, self.up) = (0, now + i64::from(next.raise));
+            if rounds == 0 {
+                self.load(next, now);
+                self.tried = missed;
+            }
+        }
+
+        /// The row's bytes as this telling has them at `now`, for the gun of this rank.
+        fn row(&self, gun: u8, now: i64) -> Weapon {
+            let left = |instant: i64| u16::try_from(i64::max(instant - now, 0)).expect("16 bits");
+            Weapon {
+                gun,
+                flags: if self.kept { CLICK_KEPT } else { 0 }
+                    | if self.tried { RELOAD_TRIED } else { 0 }
+                    | if self.away.1 { STOWED_TRIED } else { 0 },
+                cooldown: left(self.gap),
+                raise: left(self.up),
+                ammo: self.rounds,
+                reload: left(self.loaded),
+                stowed: self.away.0,
+            }
+        }
+
         fn load(&mut self, gun: &Gun, now: i64) {
             self.loading = true;
             self.loaded = now + i64::from(gun.reload);
@@ -1349,17 +1559,7 @@ mod tests {
         for (stream, gun) in (20_u64..).zip(&guns) {
             let mut random = ChaCha8::new(&[7; crate::SEED_BYTES], stream);
             let mut state = Weapon::loaded(gun);
-            let mut plain = Plain {
-                rounds: gun.magazine,
-                gap: 0,
-                up: 0,
-                loaded: 0,
-                loading: false,
-                kept: false,
-                started: 0,
-                tried: false,
-                hit: false,
-            };
+            let mut plain = Plain::new(gun.magazine, 0);
             let mut sprinting = false;
             // Shots out of the magazine in the gun, and over the run: shots, whole reloads, and reloads of an empty gun.
             let (mut out, mut shots, mut loads, mut by_itself) = (0_u16, 0_u32, 0_u32, 0_u32);
@@ -1381,18 +1581,11 @@ mod tests {
                 let now = 1_000 + tick * i64::from(TICK);
                 let answer = step(gun, &mut state, sprinting, fire).is_some();
                 assert_eq!(answer, plain.tick(gun, now, sprinting, fire), "tick {tick}");
-                let left =
-                    |instant: i64| u16::try_from(i64::max(instant - now, 0)).expect("16 bits");
-                let told = Weapon {
-                    gun: 0,
-                    flags: if plain.kept { CLICK_KEPT } else { 0 }
-                        | if plain.tried { RELOAD_TRIED } else { 0 },
-                    cooldown: left(plain.gap),
-                    raise: left(plain.up),
-                    ammo: plain.rounds,
-                    reload: left(plain.loaded),
-                };
-                assert_eq!(state, told, "tick {tick}: {fire:?} on {before:?}");
+                assert_eq!(
+                    state,
+                    plain.row(0, now),
+                    "tick {tick}: {fire:?} on {before:?}"
+                );
                 assert!(
                     !(answer && before.reload > TICK) || plain.hit,
                     "tick {tick}: in a reload"
@@ -1423,6 +1616,93 @@ mod tests {
                 if all_band { misses == 0 } else { misses > 100 },
                 "{counts}"
             );
+        }
+    }
+
+    /// 1,000,000 random ticks with two guns and swaps, half on his SMG and his rifle and half on two small guns whose
+    /// reloads are short: the step and the swap do what the plain telling does, by every byte. And by themselves: a gun
+    /// never gives more shots than it holds between two fills, no reload is skipped (an empty gun is full again only
+    /// after its whole reload in his hand, or by a press in the band), and no miss is undone by a swap (an empty gun
+    /// whose try was used up fills by its time alone).
+    #[test]
+    fn random_ticks_swap_as_the_plain_telling_does() {
+        const TICKS: i64 = 500_000;
+        let small = |magazine, reload, band_to| Gun {
+            magazine,
+            reload,
+            band_from: 200,
+            band_to,
+            ..gun(130, 300, 450)
+        };
+        for (stream, guns) in [
+            (30_u64, [SMG, RIFLE]),
+            (31, [small(3, 900, 400), small(2, 700, 500)]),
+        ] {
+            let mut random = ChaCha8::new(&[7; crate::SEED_BYTES], stream);
+            let mut state = Weapon {
+                stowed: guns[1].magazine,
+                ..Weapon::loaded(&guns[0])
+            };
+            let mut plain = Plain::new(guns[0].magazine, guns[1].magazine);
+            // For each gun: its shots since it was full, the tick its reload started in his hand, and a miss while empty.
+            let (mut out, mut since, mut missed) = ([0_u16; 2], [0_i64; 2], [false; 2]);
+            // Swaps, those out of a reload, shots, fills by time and by a hit, and fills by time after a miss and a swap.
+            let mut seen = [0_u32; 6];
+            let mut sprinting = false;
+            for tick in 0..TICKS {
+                let bits = random.next_u32();
+                sprinting = bits & 0b1_1111 == 0 || (sprinting && bits & 0b110_0000 != 0);
+                let fire = Fire {
+                    held: tick / 128 % 2 == 0 || bits & 0b1000_0000 != 0,
+                    pressed: bits & 0b11_0000_0000 == 0,
+                    again: bits & 0b111_0000_0000 == 0,
+                    aim: AIM,
+                    reload: bits & 0b1_1111_1000_0000_0000 == 0,
+                };
+                // Swaps come in runs: many in some stretches of 256 ticks, few in the others.
+                let often = if tick / 256 % 2 == 0 { 0x7F } else { 0xF };
+                let swap = random.next_u32() & often == 0;
+                let now = 1_000 + tick * i64::from(TICK);
+                let (rank, before) = (state.gun, state);
+                let (at, held) = (usize::from(rank), &guns[usize::from(rank)]);
+                let answer = step(held, &mut state, sprinting, fire).is_some();
+                assert_eq!(
+                    answer,
+                    plain.tick(held, now, sprinting, fire),
+                    "tick {tick}"
+                );
+                assert_eq!(
+                    state,
+                    plain.row(rank, now),
+                    "tick {tick}: {fire:?} on {before:?}"
+                );
+                if plain.hit || (before.reload > 0 && before.reload <= TICK) {
+                    let whole = tick - since[at] >= i64::from(held.reload.div_ceil(TICK));
+                    assert!(plain.hit || whole, "tick {tick}: a reload cut short");
+                    assert!(!(plain.hit && missed[at]), "tick {tick}: a miss undone");
+                    seen[if plain.hit { 4 } else { 3 }] += 1;
+                    seen[5] += u32::from(missed[at] && !plain.hit);
+                    (out[at], missed[at]) = (0, false);
+                }
+                out[at] += u16::from(answer);
+                assert_eq!(out[at] + state.ammo, held.magazine, "tick {tick}");
+                seen[2] += u32::from(answer);
+                if state.reload == held.reload {
+                    since[at] = tick;
+                }
+                missed[at] |= state.ammo == 0 && state.flags & RELOAD_TRIED != 0;
+                if swap {
+                    let (rank, other) = (rank ^ 1, at ^ 1);
+                    seen[0] += 1;
+                    seen[1] += u32::from(state.reload > 0);
+                    take_up(&guns[other], &mut state);
+                    plain.swap(&guns[other], now);
+                    since[other] = tick;
+                    assert_eq!(state, plain.row(rank, now), "tick {tick}: the swap");
+                    assert_eq!(state.stowed, held.magazine - out[at], "tick {tick}");
+                }
+            }
+            assert!(seen.iter().all(|count| *count > 100), "{seen:?}");
         }
     }
 

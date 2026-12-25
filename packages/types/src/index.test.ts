@@ -56,10 +56,10 @@ test("values of the fifteen message types build (their shapes are proven by tsc,
   const ack: SnapshotAck = { group: 0, tick: 90 };
   const input: Input = { acks: [ack], commands: [command] };
   const own: OwnState = { buttons: command.buttons, presses };
-  // His weapon: six whole numbers, the two timers in the simulation's time units (3,000 a second).
-  const weapon: OwnWeapon = { gun: 0, flags: 1, cooldown: 170, raise: 0, ammo: 0, reload: 0 };
-  // @ts-expect-error a weapon holds every one of its six numbers
-  const short: OwnWeapon = { gun: 0, flags: 0, cooldown: 0, raise: 0, ammo: 0 };
+  // His weapon: seven whole numbers, the two timers in the simulation's time units (3,000 a second).
+  const weapon: OwnWeapon = { gun: 0, flags: 1, cooldown: 170, raise: 0, ammo: 0, reload: 0, stowed: 0 };
+  // @ts-expect-error a weapon holds every one of its seven numbers
+  const short: OwnWeapon = { gun: 0, flags: 0, cooldown: 0, raise: 0, ammo: 0, reload: 0 };
   // The own soldier: his row field for field, each float as its bits (0x3f800000 is 1), the stamina a 64-bit count.
   const soldier: OwnSoldier = {
     generation: 1,
@@ -116,7 +116,7 @@ test("values of the fifteen message types build (their shapes are proven by tsc,
   expect(input.commands[0]?.aim).toBe(aim);
   expect(snapshot.baseline_tick).toBeNull();
   expect(snapshot.soldier?.stamina).toBe(288_000_000n);
-  expect([snapshot.soldier?.weapon.cooldown, Object.keys(short)]).toEqual([170, ["gun", "flags", "cooldown", "raise", "ammo"]]);
+  expect([snapshot.soldier?.weapon.cooldown, Object.keys(short)]).toEqual([170, ["gun", "flags", "cooldown", "raise", "ammo", "reload"]]);
 });
 
 // As above: tsc proves the shapes. A content file is JSON, so these are a file's own keys: a shape's `type` and a

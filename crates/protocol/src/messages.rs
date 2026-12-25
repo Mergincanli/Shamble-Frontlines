@@ -10,8 +10,9 @@
 /// The protocol's version, which a `Join` carries and the room checks. 2: the own soldier's record holds his weapon
 /// (70 bytes where version 1 had 60). 3: a snapshot carries the tick's shots. 4 (the dummy and the hit): a shot carries
 /// the soldier it hit and the damage it did, the own soldier his health, and a snapshot the other soldiers. 5 (the
-/// reload): his weapon's rounds and reload are in use, and a flag bit says that the reload's one try is used up.
-pub const PROTOCOL_VERSION: u16 = 5;
+/// reload): his weapon's rounds and reload are in use, and a flag bit says that the reload's one try is used up. 6 (the
+/// rifle): his weapon holds the rounds of the gun he put away, and a flag bit that its reload's try is used up.
+pub const PROTOCOL_VERSION: u16 = 6;
 
 /// The most soldiers a match holds, one a slot (the room ties it to the simulation's table): every slot the wire
 /// names lies below it.
@@ -201,10 +202,12 @@ pub const SOLDIER_FLAGS: u8 = 63;
 pub const WEAPON_CLICK_KEPT: u8 = 1;
 /// The one try to end the reload under way early is used up.
 pub const WEAPON_RELOAD_TRIED: u8 = 2;
+/// The gun he put away went in a reload whose one try was used up.
+pub const WEAPON_STOWED_TRIED: u8 = 4;
 /// Every flag bit a weapon's state has.
-pub const WEAPON_FLAGS: u8 = 3;
+pub const WEAPON_FLAGS: u8 = 7;
 
-/// The receiving player's own weapon, as his row holds it: the row's last ten bytes, field for field. Whole numbers
+/// The receiving player's own weapon, as his row holds it: the row's twelve bytes before his health, field for field. Whole numbers
 /// only. The three timers are in the simulation's time units; what they mean is the simulation's to say
 /// (`sim::weapon::Weapon`). A record has a wire form only when no flag bit beyond `WEAPON_FLAGS` is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -212,7 +215,7 @@ pub const WEAPON_FLAGS: u8 = 3;
 pub struct OwnWeapon {
     /// The gun he holds: its rank among the match's guns.
     pub gun: u8,
-    /// The weapon's flag bits (`WEAPON_CLICK_KEPT` and `WEAPON_RELOAD_TRIED`).
+    /// The weapon's flag bits (`WEAPON_CLICK_KEPT` and the two beside it).
     pub flags: u8,
     /// Units until his next shot is due; 0 when none is owed.
     pub cooldown: u16,
@@ -222,6 +225,8 @@ pub struct OwnWeapon {
     pub ammo: u16,
     /// Units until the reload under way is over; 0 when none is.
     pub reload: u16,
+    /// The rounds in the magazine of the gun he put away; 0 in a match with one gun.
+    pub stowed: u16,
 }
 
 /// The receiving player's own soldier, as the room's simulation holds his row (ADR 0001 part 4: "sent unquantised"):

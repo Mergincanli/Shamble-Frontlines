@@ -188,7 +188,8 @@ pub enum Aim {
 
 /// One stretch of a scripted route: a move held for a number of steps, the buttons held meanwhile, the presses of
 /// Space the page counts on its first step beyond a key-down (a tap shorter than a tick), the clicks of the fire
-/// button and the presses of the reload button it counts there the same way, and what the cursor's ray does.
+/// button and the presses of the reload button and of the swap button it counts there the same way, and what the cursor's
+/// ray does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stretch {
     pub steps: u32,
@@ -198,6 +199,7 @@ pub struct Stretch {
     pub taps: u8,
     pub clicks: u8,
     pub reloads: u8,
+    pub swaps: u8,
     pub aim: Aim,
     /// Whether the posts carry a view time: the ray is cast among the soldiers as a frame half-way between the last
     /// two ticks the page can hold drew them. Without it, among the newest snapshot's.
@@ -247,6 +249,11 @@ impl Stretch {
         Self { reloads, ..self }
     }
 
+    /// The same stretch with one press of the swap button on its first step.
+    const fn swap(self) -> Self {
+        Self { swaps: 1, ..self }
+    }
+
     /// The same stretch with a view time in its posts.
     const fn viewed(self) -> Self {
         Self {
@@ -276,6 +283,7 @@ const fn go(steps: u32, x: i8, y: i8) -> Stretch {
         taps: 0,
         clicks: 0,
         reloads: 0,
+        swaps: 0,
         aim: Aim::None,
         viewed: false,
         name: "",
@@ -328,7 +336,8 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
         };
         for offset in 0..stretch.steps {
             step += 1;
-            // The page counts a press on every key-down, and the stretch's taps, clicks and reloads on its first step.
+            // The page counts a press on every key-down, and the stretch's taps, clicks, reloads and swaps on its
+            // first step.
             for (button, count) in counts.iter_mut().enumerate() {
                 if stretch.held & !held_before & (1 << button) != 0 {
                     *count = count.wrapping_add(1);
@@ -340,6 +349,7 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
                 counts[sim::BUTTON_FIRE] = counts[sim::BUTTON_FIRE].wrapping_add(stretch.clicks);
                 counts[sim::BUTTON_RELOAD] =
                     counts[sim::BUTTON_RELOAD].wrapping_add(stretch.reloads);
+                counts[sim::BUTTON_SWAP] = counts[sim::BUTTON_SWAP].wrapping_add(stretch.swaps);
             }
             if !(uneven && offset != 0 && step % 11 == 10) {
                 post += if uneven { 1 + jitter.next() % 3 } else { 1 };
@@ -817,6 +827,44 @@ pub fn reload(content: &Content) -> Recording {
     routed("reload", RELOAD_ROUTE, true, content)
 }
 
+/// The rifle's recording's route, from the match's spawn on the street, on its content's two guns: the SMG in hand, 36
+/// rounds, and the rifle, 1 round, up 9 ticks after it is taken up, a reload of 105 ticks and its band from the 42nd to the
+/// 62nd of them. Each part's first step is the tick its button is pressed on. `tests/reload_runs.rs` reads his guns after
+/// every step.
+pub const RIFLE_ROUTE: &[Stretch] = &[
+    stand(10).at([-15.0, 0.0, 0.0]).named("at rest"),
+    stand(5).held(FIRE).named("two shots of the SMG"),
+    stand(5).swap().named("the rifle taken up"),
+    // The button held: one shot when the rifle is up, and its reload by itself.
+    stand(50).held(FIRE).named("the rifle's one shot"),
+    // R in the band with the button held: loaded, fired and reloading again on one tick.
+    stand(10).held(FIRE).reload(1).named("a hit and a shot"),
+    // A swap ends the reload; back at the empty rifle it starts from the beginning.
+    stand(10).swap().named("away in the reload"),
+    stand(110).swap().named("back to the empty rifle"),
+    stand(10).held(FIRE).named("another shot"),
+    // The try used up, and two swaps: the reload starts anew, and the press in its band does nothing.
+    stand(5).reload(1).named("too early"),
+    stand(5).swap().named("away after the miss"),
+    stand(50).swap().named("back after the miss"),
+    stand(60).reload(1).named("a second press, in the band"),
+    // A swap in a sprint: he goes on sprinting, and the SMG is up after it as after any sprint.
+    go(20, 0, 127).held(SHIFT).named("a sprint with the rifle"),
+    go(20, 0, 127)
+        .held(SHIFT)
+        .swap()
+        .named("a swap in the sprint"),
+    go(10, 0, 127).held(FIRE).named("the SMG after the sprint"),
+    // Eighteen seconds of the button: the rifle's own pace, a shot every 105 ticks.
+    stand(540).swap().held(FIRE).named("the rifle's own pace"),
+];
+
+/// The rifle's recording: 30 seconds of the two guns, taken up and put away in every way there is.
+#[must_use]
+pub fn rifle(content: &Content) -> Recording {
+    routed("rifle", RIFLE_ROUTE, true, content)
+}
+
 /// Sixteen directions round the compass, each a move of full length or nearly, and standing still.
 const COMPASS: [(i8, i8); 17] = [
     (0, -127),
@@ -878,12 +926,13 @@ pub type Script = fn(&Content) -> Recording;
 
 /// Every committed recording: its name, the map of its frozen content its match is played on, and the script that
 /// makes it.
-pub const RECORDINGS: [(&str, &str, Script); 5] = [
+pub const RECORDINGS: [(&str, &str, Script); 6] = [
     ("first-loop", "test-scene", first_loop),
     ("lane-walk", "test-scene", lane_walk),
     ("walk", "test-scene", walk),
     ("shoot", "test-scene", shoot),
     ("reload", "test-scene", reload),
+    ("rifle", "test-scene", rifle),
 ];
 
 /// The tick whose shared bytes each recording's word-size vector pins.

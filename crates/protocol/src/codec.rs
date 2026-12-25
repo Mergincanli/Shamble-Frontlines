@@ -10,17 +10,17 @@
 //! | `JoinAccepted` 0x02 | slot, team, squad `u8`; mode id length `u8`, the id (UTF-8); mode hash 32; content hash 32; server tick `u32`; tick rate, snapshot rate `u8` |
 //! | `JoinRejected` 0x03 | reason `u8` (1 protocol version, 2 content hash, 3 room full) |
 //! | `Input` 0x10 | ack count `u8`, per ack: group `u8`, tick `u32`; command count `u8`; the newest command: tick `u32`, sequence `u16`, its fields; each older one: how many ticks earlier `u8` (1 to 255), its fields |
-//! | `Snapshot` 0x11 | server tick `u32`; flags `u8`; group `u8`; then, each only with its flag: bit 0 the baseline, as ticks back `u16` (1 or more); bit 1 the newest command received `u16`; bit 2 the last command processed `u16`; bit 3 the own part: buttons `u16`, 16 press counters; bit 4 the own soldier, 72 bytes; bit 5 the tick's shots: their count `u8` (1 to 48), then 36 bytes each; bit 6 the other soldiers: their count `u8` (1 to 47), then 28 bytes each |
+//! | `Snapshot` 0x11 | server tick `u32`; flags `u8`; group `u8`; then, each only with its flag: bit 0 the baseline, as ticks back `u16` (1 or more); bit 1 the newest command received `u16`; bit 2 the last command processed `u16`; bit 3 the own part: buttons `u16`, 16 press counters; bit 4 the own soldier, 74 bytes; bit 5 the tick's shots: their count `u8` (1 to 48), then 36 bytes each; bit 6 the other soldiers: their count `u8` (1 to 47), then 28 bytes each |
 //!
 //! A command's fields are 32 bytes: move x, y `i8`; buttons `u16`; 16 press counters; aim x `i16`, y `u16`, z `i16`;
 //! view tick `u32`, fraction `u16`. An older command's sequence is one below the command before it, so it is not
 //! sent. Commands are sent whole: the delta coding and the narrower widths the network draft plans come before
 //! online play (an `Input` at the cap is 292 bytes here, above the draft's 200 per datagram).
 //!
-//! The own soldier is his row as the simulation holds it, 72 bytes: generation `u16`; flags, team `u8`; position
+//! The own soldier is his row as the simulation holds it, 74 bytes: generation `u16`; flags, team `u8`; position
 //! x, y, z and velocity x, y, z, each the bits of an `f32` as a `u32`; stamina `u64`; facing x, z as two `u32`; the
-//! held move x, y `i8`; the held aim x `i16`, y `u16`, z `i16`; the pull x, z as two `u32`; his weapon, ten bytes:
-//! gun, flags `u8`; cooldown, raise, ammo, reload `u16`; then his health `u16`. A float whose bits are not a finite
+//! held move x, y `i8`; the held aim x `i16`, y `u16`, z `i16`; the pull x, z as two `u32`; his weapon, 12 bytes:
+//! gun, flags `u8`; cooldown, raise, ammo, reload, stowed `u16`; then his health `u16`. A float whose bits are not a finite
 //! number, a flag bit that means nothing (the soldier's or his weapon's), or a soldier that holds no slot refuses
 //! the whole snapshot.
 //!
@@ -62,7 +62,7 @@ pub const FLAG_SHOTS: u8 = 32;
 pub const FLAG_OTHERS: u8 = 64;
 
 /// The own weapon's bytes: ten of his row, before his health.
-pub const OWN_WEAPON_BYTES: usize = 1 + 1 + 2 + 2 + 2 + 2;
+pub const OWN_WEAPON_BYTES: usize = 1 + 1 + 2 + 2 + 2 + 2 + 2;
 
 /// The own soldier's bytes: his row as the simulation holds it.
 pub const OWN_SOLDIER_BYTES: usize = 2 + 1 + 1 + 12 + 12 + 8 + 8 + 2 + 6 + 8 + OWN_WEAPON_BYTES + 2;
@@ -579,8 +579,9 @@ pub fn encode_snapshot(snapshot: &Snapshot, out: &mut Vec<u8>) -> Result<(), Enc
         }
         let weapon = soldier.weapon;
         out.extend_from_slice(&[weapon.gun, weapon.flags]);
-        for timer in [weapon.cooldown, weapon.raise, weapon.ammo, weapon.reload] {
-            put_u16(out, timer);
+        let words = [weapon.cooldown, weapon.raise, weapon.ammo, weapon.reload];
+        for word in words.into_iter().chain([weapon.stowed]) {
+            put_u16(out, word);
         }
         put_u16(out, soldier.health);
     }
@@ -678,7 +679,7 @@ fn decode_others(
     Ok(count)
 }
 
-/// Reads an own soldier's 72 bytes; `Flags` (with the flag byte that held the bit, his or his weapon's) and
+/// Reads an own soldier's 74 bytes; `Flags` (with the flag byte that held the bit, his or his weapon's) and
 /// `NotFinite` for a record that is none.
 fn decode_soldier(reader: &mut Reader) -> Result<OwnSoldier, DecodeError> {
     let (generation, flags, team) = (reader.u16()?, reader.u8()?, reader.u8()?);
@@ -700,6 +701,7 @@ fn decode_soldier(reader: &mut Reader) -> Result<OwnSoldier, DecodeError> {
         raise: reader.u16()?,
         ammo: reader.u16()?,
         reload: reader.u16()?,
+        stowed: reader.u16()?,
     };
     let health = reader.u16()?;
     let soldier = OwnSoldier {
@@ -802,6 +804,7 @@ mod tests {
     use super::*;
     use crate::messages::{
         SHOT_STOP_SHAPE, SOLDIER_AIMING, SOLDIER_ALIVE, WEAPON_CLICK_KEPT, WEAPON_RELOAD_TRIED,
+        WEAPON_STOWED_TRIED,
     };
 
     fn command(tick: u32, sequence: u16, salt: u8) -> Command {
@@ -880,6 +883,7 @@ mod tests {
             raise: 0x0C0B,
             ammo: 0x0E0D,
             reload: 0x100F,
+            stowed: 0x1413,
         }
     }
 
@@ -1063,9 +1067,10 @@ mod tests {
         let full = [&head[..], &words, &[0xF0; 16]].concat();
         assert_eq!(snapshot_bytes(&snapshot(15)), full);
         assert_eq!(snapshot_bytes(&snapshot(0)), [0x11, 0x70, 0x11, 1, 0, 0, 7]);
-        // The own soldier, alone behind the header: his row's 72 bytes in the row's order, each number
+        // The own soldier, alone behind the header: his row's 74 bytes in the row's order, each number
         // little-endian, a float as its bits (12.5 is 0x41480000; the minus zero keeps its sign bit); his weapon's
-        // ten bytes (the gun, the flags, then the two timers, the rounds and the reload), then his health, close it.
+        // twelve bytes (the gun, the flags, then the two timers, the rounds, the reload and the rounds of the gun put
+        // away), then his health, close it.
         let soldier_bytes: [&[u8]; 10] = [
             &[0x02, 0x01, 63, 3],
             &[0, 0, 0x48, 0x41, 0xCD, 0xCC, 0x0C, 0x3F, 0, 0, 0xE8, 0xC0],
@@ -1077,7 +1082,9 @@ mod tests {
             &[0x9C, 37],
             &[0x80, 0xF3, 55, 0, 0x60, 0x09],
             &[0, 0, 0, 0x3E, 0, 0, 0x80, 0xBE],
-            &[4, 1, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10],
+            &[
+                4, 1, 9, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x13, 0x14,
+            ],
             &[0x11, 0x12],
         ];
         let with_soldier = [
@@ -1089,18 +1096,18 @@ mod tests {
         assert_eq!(with_soldier.len(), 7 + OWN_SOLDIER_BYTES);
         assert_eq!(
             (FLAG_SOLDIER, OWN_SOLDIER_BYTES, OWN_WEAPON_BYTES),
-            (16, 72, 10)
+            (16, 74, 12)
         );
     }
 
     #[test]
     fn the_longest_messages_have_the_lengths_the_constants_give() {
         let longest = (MAX_JOIN_BYTES, MAX_INPUT_BYTES, MAX_SNAPSHOT_BYTES);
-        // The longest snapshot holds 48 shots and 47 other soldiers: 3,149 bytes, past the 1,150 of a datagram the
+        // The longest snapshot holds 48 shots and 47 other soldiers: 3,151 bytes, past the 1,150 of a datagram the
         // network draft plans (ADR 0001 part 6), and the longest message of all. Local play's loopback takes it whole
         // (its slots take `MAX_MESSAGE_BYTES`); online play codes the two sections before then.
-        assert_eq!(longest, (1061, 292, 103 + 1 + 48 * 36 + 1 + 47 * 28));
-        assert_eq!(MAX_SNAPSHOT_BYTES, 3_149);
+        assert_eq!(longest, (1061, 292, 105 + 1 + 48 * 36 + 1 + 47 * 28));
+        assert_eq!(MAX_SNAPSHOT_BYTES, 3_151);
         assert_eq!(MAX_MESSAGE_BYTES, MAX_SNAPSHOT_BYTES);
         let join_len = control_bytes(&join(&[1; MAX_TOKEN_BYTES])).len();
         let input_len = input_bytes(&full_input()).len();
@@ -1117,7 +1124,7 @@ mod tests {
     /// Netcode-architect's S1: the own soldier travels field for field, whichever of his flags are set and whichever
     /// other parts the snapshot holds. A float whose bits are no finite number, in any of his ten floats, refuses the
     /// whole snapshot, and so does a flag bit that means nothing and a soldier who holds no slot; the encoder writes
-    /// none of them either. A minus zero is a number like any other and keeps its sign. His weapon's ten bytes
+    /// none of them either. A minus zero is a number like any other and keeps its sign. His weapon's twelve bytes
     /// travel whatever whole numbers they hold, but for a flag bit of its own that means nothing, which refuses the
     /// snapshot by that byte.
     #[test]
@@ -1181,10 +1188,10 @@ mod tests {
         // beside it and with every other one.
         assert_eq!((SOLDIER_AIMING, SOLDIER_FLAGS), (32, 63));
         assert!(refused(SOLDIER_AIMING | SOLDIER_OCCUPIED).is_ok());
-        // His weapon: the record's ten bytes before his health, its flags the second of them. Every whole number
-        // travels in the gun and the four words, with the kept click or without.
+        // His weapon: the record's twelve bytes before his health, its flags the second of them. Every whole number
+        // travels in the gun and the five words, with the kept click or without.
         let weapon_at = record + OWN_SOLDIER_BYTES - OWN_WEAPON_BYTES - 2;
-        assert_eq!(whole_with(weapon()).len(), weapon_at + 10 + 2);
+        assert_eq!(whole_with(weapon()).len(), weapon_at + 12 + 2);
         for (gun, flags, word) in [(0, 0, 0), (255, 1, 65_535), (1, 0, 0x8000), (7, 1, 1)] {
             let sent = OwnWeapon {
                 gun,
@@ -1193,6 +1200,7 @@ mod tests {
                 raise: !word,
                 ammo: word ^ 0x00FF,
                 reload: word.rotate_left(4),
+                stowed: word.rotate_left(9) ^ 0x0F0F,
             };
             let bytes = whole_with(sent);
             let taken = decode_snapshot(&bytes).expect("a weapon of whole numbers is taken");
@@ -1217,7 +1225,7 @@ mod tests {
             (bytes[record + 2], bytes[weapon_at + 1]) = (soldier_flags, flags);
             decode_snapshot(&bytes)
         };
-        for flags in [4, 5, 7, 8, 64, 128, 0xFC, 0xFF] {
+        for flags in [8, 9, 15, 16, 64, 128, 0xF8, 0xFF] {
             let named = Err(DecodeError::Flags(flags));
             assert_eq!(refused_weapon(flags, SOLDIER_FLAGS), named, "{flags}");
             assert_eq!(
@@ -1226,8 +1234,8 @@ mod tests {
                 "{flags}"
             );
         }
-        let bits = [WEAPON_CLICK_KEPT, WEAPON_RELOAD_TRIED, WEAPON_FLAGS];
-        assert_eq!(bits, [1, 2, 3]);
+        let bits = [WEAPON_CLICK_KEPT, WEAPON_RELOAD_TRIED, WEAPON_STOWED_TRIED];
+        assert_eq!((bits, WEAPON_FLAGS), ([1, 2, 4], 7));
         for flags in 0..=WEAPON_FLAGS {
             assert!(refused_weapon(flags, 1).is_ok(), "{flags}");
         }
@@ -1256,7 +1264,7 @@ mod tests {
             },
             OwnSoldier {
                 weapon: OwnWeapon {
-                    flags: 4 | WEAPON_CLICK_KEPT,
+                    flags: 8 | WEAPON_CLICK_KEPT,
                     ..weapon()
                 },
                 ..soldier()

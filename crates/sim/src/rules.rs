@@ -106,6 +106,8 @@ pub struct Rules {
     /// The match's gun, when it has one: `take` gives none, and whoever makes a match on a weapon document sets it
     /// (`Gun::take`). With none no weapon ever moves and the fire button does nothing.
     pub gun: Option<Gun>,
+    /// His second gun, for the swap: `take` gives none, and with none the swap button does nothing.
+    pub second: Option<Gun>,
 }
 
 /// A movement table that no match can be played on, though every value is inside its range.
@@ -350,6 +352,7 @@ impl Rules {
             targets: Targets::NONE,
             headroom_feet: HEADROOM_FEET,
             gun: None,
+            second: None,
         };
         // A rule that is no number would make his place no number in the first tick that reads it, and such a state
         // has no wire form: refused here, where the match starts, by the rule's name.
@@ -371,6 +374,16 @@ impl Rules {
         Ok(rules)
     }
 
+    /// The match's gun of this rank, as his row and a shot name it: 0 the first, 1 the second.
+    #[must_use]
+    pub const fn gun_of(&self, rank: u8) -> Option<&Gun> {
+        match rank {
+            0 => self.gun.as_ref(),
+            1 => self.second.as_ref(),
+            _ => None,
+        }
+    }
+
     /// The first rule that is no finite number, by its name. The pattern names every field, so a rule added later
     /// does not compile until it is listed here or set aside as a whole number.
     fn not_finite(&self) -> Option<&'static str> {
@@ -381,7 +394,7 @@ impl Rules {
             push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
             push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
             slope_limit_tan, gun_height, aim_dead_zone, dummy_health: _, dummy_down: _, hit_radius, hit_height,
-            level_grace, targets: _, headroom_feet: _, gun: _,
+            level_grace, targets: _, headroom_feet: _, gun: _, second: _,
         } = *self;
         #[rustfmt::skip]
         let floats = [
@@ -483,6 +496,7 @@ mod tests {
             targets,
             headroom_feet,
             gun,
+            second,
         } = rules;
         let float = |value: &f32| f64::from(*value);
         let whole = |value: &u64| *value as f64;
@@ -538,6 +552,7 @@ mod tests {
             ),
             // No movement table gives a gun: a match's weapon document does (`Gun::take`).
             ("gun", f64::from(u8::from(gun.is_some()))),
+            ("second", f64::from(u8::from(second.is_some()))),
             // Nor a dummy: a match made with dummies takes them from its map (`soldiers::target_spawns`).
             ("targets", f64::from(u8::from(*targets != Targets::NONE))),
         ]
