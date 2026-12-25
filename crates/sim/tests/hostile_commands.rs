@@ -108,6 +108,8 @@ impl StateSink for Finite {
 fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_inside_the_map() {
     let started = std::time::Instant::now();
     let mut random = Random(0x61);
+    // The reload button's own presses, apart, so that they shift nothing else.
+    let mut reloading = Random(0x62);
     let (rules, statics, spawns) = constants();
     let [low, high] = statics.bounds_m();
     // A millimetre of slack: the edge rule places him by sums of `f32`.
@@ -119,9 +121,10 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
     // The ticks he aimed down the sights, the ticks he sprinted, and the switches from an aimed tick to a sprint.
     let (mut aimed, mut sprinted, mut aim_to_sprint) = (0_u64, 0_u64, 0_u64);
     // His gun: the ticks a shot left on (his weapon's gap rose), those in the wait after a sprint, those with a click
-    // kept, and the reloads that ran to their end.
+    // kept, and the reloads that ended: all, by a hit, and after a miss.
     let gun = rules.gun.expect("the match has his gun");
-    let (mut shots, mut waits, mut kept, mut loads) = (0_u64, 0_u64, 0_u64, 0_u64);
+    let (mut shots, mut waits, mut kept) = (0_u64, 0_u64, 0_u64);
+    let (mut loads, mut hits, mut misses) = (0_u64, 0_u64, 0_u64);
     let mut counts = QueryCounts::default();
     // Which of the 65,536 move pairs were fed.
     let mut pairs = vec![false; 1 << 16];
@@ -179,10 +182,12 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
                     presses[BUTTON_JUMP] = jump_presses;
                 }
                 jump_presses = presses[BUTTON_JUMP];
-                // And three stretches of 512 commands in four leave the reload button alone, so that his gun also
-                // fires: with any counter it reloads nearly all the time.
+                // And three stretches of 512 commands in four press the reload button once in 64 commands, so that his
+                // gun also fires and a reload's one try also comes in its band: with any counter it reloads nearly all
+                // the time, and the try is used up at once.
                 if (fed / 512) % 4 != 0 {
-                    presses[BUTTON_RELOAD] = reload_presses;
+                    let press = u8::from(reloading.below(64) == 0);
+                    presses[BUTTON_RELOAD] = reload_presses.wrapping_add(press);
                 }
                 reload_presses = presses[BUTTON_RELOAD];
                 // The aim: "no aim yet", or any point the type can hold (most of them far outside the map).
@@ -246,7 +251,8 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
                     && his.cooldown <= gun.interval
                     && his.raise <= gun.raise
                     && his.reload <= gun.reload
-                    && (his.ammo > 0 || his.reload > 0),
+                    && (his.ammo > 0 || his.reload > 0)
+                    && (his.flags & weapon::RELOAD_TRIED == 0 || his.reload > 0),
                 "{at}: {his:?}"
             );
             let fires = world.player().buttons & (1 << BUTTON_FIRE) != 0;
@@ -258,11 +264,25 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
             assert!(!(shot && shot_before), "{at}: two shots in a row");
             shot_before = shot;
             shots += u64::from(shot);
+            // A reload ends with its time, or before it by a hit: a press in its band (between its 2,280th unit and its
+            // 3,420th) with its one try not used. Never two hits in one reload, then, whatever the counter does.
             let rest = earlier.weapon.reload;
-            assert!(!(shot && rest > TICK_UNITS), "{at}: a shot in a reload");
+            let hit = rest > TICK_UNITS && his.reload == 0;
+            let into = (gun.reload + TICK_UNITS).saturating_sub(rest);
+            let tried = earlier.weapon.flags & weapon::RELOAD_TRIED != 0;
+            assert!(
+                !hit || (!tried && (2_280..3_420).contains(&into)),
+                "{at}: a reload over {into} units after its start"
+            );
+            assert!(
+                !(shot && rest > TICK_UNITS && !hit),
+                "{at}: a shot in a reload"
+            );
             if rest > 0 && his.reload == 0 {
                 out = 0;
                 loads += 1;
+                hits += u64::from(hit);
+                misses += u64::from(tried);
             }
             out += u16::from(shot);
             assert_eq!(his.ammo + out, gun.magazine, "{at}: his magazine");
@@ -323,7 +343,7 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
          was in the air for {airborne} ticks, stood as high as {highest} m and went as fast as {fastest} m/s; \
          he aimed on {aimed} ticks, sprinted on {sprinted} and went from aiming to a sprint {aim_to_sprint} times; \
          {shots} shots left, his gun waited after a sprint on {waits} ticks and kept a click on {kept}, and was \
-         loaded {loads} times; \
+         loaded {loads} times, {hits} of them by a hit and {misses} after a miss; \
          {counts:?}; {:.1} s",
         fed_pairs,
         started.elapsed().as_secs_f64()
@@ -363,7 +383,12 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
     // The buttons' range reaches the fire button and the reload's too: shots left, his gun waited after sprints, clicks
     // were kept, and it was loaded many times.
     assert!(
-        shots > ticks / 8 && waits > ticks / 10 && kept > ticks / 10 && loads > ticks / 1_000,
+        shots > ticks / 12 && waits > ticks / 10 && kept > ticks / 10 && loads > ticks / 1_000,
         "{shots} shots, {waits} waiting ticks, {kept} with a click kept, {loads} reloads, in {ticks} ticks"
+    );
+    // And the reload's band: presses came in it and outside it.
+    assert!(
+        hits > ticks / 5_000 && misses > ticks / 1_000,
+        "{hits} hits and {misses} misses, in {ticks} ticks"
     );
 }

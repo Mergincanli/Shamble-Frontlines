@@ -800,7 +800,9 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::messages::{SHOT_STOP_SHAPE, SOLDIER_AIMING, SOLDIER_ALIVE, WEAPON_CLICK_KEPT};
+    use crate::messages::{
+        SHOT_STOP_SHAPE, SOLDIER_AIMING, SOLDIER_ALIVE, WEAPON_CLICK_KEPT, WEAPON_RELOAD_TRIED,
+    };
 
     fn command(tick: u32, sequence: u16, salt: u8) -> Command {
         let mut presses = [0; BUTTONS];
@@ -1215,7 +1217,7 @@ mod tests {
             (bytes[record + 2], bytes[weapon_at + 1]) = (soldier_flags, flags);
             decode_snapshot(&bytes)
         };
-        for flags in [2, 3, 4, 64, 128, 0xFE, 0xFF] {
+        for flags in [4, 5, 7, 8, 64, 128, 0xFC, 0xFF] {
             let named = Err(DecodeError::Flags(flags));
             assert_eq!(refused_weapon(flags, SOLDIER_FLAGS), named, "{flags}");
             assert_eq!(
@@ -1224,8 +1226,11 @@ mod tests {
                 "{flags}"
             );
         }
-        assert_eq!((WEAPON_CLICK_KEPT, WEAPON_FLAGS), (1, 1));
-        assert!(refused_weapon(0, 1).is_ok() && refused_weapon(WEAPON_FLAGS, 1).is_ok());
+        let bits = [WEAPON_CLICK_KEPT, WEAPON_RELOAD_TRIED, WEAPON_FLAGS];
+        assert_eq!(bits, [1, 2, 3]);
+        for flags in 0..=WEAPON_FLAGS {
+            assert!(refused_weapon(flags, 1).is_ok(), "{flags}");
+        }
         // A snapshot cut anywhere inside his record is cut, not taken short.
         let whole = snapshot_bytes(&snapshot(31));
         for end in record..whole.len() {
@@ -1251,7 +1256,7 @@ mod tests {
             },
             OwnSoldier {
                 weapon: OwnWeapon {
-                    flags: 2 | WEAPON_CLICK_KEPT,
+                    flags: 4 | WEAPON_CLICK_KEPT,
                     ..weapon()
                 },
                 ..soldier()

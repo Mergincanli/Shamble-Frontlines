@@ -58,10 +58,12 @@ const _: () = {
             && wire::SOLDIER_AIMING == soldiers::AIMING
     );
     assert!(wire::SOLDIER_FLAGS == soldiers::ALL_FLAGS);
-    // His weapon's flags the same way: the kept click is one bit on both sides, and the wire's mask is every flag
-    // the weapon's state has.
+    // His weapon's flags the same way: the kept click and the used try are the same bits on both sides, and the wire's
+    // mask is every flag the weapon's state has.
     assert!(
-        wire::WEAPON_CLICK_KEPT == weapon::CLICK_KEPT && wire::WEAPON_FLAGS == weapon::ALL_FLAGS
+        wire::WEAPON_CLICK_KEPT == weapon::CLICK_KEPT
+            && wire::WEAPON_RELOAD_TRIED == weapon::RELOAD_TRIED
+            && wire::WEAPON_FLAGS == weapon::ALL_FLAGS
     );
     // A shot's stop kinds are the simulation's on the wire, and the wire's list holds every shot a tick can have:
     // one a soldier.
@@ -782,10 +784,10 @@ mod tests {
             "no snapshot while nobody has joined"
         );
         let rejected = |reason| Some(Control::JoinRejected(JoinRejected { reason }));
-        // The version before this one (a shot with no hit, a snapshot with no others) and the one after are both
-        // refused, and the first.
-        assert_eq!(PROTOCOL_VERSION, 4);
-        for other in [1, 3, 5] {
+        // The version before this one (a weapon without the reload's try) and the one after are both refused, and the
+        // first.
+        assert_eq!(PROTOCOL_VERSION, 5);
+        for other in [1, 4, 6] {
             assert_eq!(
                 answer(&mut room, &join(other, HASH)),
                 rejected(RejectReason::ProtocolVersion)

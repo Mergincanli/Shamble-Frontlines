@@ -25,8 +25,10 @@ const TICK: u16 = {
 
 /// A weapon flag: a click made while the gun could not fire waits for it.
 pub const CLICK_KEPT: u8 = 1 << 0;
+/// A weapon flag: the one try to end the reload under way early is used up. Never set with no reload under way.
+pub const RELOAD_TRIED: u8 = 1 << 1;
 /// Every flag bit a weapon's state has.
-pub const ALL_FLAGS: u8 = CLICK_KEPT;
+pub const ALL_FLAGS: u8 = CLICK_KEPT | RELOAD_TRIED;
 
 /// The weapon's part of a soldier's row: 10 bytes of the canonical state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +85,10 @@ pub struct Gun {
     pub magazine: u16,
     /// How long a reload takes: a unit or more. It ends on the first tick at or after its time.
     pub reload: u16,
+    /// The band of the reload in which a press of its button ends it at once, in units since its start: from `band_from`
+    /// on, and before `band_to`. Never past the reload's end; no band when the two are the same.
+    pub band_from: u16,
+    pub band_to: u16,
     /// How far a shot goes, in metres: the table's range as an `f32`, which the page's line takes too.
     pub range_m: f32,
     /// How far a shot may turn sideways for each unit of its way, from the hip and at the sights: the tangents of the
@@ -100,8 +106,8 @@ pub struct Gun {
     pub falloff_min: f32,
 }
 
-/// His SMG as his table stands since the reload (0.072 s; 0.15 s and the tick that sets it; 0.15 s; 36 rounds; 1.9 s;
-/// 55 m; no spread from the hip, and none at the sights by his SPREAD-SIGHTS (b); 8 points a hit, full to 15 m, down to a
+/// His SMG as his table stands since the reload (0.072 s; 0.15 s and the tick that sets it; 0.15 s; 36 rounds; 1.9 s,
+/// with a band from 40 % of it to 60 %; 55 m; no spread from the hip, and none at the sights by his SPREAD-SIGHTS (b); 8 points a hit, full to 15 m, down to a
 /// fifth at 35 m): the gun the simulation's own tests fire. `Gun::take`'s test holds its numbers.
 #[cfg(test)]
 pub(crate) const SMG: Gun = Gun {
@@ -110,6 +116,8 @@ pub(crate) const SMG: Gun = Gun {
     click_keep: 450,
     magazine: 36,
     reload: 5_700,
+    band_from: 2_280,
+    band_to: 3_420,
     range_m: 55.0,
     spread_tan: 0.0,
     spread_tan_sights: 0.0,
@@ -136,6 +144,8 @@ pub enum GunError {
     Magazine,
     /// A reload so short that it is no unit at all: it would never end.
     NoReload,
+    /// A band that ends after its reload: its start and its width come to more than 100 percent.
+    BandPastTheEnd,
     /// A damage that is no count of hundredths from 1 to what a hit's count holds (655.35 points).
     Damage,
     /// A falloff that ends before it starts.
@@ -162,6 +172,10 @@ impl GunError {
                 "the weapon's magazine is no whole number of rounds from 1 to 65535".to_owned()
             }
             Self::NoReload => "the weapon's reload_time_s is no time at all".to_owned(),
+            Self::BandPastTheEnd => {
+                "the weapon's active_reload_window_start_pct and active_reload_window_width_pct come to more than 100"
+                    .to_owned()
+            }
             Self::Damage => {
                 "the weapon's damage is not 0.01 to 655.35 points: no count of hundredths holds it"
                     .to_owned()
@@ -177,8 +191,8 @@ impl Gun {
     /// The rules of a match's gun on this weapon table.
     ///
     /// # Errors
-    /// A table whose durations no tick can count, whose magazine is no count of rounds, whose damage no count holds, or
-    /// whose falloff ends before it starts, by name ([`GunError`]).
+    /// A table whose durations no tick can count, whose magazine is no count of rounds, whose band ends after its reload,
+    /// whose damage no count holds, or whose falloff ends before it starts, by name ([`GunError`]).
     pub fn take(table: &Table) -> Result<Self, GunError> {
         let units = |field: &'static str, seconds: f64| {
             units_from_seconds(seconds).map_err(|why| GunError::Duration { field, why })
@@ -199,6 +213,17 @@ impl Gun {
         if reload == 0 {
             return Err(GunError::NoReload);
         }
+        let reload = held("reload_time_s", reload, u16::MAX)?;
+        // The band's two ends, each a share of the reload rounded to the nearest unit; the content holds both percents at
+        // 0 to 100, so inside the reload by this check.
+        let band_from_pct = table.active_reload_window_start_pct;
+        let band_to_pct = band_from_pct + table.active_reload_window_width_pct;
+        if !(0.0..=100.0).contains(&band_from_pct)
+            || !(band_from_pct..=100.0).contains(&band_to_pct)
+        {
+            return Err(GunError::BandPastTheEnd);
+        }
+        let share = |pct: f64| (f64::from(reload) * pct / 100.0).round() as u16;
         let magazine = table.magazine;
         if magazine.fract() != 0.0 || !(1.0..=f64::from(u16::MAX)).contains(&magazine) {
             return Err(GunError::Magazine);
@@ -219,7 +244,9 @@ impl Gun {
             click_keep: held("click_kept_within_s", keep, u16::MAX)?,
             // Whole and in range by the lines above: the cast loses nothing.
             magazine: magazine as u16,
-            reload: held("reload_time_s", reload, u16::MAX)?,
+            reload,
+            band_from: share(band_from_pct),
+            band_to: share(band_to_pct),
             // The content holds the range above 0 and at most 1,000 m, inside the cast's reach (`RAY_REACH`), and
             // each spread at 0 to 1.5 rad: nothing here can be refused.
             range_m: table.range_m as f32,
@@ -278,20 +305,39 @@ pub const fn ready(state: &Weapon, sprinting: bool) -> bool {
     !sprinting && state.raise == 0
 }
 
-/// Starts a reload in this tick. A click kept until now is dropped with it: it would hold his sprint off for the whole
-/// reload, and a shot would leave by itself at its end.
+/// Starts a reload in this tick, its try not used. A click kept until now is dropped with it: it would hold his sprint off
+/// for the whole reload, and a shot would leave by itself at its end.
 const fn start_reload(gun: &Gun, state: &mut Weapon) {
     state.reload = gun.reload;
-    state.flags &= !CLICK_KEPT;
+    state.flags &= !(CLICK_KEPT | RELOAD_TRIED);
 }
 
-/// The reload under way, one tick on; at its end the magazine is full. It answers what was left of it as the tick
-/// began: 0 when none was under way.
-fn run_reload(gun: &Gun, state: &mut Weapon) -> u16 {
+/// Ends the reload under way: the magazine is full.
+const fn end_reload(gun: &Gun, state: &mut Weapon) {
+    state.reload = 0;
+    state.ammo = gun.magazine;
+    state.flags &= !RELOAD_TRIED;
+}
+
+/// The reload under way, one tick on, with the tick's press of its button. It ends with its time, or at once on a press
+/// in its band; the first press outside the band uses the reload's one try up. It answers what the gun still waited for as
+/// the tick began: what was left of the reload, or 0 when none was under way or a press ended it.
+fn run_reload(gun: &Gun, state: &mut Weapon, pressed: bool) -> u16 {
     let left = state.reload;
-    state.reload = left.saturating_sub(TICK);
-    if left > 0 && state.reload == 0 {
-        state.ammo = gun.magazine;
+    if left <= TICK {
+        if left > 0 {
+            end_reload(gun, state);
+        }
+        return left;
+    }
+    state.reload = left - TICK;
+    if pressed && state.flags & RELOAD_TRIED == 0 {
+        let into = gun.reload.saturating_sub(state.reload);
+        if gun.band_from <= into && into < gun.band_to {
+            end_reload(gun, state);
+            return 0;
+        }
+        state.flags |= RELOAD_TRIED;
     }
     left
 }
@@ -302,7 +348,10 @@ fn run_reload(gun: &Gun, state: &mut Weapon) -> u16 {
 ///
 /// - A reload under way runs in every tick, whatever he does; no shot leaves until it is over, and then the magazine
 ///   is full. The gap and the wait after a sprint run beside it. A press of the reload button starts one, after the
-///   tick's shot if one leaves, unless the magazine was full before that shot; in a reload it does nothing.
+///   tick's shot if one leaves, unless the magazine was full before that shot.
+/// - In a reload the button's first press is its one try: in the gun's band it ends the reload in that tick, and the gun
+///   can fire in it; outside the band it changes nothing. The press that started the reload is never the try, and no
+///   press after the try does anything.
 /// - While he sprints the gun is down: the wait after a sprint starts over, the gap between two shots still runs
 ///   out, and nothing leaves.
 /// - Else, while the gun is more than a tick from being able to fire (the gap, the wait or the reload), all run down
@@ -311,13 +360,13 @@ fn run_reload(gun: &Gun, state: &mut Weapon) -> u16 {
 ///   than its whole gap, so outside a reload it keeps every such press.
 /// - Else the gun can fire in this tick: a shot leaves when the button is held, was pressed this tick, or a click
 ///   is kept. The next gap starts at the instant this shot was due, not at this tick's: what is left of the tick
-///   is carried (ADR 0004 part 4), after a reload too. With no shot wanted nothing is owed, and the next shot starts
-///   a fresh gap. A second press of the tick (`fire.again`) on a shot nothing was owed for is a click made a tick
+///   is carried (ADR 0004 part 4), after a reload's own end too. With no shot wanted, or after a reload a press
+///   ended, nothing is owed, and the next shot starts a fresh gap. A second press of the tick (`fire.again`) on a shot nothing was owed for is a click made a tick
 ///   into the new gap, kept by the rule above; on any other shot it goes with that shot.
 /// - A shot takes a round, and the last one starts the reload in its own tick. A gun that is empty with no reload
 ///   under way (no play leaves one so) starts it when a shot is wanted, and fires nothing.
 pub fn step(gun: &Gun, state: &mut Weapon, sprinting: bool, fire: Fire) -> Option<AimCm> {
-    let loaded_in = run_reload(gun, state);
+    let loaded_in = run_reload(gun, state, fire.reload);
     let asked = fire.reload && state.reload == 0 && state.ammo < gun.magazine;
     if sprinting {
         state.raise = gun.raise;
@@ -700,6 +749,8 @@ mod tests {
             Gun {
                 magazine: 60,
                 reload: 4_500,
+                band_from: 2_250,
+                band_to: 2_925,
                 range_m: 40.0,
                 spread_tan: made.spread_tan,
                 spread_tan_sights: made.spread_tan_sights,
@@ -858,16 +909,20 @@ mod tests {
             (made.magazine, made.reload_time_s) = (magazine, reload / 3_000.0);
             Gun::take(&made)
         };
-        let made = |magazine, reload| {
+        // Each with the band's two ends, 40 % and 60 % of its reload to the nearest unit.
+        let made = |magazine, reload, band_from, band_to| {
             Ok(Gun {
                 magazine,
                 reload,
+                band_from,
+                band_to,
                 ..SMG
             })
         };
         assert_eq!(take(36.0, 5_700.0), Ok(SMG));
-        assert_eq!(take(1.0, 1.0), made(1, 1));
-        assert_eq!(take(65_535.0, 65_535.0), made(65_535, 65_535));
+        assert_eq!(take(1.0, 1.0), made(1, 1, 0, 1));
+        let longest = made(65_535, 65_535, 26_214, 39_321);
+        assert_eq!(take(65_535.0, 65_535.0), longest);
         for no in [0.0, 0.5, 35.5, -1.0, 65_536.0, f64::NAN, f64::INFINITY] {
             assert_eq!(take(no, 5_700.0), Err(GunError::Magazine), "{no}");
         }
@@ -892,6 +947,35 @@ mod tests {
             let mut fields = content::weapon::FIELDS.iter();
             assert!(fields.any(|known| known.name == name), "{name}");
         }
+    }
+
+    /// The band's ends are shares of the reload, rounded to the nearest unit; a band may start at 0, end with the reload
+    /// or be none, and one that ends after its reload is refused, by both its fields' names.
+    #[test]
+    fn the_band_is_a_part_of_the_reload_in_whole_units() {
+        let take = |start: f64, width: f64| {
+            let mut made = table(0.072, 0.15, 0.15);
+            made.active_reload_window_start_pct = start;
+            made.active_reload_window_width_pct = width;
+            Gun::take(&made).map(|gun| (gun.band_from, gun.band_to))
+        };
+        assert_eq!(take(40.0, 20.0), Ok((2_280, 3_420)));
+        // 33.3 % of 5,700 is 1,898.1 units, and 33.35 % is 1,900.95.
+        assert_eq!(take(33.3, 0.05), Ok((1_898, 1_901)));
+        assert_eq!(take(0.0, 0.0), Ok((0, 0)));
+        assert_eq!(take(0.0, 100.0), Ok((0, 5_700)));
+        assert_eq!(take(100.0, 0.0), Ok((5_700, 5_700)));
+        let refused = Err(GunError::BandPastTheEnd);
+        for (start, width) in [(50.0, 50.01), (100.0, 1.0), (-1.0, 20.0), (40.0, -1.0)] {
+            assert_eq!(take(start, width), refused, "{start} {width}");
+        }
+        for (start, width) in [(f64::NAN, 20.0), (40.0, f64::NAN), (40.0, f64::INFINITY)] {
+            assert_eq!(take(start, width), refused, "{start} {width}");
+        }
+        let message = GunError::BandPastTheEnd.message();
+        let named = content::weapon::FIELDS.iter();
+        let named = named.filter(|field| message.contains(field.name)).count();
+        assert_eq!(named, 2, "{message}");
     }
 
     /// The ticks a shot leaves on, of `ticks`, with the magazine as the step leaves it.
@@ -1038,6 +1122,117 @@ mod tests {
         assert_eq!(plain_shots(&SMG, &mut state, 7, |_| HELD), [5]);
     }
 
+    /// Fire held from tick 0 with this many rounds, and the reload button pressed on these ticks: the ticks a shot leaves
+    /// on, and the gun after them.
+    fn held_and_reloading(gun: &Gun, ammo: u16, ticks: u32, presses: &[u32]) -> (Vec<u32>, Weapon) {
+        let mut state = Weapon { ammo, ..LOADED };
+        let fire_at = |tick| Fire {
+            reload: presses.contains(&tick),
+            ..HELD
+        };
+        let left = plain_shots(gun, &mut state, ticks, fire_at);
+        (left, state)
+    }
+
+    /// The band, at both its edges: his SMG's reload starts on tick 0 with its last round, and a press on the ticks 23 to
+    /// 34 after it (2,300 to 3,400 units inside 2,280 to 3,420) loads the gun at once, so that a held button's shot
+    /// leaves on that tick; on tick 22 or 35 it does nothing, and the reload ends on tick 57 as ever.
+    #[test]
+    fn a_press_in_the_band_ends_the_reload_at_once_and_one_outside_it_does_nothing() {
+        for press in 1..=56 {
+            let hit = (23..=34).contains(&press);
+            let ends = if hit { press } else { 57 };
+            let (shots, state) = held_and_reloading(&SMG, 1, ends + 1, &[press]);
+            assert_eq!(shots, [0, ends], "{press}");
+            assert_eq!((state.ammo, state.flags), (35, 0), "{press}");
+        }
+        // After a hit nothing is owed: a fresh gap, where the reload's own end carries what is left of its tick.
+        let odd = Gun {
+            reload: 5_650,
+            ..SMG
+        };
+        for (press, ends, gap) in [(30, 30, 216), (40, 57, 166)] {
+            let (shots, state) = held_and_reloading(&odd, 1, ends + 1, &[press]);
+            assert_eq!((shots, state.cooldown), (vec![0, ends], gap), "{press}");
+        }
+        // A band of nothing takes no press; one as long as the reload takes one a tick after the shot, whose own gap is
+        // then still to run (2.16 ticks); and one up to the reload's end takes the last tick before it.
+        for (band_from, band_to, press, ends) in [
+            (2_300, 2_300, 23, 57),
+            (0, 5_700, 1, 3),
+            (3_000, 5_700, 56, 56),
+        ] {
+            let gun = Gun {
+                band_from,
+                band_to,
+                ..SMG
+            };
+            let (shots, _) = held_and_reloading(&gun, 1, ends + 1, &[press]);
+            assert_eq!(shots, [0, ends], "{band_from} {band_to}");
+        }
+    }
+
+    /// One try a reload. A press before the band uses it up, also the quick one by reflex as the gun runs empty, and so
+    /// does each reload's own: the next reload has its own again, after a hit and after a miss. The press that starts a
+    /// reload, on the last shot's tick too, is never the try.
+    #[test]
+    fn a_reload_has_one_try_and_the_press_that_starts_it_is_not_it() {
+        let ticks = |ammo, presses: &[u32], ticks| held_and_reloading(&SMG, ammo, ticks, presses).0;
+        for early in [1, 10, 22] {
+            assert_eq!(ticks(1, &[early, 25], 58), [0, 57], "{early}");
+            assert_eq!(ticks(1, &[early, early + 1, 34], 58), [0, 57], "{early}");
+        }
+        assert_eq!(ticks(1, &[0, 23], 24), [0, 23]);
+        assert_eq!(ticks(2, &[0, 23], 24), [0, 23]);
+        let single = Gun { magazine: 1, ..SMG };
+        let (shots, _) = held_and_reloading(&single, 1, 200, &[23, 50, 60, 110, 128]);
+        // Hit on 23; on 50 (27 after it) hit; on 60 missed (10 after it), so loaded on 107; on 110 missed (3 after it),
+        // and the press on 128, inside the band, is that reload's second.
+        assert_eq!(shots, [0, 23, 50, 107, 164]);
+        // The try is the flag's one bit, and it goes with the reload.
+        let mut state = Weapon { ammo: 9, ..LOADED };
+        assert_eq!(step(&SMG, &mut state, false, RELOAD), None);
+        assert_eq!((state.flags, state.reload), (0, 5_700));
+        assert_eq!(step(&SMG, &mut state, false, RELOAD), None);
+        assert_eq!((state.flags, state.reload), (RELOAD_TRIED, 5_600));
+        for _ in 0..55 {
+            assert_eq!(step(&SMG, &mut state, false, RELOAD), None);
+            assert_eq!((state.flags, state.ammo), (RELOAD_TRIED, 9));
+        }
+        assert_eq!(step(&SMG, &mut state, false, RELOAD), None);
+        assert_eq!(state, LOADED);
+    }
+
+    /// A hit in a sprint fills the gun there; the sprint goes on, nothing leaves, and his wait is still to come. A miss
+    /// there uses the try up as anywhere. And a click kept near a long keep's end leaves on the tick of the hit.
+    #[test]
+    fn the_band_works_in_a_sprint_and_a_kept_click_leaves_on_the_hit() {
+        for (miss, loaded_on) in [(None, 30), (Some(5), 57)] {
+            let mut state = Weapon { ammo: 9, ..LOADED };
+            let mut full = None;
+            for tick in 0..=57 {
+                let reload = tick == 0 || tick == 30 || Some(tick) == miss;
+                let fire = Fire { reload, ..IDLE };
+                assert!(!ends_sprint(&state, fire));
+                assert_eq!(step(&SMG, &mut state, true, fire), None);
+                if state.reload == 0 && full.is_none() {
+                    full = Some(tick);
+                }
+            }
+            assert_eq!(full, Some(loaded_on));
+            let raise = SMG.raise;
+            assert_eq!(state, Weapon { raise, ..LOADED });
+        }
+        let patient = gun(216, 450, 3_000);
+        let mut state = Weapon { ammo: 1, ..LOADED };
+        let shots = plain_shots(&patient, &mut state, 60, |tick| match tick {
+            0 | 29 => TAP,
+            31 => RELOAD,
+            _ => IDLE,
+        });
+        assert_eq!(shots, [0, 31]);
+    }
+
     /// A gun with no round and no reload under way (no play leaves one so) cannot stick: with nothing wanted it rests,
     /// and a shot that is wanted, or the reload button, starts the reload. Nothing leaves an empty gun.
     #[test]
@@ -1064,21 +1259,36 @@ mod tests {
         loaded: i64,
         loading: bool,
         kept: bool,
+        /// The instant the reload started, whether its try is used up, and whether a press ended it in this tick.
+        started: i64,
+        tried: bool,
+        hit: bool,
     }
 
     impl Plain {
         fn load(&mut self, gun: &Gun, now: i64) {
             self.loading = true;
             self.loaded = now + i64::from(gun.reload);
-            self.kept = false;
+            self.started = now;
+            (self.kept, self.tried) = (false, false);
         }
 
         /// The tick at `now`: whether a shot leaves.
         fn tick(&mut self, gun: &Gun, now: i64, sprinting: bool, fire: Fire) -> bool {
             let (tick, keep) = (i64::from(TICK), i64::from(gun.click_keep));
-            if self.loading && self.loaded <= now {
-                self.loading = false;
+            self.hit = false;
+            if self.loading && self.loaded > now && fire.reload && !self.tried {
+                let band = i64::from(gun.band_from)..i64::from(gun.band_to);
+                self.hit = band.contains(&(now - self.started));
+                self.tried = true;
+            }
+            if self.loading && (self.loaded <= now || self.hit) {
+                (self.loading, self.tried) = (false, false);
                 self.rounds = gun.magazine;
+                if self.hit {
+                    // Nothing is owed for a reload a press ended.
+                    self.loaded = 0;
+                }
             }
             let asked = fire.reload && !self.loading && self.rounds < gun.magazine;
             if sprinting {
@@ -1117,20 +1327,24 @@ mod tests {
     /// 1,000,000 random ticks, a quarter on each of four guns: his SMG, one of three rounds that reloads in 4.5 ticks,
     /// one of a single round, and one whose gap is longer than its reload. He sprints, holds, presses (once or twice a
     /// tick) and reloads by a random stream's bits, and the step does what the plain telling does on every tick, by
-    /// every byte. And by itself: no shot leaves in a reload, and a magazine never gives more shots than it holds.
+    /// every byte. And by itself: no shot leaves in a reload, and a magazine never gives more shots than it holds. The
+    /// guns' bands: his, one of a single tick, none, and one as long as its reload; each reload ends by a hit, by its time
+    /// after a miss, or by its time with no try, and each of these comes up wherever it can.
     #[test]
     fn random_ticks_reload_as_the_plain_telling_does() {
         const TICKS: i64 = 250_000;
-        let made = |magazine, reload, gun: Gun| Gun {
+        let made = |magazine, reload, (band_from, band_to), gun: Gun| Gun {
             magazine,
             reload,
+            band_from,
+            band_to,
             ..gun
         };
         let guns = [
             smg(),
-            made(3, 450, gun(130, 300, 450)),
-            made(1, 1_234, gun(100, 0, 0)),
-            made(5, 700, gun(951, 450, 300)),
+            made(3, 450, (200, 300), gun(130, 300, 450)),
+            made(1, 1_234, (0, 0), gun(100, 0, 0)),
+            made(5, 700, (0, 700), gun(951, 450, 300)),
         ];
         for (stream, gun) in (20_u64..).zip(&guns) {
             let mut random = ChaCha8::new(&[7; crate::SEED_BYTES], stream);
@@ -1142,10 +1356,15 @@ mod tests {
                 loaded: 0,
                 loading: false,
                 kept: false,
+                started: 0,
+                tried: false,
+                hit: false,
             };
             let mut sprinting = false;
             // Shots out of the magazine in the gun, and over the run: shots, whole reloads, and reloads of an empty gun.
             let (mut out, mut shots, mut loads, mut by_itself) = (0_u16, 0_u32, 0_u32, 0_u32);
+            // The reloads a press ended, and those whose try was used up.
+            let (mut hits, mut misses) = (0_u32, 0_u32);
             for tick in 0..TICKS {
                 let bits = random.next_u32();
                 sprinting = bits & 0b1_1111 == 0 || (sprinting && bits & 0b110_0000 != 0);
@@ -1166,7 +1385,8 @@ mod tests {
                     |instant: i64| u16::try_from(i64::max(instant - now, 0)).expect("16 bits");
                 let told = Weapon {
                     gun: 0,
-                    flags: if plain.kept { CLICK_KEPT } else { 0 },
+                    flags: if plain.kept { CLICK_KEPT } else { 0 }
+                        | if plain.tried { RELOAD_TRIED } else { 0 },
                     cooldown: left(plain.gap),
                     raise: left(plain.up),
                     ammo: plain.rounds,
@@ -1174,21 +1394,34 @@ mod tests {
                 };
                 assert_eq!(state, told, "tick {tick}: {fire:?} on {before:?}");
                 assert!(
-                    !(answer && before.reload > TICK),
+                    !(answer && before.reload > TICK) || plain.hit,
                     "tick {tick}: in a reload"
                 );
-                if before.reload > 0 && before.reload <= TICK {
+                if plain.hit || (before.reload > 0 && before.reload <= TICK) {
                     out = 0;
-                    loads += 1;
+                    loads += u32::from(!plain.hit);
+                    hits += u32::from(plain.hit);
+                    misses += u32::from(before.flags & RELOAD_TRIED != 0);
+                    assert!(!(plain.hit && before.flags & RELOAD_TRIED != 0));
                 }
                 out += u16::from(answer);
                 shots += u32::from(answer);
                 assert_eq!(out + state.ammo, gun.magazine, "tick {tick}");
                 by_itself += u32::from(answer && state.ammo == 0 && !fire.reload);
             }
+            // The one gun whose band is none has no hit, and the one whose band is its whole reload no miss.
+            let (no_band, all_band) = (gun.band_from == gun.band_to, gun.band_to == gun.reload);
+            let counts = format!(
+                "{gun:?}: {shots} shots, {loads} whole reloads, {hits} hits, {misses} misses, {by_itself} by themselves"
+            );
             assert!(
                 shots > 10_000 && loads > 1_000 && by_itself > 100,
-                "{gun:?}: {shots} shots, {loads} reloads, {by_itself} by themselves"
+                "{counts}"
+            );
+            assert!(if no_band { hits == 0 } else { hits > 100 }, "{counts}");
+            assert!(
+                if all_band { misses == 0 } else { misses > 100 },
+                "{counts}"
             );
         }
     }

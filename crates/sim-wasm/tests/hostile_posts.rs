@@ -22,7 +22,7 @@
 use sim::aim::AimCm;
 use sim::collision::RAY_REACH;
 use sim::soldiers::{AIMING, SPRINTING};
-use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, Weapon};
+use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, RELOAD_TRIED, Weapon};
 use sim::{
     BUTTON_AIM, BUTTON_FIRE, BUTTON_RELOAD, PLAYER_SLOT, SEED_BYTES, Secret, StateSink,
     move_in_reach,
@@ -135,8 +135,8 @@ fn gun() -> Gun {
 }
 
 /// Whether a weapon's bytes are ones the gun's step can leave, whatever was posted: the one gun there is, no flag
-/// bit no flag has, its timers inside the gun's own numbers, no more rounds than its magazine, and never empty with no
-/// reload under way.
+/// bit no flag has, its timers inside the gun's own numbers, no more rounds than its magazine, and never empty, nor its
+/// reload's try used up, with no reload under way.
 fn lawful(gun: &Gun, weapon: &Weapon) -> bool {
     (weapon.gun, weapon.flags & !ALL_FLAGS) == (0, 0)
         && weapon.cooldown <= gun.interval
@@ -144,6 +144,7 @@ fn lawful(gun: &Gun, weapon: &Weapon) -> bool {
         && weapon.ammo <= gun.magazine
         && weapon.reload <= gun.reload
         && (weapon.ammo > 0 || weapon.reload > 0)
+        && (weapon.flags & RELOAD_TRIED == 0 || weapon.reload > 0)
 }
 
 /// His weapon as the local match's room holds it.

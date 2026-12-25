@@ -2173,6 +2173,8 @@ mod tests {
         let mut random = crate::ChaCha8::new(&[3; SEED_BYTES], 0);
         let mut presses = [0_u8; BUTTONS];
         let (mut shots, mut sprinted, mut kept, mut loads) = (0_u32, 0_u32, 0_u32, 0_u32);
+        // The reloads a press in the band ended, and those whose one try was used up.
+        let (mut hits, mut misses) = (0_u32, 0_u32);
         for tick in 0..3_000_u32 {
             // A tap on one tick in 32: each holds a sprint off for six ticks, so more would leave him no sprint. And
             // the reload button on one in 64.
@@ -2201,16 +2203,21 @@ mod tests {
                 aim: AimCm::NONE,
                 reload,
             };
-            let before = alone.reload;
+            let before = alone;
             let answer = weapon::step(&weapon::SMG, &mut alone, sprinting, handed);
             assert_eq!(alone, his.weapon, "tick {tick}");
             shots += u32::from(answer.is_some());
             sprinted += u32::from(sprinting);
             kept += u32::from(alone.flags & weapon::CLICK_KEPT != 0);
-            loads += u32::from(before > 0 && alone.reload == 0);
+            let (over, tried) = (alone.reload == 0, before.flags & weapon::RELOAD_TRIED != 0);
+            loads += u32::from(before.reload > 0 && over);
+            hits += u32::from(before.reload > 100 && over);
+            misses += u32::from(tried && over);
         }
-        // The script did its work: shots, sprinting ticks, ticks with a kept click and whole reloads, each many times.
-        assert_eq!((shots, sprinted, kept, loads), (270, 841, 129, 20));
+        // The script did its work: shots, sprinting ticks, ticks with a kept click and reloads, each many times, and some
+        // of those hit in the band and some missed.
+        assert_eq!((shots, sprinted, kept, loads), (277, 841, 129, 21));
+        assert!(hits > 0 && misses > 0, "{hits} hits, {misses} misses");
     }
 
     /// The weapon's ten bytes follow the pull, before his health, in their order: the gun (1), the flags (1), the gap

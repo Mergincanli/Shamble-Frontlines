@@ -29,6 +29,8 @@ const SMG: Gun = Gun {
     click_keep: 450,
     magazine: 36,
     reload: 5_700,
+    band_from: 2_280,
+    band_to: 3_420,
     range_m: 55.0,
     spread_tan: 0.0,
     spread_tan_sights: 0.0,

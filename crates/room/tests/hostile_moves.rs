@@ -26,7 +26,7 @@
 use protocol::codec::{Control, decode_snapshot, encode_control, encode_input};
 use protocol::messages::{
     AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, SOLDIER_AIMING,
-    SOLDIER_SPRINTING, SnapshotAck, ViewTime, WEAPON_CLICK_KEPT,
+    SOLDIER_SPRINTING, SnapshotAck, ViewTime, WEAPON_CLICK_KEPT, WEAPON_FLAGS, WEAPON_RELOAD_TRIED,
 };
 use protocol::wrap::press_edges;
 use room::{LEAD_MAX_TICKS, Room, RoomCounters};
@@ -302,7 +302,8 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
                     "match {matches}, command {made}: the wire's weapon"
                 );
                 assert!(
-                    (wire.gun, wire.flags & !WEAPON_CLICK_KEPT) == (0, 0)
+                    (wire.gun, wire.flags & !WEAPON_FLAGS) == (0, 0)
+                        && (wire.flags & WEAPON_RELOAD_TRIED == 0 || wire.reload > 0)
                         && wire.cooldown <= gun.interval
                         && wire.raise <= gun.raise
                         && wire.ammo <= gun.magazine
