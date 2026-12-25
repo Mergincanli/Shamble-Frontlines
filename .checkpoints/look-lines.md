@@ -8,8 +8,13 @@
 - **Branch:** `claude/look-lines-179823311331415` (stands in for `cs/look-lines`), from main 81aee2b7 (#138 merged).
 - **Last pushed commit:** this card's.
 - **Size:** stop line 300 counted lines (his Advisor's).
-- **Done:** the plan (`.gate/notes/look-lines/plan.md`, outside git): a signed contour test (a contour only where one
-  point stands in front of the other's surface), counts over a full turn in 5 degree steps before and after.
-- **Next:** the advisor agent's plan review; the build; the evidence; graphics-engineer and art-director, one fix pass,
-  nothing pushed after them unread; READY in this chat; then the change-set 6 plan and its advisor review.
+- **Done:** the plan, the advisor agent APPROVE on 14 conditions written in (`.gate/notes/look-lines/plan.md`, outside
+  git). af11b8ad the signed contour test (only removes ink); 1e00270d his pick recorded, relayed (DECISIONS PAINT-TEST,
+  LOOK_V2 §8/§12/§18/§19, the sheet's one line and the pin moved, picture.md). 44 counted lines.
+- **Evidence under way:** three trees over a full turn (e91dfacf before 2a40eee7, main 81aee2b7, the head): scripts
+  `.gate/look-turn.mjs`, `.gate/look-counts.mjs`, `.gate/look-widths*.mjs`; worktrees `.gate/look-main-81aee2b7`,
+  `.gate/look-e91dfacf`. Condition 2: if rows of dots remain beside concave edges, stop and bring a delta for review.
+- **Next:** the counts and pass marks (conditions 3 to 7); graphics-engineer and art-director, one fix pass, nothing
+  pushed after them unread; READY (needs-mustafa: his typed go on the head, or his pick pasted here first); then the
+  change-set 6 plan (a helper gathers its facts) and its advisor review.
 - **Open questions for Mustafa:** none.
