@@ -82,6 +82,7 @@ a. **Layers.** Scratches, rust, dirt, hatching and dots are painted in grey on t
 b. **Texture size, until a limit exists.** One texture set per unit. A vehicle's source is painted at 2048 px. Every painted detail is judged in the view from the game's camera at 1080p; a detail that only reads in a close-up may vanish in the game.
 c. **Lines.** The engine draws the outline. Paint may carry panel lines inside. Whether the engine's inside lines are switched off on painted units is Mustafa's pick in the look proof test.
 d. **Hatching.** Painted only where light never reaches: recesses and undersides. Hatching that follows the shadow as the unit turns is the engine's job. The look proof test shows both ways side by side on one turning unit, and Mustafa picks there. Wear, dirt, scratches, dots and markings are painted.
+His picks for c and d on the look test page, 2026-12-25, as his Advisor's session relays his tap: "Painted hatching, inside lines on".
 Rules 8e (names) and 8f (designs) are working rules of the Art project and the Advisor. They are not part of this copy; names are settled with the Advisor.
 
 ## 9. A shape family per faction

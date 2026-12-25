@@ -6,13 +6,14 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 ## State
 - Held by lane 2's picture track, its own chat with only this repository (his block of 2026-12-06; PICTURE, `docs/DECISIONS.md`).
   Since 2026-12-25 the seat is lane 2's builder chat (Builder V5), given by his Advisor as a default for his veto.
-- In flight: the look test page (PAINT-TEST) and MATRIX-FIX, branch `claude/zen-bardeen-m030ws`; his Brave look before its merge.
+- Merged: the look test page and MATRIX-FIX (#138). PAINT-TEST picked 2026-12-25 (his tap, relayed): painted hatching, inside lines on.
+- In flight: the look page's line mend and that pick recorded, branch `claude/look-lines-179823311331415`.
 - Merged: model-check, the model checker, Part A of the look tools plan (#103, 2026-12-07); the look brief's carry (#101).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - Look test page: no browser test (one in packages/e2e asked, outside its folder); renders on the WebGL 2 fallback only (headless WebGPU drops). old 22
 - (decision) Look test page's own values Q1 to Q5: his Advisor's start values of 2026-12-25, defaults for his veto.
-- (decision) Whether the line where one part overlaps another belongs to the outline (rule 8c does not say): his call on the look page.
+- (decision) The overlap line stays on with the inside lines (his Advisor's reading, a default for his veto); outline or not, and its width: his.
 - M1 (Medium): Look brief: header rule (:26-27) would decide two points kept open. old 28
 - (decision) Checker default (1), veto open: WARN and FAIL thresholds per row. old 28
 - (decision) Checker default (2), veto open: textured or coloured files HELD. old 28
