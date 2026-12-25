@@ -14,7 +14,10 @@
 - **Evidence under way:** three trees over a full turn (e91dfacf before 2a40eee7, main 81aee2b7, the head): scripts
   `.gate/look-turn.mjs`, `.gate/look-counts.mjs`, `.gate/look-widths*.mjs`; worktrees `.gate/look-main-81aee2b7`,
   `.gate/look-e91dfacf`. Condition 2: if rows of dots remain beside concave edges, stop and bring a delta for review.
-- **Next:** the counts and pass marks (conditions 3 to 7); graphics-engineer and art-director, one fix pass, nothing
-  pushed after them unread; READY (needs-mustafa: his typed go on the head, or his pick pasted here first); then the
-  change-set 6 plan (a helper gathers its facts) and its advisor review.
+- **Condition 2 triggered:** the head keeps main's dot rows on the painted half at 40 to 65 degrees (the track well's
+  strip, a concave corner); the engine half's dots are gone. Plan delta D3 (`.gate/notes/look-lines/delta-d3.md`):
+  B counts only where A < 0 or the centre is edge-on. Under the advisor agent's review and a graphics-engineer read.
+- **Next:** D3 after its review, or the Medium line if none passes; the full-turn counts and pass marks (conditions 3
+  to 7); graphics-engineer and art-director, one fix pass, nothing pushed after them unread; READY (needs-mustafa: his
+  typed go on the head, or his pick pasted here first); the change-set 6 plan draft (`cs6-plan.md`) to its review.
 - **Open questions for Mustafa:** none.
