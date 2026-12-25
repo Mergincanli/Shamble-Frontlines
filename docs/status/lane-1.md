@@ -7,15 +7,16 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 
 ## State
 - Held by Builder V11.
-- Its order (his GUN-FIRST (a) and GUN-SIZE (a), `docs/DECISIONS.md`) after what is merged: the SMG's magazine and
-  reload (#136, by his Advisor); ROADS-ROOM, the link simulator, change-set 7.
+- Its order (his GUN-FIRST (a) and GUN-SIZE (a), `docs/DECISIONS.md`) after what is merged: the rifle (by his Advisor; then a
+  second pull request, its own sound and tuning panel); ROADS-ROOM, the link simulator, change-set 7.
 - Shoot's nine answers (AMMO-HALF to VISION-USE): `docs/archive/DECISIONS-to-2026-12-02.md`.
 - The build plan's line 225, "kept out of the production build", no longer holds for the walkers.
 - Slopes, for lane 3 (a ramp over 45 degrees is no floor now): the gym has no ramps at the limit yet;
   `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn, a placed spawn and "Play from here" on a too-steep one.
-- Closed: EASED (a) by the last checks; by the shot N4, E2-3, C2 at spread 0 (with a hip spread, two seeds' shot rows still differ).
+- Closed: EASED (a) by the last checks; by the shot N4, E2-3, C2 at spread 0 (with a hip spread a hit, its damage and
+  the dummy's health follow the seed too); by the rifle M1, by a rule: a double click may lose its second click, never add a shot.
 - Merged: Walk (#70, #75, #79, #80, #84, #87, #114, #134); Shoot's first half (#123, #130 to #133; #131 closes NC-6 for standing
-  bodies, and D2); the last checks (#135, BUILT-LAST (b)); the level tool's L1 and L2 (#92, #94); the look test page (#115).
+  bodies, and D2); the last checks (#135, BUILT-LAST (b)); the SMG's reload (#136); the level tool's L1 and L2 (#92, #94); the look test page (#115).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (Low) Two steep ramps back to back: over their ridge he is set down up to 0.97 m in one tick (slopes' review; none on the map).
@@ -37,6 +38,7 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 - (decision) The trigger (#123): his Brave list; defaults for his veto (fire on the left button, fire ends a sprint, fire in the air).
 - (decision) The dummy and the hit (#131) and the gun panel (#132): his Brave lists; defaults for his veto, in their texts.
 - (decision) The magazine and the reload (#136): his Brave list; defaults for his veto, in its text: first, no spare rounds are counted.
+- (decision) The rifle: his Brave list; defaults for his veto, in its text: first, one round, and Q swaps.
 - Gun panel: the walkers bring no kick (KICK-WHEN (a)); Lag's prediction takes a tune too; OQ-0005-CD4 stays open beyond it.
 - S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: no rule reads what it names. old 22
 - #104 engine-architect Low 4 (Low): Optional run members for a page without a Worker. old 23
@@ -132,8 +134,6 @@ _Each item: its id and its severity (if it had them), "security" for a security 
   Once bodies are filtered, NC-6 and the carry must judge only those he is shown, or a kept, blanked or moved aim tells where one stands.
 - (Low, security) NC-6 costs the room 9 µs a datagram of 8 aims on nothing, 19 µs lifted 1 cm (512 boxes, 15 dummies;
   0.23 µs with no aim): Slice 3's message rate limit must budget it.
-- M1: The double-click rule's two limits: a gun with no wait after a sprint, sprinted into a double click; a gap between
-  keep + 1 and keep + 2 ticks. The pull request that brings such a gun picks, with netcode-architect, a refusal or a rule.
 - (Low) A level shot gets no graze: 3 % at a body's side miss there.
 - LAG-OWN: Until Lag every snapshot carries his own shots too (his item 9), against ADR 0001 part 6; room marks the place.
 - SHOT-DEPTH: Shots and hit crosses draw over walls; bars peek over, and cut by one read as full. Settle before another soldier's shots or a player's bar show.
