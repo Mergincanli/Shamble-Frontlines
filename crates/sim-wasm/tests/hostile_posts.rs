@@ -351,7 +351,8 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
         "he aimed down the sights on {sights} of {POSTS} steps"
     );
     // And the fire button and the reload's: shots left on a good part of the steps and not on another, the gun waited
-    // after sprints, clicks were kept, and it was loaded many times.
+    // after sprints, clicks were kept, and it was loaded many times. (Fewer kept than with the SMG alone: the rifle is in
+    // his hand on more than half of the steps, and keeps a click only at the end of its reload or its wait.)
     assert!(
         shots[0] > POSTS / 20
             && shots[1] > POSTS / 2_000

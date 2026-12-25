@@ -515,7 +515,7 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
     // The held bits and the press counters reach the fire button and the reload's too: shots left in a good part of the
     // snapshots, his gun waited after sprints, clicks were kept, and it was loaded many times.
     assert!(
-        shots[0] > steps / 20
+        shots[0] > steps / 12
             && shots[1] > steps / 2_000
             && waits > steps / 10
             && kept > steps / 20

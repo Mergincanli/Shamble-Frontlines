@@ -500,10 +500,14 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
         "{waits} waiting ticks, {kept} with a click kept, {swaps} swaps, in {ticks} ticks"
     );
     for gun in 0..2 {
-        let counts = [shots[gun], loads[gun], hits[gun], misses[gun], brought[gun]];
+        let counts = [loads[gun], misses[gun], brought[gun]];
         assert!(
-            counts.iter().all(|count| *count > ticks / 20_000),
-            "gun {gun}: {counts:?} in {ticks} ticks"
+            counts.iter().all(|count| *count > ticks / 1_000)
+                && shots[gun] > ticks / [30, 1_000][gun]
+                && hits[gun] > ticks / 10_000,
+            "gun {gun}: {counts:?}, {} shots, {} hits in {ticks} ticks",
+            shots[gun],
+            hits[gun]
         );
     }
 }

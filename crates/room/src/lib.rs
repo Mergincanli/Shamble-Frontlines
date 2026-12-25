@@ -212,7 +212,8 @@ const JOIN_SLOT: u8 = {
 /// How far ahead of the tick being run a command's tick may lie; one further ahead is dropped.
 pub const LEAD_MAX_TICKS: u32 = 8;
 
-/// The most commands of one player the room runs in one tick, when several are due at once.
+/// The most commands of one player the room runs in one tick, when several are due at once. A command that swaps his
+/// guns is the last of its tick: what is due after it waits for the next.
 pub const CATCH_UP_CAP: usize = 2;
 
 /// The one mode so far. Provisional, as the mode hash is: both come with the content data.
@@ -546,6 +547,11 @@ impl Room {
             *place = next.command;
             self.last_run = Some(next);
             ran = ran.saturating_add(1);
+            // What he pressed after a swap is for the gun he took up: it runs in the next tick, as on time.
+            let swaps = |presses: [u8; BUTTONS]| presses[sim::BUTTON_SWAP];
+            if swaps(next.command.presses) != swaps(self.world.player().presses) {
+                break;
+            }
         }
         let handed = run.get(..ran).unwrap_or(&[]);
         #[cfg(test)]
@@ -656,12 +662,18 @@ mod tests {
     /// weapon document (0.09 s between two shots, 0.2 s after a sprint, a click kept within 0.1 s): a match with a
     /// trigger, as a local match is made.
     fn armed() -> Room {
+        armed_with(|_| None)
+    }
+
+    /// That room, his second gun made from the first.
+    fn armed_with(second: impl Fn(sim::weapon::Gun) -> Option<sim::weapon::Gun>) -> Room {
         let set = content::load(content::bundle::test_bundle().as_bytes())
             .expect("the test bundle loads");
         let (rules, map) = test_bundle();
         let gun = sim::weapon::Gun::take(&set.weapons()[0]).expect("its weapon plays");
         let rules = Rules {
             gun: Some(gun),
+            second: second(gun),
             ..rules
         };
         let statics = StaticWorld::build(&map).expect("the map builds");
@@ -1456,6 +1468,45 @@ mod tests {
         // Caught up, the tick with no command still sprints: the wait starts over on it.
         assert_eq!(pair_in_the_room(24, 5, false), (1, 600, 0, 0));
         assert_eq!(pair_in_the_room(24, 5, true), (1, 700, 1, 0));
+    }
+
+    /// Q in one command and a click, or a second Q, in the next, both a datagram late: each is for the gun it was pressed
+    /// on, as on time and a tick later (netcode-architect's review of the rifle). The click is the second gun's shot,
+    /// once its wait is over, and two swaps are two.
+    #[test]
+    fn what_he_pressed_after_a_swap_is_for_the_new_gun_though_both_come_late() {
+        let run = |second: usize, late: bool| {
+            let mut room = armed_with(Some);
+            let made = |n: u16| {
+                let mut sent = command(n, 1 + u32::from(n), 0);
+                sent.buttons = 0;
+                sent.presses = [0; BUTTONS];
+                sent.presses[sim::BUTTON_SWAP] = u8::from(n >= 5);
+                sent.presses[second] += u8::from(n >= 6);
+                wishing(sent, 0, 0, AimPoint::NONE)
+            };
+            let (mut shots, mut swaps, mut hand) = (Vec::new(), Vec::new(), 0);
+            for n in 0..24u16 {
+                match (late, n) {
+                    (true, 5) => {}
+                    (true, 6) => offer(&mut room, &[made(6), made(5)], None),
+                    _ => offer(&mut room, &[made(n)], None),
+                }
+                let gun = step(&mut room).soldier.expect("his soldier").weapon.gun;
+                if gun != hand {
+                    swaps.push(n);
+                }
+                hand = gun;
+                shots.extend(room.world().shots().iter().map(|shot| (n, shot.gun)));
+            }
+            assert_eq!(room.counters().refused(), 0);
+            (swaps, shots)
+        };
+        // The second gun's wait is the test gun's, 0.2 s and the tick that sets it.
+        assert_eq!(run(sim::BUTTON_FIRE, false), (vec![5], vec![(12, 1)]));
+        assert_eq!(run(sim::BUTTON_FIRE, true), (vec![6], vec![(13, 1)]));
+        assert_eq!(run(sim::BUTTON_SWAP, false), (vec![5, 6], vec![]));
+        assert_eq!(run(sim::BUTTON_SWAP, true), (vec![6, 7], vec![]));
     }
 
     /// The sights through the real messages (4d; netcode-architect's count, A1 and A2): the aiming button is bit 6 of

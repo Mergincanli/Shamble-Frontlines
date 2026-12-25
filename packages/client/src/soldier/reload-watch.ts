@@ -2,7 +2,8 @@
 // counts. The link hands every block here once, since a frame may draw past one. A reload that begins or ends between
 // two blocks is a change of its rest, 0 when none is under way; it ended by a hit when more of it was left than the
 // ticks between the two blocks take. A swap of his guns ends the old gun's reload in silence: no click, no count. What
-// the gun he takes up has left of one is a reload that began. Whole numbers only: a block makes nothing.
+// the gun he takes up has left of one is a reload that began. (Two swaps inside blocks that never came would read as a
+// hit; local play loses none.) Whole numbers only: a block makes nothing.
 import { NO_SOLDIER } from "./rows.ts";
 
 /** What a block changed: nothing; a reload began; it ran out by itself; its one try hit the band and ended it. */
@@ -47,7 +48,11 @@ export class ReloadWatch {
       const was = gun === this.#gun ? this.#rest : 0;
       let change = RELOAD_SAME;
       if (was === 0 && rest > 0) change = RELOAD_BEGAN;
-      else if (was > 0 && rest === 0) change = was * tickHz > RELOAD_UNITS_PER_S * (tick - this.#tick) ? RELOAD_HIT : RELOAD_ENDED;
+      else if (was > 0 && (rest === 0 || rest > was)) {
+        change = was * tickHz > RELOAD_UNITS_PER_S * (tick - this.#tick) ? RELOAD_HIT : RELOAD_ENDED;
+        // More left than before: the gun's one round left in the tick its reload ended, and the next reload began with it.
+        if (rest > 0) this.#counts[RELOAD_BEGAN] = (this.#counts[RELOAD_BEGAN] ?? 0) + 1;
+      }
       if (change === RELOAD_HIT) this.#hitWith = was;
       if (change !== RELOAD_SAME) {
         this.#change = change;

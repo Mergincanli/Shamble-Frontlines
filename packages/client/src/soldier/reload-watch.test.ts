@@ -43,6 +43,12 @@ test("a frame that comes late hears the newest change, once", () => {
   expect([watch.takeChange(), watch.takeChange()]).toEqual([RELOAD_HIT, RELOAD_SAME]);
 });
 
+test("a gun of one round that fires in the tick its reload ends: the hit or the end is heard, and the next reload is counted", () => {
+  const { changes, watch } = watched([[1, 1, 0], [2, 0, 10_500], [3, 0, 5_600], [4, 0, 10_500], [5, 0, 100], [6, 0, 10_500]]);
+  expect(changes).toEqual([RELOAD_SAME, RELOAD_BEGAN, RELOAD_SAME, RELOAD_HIT, RELOAD_SAME, RELOAD_ENDED]);
+  expect(watch.rows()).toMatchObject({ rest: 10_500, began: 3, ended: 1, hits: 1, hitWith: 5_600 });
+});
+
 test("a swap ends the old gun's reload in silence, and what the new gun has left of one is a reload that began, also over a block that never came", () => {
   for (const lost of [0, 3]) {
     // Q in the SMG's reload to a full rifle: no click, no hit.

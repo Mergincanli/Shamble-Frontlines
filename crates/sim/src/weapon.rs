@@ -1444,6 +1444,19 @@ mod tests {
         }
     }
 
+    /// The double click's other limit: a gun with no wait after a sprint, sprinted into two clicks. On time both shoot, the
+    /// second kept. Caught up, the room's tick with no command still sprints, both come a tick later in one, and the
+    /// second is lost.
+    #[test]
+    fn two_clicks_caught_up_out_of_a_sprint_may_lose_the_second_on_a_gun_with_no_wait() {
+        let gun = Gun { raise: TICK, ..SMG };
+        let on_time = after_a_sprint(&gun, |tick| if tick < 2 { TAP } else { IDLE });
+        assert_eq!(on_time, [0, 3]);
+        let both = Fire { again: true, ..TAP };
+        let late = after_a_sprint(&gun, |tick| if tick == 0 { both } else { IDLE });
+        assert_eq!(late, [0]);
+    }
+
     /// The gun told a second time, plainly: every wait is an instant on one clock, in units since tick 0, and nothing
     /// is counted down.
     struct Plain {

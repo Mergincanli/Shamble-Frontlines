@@ -7,14 +7,14 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 
 ## State
 - Held by Builder V11.
-- Its order (his GUN-FIRST (a) and GUN-SIZE (a), `docs/DECISIONS.md`) after what is merged: the rifle (by his Advisor; then a
+- Its order (his GUN-FIRST (a) and GUN-SIZE (a), `docs/DECISIONS.md`) after what is merged: the rifle (his pick, 25 December; then a
   second pull request, its own sound and tuning panel); ROADS-ROOM, the link simulator, change-set 7.
 - Shoot's nine answers (AMMO-HALF to VISION-USE): `docs/archive/DECISIONS-to-2026-12-02.md`.
 - The build plan's line 225, "kept out of the production build", no longer holds for the walkers.
 - Slopes, for lane 3 (a ramp over 45 degrees is no floor now): the gym has no ramps at the limit yet;
   `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn, a placed spawn and "Play from here" on a too-steep one.
 - Closed: EASED (a) by the last checks; by the shot N4, E2-3, C2 at spread 0 (with a hip spread a hit, its damage and
-  the dummy's health follow the seed too); by the rifle M1, by a rule: a double click may lose its second click, never add a shot.
+  the dummy's health follow the seed too); by the rifle M1, by a rule: a caught-up double click may lose its second click.
 - Merged: Walk (#70, #75, #79, #80, #84, #87, #114, #134); Shoot's first half (#123, #130 to #133; #131 closes NC-6 for standing
   bodies, and D2); the last checks (#135, BUILT-LAST (b)); the SMG's reload (#136); the level tool's L1 and L2 (#92, #94); the look test page (#115).
 
@@ -38,7 +38,7 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 - (decision) The trigger (#123): his Brave list; defaults for his veto (fire on the left button, fire ends a sprint, fire in the air).
 - (decision) The dummy and the hit (#131) and the gun panel (#132): his Brave lists; defaults for his veto, in their texts.
 - (decision) The magazine and the reload (#136): his Brave list; defaults for his veto, in its text: first, no spare rounds are counted.
-- (decision) The rifle: his Brave list; defaults for his veto, in its text: first, one round, and Q swaps.
+- (decision) The rifle: his Brave list; defaults for his veto, in its text: first, what a swap keeps.
 - Gun panel: the walkers bring no kick (KICK-WHEN (a)); Lag's prediction takes a tune too; OQ-0005-CD4 stays open beyond it.
 - S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: no rule reads what it names. old 22
 - #104 engine-architect Low 4 (Low): Optional run members for a page without a Worker. old 23
@@ -168,7 +168,7 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 - 3B-HOSTILE-ALLOC: The room's allocate-nothing is counted on honest ticks only, not on hostile datagrams. old 96
 - 3B-KEY-POST: Post the keys from the key handler too, before PM-0002-13 is judged. old 96
 - 3B-LATE-BOUND (Medium, security): The room has no bound on how late a command may run. old 96
-- 3B-ONE-PER-TICK (security): A system that acts on presses applies at most its own rule per tick (8 and 9 open; fire met, #123). old 96
+- 3B-ONE-PER-TICK (security): A system that acts on presses applies at most its own rule per tick (change-sets 8, 9 open; fire, reload, swap met). old 96
 - 3B-OUTAGE-256 (decision): Stated limit: presses lost in steps of 256 in a long outage; his decision when due. old 96
 - 3B-PACER-255 (decision): Press pacer holds 2 presses of fire (#123; more dropped, counted; a default for his veto), 255 of others: his to set. old 96
 - 3B-PLAUSIBLE: Client endpoint must refuse snapshots far ahead and confirmations newer than it sent. old 96

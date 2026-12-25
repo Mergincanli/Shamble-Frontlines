@@ -67,8 +67,8 @@ pub enum CreateError {
     World(WorldError),
     /// The movement document makes no rules a match can play: why.
     Rules(RulesError),
-    /// The weapon document makes no gun a match can play: why.
-    Gun(GunError),
+    /// The weapon document of this id makes no gun a match can play: why.
+    Gun(String, GunError),
     /// More padding than the block writer takes.
     PadBytes(u32),
 }
@@ -121,9 +121,9 @@ impl CreateError {
                     error.message()
                 )
             }
-            Self::Gun(error) => {
+            Self::Gun(id, error) => {
                 format!(
-                    "the content's weapon document makes no gun a match can play: {}",
+                    "the content's weapon \"{id}\" makes no gun a match can play: {}",
                     error.message()
                 )
             }
@@ -155,11 +155,11 @@ fn local_constants(
     let (weapon, second) = guns(set.weapons())?;
     let statics = StaticWorld::build(map).map_err(CreateError::World)?;
     let rules = Rules::take(movement).map_err(CreateError::Rules)?;
-    let gun = Gun::take(weapon).map_err(CreateError::Gun)?;
-    let second = second.map(Gun::take).transpose();
+    let take =
+        |weapon: &Weapon| Gun::take(weapon).map_err(|why| CreateError::Gun(weapon.id.clone(), why));
     let rules = Rules {
-        gun: Some(gun),
-        second: second.map_err(CreateError::Gun)?,
+        gun: Some(take(weapon)?),
+        second: second.map(take).transpose()?,
         targets: if targets {
             target_spawns(map)
         } else {
@@ -962,7 +962,10 @@ mod tests {
         let gunless = content::bundle::write(&[map, movement, fast]);
         assert_eq!(
             first(&SEED, MODE_LOCAL, u32::MAX, gunless.as_bytes()),
-            kind(CreateError::Gun(GunError::IntervalUnderATick(0)))
+            kind(CreateError::Gun(
+                String::new(),
+                GunError::IntervalUnderATick(0)
+            ))
         );
         assert_eq!(
             first(&SEED, MODE_LOCAL, u32::MAX, &bundle()),
@@ -1133,14 +1136,24 @@ mod tests {
         let why = GunError::IntervalUnderATick(60);
         assert_eq!(
             Sim::create(&SEED, MODE_LOCAL, 0, bundle.as_bytes()).err(),
-            Some(CreateError::Gun(why))
+            Some(CreateError::Gun("test-smg".to_owned(), why))
         );
+        // Of two guns the refusal names the one that is wrong, first in his hand or not.
+        let second = fast.replace("\"id\": \"test-smg\"", "\"id\": \"second\"");
+        let first = content::weapon::TEST_TEXT.replace("\"id\": \"test-smg\"", "\"id\": \"smg\"");
+        let guns = [
+            ("weapons/second.json", second.as_str()),
+            ("weapons/smg.json", &first),
+        ];
+        let bundle = content::bundle::write(&[map, movement, guns[0], guns[1]]);
         assert_eq!(
-            CreateError::Gun(why).message(),
-            format!(
-                "the content's weapon document makes no gun a match can play: {}",
+            Sim::create(&SEED, MODE_LOCAL, 0, bundle.as_bytes())
+                .err()
+                .map(|refused| refused.message()),
+            Some(format!(
+                "the content's weapon \"second\" makes no gun a match can play: {}",
                 why.message()
-            )
+            ))
         );
     }
 

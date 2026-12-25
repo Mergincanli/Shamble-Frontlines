@@ -61,7 +61,7 @@ pub const FLAG_SOLDIER: u8 = 16;
 pub const FLAG_SHOTS: u8 = 32;
 pub const FLAG_OTHERS: u8 = 64;
 
-/// The own weapon's bytes: ten of his row, before his health.
+/// The own weapon's bytes: twelve of his row, before his health.
 pub const OWN_WEAPON_BYTES: usize = 1 + 1 + 2 + 2 + 2 + 2 + 2;
 
 /// The own soldier's bytes: his row as the simulation holds it.
@@ -1361,7 +1361,7 @@ mod tests {
             let bytes = snapshot_bytes(&message);
             assert_eq!(decode_snapshot(&bytes), Ok(message), "{count}");
         }
-        // The shots follow the own soldier: the header's 7, three words, the own part's 18, his 72, then the count.
+        // The shots follow the own soldier: the header's 7, three words, the own part's 18, his 74, then the count.
         let whole = snapshot_bytes(&snapshot(63));
         let count_at = 7 + 6 + 18 + OWN_SOLDIER_BYTES;
         assert_eq!((whole[count_at], whole.len()), (48, count_at + 1 + 48 * 36));

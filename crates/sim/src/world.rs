@@ -523,7 +523,8 @@ impl World {
     /// fold, whatever the commands after it aim at. With no press it is his row's aim after the whole fold.
     ///
     /// Last, whether he swaps guns: when the swap button's counter moved by an odd number since the record before the
-    /// fold. Two presses in one tick are none, or a caught-up pair would leave him with the wrong gun.
+    /// fold. Two presses in one tick are none, or one command that brings both (the one before it lost) would leave
+    /// him with the wrong gun. The room hands no command after one that swaps (its `step`).
     fn fold(&mut self, commands: &[PlayerCommand]) -> (bool, Fire, bool) {
         let before = self.player;
         let mut click = None;
@@ -3151,6 +3152,36 @@ mod tests {
         presses[BUTTON_RELOAD] = reload;
         presses[BUTTON_SWAP] = swap;
         buttons(0, presses)
+    }
+
+    /// He comes back as he started, whatever he carried when he fell: the first gun in hand, both full, no try used.
+    #[test]
+    fn he_comes_back_with_his_first_gun_in_hand_and_both_full() {
+        let rules = &two_guns();
+        let mut world = yard_world(rules);
+        let fresh = row(&world, 0);
+        let his = world.soldiers.occupied_mut(PLAYER_SLOT).expect("him");
+        his.flags &= !ALIVE;
+        his.weapon = Weapon {
+            gun: 1,
+            flags: weapon::ALL_FLAGS,
+            reload: 4_000,
+            ..Weapon::NONE
+        };
+        world.down[0] = ComeBack {
+            down: TICK,
+            at: fresh.position,
+            facing: fresh.facing,
+        };
+        world.count_down(rules);
+        let generation = fresh.generation + 1;
+        assert_eq!(
+            row(&world, 0),
+            Soldier {
+                generation,
+                ..fresh
+            }
+        );
     }
 
     /// The swap button in the world: he starts with both guns full and the first in hand, and an odd number of presses in
