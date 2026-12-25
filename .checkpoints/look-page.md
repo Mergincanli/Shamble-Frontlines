@@ -59,7 +59,12 @@
   head's stamp read `+changes`: files were edited during the build); the before picture (main's stub page) in
   `.gate/look-renders/before-main/`; fallback renders in `.gate/look-renders/after-webgl2/` (6 draw calls, 1,278
   triangles, 8 programs; SwiftShader frame times are no GPU numbers).
-- **Next:** the 0 degree render and the widths measured on it; then the review pass (art-director,
-  graphics-engineer, perf-auditor), one fix pass, the zip, READY. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
+- **Widths (0 degree render, linear light):** outline 5.50 px, inside lines 2.39 and 2.40 px (read in sRGB the
+  outline's partial pixels look lighter: 4.99 px). Size 1,053 counted lines.
+- **Review pass running (2026-12-25, 18:25 UTC):** art-director, graphics-engineer, perf-auditor on head f7c413d0,
+  from `.gate/notes/look-page/review-brief.md`; their notes `review-*.md` there. The Brave list's draft:
+  `.gate/notes/look-page/brave-list.md`.
+- **Next:** one fix pass by SMALL-FIX; a fresh development build; the zip and the Brave list in this chat; the pull
+  request text; READY with the full head in this chat (his Advisor opens the pull request; CI runs on it). Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
