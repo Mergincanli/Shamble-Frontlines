@@ -19,10 +19,15 @@
   status file, the stub, the first seat's card, EARLY-LOOK's conditions (the page draws through the interface file's
   shape; his Brave look before the merge), LOOK_V2 sections 12, 18 and 19, `picture.ts`. No outline or hatching code
   exists in `src/render/` today, so the page builds the engine's lines and hatching itself.
-- **Next:** read the list (CLAUDE.md, docs/status/picture.md, LOOK_V2, LOOK_RECORD, UNIT_STYLE_SHEET, EARLY-LOOK's
-  conditions, the first seat's card, the stub and `picture.ts`); check MATRIX-FIX; the short plan (what the stand-in
-  is made of, how each hatching is drawn, frame cost with its method, size by parts); one plan review by the advisor
-  agent, with engine-architect on the folder and graphics-engineer on the page; then build, judged in the game's
-  camera at 1080p. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
+- **Plan (2026-12-25, under review):** a stand-in vehicle built by the page's code from three's primitives (no model
+  file, no image), shown twice side by side and turning together in the game's own camera at 1920 × 1080: engine
+  hatching on the left (placed by the light), painted hatching on the right (placed by a paint weight the page sets on
+  recesses and undersides, so textures stay his call); the same strokes on both sides; one line pass per half
+  (outline about 5.5 px, inside lines about 2.4 px, the start values); the inside lines switchable per side. The
+  page's object is typed by `picture.ts`'s `Picture` (start, loop, counters, resize, stop); `picture.ts` unchanged.
+  About 1,080 counted lines. Three missing look values (steel grey, the tones, the strokes) go to his Advisor as
+  questions; a browser test in `packages/e2e/` is outside the folder: asked, not done.
+- **Next:** the plan review (the advisor agent, engine-architect, graphics-engineer), its conditions written in; then
+  build, judged in the game's camera at 1080p. Close: art-director, graphics-engineer and perf-auditor, one fix pass, before-and-after renders, a
   few lines in docs/status/picture.md, at most 15 bullets of pull request text, the development build as a zip.
 - **Open questions for Mustafa:** none yet.
