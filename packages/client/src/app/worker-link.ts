@@ -384,17 +384,17 @@ export class WorkerLink {
   }
 
   /**
-   * Development builds only: asks the Worker to put four numbers into the match's gun from its next tick on (the gun
-   * panel). `answered` is told once: "" when the match plays them, else why it keeps its own, at once when no match runs.
+   * Development builds only: asks the Worker to put four numbers into the match's gun of rank `gun` from its next tick on
+   * (the gun panel). `answered` is told once: "" when the match plays them, else why it keeps its own, at once when no match runs.
    */
-  tuneGun(numbers: TunedGun, answered: (refusal: string) => void): void {
+  tuneGun(gun: number, numbers: TunedGun, answered: (refusal: string) => void): void {
     if (!__SHAMBLE_DEVTOOLS__) return;
     if (!this.#ready || this.#failure !== "") {
       answered("no match is running: there is no gun to tune");
       return;
     }
     this.#tunes.push(answered);
-    this.#port.postMessage({ type: "tune-gun", ...numbers }, []);
+    this.#port.postMessage({ type: "tune-gun", gun, ...numbers }, []);
   }
 
   get lastPause(): PauseRecord | null {

@@ -142,11 +142,11 @@ impl CreateError {
 /// start reads the rules and the table, the room keeps the static world, and the match's rules carry its guns and its
 /// targets.
 ///
-/// The first gun's document comes back too: a development build's gun panel tunes it (`Sim::tune_gun`).
+/// The guns' documents come back too, by rank: a development build's gun panel tunes them (`Sim::tune_gun`).
 fn local_constants(
     set: &content::ContentSet,
     targets: bool,
-) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>, Weapon), CreateError> {
+) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>, [Option<Weapon>; 2]), CreateError> {
     let map = set.map(LOCAL_MAP).ok_or(CreateError::MapMissing)?;
     let [movement] = set.movements() else {
         let found = set.movements().len();
@@ -167,7 +167,8 @@ fn local_constants(
         },
         ..rules
     };
-    Ok((rules, statics, spawn_points(map), weapon.clone()))
+    let documents = [Some(weapon.clone()), second.cloned()];
+    Ok((rules, statics, spawn_points(map), documents))
 }
 
 /// His soldier's guns, the one he starts with first: the content's one gun, whatever its name, or its two, of which one
@@ -189,15 +190,15 @@ fn guns(weapons: &[Weapon]) -> Result<(&Weapon, Option<&Weapon>), CreateError> {
 #[wasm_bindgen]
 pub struct Sim {
     local: LocalMatch,
-    /// The document of the match's first gun as the content holds it: what `tune_gun` puts its four numbers into.
-    weapon: Weapon,
+    /// The documents of the match's guns by rank, as the content holds them: what `tune_gun` puts its four numbers into.
+    weapons: [Option<Weapon>; 2],
 }
 
 impl Sim {
     /// Checks what the host passed and builds the match at tick 0, its join already on its way. The block is whole
     /// from the start; the host's first `rebase` says when the first tick is due. `bundle` is the match's content
     /// (`content.json`): it crosses once, here, and the game's own loader judges it. No call swaps it mid-match; the
-    /// one thing of it a later call changes is four numbers of its gun, between two steps (`tune_gun`, which a
+    /// one thing of it a later call changes is four numbers of a gun, between two steps (`tune_gun`, which a
     /// development build's gun panel alone calls).
     /// The match is made on the content's map `LOCAL_MAP`, its one movement document and its one or two weapon documents
     /// (`local_constants`): the room
@@ -223,14 +224,14 @@ impl Sim {
             return Err(CreateError::Mode(mode));
         }
         let set = content::load(bundle).map_err(CreateError::Content)?;
-        let (rules, statics, spawns, weapon) = local_constants(&set, mode == MODE_LOCAL_TARGETS)?;
+        let (rules, statics, spawns, weapons) = local_constants(&set, mode == MODE_LOCAL_TARGETS)?;
         let setup = MatchSetup {
             seed,
             start_tick: 0,
         };
         let local = LocalMatch::new(&setup, 0, pad_bytes, loopback(), rules, statics, &spawns);
         local
-            .map(|local| Self { local, weapon })
+            .map(|local| Self { local, weapons })
             .ok_or(CreateError::PadBytes(pad_bytes))
     }
 
@@ -318,26 +319,32 @@ impl Sim {
         self.local.rebase(now_ms)
     }
 
-    /// Puts four numbers into the match's first gun (the one he starts with) from the next step on: the time between two shots and the wait after a
-    /// sprint, in seconds, and the two spreads, in radians. Every other number stays the content's, so the content's
-    /// own four give back the gun the match began with. Each is held to the content's own range, and the whole to
-    /// what a match can play (`Gun::take`): refused as one, with `false`, the match keeps the gun it has.
+    /// Puts four numbers into the match's gun of rank `gun` (0 the one he starts with, 1 the second) from the next step on:
+    /// the time between two shots and the wait after a sprint or a swap, in seconds, and the two spreads, in radians. Every
+    /// other number stays the content's, so the content's own four give back the gun the match began with. Each is held to
+    /// the content's own range, and the whole to what a match can play (`Gun::take`): refused as one, with `false`, the
+    /// match keeps the gun it has. So is a rank the match has no gun of, before anything else.
     ///
     /// Only a development build's gun panel calls it (his order of 11 December: the gun's numbers tuned live), and only
     /// in local play: no message of the protocol leads here, and no code of a production build calls it.
     pub fn tune_gun(
         &mut self,
+        gun: u32,
         fire_interval_s: f64,
         spread_rest_rad: f64,
         spread_rest_ads_rad: f64,
         sprint_to_fire_delay_s: f64,
     ) -> bool {
+        let rank = u8::try_from(gun).unwrap_or(u8::MAX);
+        let Some(Some(document)) = self.weapons.get(usize::from(rank)) else {
+            return false;
+        };
         let tuned = Weapon {
             fire_interval_s,
             spread_rest_rad,
             spread_rest_ads_rad,
             sprint_to_fire_delay_s,
-            ..self.weapon.clone()
+            ..document.clone()
         };
         if !checked(&tuned) {
             return false;
@@ -345,7 +352,7 @@ impl Sim {
         let Ok(gun) = Gun::take(&tuned) else {
             return false;
         };
-        self.local.set_gun(gun);
+        self.local.set_gun(rank, gun);
         true
     }
 

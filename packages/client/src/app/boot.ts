@@ -102,8 +102,10 @@ export async function startGame(source: ContentSource): Promise<void> {
   // What his own shot does to the picture for a moment, in every build: the view's kick, the number of the gun that
   // shot, and the jolt of his drawn gun (shot/kick.ts).
   const kick = new ViewKick(feel);
-  // Whether a development build's gun panel has the match play other numbers than its content's: the readout says so.
-  let gunTuned = false;
+  // The guns a development build's gun panel has the match play other numbers for than their content's, for the readout;
+  // and the panel's own turn to the gun he takes up, once it is there.
+  let gunTuned = "";
+  let panelTakesUp: ((rank: number) => void) | null = null;
   // His rounds and his reload's bar, in every build: they show once the match's guns are read.
   const ammo = new AmmoHud(ammoParts(document.body));
   // His guns by rank and how far each one's line reaches; and the rank in his hand, which the newest block gives. What
@@ -116,6 +118,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     ammo.arm(guns[rank] ?? null);
     // The line reaches as far as the gun does; with no gun, as far as the aim does.
     if (sights !== null) sights.reachM = reachesM[rank] ?? LINE_REACH_M;
+    if (__SHAMBLE_DEVTOOLS__) panelTakesUp?.(rank);
   };
   const content = new PageContent((read) => {
     picture.setContent(read.picture);
@@ -131,26 +134,27 @@ export async function startGame(source: ContentSource): Promise<void> {
       const drawn = picture.inventory() ?? [];
       const count = (kind: string): number => drawn.filter((object) => object.kind === kind).length;
       delivered = { files: read.files, scene: { map: read.picture.map.id, boxes: count("box"), ramps: count("ramp"), regions: count("region") } };
-      const [gun] = guns;
-      if (gun !== undefined && gunHost !== null && panelHost !== null) {
+      if (guns.length > 0 && gunHost !== null && panelHost !== null) {
         const [host, neighbour] = [gunHost, panelHost];
-        // The live gun panel, for the gun he starts with, in a chunk of its own that a production build never holds.
-        void import("../gun/gun-panel.ts").then(({ mountGunPanel }) =>
-          mountGunPanel(
+        // The live gun panel, for the gun in his hand, in a chunk of its own that a production build never holds. He may
+        // have swapped before it came.
+        void import("../gun/gun-panel.ts").then(({ mountGunPanel }) => {
+          panelTakesUp = mountGunPanel(
             host,
-            gun,
+            guns,
             {
-              tune: (numbers, answered) => link.tuneGun(numbers, answered),
-              kick: (strength) => {
-                kick.strengths[0] = strength;
+              tune: (rank, numbers, answered) => link.tuneGun(rank, numbers, answered),
+              kick: (rank, strength) => {
+                kick.strengths[rank] = strength;
               },
-              tuned: (live) => {
-                gunTuned = live;
+              tuned: (ids) => {
+                gunTuned = ids;
               },
             },
             neighbour,
-          ),
-        );
+          );
+          panelTakesUp(inHand);
+        });
       }
     }
   });
@@ -341,7 +345,7 @@ export async function startGame(source: ContentSource): Promise<void> {
       gun: link.gun?.rows() ?? { state: "none", waits: 0, lastWaitTicks: 0 },
       gunName: guns[link.reload.gun]?.id ?? "no gun",
       // A replayed match keeps the gun it was recorded with.
-      gunTuned: gunTuned && link.replayState === "none",
+      gunTuned: link.replayState === "none" ? gunTuned : "",
       reload: { ...link.reload.rows(), clicks: sound.clicks },
       dummies: link.dummies?.rows() ?? { count: 0, down: 0, firstHealth: null, falls: 0, returns: 0 },
       shots: {

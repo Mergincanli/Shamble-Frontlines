@@ -279,7 +279,7 @@ pub struct Room {
     world: World,
     /// The match's rules and static world, built once from its content: the step reads both, and the aim check reads
     /// the static world's bounds. Neither is state: the room lends them to each tick (engine-architect's block 7). Only
-    /// the gun may be replaced later, in local play (`set_gun`).
+    /// the guns may be replaced later, in local play (`set_gun`).
     rules: Rules,
     statics: StaticWorld,
     /// The tally of the step's queries, lent to each tick; it only rises, and nothing in the step reads it.
@@ -337,17 +337,22 @@ impl Room {
         &self.world
     }
 
-    /// The match's first gun (the one he starts with) as the next tick reads it, when the match has one.
+    /// The match's gun of this rank (`Rules::gun_of`) as the next tick reads it, when the match has one.
     #[must_use]
-    pub const fn gun(&self) -> Option<&Gun> {
-        self.rules.gun.as_ref()
+    pub const fn gun(&self, rank: u8) -> Option<&Gun> {
+        self.rules.gun_of(rank)
     }
 
-    /// Gives the match another first gun from the next tick on: local play's own call, for a development build's gun panel
-    /// (GUN-LIVE (a), a default for his veto). No message a client sends leads here. It must come between two steps,
-    /// which `&mut` holds: no tick sees two guns. His weapon's own timers run on as they stand.
-    pub const fn set_gun(&mut self, gun: Gun) {
-        self.rules.gun = Some(gun);
+    /// Gives the match another gun of this rank from the next tick on: local play's own call, for a development build's gun
+    /// panel (GUN-LIVE (a), a default for his veto). No message a client sends leads here. It must come between two steps,
+    /// which `&mut` holds: no tick sees two guns. His weapon's own timers run on as they stand. A match with one gun gets
+    /// no second one by it, and a rank past the second is none.
+    pub const fn set_gun(&mut self, rank: u8, gun: Gun) {
+        match rank {
+            0 => self.rules.gun = Some(gun),
+            1 if self.rules.second.is_some() => self.rules.second = Some(gun),
+            _ => {}
+        }
     }
 
     /// The match's static world: the map's shapes, and its bounds in whole centimetres.
@@ -1468,6 +1473,24 @@ mod tests {
         // Caught up, the tick with no command still sprints: the wait starts over on it.
         assert_eq!(pair_in_the_room(24, 5, false), (1, 600, 0, 0));
         assert_eq!(pair_in_the_room(24, 5, true), (1, 700, 1, 0));
+    }
+
+    /// The gun panel's call: a gun of either rank is replaced alone, and a room with one gun gets no second by it.
+    #[test]
+    fn a_gun_is_replaced_by_its_rank_and_a_room_with_one_gets_no_second() {
+        let intervals = |room: &Room| [0, 1, 2].map(|rank| room.gun(rank).map(|gun| gun.interval));
+        let (mut one, mut two) = (armed(), armed_with(Some));
+        let own = *one.gun(0).expect("the test gun");
+        let [slow, slower] = [900, 1_200].map(|interval| Gun { interval, ..own });
+        for rank in [1, 2, 255] {
+            one.set_gun(rank, slow);
+            assert_eq!(intervals(&one), [Some(own.interval), None, None]);
+        }
+        two.set_gun(1, slow);
+        assert_eq!(intervals(&two), [Some(own.interval), Some(900), None]);
+        two.set_gun(0, slower);
+        two.set_gun(2, own);
+        assert_eq!(intervals(&two), [Some(1_200), Some(900), None]);
     }
 
     /// Q in one command and a click, or a second Q, in the next, both a datagram late: each is for the gun it was pressed

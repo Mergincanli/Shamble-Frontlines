@@ -5,9 +5,9 @@ import { canonicalOf } from "../camera/canonical-text.mjs";
 import type { Span } from "../camera/settings.ts";
 
 // The gun panel's own logic, with no page in it (his order of 2026-12-11: a gun tuning panel, modelled on the camera's):
-// the five numbers of the match's gun it may change, each one's slider and its limits from the weapon kind's schema,
-// what stands beside a number, which numbers are in force while the simulation is asked, and the text "copy values"
-// gives. Development builds only: the panel is the one caller.
+// the five numbers of each of the match's guns it may change, each one's slider and its limits from the weapon kind's
+// schema, what stands beside a number, which numbers are in force while the simulation is asked, which gun is shown, and
+// the text "copy values" gives. Development builds only: the panel is the one caller.
 
 /** The five numbers, in the panel's order, each by its field of the weapon table, which is his Export's own name for it. */
 export const GUN_NUMBERS = ["fire_interval_s", "spread_rest_rad", "spread_rest_ads_rad", "sprint_to_fire_delay_s", "recoil_view_kick"] as const;
@@ -73,9 +73,12 @@ export function outside({ name, limits: { low, high } }: GunSlider, value: numbe
   return under || over ? `${name} goes from ${low.open ? "just over " : ""}${low.at} to ${high.open ? "just under " : ""}${high.at}` : "";
 }
 
-/** What stands beside a number, for one who thinks in shots a minute and degrees: "" where the number says it all. */
-export function beside(name: GunNumber, value: number): string {
-  if (name === "fire_interval_s") return `${Math.round(60 / value)} a minute`;
+/**
+ * What stands beside a number, for one who thinks in shots a minute and degrees: "" where the number says it all. A time
+ * between two shots under `reloadS` (`HeldGun`) sets no pace.
+ */
+export function beside(name: GunNumber, value: number, reloadS: number): string {
+  if (name === "fire_interval_s") return value < reloadS ? "its reload sets the pace" : `${Math.round(60 / value)} a minute`;
   if (name === "spread_rest_rad" || name === "spread_rest_ads_rad") return `${((value * 180) / Math.PI).toFixed(1)} degrees`;
   return "";
 }
@@ -121,10 +124,66 @@ export class TunedNumbers {
   }
 }
 
-/** What the copied text says of where its numbers come from. */
-const NOTE = "Names and units are the Export's. spread_rest_ads_rad starts at the word SPREAD-SIGHTS (b), 0, not at the Export's number.";
+/** One of his guns as the panel holds it. */
+export interface HeldGun {
+  readonly id: string;
+  /** Its rank in the match: 0 the one he starts with, 1 the second. */
+  readonly rank: number;
+  readonly numbers: TunedNumbers;
+  /** For a gun of one round, the soonest its reload can end after a shot, in seconds: no shot follows faster. 0 for any other. */
+  readonly reloadS: number;
+  /** Why the last change of its numbers was not taken; "" when it was. */
+  refusal: string;
+}
 
-/** What "copy values" gives: the numbers under his Export's names, `<the gun's id>.<number>`, for the content's own source. */
-export function copyText(id: string, numbers: GunNumbers): string {
-  return canonicalOf({ note: NOTE, ...Object.fromEntries(GUN_NUMBERS.map((name) => [`${id}.${name}`, numbers[name]])) });
+/** His guns by rank, and which of them the panel shows: the one in his hand. */
+export class GunsHeld {
+  readonly guns: readonly HeldGun[];
+  #shown: HeldGun;
+
+  /** Throws without a gun: the panel then does not open. */
+  constructor(guns: readonly Weapon[]) {
+    this.guns = guns.map((gun, rank) => {
+      const reloadS = gun.magazine === 1 ? (gun.reload_time_s * gun.active_reload_window_start_pct) / 100 : 0;
+      return { id: gun.id, rank, numbers: new TunedNumbers(gunNumbers(gun)), reloadS, refusal: "" };
+    });
+    const [first] = this.guns;
+    if (first === undefined) throw new Error("no gun to tune");
+    this.#shown = first;
+  }
+
+  get shown(): HeldGun {
+    return this.#shown;
+  }
+
+  /** Shows the gun of this rank; a rank with no gun changes nothing. */
+  show(rank: number): void {
+    this.#shown = this.guns[rank] ?? this.#shown;
+  }
+
+  /** The ids of the guns the match plays other numbers for than their content's; "" for none. */
+  get tuned(): string {
+    return this.guns.filter((gun) => gun.numbers.tuned).map((gun) => gun.id).join(", ");
+  }
+
+  /** Asks the match, through `tune`, for what the shown gun's rows want. The answer is that gun's, whichever is shown when it comes; `settled` hears that it came. */
+  ask(tune: (rank: number, numbers: TunedGun, answered: (refusal: string) => void) => void, settled: () => void): void {
+    const gun = this.#shown;
+    gun.numbers.ask(
+      (numbers, answered) => tune(gun.rank, numbers, answered),
+      (refusal) => {
+        gun.refusal = refusal;
+        settled();
+      },
+    );
+  }
+}
+
+/** What the copied text says of where its numbers come from. */
+const NOTE = "Names and units are the Export's. The smg's spread_rest_ads_rad starts at the word SPREAD-SIGHTS (b), 0, not at the Export's number.";
+
+/** What "copy values" gives: every gun's numbers in force under his Export's names, `<the gun's id>.<number>`, for the content's own source. */
+export function copyText(guns: readonly HeldGun[]): string {
+  const rows = guns.flatMap(({ id, numbers }) => GUN_NUMBERS.map((name) => [`${id}.${name}`, numbers.inForce[name]]));
+  return canonicalOf({ note: NOTE, ...Object.fromEntries(rows) });
 }

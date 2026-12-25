@@ -1,10 +1,11 @@
 //! The gun tuned in a running local match (the gun tuning panel; GUN-LIVE (a), a default for his veto): `Sim::tune_gun`
-//! changes four numbers of the match's gun between two steps, and nothing else. Held here, on the game's own content
-//! and on the test bundle, whose gun has both spreads above 0:
+//! changes four numbers of one of the match's guns between two steps, and nothing else. Held here, on the game's own
+//! content, his two guns, and on the test bundle, whose one gun has both spreads above 0:
 //!
 //! - the content's own four numbers give back the very gun the match began with, bit for bit, and the match then runs
 //!   tick for tick as one that was never tuned: that is the panel's reset, and it is what a match with no panel is;
-//! - each of the four is the one the next shots go by, and every other number of the gun stays the content's;
+//! - each of the four is the one the next shots go by, and every other number of the gun stays the content's, and so does
+//!   his other gun; a rank with no gun is refused;
 //! - numbers no gun can have are refused as one, the gun unchanged, and nothing panics;
 //! - a tune in the middle of a gap or of the wait after a sprint, to a longer or a shorter one, runs on.
 //!
@@ -20,6 +21,8 @@ const SPRINT: u32 = 1 << BUTTON_SPRINT;
 const EAST: u32 = 127;
 /// The SMG's four numbers, as his content holds them.
 const SMG: [f64; 4] = [0.072, 0.0, 0.0, 0.15];
+/// The rifle's.
+const RIFLE: [f64; 4] = [0.2, 0.022, 0.006, 0.25];
 /// The test bundle's.
 const MADE: [f64; 4] = [0.09, 0.05, 0.02, 0.2];
 
@@ -28,9 +31,11 @@ fn game() -> Vec<u8> {
     let map = include_str!("../../../content/maps/test-scene.json");
     let soldier = include_str!("../../../content/movement/soldier.json");
     let smg = include_str!("../../../content/weapons/smg.json");
+    let rifle = include_str!("../../../content/weapons/rifle.json");
     content::bundle::write(&[
         ("maps/test-scene.json", map),
         ("movement/soldier.json", soldier),
+        ("weapons/rifle.json", rifle),
         ("weapons/smg.json", smg),
     ])
     .into_bytes()
@@ -48,12 +53,21 @@ fn a_match(bundle: &[u8]) -> Sim {
     Sim::create(&[7; SEED_BYTES], MODE_LOCAL_TARGETS, 0, bundle).expect("a local match")
 }
 
-fn tune(sim: &mut Sim, [interval, rest, sights, wait]: [f64; 4]) -> bool {
-    sim.tune_gun(interval, rest, sights, wait)
+fn tune_of(sim: &mut Sim, rank: u32, [interval, rest, sights, wait]: [f64; 4]) -> bool {
+    sim.tune_gun(rank, interval, rest, sights, wait)
+}
+
+/// The same for the gun he starts with.
+fn tune(sim: &mut Sim, four: [f64; 4]) -> bool {
+    tune_of(sim, 0, four)
+}
+
+fn gun_of(sim: &Sim, rank: u8) -> Gun {
+    *sim.local().room().gun(rank).expect("the match has the gun")
 }
 
 fn gun(sim: &Sim) -> Gun {
-    *sim.local().room().gun().expect("a local match has a gun")
+    gun_of(sim, 0)
 }
 
 /// Every number of a gun, the floats by their bits.
@@ -84,14 +98,20 @@ fn bits(gun: &Gun) -> [u32; 14] {
     all
 }
 
-/// One step on a post with these held buttons, this move and a ray onto the floor beside him, and whether a shot of
-/// his left on it.
-fn step(sim: &mut Sim, number: u32, held: u32, movement: u32) -> bool {
+/// One step on a post with these held buttons, this many clicks of fire and presses of Q so far, this move and a ray
+/// onto the floor beside him, and whether a shot of his left on it.
+fn posted(sim: &mut Sim, number: u32, held: u32, [clicks, swaps]: [u32; 2], movement: u32) -> bool {
+    let (p1, p2) = (clicks << 24, swaps << 8);
     sim.input(
-        number, held, 0, 0, 0, 0, movement, 4.0, 12.0, 3.0, 0.1, -1.0, 0.05, 0, 0,
+        number, held, 0, p1, p2, 0, movement, 4.0, 12.0, 3.0, 0.1, -1.0, 0.05, 0, 0,
     );
     sim.step(f64::from(number));
     !sim.local().room().world().shots().is_empty()
+}
+
+/// The same with no press: the buttons are held.
+fn step(sim: &mut Sim, number: u32, held: u32, movement: u32) -> bool {
+    posted(sim, number, held, [0, 0], movement)
 }
 
 /// The steps from 1 to `steps` on which a shot leaves while the fire button is held on every one.
@@ -105,25 +125,28 @@ fn held_fire(sim: &mut Sim, from: u32, steps: u32) -> Vec<u32> {
 fn the_content_s_own_numbers_are_the_gun_the_match_began_with_and_every_tick_is_as_if_never_tuned()
 {
     let test = content::bundle::test_bundle().into_bytes();
-    for (bundle, own) in [(game(), SMG), (test, MADE)] {
+    for (bundle, own) in [(game(), vec![SMG, RIFLE]), (test, vec![MADE])] {
         let (mut plain, mut tuned) = (a_match(&bundle), a_match(&bundle));
-        let began = bits(&gun(&plain));
-        let mut fired = 0;
-        for number in 1..=900 {
-            // He walks, sprints and fires in turns, so the gap and the wait after a sprint both run; the second match
-            // is given the content's own numbers again and again, in the middle of each.
+        let mut fired = [0; 2];
+        for number in 1..=1_800 {
+            // He walks, sprints and fires in turns, and swaps, so the gap and the waits all run; the second match is
+            // given the content's own numbers of each gun again and again, in the middle of each.
             let (held, movement) = match number / 45 % 4 {
                 0 => (FIRE, 0),
                 1 => (SPRINT, EAST),
                 2 => (FIRE, EAST),
                 _ => (0, 0),
             };
-            if number % 7 == 0 {
-                assert!(tune(&mut tuned, own), "step {number}");
-                assert_eq!(bits(&gun(&tuned)), began, "step {number}");
+            for (rank, four) in (0..).zip(&own).filter(|_| number % 7 == 0) {
+                assert!(tune_of(&mut tuned, u32::from(rank), *four));
+                let guns = [&plain, &tuned].map(|sim| bits(&gun_of(sim, rank)));
+                assert_eq!(guns[0], guns[1], "step {number}, gun {rank}");
             }
-            fired += u32::from(step(&mut plain, number, held, movement));
-            step(&mut tuned, number, held, movement);
+            let swaps = [0, number / 200];
+            if posted(&mut plain, number, held, swaps, movement) {
+                fired[usize::from(plain.local().room().world().shots()[0].gun)] += 1;
+            }
+            posted(&mut tuned, number, held, swaps, movement);
             let worlds = [&plain, &tuned].map(|sim| sim.local().room().world());
             assert_eq!(
                 worlds[0].state_hash(),
@@ -137,7 +160,8 @@ fn the_content_s_own_numbers_are_the_gun_the_match_began_with_and_every_tick_is_
                 "step {number}"
             );
         }
-        assert!(fired > 100, "{fired} shots");
+        assert!(fired[0] > 100, "{fired:?} shots");
+        assert_eq!(fired[1] > 2, own.len() == 2, "{fired:?} shots");
     }
 }
 
@@ -189,6 +213,66 @@ fn each_of_the_four_numbers_is_the_one_the_next_shots_go_by_and_nothing_else_of_
         number += 40;
     }
     assert_eq!(waits, [15, 5], "ticks from the last sprinting one");
+}
+
+#[test]
+fn a_tune_of_one_gun_leaves_his_other_and_a_rank_with_no_gun_is_refused() {
+    let mut sim = a_match(&game());
+    let guns = |sim: &Sim| [0, 1].map(|rank| bits(&gun_of(sim, rank)));
+    let (own, four) = (guns(&sim), [0.5, 0.05, 0.02, 1.0]);
+    for (rank, content) in [(0, SMG), (1, RIFLE)] {
+        assert!(tune_of(&mut sim, rank, four));
+        // Of that gun its interval, its wait and its two spreads have moved, of the other nothing.
+        let (now, rank_at) = (guns(&sim), usize::try_from(rank).expect("a rank"));
+        let moved: Vec<usize> = (0..14)
+            .filter(|at| now[rank_at][*at] != own[rank_at][*at])
+            .collect();
+        assert_eq!(moved, [0, 1, 8, 9], "gun {rank}");
+        assert_eq!(now[1 - rank_at], own[1 - rank_at], "beside gun {rank}");
+        assert!(tune_of(&mut sim, rank, content));
+        assert_eq!(guns(&sim), own, "gun {rank} back");
+    }
+    // No third gun, and no rank that comes round to one of the two in fewer bits.
+    for rank in [2, 255, 256, 257, 1 << 16, u32::MAX] {
+        assert!(!tune_of(&mut sim, rank, four), "rank {rank}");
+        assert_eq!(guns(&sim), own, "rank {rank}");
+    }
+    // A match with one gun gets no second one.
+    let mut one = a_match(content::bundle::test_bundle().as_bytes());
+    let began = bits(&gun(&one));
+    assert!(!tune_of(&mut one, 1, four));
+    assert!(one.local().room().gun(1).is_none());
+    assert_eq!(bits(&gun(&one)), began);
+}
+
+/// Q, then fire held: the wait is the tuned number of the gun he takes up. And the gap of the gun he put away runs on
+/// under it, however long it was tuned: the later of the two rules his first shot.
+#[test]
+fn the_wait_after_a_swap_is_the_tuned_one_and_the_gap_of_the_gun_put_away_runs_on() {
+    for (wait, ticks) in [(0.25, 9), (1.0, 31)] {
+        let mut sim = a_match(&game());
+        assert!(tune_of(&mut sim, 1, [0.2, 0.022, 0.006, wait]));
+        // Q is on step 5.
+        let first = (1..=60).find(|number| {
+            let held = if *number > 5 { FIRE } else { 0 };
+            posted(&mut sim, *number, held, [0, u32::from(*number >= 5)], 0)
+        });
+        assert_eq!(first, Some(5 + ticks), "a wait of {wait} s");
+    }
+    for (interval, ticks) in [(0.2, 6), (0.5, 14)] {
+        let mut sim = a_match(&game());
+        assert!(tune_of(&mut sim, 1, [interval, 0.022, 0.006, 0.25]));
+        // The rifle in his hand; its one shot on step 30, Q on step 31, then the SMG held.
+        let shots: Vec<u32> = (1..=60)
+            .filter(|number| {
+                let held = if *number > 31 { FIRE } else { 0 };
+                let counts = [u32::from(*number >= 30), 1 + u32::from(*number >= 31)];
+                posted(&mut sim, *number, held, counts, 0)
+            })
+            .take(2)
+            .collect();
+        assert_eq!(shots, [30, 31 + ticks], "a gap of {interval} s");
+    }
 }
 
 #[test]
@@ -272,27 +356,7 @@ fn a_gap_a_wait_and_a_kept_click_that_run_at_a_tune_end_as_they_were() {
     let mut sim = a_match(&game());
     assert!(tune(&mut sim, [0.2, 0.0, 0.0, 0.0]));
     assert_eq!(held_fire(&mut sim, 1, 4), [2]);
-    let tapped = |sim: &mut Sim, number| {
-        sim.input(
-            number,
-            0,
-            0,
-            1 << 24,
-            0,
-            0,
-            0,
-            4.0,
-            12.0,
-            3.0,
-            0.1,
-            -1.0,
-            0.05,
-            0,
-            0,
-        );
-        sim.step(f64::from(number));
-        !sim.local().room().world().shots().is_empty()
-    };
+    let tapped = |sim: &mut Sim, number| posted(sim, number, 0, [1, 0], 0);
     assert!(!tapped(&mut sim, 5) && tune(&mut sim, slow));
     let left: Vec<u32> = (6..=40)
         .filter(|number| tapped(&mut sim, *number))

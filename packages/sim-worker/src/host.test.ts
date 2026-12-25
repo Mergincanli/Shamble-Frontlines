@@ -53,7 +53,7 @@ function setUp(options: { transfer?: boolean; blockBytes?: number; copyMs?: numb
     tune_gun(...numbers) {
       tunes.push([tick, ...numbers]);
       if (this.trapNext) throw new Error("unreachable executed");
-      return numbers[0] >= PERIOD / 1000;
+      return (numbers[1] ?? 0) >= PERIOD / 1000;
     },
   };
   const tunes: number[][] = [];
@@ -341,8 +341,8 @@ test("the end of a match that had trapped says so: nothing more is built on its 
   expect(host.end()).toBe(false);
 });
 
-/** The gun panel's four numbers, as the page posts them. */
-const TUNE = { type: "tune-gun", fireIntervalS: 0.2, spreadRestRad: 0.05, spreadRestAdsRad: 0.02, sprintToFireDelayS: 0.5 };
+/** The gun panel's four numbers for his second gun, as the page posts them. */
+const TUNE = { type: "tune-gun", gun: 1, fireIntervalS: 0.2, spreadRestRad: 0.05, spreadRestAdsRad: 0.02, sprintToFireDelayS: 0.5 };
 
 test("a development build's gun panel reaches the simulation between two ticks, and each ask is answered in turn", () => {
   vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
@@ -351,9 +351,9 @@ test("a development build's gun panel reaches the simulation between two ticks, 
   runTimer();
   const answers = () => posts.flatMap((post) => (post.type === "gun-tuned" ? [post.refusal] : []));
   host.onMessage(TUNE);
-  host.onMessage({ ...TUNE, fireIntervalS: 0.01 });
-  // Each number in its own place, after the first tick and before the second; the refusal is said in plain words.
-  expect(tunes).toEqual([[1, 0.2, 0.05, 0.02, 0.5], [1, 0.01, 0.05, 0.02, 0.5]]);
+  host.onMessage({ ...TUNE, gun: 0, fireIntervalS: 0.01 });
+  // The gun's rank and each number in its own place, after the first tick and before the second; the refusal is said in plain words.
+  expect(tunes).toEqual([[1, 1, 0.2, 0.05, 0.02, 0.5], [1, 0, 0.01, 0.05, 0.02, 0.5]]);
   expect(answers()).toEqual(["", "no gun the match can play has these numbers: it fires at most 30 times a second"]);
   // It is no tick and moves no timer: the next tick comes as it would have.
   expect(calls.step).toBe(1);

@@ -32,8 +32,8 @@ export interface HostSim {
   rebase(nowMs: number): number;
   block_ptr(): number;
   block_len(): number;
-  /** Development builds only: four numbers into the match's gun, from the next step on; `false` when it keeps its own. */
-  tune_gun(fireIntervalS: number, spreadRestRad: number, spreadRestAdsRad: number, sprintToFireDelayS: number): boolean;
+  /** Development builds only: four numbers into the match's gun of rank `gun`, from the next step on; `false` when it keeps its own. */
+  tune_gun(gun: number, fireIntervalS: number, spreadRestRad: number, spreadRestAdsRad: number, sprintToFireDelayS: number): boolean;
 }
 
 /** Everything the host needs from the Worker around it, passed in so that a test can stand in for each part. */
@@ -206,9 +206,9 @@ export class SimHost {
         // The Worker takes one message at a time, so this lands between two ticks. A match that has stopped answers
         // nothing: the page was told why it stopped.
         if (__SHAMBLE_DEVTOOLS__) {
-          const taken = this.#call(() => this.#sim.tune_gun(data.fireIntervalS, data.spreadRestRad, data.spreadRestAdsRad, data.sprintToFireDelayS));
-          // What the panel lets through is inside every range of the content, so a gun is refused for one thing: an
-          // interval under a tick (`Gun::take`).
+          const taken = this.#call(() => this.#sim.tune_gun(data.gun, data.fireIntervalS, data.spreadRestRad, data.spreadRestAdsRad, data.sprintToFireDelayS));
+          // What the panel lets through is inside every range of the content and for a gun the match has, so a gun is
+          // refused for one thing: an interval under a tick (`Gun::take`).
           if (taken !== undefined) this.#env.post({ type: "gun-tuned", refusal: taken ? "" : `no gun the match can play has these numbers: it fires at most ${this.#tickHz} times a second` }, []);
         }
         return;
