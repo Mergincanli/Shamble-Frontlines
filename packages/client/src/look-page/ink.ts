@@ -7,12 +7,15 @@ import {
   abs,
   attribute,
   clamp,
+  dFdx,
+  dFdy,
   unpackRGBToNormal,
   packNormalToRGB,
   dot,
   float,
   fract,
-  fwidth,
+  getViewPosition,
+  length,
   max,
   min,
   mix,
@@ -22,7 +25,6 @@ import {
   normalView,
   normalWorld,
   output,
-  perspectiveDepthToViewZ,
   positionLocal,
   select,
   smoothstep,
@@ -87,10 +89,13 @@ export function unitMaterial(way: HatchWay, look: InkLook): THREE.MeshBasicNodeM
   const plane = select(facing.y.greaterThan(max(facing.x, facing.z)), positionLocal.xz, select(facing.x.greaterThan(facing.z), positionLocal.zy, positionLocal.xy));
   const turn = (look.strokeAngleDeg * Math.PI) / 180;
   const along = plane.x.mul(Math.cos(turn)).add(plane.y.mul(Math.sin(turn))).div(look.strokeSpacingM);
-  const rate = fwidth(along);
+  // The stroke rate is the length of its screen derivative; where a period spans under about 2 px the strokes fade to
+  // their mean ink, not to none, so both halves keep the strokes' share (GE-R1).
+  const rate = length(vec2(dFdx(along), dFdy(along)));
   const fromMiddle = abs(fract(along.add(0.5)).sub(0.5));
   const half = look.strokeShare / 2;
-  const stroke = float(1).sub(smoothstep(rate.negate().add(half), rate.add(half), fromMiddle)).mul(float(1).sub(smoothstep(0.25, 0.5, rate)));
+  const sharp = float(1).sub(smoothstep(rate.negate().add(half), rate.add(half), fromMiddle));
+  const stroke = mix(sharp, float(look.strokeShare), smoothstep(0.25, 0.5, rate));
   const where = way === "engine" ? float(1).sub(step(look.hatchBelowNdotL, ndl)) : step(0.5, paint);
   const material = new THREE.MeshBasicNodeMaterial();
   material.colorNode = mix(tone, vec3(...look.strokeColour), stroke.mul(where));
@@ -114,7 +119,10 @@ class SizedPass extends THREE.PassNode {
     super(THREE.PassNode.COLOR, scene, camera, { samples: 0 });
     this.fixedWidth = width;
     this.fixedHeight = height;
-    this.setMRT(mrt({ output, normal: vec4(packNormalToRGB(normalView), float(0)) }));
+    const targets = mrt({ output, normal: vec4(packNormalToRGB(normalView), float(0)) });
+    // The normal target clears to no unit mark, so a pixel nothing covers never reads as a unit (GE-R3).
+    targets.setClearColor("normal", 0x000000, 0);
+    this.setMRT(targets);
   }
 
   override setSize(): void {
@@ -128,11 +136,16 @@ export function scenePass(scene: THREE.Scene, camera: THREE.PerspectiveCamera, w
 }
 
 /**
- * The line pass over one half's scene pass: the outline where a unit meets what is behind it (the unit mark changes,
- * or the depth steps by more than `depthStepM`), and the inside lines where a unit's normal turns by more than
- * `creaseCos` allows. Widths come by distance coverage on whole-pixel taps: a pixel is inked by how far it lies within
- * half the width of the nearest edge, so fractional widths (5.5 px, 2.4 px) come out on average across a straight edge
- * (G5). Taps reach 4 px for the outline and 2 px for the inside lines, enough for widths up to about 6 and 2.4 px.
+ * The line pass over one half's scene pass, three kinds of line:
+ * - the outline, always drawn, where a unit meets what is behind it (the unit mark changes);
+ * - inner contours, at the outline's width, where a unit's surface steps off the centre pixel's surface plane by more
+ *   than `planeStepM` (a part in front of another, a frame wall), whatever the depth;
+ * - creases, at the inside width, where a unit's normal turns by more than `creaseCos` allows, but not on a face seen
+ *   nearly edge-on (`edgeOnCos`), whose pixels are slivers.
+ * Contours and creases are the engine's inside lines: one switch turns both, so "off" leaves the outline alone (High B).
+ * Widths come by distance coverage on whole-pixel taps: a pixel is inked by how far it lies within half the width of the
+ * nearest edge, so fractional widths (5.5 px, 2.4 px) come out on average across a straight edge (G5); each line is
+ * centred on its edge. Taps reach 4 px for outline-wide lines and 2 px for creases.
  */
 export function lineOutput(
   pass: THREE.PassNode,
@@ -140,23 +153,24 @@ export function lineOutput(
   width: number,
   height: number,
   controls: LineControls,
-  edges: { readonly depthStepM: number; readonly creaseCos: number; readonly ink: Linear },
+  edges: { readonly planeStepM: number; readonly creaseCos: number; readonly edgeOnCos: number; readonly ink: Linear },
 ): THREE.Node {
   const colour = pass.getTextureNode("output");
   const normals = pass.getTextureNode("normal");
   const depths = pass.getTextureNode("depth");
-  const near = uniform(camera.near);
-  const far = uniform(camera.far);
+  const inverse = uniform(camera.projectionMatrixInverse);
   const texel = vec2(1 / width, 1 / height);
   const here = uv();
   const centre = normals.sample(here);
   const centreUnit = centre.a;
   const centreNormal = unpackRGBToNormal(centre.rgb);
-  const viewZ = (at: THREE.Node) => perspectiveDepthToViewZ(depths.sample(at).x, near, far);
-  const centreZ = viewZ(here);
+  const placeAt = (at: THREE.Node<"vec2">) => getViewPosition(at, depths.sample(at).x, inverse);
+  const centrePlace = placeAt(here);
+  const creasesHere = abs(centreNormal.z).greaterThan(edges.edgeOnCos);
   const none = float(99);
   let outline: THREE.Node<"float"> = none;
-  let inside: THREE.Node<"float"> = none;
+  let contour: THREE.Node<"float"> = none;
+  let crease: THREE.Node<"float"> = none;
   for (let dy = -4; dy <= 4; dy += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
       const reach = Math.hypot(dx, dy);
@@ -164,16 +178,16 @@ export function lineOutput(
       const at = here.add(texel.mul(vec2(dx, dy)));
       const there = normals.sample(at);
       const bothUnit = centreUnit.mul(there.a).greaterThan(0.5);
-      const meets = abs(there.a.sub(centreUnit)).greaterThan(0.5);
-      const steps = bothUnit.and(abs(viewZ(at).sub(centreZ)).greaterThan(edges.depthStepM));
-      outline = min(outline, select(meets.or(steps), float(reach), none));
+      outline = min(outline, select(abs(there.a.sub(centreUnit)).greaterThan(0.5), float(reach), none));
+      const offPlane = abs(dot(placeAt(at).sub(centrePlace), centreNormal)).greaterThan(edges.planeStepM);
+      contour = min(contour, select(bothUnit.and(offPlane), float(reach), none));
       if (reach <= 2) {
-        const turns = bothUnit.and(dot(unpackRGBToNormal(there.rgb), centreNormal).lessThan(edges.creaseCos));
-        inside = min(inside, select(turns, float(reach), none));
+        const turns = bothUnit.and(creasesHere).and(dot(unpackRGBToNormal(there.rgb), centreNormal).lessThan(edges.creaseCos));
+        crease = min(crease, select(turns, float(reach), none));
       }
     }
   }
-  const outlineCover = clamp(controls.outlinePx.mul(0.5).add(1).sub(outline), 0, 1);
-  const insideCover = clamp(controls.insidePx.mul(0.5).add(1).sub(inside), 0, 1).mul(controls.insideOn);
-  return vec4(mix(colour.sample(here).rgb, vec3(...edges.ink), max(outlineCover, insideCover)), 1);
+  const cover = (lineWidth: THREE.Node<"float">, nearest: THREE.Node<"float">) => clamp(lineWidth.mul(0.5).add(1).sub(nearest), 0, 1);
+  const inner = max(cover(controls.outlinePx, contour), cover(controls.insidePx, crease)).mul(controls.insideOn);
+  return vec4(mix(colour.sample(here).rgb, vec3(...edges.ink), max(cover(controls.outlinePx, outline), inner)), 1);
 }

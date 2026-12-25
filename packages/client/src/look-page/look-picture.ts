@@ -87,7 +87,7 @@ export function createLookPicture(): LookPicture {
     scene.add(new THREE.Mesh(groundShape, groundPaint), mesh);
     const pass = scenePass(scene, camera, width, height);
     const controls = lineControls(LINE_START.outlinePx, LINE_START.insidePx);
-    const edges = { depthStepM: PAGE_VALUES.depthStepM, creaseCos: PAGE_VALUES.creaseCos, ink: linearOf(INK) };
+    const edges = { planeStepM: PAGE_VALUES.planeStepM, creaseCos: PAGE_VALUES.creaseCos, edgeOnCos: PAGE_VALUES.edgeOnCos, ink: linearOf(INK) };
     const pipeline = new THREE.RenderPipeline(to, lineOutput(pass, camera, width, height, controls, edges));
     return { mesh, pass, pipeline, controls, materials: [groundPaint, unitPaint], geometries: [groundShape, standIn.geometry] };
   };

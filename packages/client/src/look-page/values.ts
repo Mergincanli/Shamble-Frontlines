@@ -8,7 +8,10 @@ export type Hex = number;
 
 /** Decided: map one's ground, palette option A (LOOK_V2 §11). */
 export const GROUND: Hex = 0xb8ad98;
-/** Decided: the dark working parts (tracks, vents) and the deepest tone (LOOK_V2 §18, the style sheet's board note 10). */
+/**
+ * Decided: the dark working parts, tracks and vents (LOOK_V2 §18, the style sheet's board note 10). The page also uses it
+ * as its deepest tone, which is the page's start value (Q2), not decided.
+ */
 export const DARK: Hex = 0x4d4843;
 /** Decided start widths in the game's camera at 1080p (LOOK_V2 §12); past them his to tweak. */
 export const LINE_START = { outlinePx: 5.5, insidePx: 2.4 } as const;
@@ -30,30 +33,30 @@ export const PAGE_VALUES = {
    */
   toneEdges: [0.5, 0.05, -0.45] as const,
   toneScale: [1, 0.9, 0.84] as const,
-  /** Q3: the hatching strokes, the same on both halves: spacing in metres, the stroke's share of it, angle, colour. */
+  /**
+   * Q3: the hatching strokes, the same on both halves: spacing in metres, the stroke's share of it, angle, colour. A thin
+   * stroke may be darker than the tone under it (his Advisor's answer of 2026-12-25: a stroke is no large area); a dark
+   * grey, not black, that reads by lightness on the shadow tone, thin enough that a hatched area averages near 30.
+   */
   strokeSpacingM: 0.07,
-  strokeShare: 0.4,
+  strokeShare: 0.28,
   strokeAngleDeg: 45,
-  strokeColour: 0x4d4843,
+  strokeColour: 0x3a3632,
   /** The engine's hatching sits where N·L is under this: the mid tone's lower edge (no record; G10). */
   hatchBelowNdotL: 0.05,
   /** The sun (no record; G10; LOOK_V2 §6.5: a warm sun with cool shadows): the direction toward it, its tints. */
   sunToward: [0.42, 0.82, 0.39] as const,
   litTint: 0xfff4e6,
   shadowTint: 0xeef1f8,
-  /** Edge thresholds of the line pass (no record; G10): a depth step in metres, and a normal turn in cosine. */
-  depthStepM: 0.35,
+  /**
+   * Edge thresholds of the line pass (no record; G10): an inner contour where a surface steps off the centre's surface
+   * plane by this many metres; a crease where faces turn by more than this cosine allows; no crease on a face seen
+   * nearly edge-on (its view normal's depth part under this), whose pixels are slivers.
+   */
+  planeStepM: 0.05,
   creaseCos: 0.82,
+  edgeOnCos: 0.2,
 } as const;
-
-/** The questions behind the page's values, printed on the page beside them. */
-export const OPEN_QUESTIONS: readonly string[] = [
-  "Q1 the steel grey of the working parts",
-  "Q2 the tones: how many, their edges, the deepest",
-  "Q3 the hatching strokes: spacing, width, angle, colour",
-  "Q4 the vehicle red",
-  "Q5 how many recesses carry paint",
-];
 
 /** sRGB 0xRRGGBB to linear channels, 0 to 1. */
 export function linearOf(hex: Hex): [number, number, number] {
@@ -68,6 +71,13 @@ export function linearOf(hex: Hex): [number, number, number] {
 export function lightnessOf(linear: readonly [number, number, number]): number {
   const y = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
   return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
+}
+
+/** The average lightness (CIE L*) of a hatched area over a tone: the strokes' share of stroke colour, in linear light. */
+export function hatchedLightness(tone: readonly [number, number, number]): number {
+  const stroke = linearOf(PAGE_VALUES.strokeColour);
+  const share = PAGE_VALUES.strokeShare;
+  return lightnessOf([0, 1, 2].map((at) => (1 - share) * (tone[at] ?? 0) + share * (stroke[at] ?? 0)) as [number, number, number]);
 }
 
 /**

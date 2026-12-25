@@ -5,7 +5,8 @@
 import "./look.css";
 import { PICTURE } from "./camera.ts";
 import { createLookPicture, HALVES, type LookPicture } from "./look-picture.ts";
-import { DARK, GROUND, LINE_START, OPEN_QUESTIONS, PAGE_VALUES } from "./values.ts";
+import { RECESSES } from "./stand-in.ts";
+import { DARK, GROUND, hatchedLightness, LINE_START, lightnessOf, linearOf, PAGE_VALUES, tonesOf } from "./values.ts";
 
 /** The look page's mark on its page. The build checks look for it in the built files (build-checks.mjs, `LOOK_MARK`). */
 export const LOOK_MARK = "shamble-look-page";
@@ -27,17 +28,26 @@ const say = (id: string, text: string): void => {
 
 const hex = (colour: number): string => `#${colour.toString(16).padStart(6, "0").toUpperCase()}`;
 
-/** The values the page shows, each with where it comes from. */
+/** A linear colour as sRGB #RRGGBB. */
+const hexOfLinear = (linear: readonly number[]): string =>
+  hex(linear.reduce((sum, value) => sum * 256 + Math.round(255 * Math.min(1, value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055)), 0));
+
+/** The values the page shows, each with where it comes from: the decided ones say so, the rest are the page's own. */
 function valueLines(): string[] {
+  const [lit, , shadow, deepest] = tonesOf(PAGE_VALUES.bodyRed).map((tone) => tone as readonly [number, number, number]);
+  const lightness = (tone: readonly [number, number, number] | undefined): string => lightnessOf(tone ?? [0, 0, 0]).toFixed(1);
+  const hatched = (tone: readonly [number, number, number] | undefined): string => hatchedLightness(tone ?? [0, 0, 0]).toFixed(1);
+  const crease = Math.round((Math.acos(PAGE_VALUES.creaseCos) * 180) / Math.PI);
   return [
-    `Outline ${LINE_START.outlinePx} px, inside lines ${LINE_START.insidePx} px at 1080p: the start values (LOOK_V2 §12)`,
-    `Ground ${hex(GROUND)} and dark parts ${hex(DARK)}: decided (LOOK_V2 §11, §18)`,
-    `Body red ${hex(PAGE_VALUES.bodyRed)}: the page's value (Q4)`,
-    `Steel ${hex(PAGE_VALUES.steel)}: the page's value (Q1)`,
-    `Tones: edges ${PAGE_VALUES.toneEdges.join(", ")} on N·L, darkening ${PAGE_VALUES.toneScale.join(", ")}: the page's values (Q2)`,
-    `Strokes: ${PAGE_VALUES.strokeSpacingM} m apart, ${PAGE_VALUES.strokeShare * 100} % ink, at ${PAGE_VALUES.strokeAngleDeg}°, ${hex(PAGE_VALUES.strokeColour)}: the page's values (Q3)`,
-    `Engine hatching where N·L is under ${PAGE_VALUES.hatchBelowNdotL}; no cast shadows: the page's values`,
-    ...OPEN_QUESTIONS.map((question) => `Open: ${question}`),
+    `Decided: outline ${LINE_START.outlinePx} px and inside lines ${LINE_START.insidePx} px at 1080p, the start values (LOOK_V2 §12)`,
+    `Decided: ground ${hex(GROUND)}, dark parts ${hex(DARK)}, no large unit area under lightness 30 (LOOK_V2 §11, §18)`,
+    `Body red ${hex(PAGE_VALUES.bodyRed)} (Q4); its lit tone, under the sun's tint, is ${hexOfLinear(lit ?? [0, 0, 0])}. Steel ${hex(PAGE_VALUES.steel)} (Q1)`,
+    `Tones (Q2): edges ${PAGE_VALUES.toneEdges.join(", ")} on N·L, darkening ${PAGE_VALUES.toneScale.join(", ")}; the deepest ${hex(DARK)}; lightness of the shadow ${lightness(shadow)}, of the deepest ${lightness(deepest)}`,
+    `Strokes (Q3): ${PAGE_VALUES.strokeSpacingM} m apart, ${Math.round(PAGE_VALUES.strokeShare * 100)} % ink, at ${PAGE_VALUES.strokeAngleDeg}°, ${hex(PAGE_VALUES.strokeColour)} (lightness ${lightness(linearOf(PAGE_VALUES.strokeColour))}); a hatched shadow averages lightness ${hatched(shadow)}, a hatched deepest tone ${hatched(deepest)}; where a period spans under about 2 px they fade to their mean ink`,
+    `Painted recesses (Q5): ${RECESSES.length}, the ${RECESSES.join(", the ")}; and the undersides, which this camera does not see`,
+    `Engine hatching where N·L is under ${PAGE_VALUES.hatchBelowNdotL}; the sun toward (${PAGE_VALUES.sunToward.join(", ")}), lit tint ${hex(PAGE_VALUES.litTint)}, shadow tint ${hex(PAGE_VALUES.shadowTint)}; no cast shadows, no occlusion`,
+    `Inside lines: contours where a surface steps ${PAGE_VALUES.planeStepM} m off another's plane (outline width), creases where faces turn more than ${crease}° (inside width), none on faces seen nearly edge-on; each line centred on its edge; no multisampling`,
+    "Q1 to Q5: answered by his Advisor on 25 December as these start values, defaults for his veto",
   ];
 }
 

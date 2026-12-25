@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DARK, GROUND, LEAST_LIGHTNESS, lightnessOf, linearOf, PAGE_VALUES, tonesOf } from "./values.ts";
+import { DARK, GROUND, hatchedLightness, LEAST_LIGHTNESS, lightnessOf, linearOf, PAGE_VALUES, tonesOf } from "./values.ts";
 
 // The page's tones against the decided lightness rule (LOOK_V2 §11: no large unit area darker than about lightness 30;
 // the plan's revision 2, A5). The drawing reads exactly these tones (ink.ts takes them from tonesOf).
@@ -19,6 +19,15 @@ test("every tone of every unit colour keeps lightness 30 or more, the deepest is
     expect(lit).toBeGreaterThanOrEqual((mid ?? 0) - 0.5);
     expect(mid).toBeGreaterThanOrEqual((shadow ?? 0) - 0.5);
   }
+});
+
+test("the strokes read by lightness on the shadow tone, and a hatched area averages near lightness 30 (his Advisor's Q3)", () => {
+  const stroke = lightnessOf(linearOf(PAGE_VALUES.strokeColour));
+  const [, , shadow, deepest] = tonesOf(PAGE_VALUES.bodyRed);
+  expect(lightnessOf(shadow ?? [0, 0, 0]) - stroke).toBeGreaterThanOrEqual(6);
+  expect(PAGE_VALUES.strokeColour).not.toBe(0x000000);
+  expect(hatchedLightness(shadow ?? [0, 0, 0])).toBeGreaterThanOrEqual(28.5);
+  expect(hatchedLightness(deepest ?? [0, 0, 0])).toBeGreaterThanOrEqual(28.5);
 });
 
 test("the body's red shows its own colour in the lit tone, tinted only by the sun", () => {
