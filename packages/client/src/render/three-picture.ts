@@ -8,7 +8,8 @@ import { blendRows, NONE, ownSlot, POSE, readHealth, ROWS, turnOwn } from "../so
 import { buildHealthBars, type HealthBars } from "./health-bars.ts";
 import { readInventory } from "./inventory.ts";
 import { rayThrough } from "./ray.ts";
-import { buildEmptyScene, buildMapFloor, disposeFloor, type Floor } from "./scene.ts";
+import { dressedGround, type Ground, plainGround } from "./look.ts";
+import { buildEmptyScene, buildMapFloor } from "./scene.ts";
 import { buildSoldiers, type Soldiers } from "./soldiers.ts";
 
 // Written into the code by the build (vite.config.mjs, `define`): the literal `false` in a production build, which
@@ -63,12 +64,12 @@ THREE.setConsoleFunction((type: "log" | "warn" | "error", message: string, ...re
  */
 export function createThreePicture(): Picture {
   const { scene, camera, floor: emptyFloor } = buildEmptyScene();
-  let floor = emptyFloor;
+  let ground: Ground = plainGround(emptyFloor);
   // The match's own things, from `setContent`: the map's floor, the stand-ins and the camera table's values (a copy:
   // no reference to the content is kept). The match's picture begins with the first frame the page's own soldier
   // is in: until then the floor that was drawn stays drawn, from the camera as it stood, so the map is never shown
   // from somewhere else for a few frames first (and what the renderer has drawn does not hang on when a block came).
-  let waiting: Floor | null = null;
+  let waiting: Ground | null = null;
   let soldiers: Soldiers | null = null;
   let bars: HealthBars | null = null;
   let table: Camera | null = null;
@@ -123,8 +124,8 @@ export function createThreePicture(): Picture {
       void renderer?.setAnimationLoop(onFrame);
     },
     setContent(content): void {
-      if (waiting !== null) disposeFloor(waiting);
-      waiting = buildMapFloor(content.map);
+      waiting?.dispose();
+      waiting = dressedGround(buildMapFloor(content.map));
       if (soldiers !== null) {
         scene.remove(soldiers.group);
         soldiers.dispose();
@@ -162,7 +163,7 @@ export function createThreePicture(): Picture {
     },
     inventory() {
       // The match's floor, also while it waits for the page's soldier: it is what the match is drawn on.
-      return __SHAMBLE_DEVTOOLS__ ? readInventory(waiting ?? floor) : null;
+      return __SHAMBLE_DEVTOOLS__ ? readInventory((waiting ?? ground).floor) : null;
     },
     draw(frame): void {
       const seconds = lastMs === null ? 0 : (frame.timeMs - lastMs) / 1000;
@@ -178,10 +179,10 @@ export function createThreePicture(): Picture {
         if (__SHAMBLE_DEVTOOLS__) ownRow = slot;
         if (slot >= 0) {
           if (waiting !== null) {
-            scene.remove(floor);
-            disposeFloor(floor);
-            scene.add(waiting);
-            floor = waiting;
+            scene.remove(ground.group);
+            ground.dispose();
+            scene.add(waiting.group);
+            ground = waiting;
             waiting = null;
           }
           if (slot !== followed) {
@@ -278,7 +279,7 @@ export function createThreePicture(): Picture {
       camera.updateProjectionMatrix();
     },
     stop(): void {
-      if (waiting !== null) disposeFloor(waiting);
+      waiting?.dispose();
       waiting = null;
       soldiers?.dispose();
       soldiers = null;

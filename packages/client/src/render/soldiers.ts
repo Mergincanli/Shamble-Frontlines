@@ -1,13 +1,16 @@
 import * as THREE from "three/webgpu";
 import { DOWN, NONE, POSE, ROWS } from "../soldier/rows.ts";
 import { AT_REST, type Box, DRAWN_HEIGHT_M, GUN_BAR } from "../soldier/stand-in.ts";
+import { edgesOf, inkGeometry, inkMaterial, solidsOf } from "./ink.ts";
+import { LOOK, putTones } from "./look.ts";
 
 // The plain stand-in soldiers (change-set 4c, step 4): one figure per row of a block, made once per match and placed
 // each frame from the rows' poses (`soldier/rows.ts`). A stand-in shows where a soldier is, how tall he is and which
 // way he faces, and nothing more: a few boxes in one mid grey with a darker gun bar (his GREY-COLOURS (a)); since the
 // dummy and the hit every other soldier than the page's own in one plain second colour (a default for his veto), so
-// a dummy is told from him at a glance. It is a placeholder that decides nothing of the look; the look is LOOK_V2's,
-// and the real soldier replaces this file.
+// a dummy is told from him at a glance. Since change-set 6.1 they are drawn in the comic look (`look.ts`, `ink.ts`):
+// three flat tones, and their edges in black. The figure itself is still a placeholder that decides nothing of the
+// look; the real soldier replaces this file.
 
 const BODY_GREY = 0x8c8c8c;
 /** Every other soldier's body: a muted brown, a stand-in his Brave check decides. */
@@ -22,13 +25,16 @@ const BODY: readonly Box[] = [
   [0.03, 0, -0.14, 0.17, 0.36, 0.12],
   [-0.25, 0.36, -0.14, 0.25, 1.07, 0.14], // the coat's skirt
   [-0.2, 1.07, -0.12, 0.2, 1.49, 0.12], // the chest
-  [-0.245, 0.85, -0.06, -0.2, 1.49, 0.06], // the arms
-  [0.2, 0.85, -0.06, 0.245, 1.49, 0.06],
+  [-0.245, 1.07, -0.06, -0.2, 1.49, 0.06], // the arms, from the coat's top up: lower, they were hidden in it and showed through
+  [0.2, 1.07, -0.06, 0.245, 1.49, 0.06],
   [-0.09, 1.49, -0.1, 0.09, 1.66, 0.1], // the head
   [-0.1175, 1.66, -0.1175, 0.1175, 1.8, 0.1175], // the hat
 ];
 /** The gun bar, from the numbers the sights' aim line's start is read from too (`soldier/stand-in.ts`). */
 const GUN: readonly Box[] = [GUN_BAR];
+
+/** A box's vertices: six faces of two triangles. */
+const BOX_VERTICES = 36;
 
 /** One geometry of these boxes: flat faces, each facing outward. */
 function boxes(parts: readonly Box[]): THREE.BufferGeometry {
@@ -76,7 +82,7 @@ export interface Soldiers {
   drawnTurn(row: number): number | null;
   /** The colour a row's body is drawn in, read back from its figure, 0xRRGGBB; `null` while the row's figure is hidden. */
   drawnBody(row: number): number | null;
-  /** Frees the two geometries and the three materials, each once. */
+  /** Frees the figure's and the ink's two geometries each, and the four materials, each once. */
   dispose(): void;
 }
 
@@ -87,6 +93,12 @@ export function buildSoldiers(heightM: number): Soldiers {
   const bodyMaterial = new THREE.MeshStandardNodeMaterial({ color: BODY_GREY, roughness: 1 });
   const otherMaterial = new THREE.MeshStandardNodeMaterial({ color: OTHER_BODY, roughness: 1 });
   const gunMaterial = new THREE.MeshStandardNodeMaterial({ color: GUN_GREY, roughness: 1 });
+  for (const material of [bodyMaterial, otherMaterial, gunMaterial]) putTones(material);
+  // The lines of the figure his boxes make together, and of the gun bar where his body does not hide it.
+  const parts = solidsOf(body, BOX_VERTICES);
+  const bodyInk = inkGeometry(edgesOf(parts, "inside"));
+  const gunInk = inkGeometry(edgesOf(solidsOf(gun, BOX_VERTICES), "inside", parts));
+  const ink = inkMaterial({ outlineM: LOOK.unitOutlineM, insideM: LOOK.insideM }, LOOK.ink);
   const scale = heightM / DRAWN_HEIGHT_M;
   const group = new THREE.Group();
   const roots: THREE.Group[] = [];
@@ -96,6 +108,8 @@ export function buildSoldiers(heightM: number): Soldiers {
     const root = new THREE.Group();
     const figure = new THREE.Mesh(body, otherMaterial);
     const bar = new THREE.Mesh(gun, gunMaterial);
+    figure.add(new THREE.Mesh(bodyInk, ink));
+    bar.add(new THREE.Mesh(gunInk, ink));
     root.add(figure, bar);
     bars.push(bar);
     root.scale.setScalar(scale);
@@ -139,9 +153,12 @@ export function buildSoldiers(heightM: number): Soldiers {
     dispose(): void {
       body.dispose();
       gun.dispose();
+      bodyInk.dispose();
+      gunInk.dispose();
       bodyMaterial.dispose();
       otherMaterial.dispose();
       gunMaterial.dispose();
+      ink.dispose();
     },
   };
 }

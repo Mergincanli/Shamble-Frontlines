@@ -132,7 +132,7 @@ test("a soldier who is down lies on his side on the floor, and stands again when
   soldiers.dispose();
 });
 
-test("every stand-in shares two geometries and two materials, and the end frees each once", () => {
+test("every stand-in shares two geometries and two materials and the ink of both, and the end frees each once", () => {
   const soldiers = buildSoldiers(1.8);
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
@@ -142,14 +142,17 @@ test("every stand-in shares two geometries and two materials, and the end frees 
       materials.add(object.material as THREE.Material);
     }
   });
-  expect([geometries.size, materials.size]).toEqual([2, 2]);
+  // The figure and the gun bar; the lines of each, in one black.
+  const ink = [...geometries].filter((geometry) => geometry instanceof THREE.InstancedBufferGeometry);
+  expect([geometries.size, ink.length, materials.size]).toEqual([4, 2, 3]);
   const freed: string[] = [];
   for (const geometry of geometries) geometry.addEventListener("dispose", () => freed.push("geometry"));
   for (const material of materials) material.addEventListener("dispose", () => freed.push("material"));
   soldiers.dispose();
-  expect(freed.sort()).toEqual(["geometry", "geometry", "material", "material"]);
-  // Every face of both geometries looks outward: each triangle's own normal is the normal it was given.
+  expect(freed.sort()).toEqual([...Array<string>(4).fill("geometry"), ...Array<string>(3).fill("material")]);
+  // Every face of both shapes looks outward: each triangle's own normal is the normal it was given.
   for (const geometry of geometries) {
+    if (geometry instanceof THREE.InstancedBufferGeometry) continue;
     const position = geometry.getAttribute("position");
     const normal = geometry.getAttribute("normal");
     expect(position.count % 3).toBe(0);
