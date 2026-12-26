@@ -20,7 +20,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - PX-1 (Medium, security): Merge check trusts the gate and smoke runs by name alone. old 52
 - CI-SPLIT-MARKS (Low, security): toolchain's check step prints the four parts' marks unescaped before it judges them.
 - GUARD-LINES (security): Guard merge check read gate and smoke only. Closed by #85: it also reads toolchain.
-- DAY-LOOK-TEXT: Guard refusal at routine-guard.mjs:1590 says "on Mustafa's go"; a day-look PR merges on none (his rules of 11 December). Guard change-set.
+- DAY-LOOK-TEXT: Guard refusal at routine-guard.mjs:1688 says "on Mustafa's go"; a day-look PR merges on none (his rules of 11 December). Guard change-set.
 - LOOK-RECORD (Low, security): The word-for-word look reads a chat record the builder's own session can write.
 - W1 (Medium, security): Guard write-side gap, the first of two. old 52
 - W2 (Medium, security): Guard write-side gap, the second of two. old 52
@@ -200,7 +200,9 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - Guard stated limit (#85): a scratch script named after a folder change the guard cannot follow is read from the project folder.
 - Guard stated limit (#85): the merge check reads toolchain by its job name; a renamed job refuses every guarded merge (fails closed).
 - Guard stated limit (#85, NO-WAIT): a line it can read that writes a kit or gate file, takes a protected git step or moves the main folder still asks.
-- Guard stated limit (#85, NO-WAIT): a quoted name or pattern refspec with glob signs keeps its ask (no other spelling); with a dollar or backtick, refused.
+- Guard stated limit (#85, NO-WAIT): a name with [ or {, or a quoted name or pattern refspec with glob signs, keeps its ask; a dollar or backtick is refused.
+- NW-GLOB (Low): Guard: NO-WAIT leaves one unquoted expansion form in a write target asking, not refused at once; nothing passes. #85
+- RUNNERS-PREVIEW (Medium): the two kept preview allows name the repo root, which holds no game since legacy/; the working legacy form asks. #85
 - L13: Guard stated limit: the ask untested in a cloud day session and in bypass mode. old 109
 - L14: Guard stated limit: git aliases in day sessions. old 109
 - L15: Guard stated limit: the user's shell profile can move the folder. old 109
