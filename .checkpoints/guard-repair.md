@@ -31,4 +31,6 @@ folder is parked on the local branch claude/rt-park at main 6a138847 (its guard 
    the full head SHA in this chat. The PR text lists every security finding (fixed or open) in class words, and the
    existing-test changes with their old and new word (EXISTING-TESTS (a)).
 
-**Open questions for Mustafa.** S6-SCOPE: fix the older write-side gap NW-S6 in #85 (a, 8 clicks) or list it (b, 6).
+**Open questions for Mustafa.** None. S6-SCOPE (a), fix NW-S6 in #85 (8 clicks): his Advisor's answer on his ask of 19:11
+(26 December), not his words; he can veto it. The sitting waits for his "go" in this chat, typed in Accept edits mode.
+Main 07cd020c goes in once with the real commit (DECISIONS: both entries, newest first). After #85 merges: stop.
