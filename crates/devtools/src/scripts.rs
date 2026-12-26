@@ -776,10 +776,23 @@ pub const SHOOT_ROUTE: &[Stretch] = &[
         .at([32.0, 1.0, 18.0])
         .viewed()
         .named("the walker walks on"),
+    // Head and legs, after everything above so that its steps stay what they were. The reload ends (its 57th step is this
+    // stretch's 33rd). Then the button held for 24 steps, eleven shots at the dummy: with the ray on its boots five hits
+    // of 5.2 points, and with the ray over its face hits of 20.8, the fourth of which fells it; two pass where it lies.
+    stand(40).named("the gun full again"),
+    stand(10)
+        .held(FIRE)
+        .at([22.0, 0.0, 1.1])
+        .named("firing at its boots"),
+    stand(14)
+        .held(FIRE)
+        .at([22.0, 1.2, 1.0])
+        .named("firing at its head"),
 ];
 
-/// The trigger's recording: 50 seconds of the fire button on an uneven page, in a match with the map's targets
-/// (`MODE_TARGETS`): near its end it fells the yard's dummy and sees it stand again, then fires across a walker's line.
+/// The trigger's recording: 52 seconds of the fire button on an uneven page, in a match with the map's targets
+/// (`MODE_TARGETS`): near its end it fells the yard's dummy and sees it stand again, then fires across a walker's line,
+/// and last at the dummy's boots and its head.
 #[must_use]
 pub fn shoot(content: &Content) -> Recording {
     let mut recording = routed("shoot", SHOOT_ROUTE, true, content);
@@ -1219,30 +1232,31 @@ mod tests {
     fn the_shoot_recording_holds_what_its_description_says() {
         let recording = shoot(&test_content());
         let steps = &recording.steps;
-        assert_eq!(steps.len(), 1_496);
+        assert_eq!(steps.len(), 1_560);
         assert_eq!(
             SHOOT_ROUTE.iter().map(|stretch| stretch.steps).sum::<u32>(),
-            1_496
+            1_560
         );
         assert_eq!(recording.header.seed[..13], *b"TESTSEEDshoot");
         // A match with the map's targets, so the yard's dummy stands in it.
         assert_eq!(recording.header.mode, MODE_TARGETS);
         assert!(recording.encode().is_ok());
-        // The fire button is held on 860 steps (30, 30, 20, 20, 30, 600, the dummy's 40 and the walker's 90), on 20 of
-        // them with Shift and on 20 with the aiming button; Shift alone is held too.
+        // The fire button is held on 884 steps (30, 30, 20, 20, 30, 600, the dummy's 40, the walker's 90, and the 24 at the
+        // dummy's boots and head), on 20 of them with Shift and on 20 with the aiming button; Shift alone is held too.
         let holds = |buttons: u32| {
             let all = steps.iter().filter(|step| step.held & buttons == buttons);
             all.count()
         };
         assert_eq!(
             [holds(FIRE), holds(FIRE | SHIFT), holds(FIRE | AIM)],
-            [860, 20, 20]
+            [884, 20, 20]
         );
         assert!(steps.iter().any(|step| step.held == SHIFT));
         // The page's count of the button moves where the button goes down and where a stretch clicks, in the
         // route's order: one click; the held second; two, ten, 200 and the 56 that bring it back; the walk; the
         // hold and the click in a sprint; the sights (the jump's hold is the same hold: no new press); the three
-        // clicks with a ray that is none; the long hold; the hold on the dummy; the hold across the walker's line.
+        // clicks with a ray that is none; the long hold; the hold on the dummy; the hold across the walker's line; the
+        // last, from its boots to its head.
         let count =
             |step: &Step| step.presses[sim::BUTTON_FIRE / 4].to_le_bytes()[sim::BUTTON_FIRE % 4];
         let moved: Vec<u8> = steps
@@ -1250,21 +1264,25 @@ mod tests {
             .map(|pair| count(&pair[1]).wrapping_sub(count(&pair[0])))
             .filter(|by| *by != 0)
             .collect();
-        assert_eq!(moved, [1, 1, 2, 10, 200, 56, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+        assert_eq!(
+            moved,
+            [1, 1, 2, 10, 200, 56, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+        );
         // And of the reload button: on the first step of its two stretches, one press each.
         let reloads = |step: &Step| step.presses[2].to_le_bytes()[0];
         assert_eq!((sim::BUTTON_RELOAD / 4, sim::BUTTON_RELOAD % 4), (2, 0));
         let pressed: Vec<usize> = (1..steps.len())
             .filter(|at| reloads(&steps[*at]) != reloads(&steps[at - 1]))
             .collect();
-        assert_eq!((pressed, reloads(&steps[1_495])), (vec![141, 1_266], 2));
+        assert_eq!((pressed, reloads(&steps[1_559])), (vec![141, 1_266], 2));
         // A view time in the 100 steps of the walker's line and in no other: half-way between two ticks the page can
         // hold, one and a half before its own (a post handed in again keeps the one it was made with).
         for (at, step) in steps.iter().enumerate() {
             let lag = at as u32 + 1 - step.view_tick;
             let viewed = (2..=3).contains(&lag) && step.view_fraction == 0x8000;
             let none = (step.view_tick, step.view_fraction) == (0, 0);
-            assert!(if at < 1_396 { none } else { viewed }, "step {at}");
+            let line = (1_396..1_496).contains(&at);
+            assert!(if line { viewed } else { none }, "step {at}");
         }
         // He stands, or walks south, north or (to the dummy) east at full length; Space is pressed once.
         let moves: std::collections::BTreeSet<u32> =

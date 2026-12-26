@@ -14,7 +14,8 @@ use sim::aim::AimCm;
 use sim::ids::SoldierId;
 use sim::rules::Rules;
 use sim::shot::{
-    Bodies, STOP_FLOOR, STOP_REACH, STOP_SHAPE, Shot, ShotStop, body_part, damage_at, shot_path,
+    Bodies, STOP_FLOOR, STOP_HEAD, STOP_LEGS, STOP_REACH, STOP_SHAPE, Shot, ShotStop, body_part,
+    damage_at, shot_path,
 };
 use sim::soldiers::{AIMING, ALIVE, GROUNDED, OCCUPIED, SPRINTING, Soldier};
 use sim::vec::V3;
@@ -71,7 +72,7 @@ fn along_with(aim: AimCm, before: &[Soldier], after: &[Soldier]) -> AimCm {
 }
 
 /// The route's named parts, in the route's order: each is read by the test below.
-const READ: [&str; 25] = [
+const READ: [&str; 28] = [
     "at rest",
     "one click",
     "held for a second",
@@ -97,6 +98,9 @@ const READ: [&str; 25] = [
     "the dummy stands again",
     "firing across a walker's line",
     "the walker walks on",
+    "the gun full again",
+    "firing at its boots",
+    "firing at its head",
 ];
 
 /// Where the part named `name` lies in the route: the index of its first step and how many it has.
@@ -148,6 +152,7 @@ fn the_shoot_recording_fires_where_its_route_says() {
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let (mut standing, mut ran_on, mut shared) = (0_usize, 0_usize, Vec::new());
     let mut walkers: Vec<[Soldier; 2]> = Vec::new();
+    let mut stops = std::collections::BTreeMap::new();
     let mut before = replay
         .sim()
         .local()
@@ -224,6 +229,7 @@ fn the_shoot_recording_fires_where_its_route_says() {
             assert_eq!((*hit, *damage), (named, done), "step {step}");
             if *hit != SoldierId::NONE {
                 hits.push((step - 1, *hit, *damage));
+                stops.insert(step - 1, *stop);
             }
             let bits = |point: V3| point.to_array().map(f32::to_bits);
             assert_eq!(
@@ -263,7 +269,7 @@ fn the_shoot_recording_fires_where_its_route_says() {
         walkers.push(WALKERS.map(|slot| rows[usize::from(slot)]));
         before = rows.to_vec();
     }
-    assert_eq!(every.len(), 1_496);
+    assert_eq!(every.len(), 1_560);
     // What the endpoint turned away of the page's clicks: eight of the ten made at once, and the count that went
     // backwards on each of the ten steps that held it.
     let pacer = replay.sim().local().endpoint().pacer();
@@ -465,7 +471,8 @@ fn the_shoot_recording_fires_where_its_route_says() {
     let at_it = steps("firing at the dummy");
     assert_eq!(at_it[0].aim_cm, aim(2200, 150, 130));
     assert_eq!(at_it[30].aim_cm, aim(2200, 0, 40));
-    let (at_the_dummy, at_a_walker) = hits.split_at(13);
+    let (at_the_dummy, later) = hits.split_at(13);
+    let (at_a_walker, on_its_parts) = later.split_at(5);
     let hit_steps: Vec<usize> = at_the_dummy.iter().map(|(at, _, _)| at - firing).collect();
     assert_eq!(hit_steps, rhythm[..13]);
     let felled = SoldierId {
@@ -508,8 +515,9 @@ fn the_shoot_recording_fires_where_its_route_says() {
             && row.health == 0)
     );
     assert_eq!(fired("the dummy down"), none);
-    // It stands again on the 120th tick after its fall (4 s), on step 6 of the last stretch (counted from 0): a new
-    // generation at its spawn with its full health; his aim is on its body again; no shot, so it stays whole.
+    // It stands again on the 120th tick after its fall (4 s), on step 6 of the stretch named so (counted from 0): a new
+    // generation at its spawn with its full health; his aim is on its body again; no shot, so it stays whole until the
+    // last two stretches.
     assert_eq!(back - fall, 120);
     assert_eq!(back, span("the dummy stands again").0 + 6);
     let again = dummy[back];
@@ -518,7 +526,7 @@ fn the_shoot_recording_fires_where_its_route_says() {
         (2, DUMMY_AT, whole)
     );
     assert!(
-        dummy[back..]
+        dummy[back..span("firing at its boots").0]
             .iter()
             .all(|row| *row == again && standing_dummy(row))
     );
@@ -557,24 +565,56 @@ fn the_shoot_recording_fires_where_its_route_says() {
     let last = end("the walker walks on").weapon;
     assert_eq!((last.ammo, last.reload), (0, 5_700 - 100 * (99 - 76)));
 
-    // Over the whole route: the shots of the named parts and no other, thirteen hits on the dummy and five on the
+    // Head and legs: his gun full again, the button held over both stretches in one rhythm. With the ray on its boots his
+    // aim is on it 33 cm up, and each of the five shots is a leg hit of 5.2 points; with the ray over its face the aim is
+    // 1.70 m up, and each a head hit of 20.8. The fourth of those fells it, and the two after it meet no one.
+    let boots = span("firing at its boots").0;
+    assert_eq!(end("the gun full again").weapon, rest(36));
+    let shots_at_it: Vec<usize> = (0..11_usize)
+        .map(|shot| (216 * shot).div_ceil(100))
+        .collect();
+    assert_eq!(shots(&every, boots, every.len()), shots_at_it);
+    assert_eq!(end("firing at its boots").aim_cm, aim(2200, 33, 130));
+    assert_eq!(steps("firing at its head")[0].aim_cm, aim(2200, 170, 130));
+    let parts: Vec<(usize, SoldierId, u16, u8)> = on_its_parts
+        .iter()
+        .map(|(at, hit, damage)| (at - boots, *hit, *damage, stops[at]))
+        .collect();
+    let stands = SoldierId {
+        slot: DUMMY,
+        generation: 2,
+    };
+    let expected: Vec<(usize, SoldierId, u16, u8)> = shots_at_it[..9]
+        .iter()
+        .map(|at| match at {
+            ..10 => (*at, stands, 520, STOP_LEGS),
+            _ => (*at, stands, 2_080, STOP_HEAD),
+        })
+        .collect();
+    assert_eq!(parts, expected);
+    let healths = [boots + 9, boots + 16, boots + 18].map(|at| dummy[at].health);
+    assert_eq!(healths, [7_400, 7_400 - 3 * 2_080, 0]);
+    assert!(!standing_dummy(&dummy[boots + 18]));
+
+    // Over the whole route: the shots of the named parts and no other, twenty-two hits on the dummy and five on the
     // walker.
     let all = shots(&every, 0, every.len());
     assert_eq!(
         all.len(),
-        1 + 14 + 2 + 2 + 14 + 7 + 1 + 9 + 14 + 3 + 150 + 19 + 36
+        1 + 14 + 2 + 2 + 14 + 7 + 1 + 9 + 14 + 3 + 150 + 19 + 36 + 11
     );
-    assert_eq!(hits.len(), 13 + 5);
+    assert_eq!(hits.len(), 13 + 5 + 9);
     // The tick's lists list exactly those shots: one on each step the gap shows, none on any other.
     let on: Vec<usize> = (0..listed.len()).filter(|at| listed[*at] == 1).collect();
     assert_eq!(on, all);
-    // The tie held on all 272: 229 fired standing (the first shot at the dummy left on the last tick of his easing to
+    // The tie held on all 283: 240 fired standing (the first shot at the dummy left on the last tick of his easing to
     // a stop), the rest walking, in the air or after a sprint. The 217 before the dummy run on past the point their
     // line ends at (their aims are spots on the floor: the street, the grass), and so do the six that pass where it
     // lies, to their reach; the thirteen hits stop on its round, at the point his aim on it holds or before it. Of the
     // 36 across the walker's line the 31 that miss it run on, the three aimed at the floor meet it past their aim, and
     // of the two aimed at its body one stops before the aim and one a rounding to whole centimetres past it.
-    assert_eq!((standing, ran_on), (229, 223 + 35));
+    // Of the last eleven the two that pass where it lies run on.
+    assert_eq!((standing, ran_on), (240, 223 + 35 + 2));
 
     // The view times count: the same posts without them play the same match up to the walker's line and another one
     // on it, his aims then cast among the walkers as they stand and not as the frames drew them.

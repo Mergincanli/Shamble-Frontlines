@@ -502,12 +502,15 @@ fn the_hashes_of_before_the_walkers_come_back() {
 
 /// The rifle made the soldier's row two bytes longer (the rounds of the gun he put away) and changed nothing else in a
 /// match with one gun: with those two bytes left out, every tick's two hashes are main's of before (6a138847), for all
-/// five recordings as they are, reloads and all.
+/// five recordings as they were then, reloads and all: `shoot` up to its shots at the dummy's boots and head.
 #[test]
 fn the_hashes_of_before_the_rifle_come_back_with_the_second_gun_s_rounds_left_out() {
     for (name, before) in BEFORE_THE_RIFLE {
         let bytes = read(&format!("{name}.rec"));
-        let recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        if name == "shoot" {
+            recording.steps.truncate(1_496);
+        }
         let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
         let mut replay = Replay::new(&recording, &content).expect("this build replays it");
         let mut lines = Vec::new();
