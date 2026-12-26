@@ -13,11 +13,10 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 - The build plan's line 225, "kept out of the production build", no longer holds for the walkers.
 - Slopes, for lane 3 (a ramp over 45 degrees is no floor now): the gym has no ramps at the limit yet;
   `surfaceAt` (the editor's `play-copy.ts`) still stands the pawn, a placed spawn and "Play from here" on a too-steep one.
-- Closed: EASED (a) by the last checks; by the shot N4, E2-3, C2 at spread 0 (with a hip spread a hit, its damage and
-  the dummy's health follow the seed too); by the rifle M1, by a rule: a caught-up double click may lose its second click.
+- Closed: by the shot C2 at spread 0 (with a hip spread a hit, its damage and the dummy's health follow the seed too);
+  by the rifle M1, by a rule: a caught-up double click may lose its second click.
 - Merged: Walk (#70, #75, #79, #80, #84, #87, #114, #134); Shoot's first half (#123, #130 to #133; #131 closes NC-6 for standing
-  bodies, and D2); the last checks (#135, BUILT-LAST (b)); the SMG's reload (#136); the rifle (#137), its sound and panel;
-  the level tool's L1 and L2 (#92, #94); the look test page (#115).
+  bodies, and D2); the last checks (#135, BUILT-LAST (b)); the SMG's reload (#136); the rifle (#137, #139); head, body and legs.
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (Low) Two steep ramps back to back: over their ridge he is set down up to 0.97 m in one tick (slopes' review; none on the map).
@@ -36,10 +35,9 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 - (Low) Aim 0.3 to 0.9 m from him: the line runs back from the gun tip. old 21
 - Aim line's allocation held in Node only; no Chromium check. old 21
 - (decision) Aim line (#114): his Brave list, the art-director's six checks, defaults for his veto (line end, length, mark, red). old 21
-- (decision) The trigger (#123): his Brave list; defaults for his veto (fire on the left button, fire ends a sprint, fire in the air).
-- (decision) The dummy and the hit (#131) and the gun panel (#132): his Brave lists; defaults for his veto, in their texts.
-- (decision) The magazine and the reload (#136): his Brave list; defaults for his veto, in its text: first, no spare rounds are counted.
-- (decision) The rifle, its sound and panel: his Brave lists; defaults for his veto, in their texts: what a swap keeps, the burst.
+- (decision) His Brave lists, and defaults for his veto, in their texts: the trigger (#123: left button, ends a sprint, fires in the air),
+  the dummy (#131), the gun panel (#132), the reload (#136: no spare rounds), the rifle (#137, #139: what a swap keeps, the burst),
+  head, body and legs (from 1.60 m, under 0.45 m; the part from the aim; the bigger cross; a shot at the floor is a body hit).
 - Gun panel: the walkers bring no kick (KICK-WHEN (a)); Lag's prediction takes a tune too; OQ-0005-CD4 stays open beyond it.
 - S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: no rule reads what it names. old 22
 - #104 engine-architect Low 4 (Low): Optional run members for a page without a Worker. old 23
@@ -188,7 +186,8 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 - PM-0003-42 (mark): Frame cap: a simulated table (`blend.test.ts`); paced replay, power and his pick open. old 106
 - PM-0004-25 (mark): simd128 stays off: four recordings equal in Node, read by hand; the mark's suite not run. old 106
 - PM-0005-10 (mark): 20 saves of the gun's damage checked in 0.22 s each, the running match's hashes equal; feel kits live: open. old 106
-- PM-0005-14 (mark): `legacy-report.mjs` lists every old value; 572 of the 725 that count wait for their slices. old 106
+- PM-0002-71, PM-0004-36 (marks): no golden yet of the 20,000 rays at walls, nor of shot resolution (CS7). PM-0005-22: the other old guns.
+- PM-0005-14 (mark): `legacy-report.mjs` lists every old value; 546 of the 725 that count wait for their slices. old 106
 - Players' file grew 4.7 times with the world: recorded, not gated. old 111
 - (security) Dev server serves a browser that sends no Sec-Fetch-Site as it serves a tool. old 111
 - (security) Tools follow a folder swapped for a link between check and open; so does the clearing of a left `.content.json.new`

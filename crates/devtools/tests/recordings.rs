@@ -469,8 +469,9 @@ fn without_the_walkers() -> Vec<u8> {
 /// The walkers, the aim taken along with a body and the view time changed no match of before: on the content without
 /// the walkers every tick's two hashes are main's, with nothing left out, for the three recordings with nobody else in
 /// them (`walk` up to its slopes) and for `shoot` up to its last part, the yard's dummy hit, felled and back among
-/// them. Nor did the slope limit: the table is version 6 here, and every hash is still that of before. Nor the magazine
-/// and the reload while there are rounds: the gun's magazine is one no route empties, and the rounds are read as 0.
+/// them. Nor did the slope limit, nor the numbers for head, body and legs: the table is version 7 here, and every hash
+/// is still that of before. Nor the magazine and the reload while there are rounds: the gun's magazine is one no route
+/// empties, and the rounds are read as 0.
 #[test]
 fn the_hashes_of_before_the_walkers_come_back() {
     let before_them = bottomless(without_the_walkers());

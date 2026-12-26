@@ -98,6 +98,14 @@ pub struct Rules {
     pub hit_height: f32,
     /// How far above a head or below feet a level shot still hits.
     pub level_grace: f32,
+    /// Where on that cylinder a hit is a head's (this high above his feet, or higher) and the legs' (lower than this),
+    /// and what a hit on each part does to a shot's damage, in times the damage (`shot::body_part`,
+    /// `Rules::part_times`).
+    pub head_from: f32,
+    pub legs_to: f32,
+    pub head_times: f32,
+    pub body_times: f32,
+    pub legs_times: f32,
     /// The match's dummies' spawns: `take` gives none, and whoever makes a match with dummies sets them
     /// (`soldiers::target_spawns`). Its start stands a dummy at each, and a felled one comes back at its own.
     pub targets: Targets,
@@ -134,6 +142,12 @@ pub enum RulesError {
     /// A gun held above his head.
     GunAboveHead {
         gun_m: f64,
+        height_m: f64,
+    },
+    /// The parts' two heights out of order, or a head that begins above the cylinder a shot hits.
+    HitParts {
+        legs_to_m: f64,
+        head_from_m: f64,
         height_m: f64,
     },
     /// A pull share outside 0 to 1 (1 included, 0 not).
@@ -189,6 +203,15 @@ impl RulesError {
             }
             Self::GunAboveHead { gun_m, height_m } => {
                 format!("the gun's height ({gun_m} m) is above his own ({height_m} m)")
+            }
+            Self::HitParts {
+                legs_to_m,
+                head_from_m,
+                height_m,
+            } => {
+                format!(
+                    "the legs end at {legs_to_m} m and the head begins at {head_from_m} m: they must be in that order, on the {height_m} m a shot hits"
+                )
             }
             Self::PullShare(share) => {
                 format!("the pull's share a step ({share}) is outside 0 to 1")
@@ -271,6 +294,15 @@ impl Rules {
                 height_m: m.body_height_m,
             });
         }
+        let parts_in_order =
+            m.hit_legs_to_m <= m.hit_head_from_m && m.hit_head_from_m <= m.hit_cylinder_height_m;
+        if !parts_in_order {
+            return Err(RulesError::HitParts {
+                legs_to_m: m.hit_legs_to_m,
+                head_from_m: m.hit_head_from_m,
+                height_m: m.hit_cylinder_height_m,
+            });
+        }
         let pull_in_range = m.pull_share_per_step > 0.0 && m.pull_share_per_step <= 1.0;
         if !pull_in_range {
             return Err(RulesError::PullShare(m.pull_share_per_step));
@@ -349,6 +381,11 @@ impl Rules {
             hit_radius: m.hit_cylinder_radius_m as f32,
             hit_height: m.hit_cylinder_height_m as f32,
             level_grace: m.level_shot_height_grace_m as f32,
+            head_from: m.hit_head_from_m as f32,
+            legs_to: m.hit_legs_to_m as f32,
+            head_times: m.head_damage_multiplier as f32,
+            body_times: m.body_damage_multiplier as f32,
+            legs_times: m.legs_damage_multiplier as f32,
             targets: Targets::NONE,
             headroom_feet: HEADROOM_FEET,
             gun: None,
@@ -394,7 +431,8 @@ impl Rules {
             push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
             push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
             slope_limit_tan, gun_height, aim_dead_zone, dummy_health: _, dummy_down: _, hit_radius, hit_height,
-            level_grace, targets: _, headroom_feet: _, gun: _, second: _,
+            level_grace, head_from, legs_to, head_times, body_times, legs_times, targets: _, headroom_feet: _, gun: _,
+            second: _,
         } = *self;
         #[rustfmt::skip]
         let floats = [
@@ -408,7 +446,8 @@ impl Rules {
             ("push_most_per_step", push_most_per_step), ("push_head_on_gate", push_head_on_gate),
             ("push_keep_going_gate", push_keep_going_gate), ("slope_limit_tan", slope_limit_tan),
             ("gun_height", gun_height), ("aim_dead_zone", aim_dead_zone), ("hit_radius", hit_radius),
-            ("hit_height", hit_height), ("level_grace", level_grace),
+            ("hit_height", hit_height), ("level_grace", level_grace), ("head_from", head_from), ("legs_to", legs_to),
+            ("head_times", head_times), ("body_times", body_times), ("legs_times", legs_times),
         ];
         let mut named = floats.into_iter();
         named
@@ -493,6 +532,11 @@ mod tests {
             hit_radius,
             hit_height,
             level_grace,
+            head_from,
+            legs_to,
+            head_times,
+            body_times,
+            legs_times,
             targets,
             headroom_feet,
             gun,
@@ -542,6 +586,11 @@ mod tests {
             ("hit_radius", float(hit_radius)),
             ("hit_height", float(hit_height)),
             ("level_grace", float(level_grace)),
+            ("head_from", float(head_from)),
+            ("legs_to", float(legs_to)),
+            ("head_times", float(head_times)),
+            ("body_times", float(body_times)),
+            ("legs_times", float(legs_times)),
             (
                 "headroom_feet",
                 if *headroom_feet == HeadroomFeet::SandboxTest {
@@ -558,15 +607,15 @@ mod tests {
         ]
     }
 
-    /// Each of the 36 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
+    /// Each of the 41 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
     /// that use it (rust-reviewer 11.7 row 2; its plant, the stop's easing taken from the speed-up time, is red here).
     /// The gun's height reaches the shot's start alone (the refusal below holds it to his height), the close aim the
-    /// keep of his facing alone, and each of a dummy's five its own count or measure.
+    /// keep of his facing alone, and each of a dummy's five and of the parts' five its own count or measure.
     #[test]
     fn each_field_reaches_its_own_rules_and_no_other() {
         type Move = fn(&mut Movement);
         #[rustfmt::skip]
-        let moves: [(&str, Move, &[&str]); 36] = [
+        let moves: [(&str, Move, &[&str]); 41] = [
             ("walk_speed_m_per_s", |m| m.walk_speed_m_per_s *= 0.9, &["walk", "sprint", "ads"]),
             ("sprint_multiplier", |m| m.sprint_multiplier *= 0.9, &["sprint"]),
             ("speed_up_time_to_90pct_s", |m| m.speed_up_time_to_90pct_s *= 0.9, &["ease_up", "ease_up_air"]),
@@ -603,6 +652,11 @@ mod tests {
             ("hit_cylinder_height_m", |m| m.hit_cylinder_height_m *= 0.9, &["hit_height"]),
             ("level_shot_height_grace_m", |m| m.level_shot_height_grace_m *= 0.9, &["level_grace"]),
             ("slope_limit_deg", |m| m.slope_limit_deg *= 0.9, &["slope_limit_tan"]),
+            ("hit_head_from_m", |m| m.hit_head_from_m *= 0.9, &["head_from"]),
+            ("hit_legs_to_m", |m| m.hit_legs_to_m *= 0.9, &["legs_to"]),
+            ("head_damage_multiplier", |m| m.head_damage_multiplier *= 0.9, &["head_times"]),
+            ("body_damage_multiplier", |m| m.body_damage_multiplier *= 0.9, &["body_times"]),
+            ("legs_damage_multiplier", |m| m.legs_damage_multiplier *= 0.9, &["legs_times"]),
         ];
         let base = numbers(&Rules::take(&table()).expect("the test table plays"));
         let mut named: Vec<&str> = moves.iter().map(|(field, _, _)| *field).collect();
@@ -714,6 +768,25 @@ mod tests {
                 height_m: 1.0
             })
         );
+        // The parts' two heights: in order and on the cylinder (1.7 m in the test table), each limit itself taken.
+        assert_eq!(
+            refused(|m| m.hit_legs_to_m = 1.6),
+            Err(RulesError::HitParts {
+                legs_to_m: 1.6,
+                head_from_m: 1.5,
+                height_m: 1.7
+            })
+        );
+        assert_eq!(
+            refused(|m| m.hit_head_from_m = 1.8),
+            Err(RulesError::HitParts {
+                legs_to_m: 0.5,
+                head_from_m: 1.8,
+                height_m: 1.7
+            })
+        );
+        assert!(plays(|m| m.hit_legs_to_m = m.hit_head_from_m));
+        assert!(plays(|m| m.hit_head_from_m = m.hit_cylinder_height_m));
         assert_eq!(
             refused(|m| m.pull_share_per_step = 0.0),
             Err(RulesError::PullShare(0.0))
@@ -804,6 +877,11 @@ mod tests {
             RulesError::GunAboveHead {
                 gun_m: 1.8,
                 height_m: 1.75,
+            },
+            RulesError::HitParts {
+                legs_to_m: 1.6,
+                head_from_m: 1.5,
+                height_m: 1.7,
             },
             RulesError::PullShare(0.0),
             RulesError::NarrowedToZero("pull_share"),
