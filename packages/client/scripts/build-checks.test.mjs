@@ -418,7 +418,7 @@ test("the Wasm build refuses cargo's and the tool's settings from the environmen
   // its env -i list, with the tool's path), and two names that only contain a refused one.
   const allowed = [
     "CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "HOME", "PATH", "USER", "CI", "LANG", "PROBE_IP", "CARGO_HOME",
-    "RUSTUP_HOME", "RUSTUP_AUTO_INSTALL", "npm_config_update_notifier", "SHAMBLE_WASM_BINDGEN", "XRUSTFLAGS", "RUSTFLAGS_X",
+    "RUSTUP_HOME", "RUSTUP_AUTO_INSTALL", "npm_config_update_notifier", "SHAMBLE_WASM_BINDGEN", "PART", "XRUSTFLAGS", "RUSTFLAGS_X",
     "RUSTCFLAGS", "RUST_BACKTRACE", "CARGO_HTTP_CAINFO", "CARGO_UNSTABLE", "X__CARGO_Y", "ENSURE_NO_PANICS",
   ];
   const env = Object.fromEntries([...allowed, ...refused].map((name) => [name, "x"]));
