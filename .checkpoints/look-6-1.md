@@ -1,4 +1,4 @@
-# Change-set 6.1, the comic look in the game (ink, tones, sun) (lane 2): PLAN REDONE FROM FRESH EYES (2026-12-26)
+# Change-set 6.1, the comic look in the game (ink, tones, sun) (lane 2): PLAN APPROVED ON CONDITIONS, BUILDING (2026-12-26)
 - **Goal:** he sees his game in the comic look on the preview link: outlines, three tones and the sun on the yard, his
   soldier and the dummies. 6.2 (shadows, Low and High, readout, warm-up): no code before 6.1 is merged.
 - **Source:** his Advisor's messages of 26 Dec (information). His tap as relayed, 11:49:35 UTC: "Start the look now", on
@@ -24,25 +24,24 @@
   (his words of 2026-11-17; the switch comes with 6.2); black line on units and buildings' edges; inside lines on (on
   painted units); world palette A for map one: ground and street #B8AD98, stone #D0C2A2, plaster #E6DDC8 (LOOK_V2 §11).
 
-## The new plan's binding points (`.gate/notes/look-6-1/plan.md`, outside git)
-- **Lines are geometry, not a screen pass.** The yard and the figures are boxes and ramps, so each line is one of their own
-  edges: a quad along the edge, its width in pixels set in the vertex shader. One face toward the camera, one away: outline.
-  Both toward: inside line. Both away: nothing. Widths blend where a face goes edge-on. No render target, no marks, no
-  second pass; `renderer.render(scene, camera)`, multisampling, health bars, tracers and the kick stay as they are.
-- **Why the two-step pass loses:** it needs three full-screen passes and new marks to find edges the game already knows, and
-  its dots, seams and frame cost all come from finding them. Limit, named: smooth or skinned models (6.3, M) need their
-  own read; the ink family pick (OQ-0003-2) stays his, in 6.4.
-- **Files:** new render/ink.ts (edges of a geometry, ink mesh and material), render/look.ts (values, tones, the look put on
-  a floor); soldiers.ts, three-picture.ts; tests. scene.ts, inventory.ts and picture.ts unchanged.
-- **Tones:** lit, mid, shadow by the angle to one sun, warm and cool tints, on the materials the floor and the figures have
-  already (their `color`, which the inventory reads, unchanged). Ground L* 25 today hides a black line: the yard takes
-  palette A in the picture only, greys kept as the other candidate; pictures from his camera decide, tracers included.
-- **Marks, on the game's own yard and soldiers, his camera, 1920x1080, still and turning:** no broken outline; widths within
-  half a pixel; three tones told apart; aim line, tracers and bars not covered; lane 1's specs green. A few leftover
-  pixels are one Medium line in picture.md, not a round.
-- **Rides along:** values.ts:52-53's comment; picture.md's "Best rule"; "with the look test page open to him" becomes "the
-  look test page was there for him to open" (DECISIONS PAINT-TEST, LOOK_V2 §12, the style sheet, §18's pin); one DECISIONS
-  entry LOOK-START. The page keeps its pass and its two Medium lines.
-- **Next:** plan.md; one read each by the advisor agent and graphics-engineer; one revision; build. Blocked after that:
-  tell his Advisor with the numbers, no third round. First plain push: say so in chat with the full head.
+## The plan's binding points (whole: `.gate/notes/look-6-1/plan.md`, outside git; both reads are in beside it)
+- **Reads, done, no third round:** the advisor agent APPROVE on 7 conditions; graphics-engineer sound with changes. All written in.
+- **Lines are geometry:** `edgesOf(solids)` in render/ink.ts finds the edges of the JOINED shape (each cut at other solids' planes; flat
+  joins dropped on the yard, kept as inside lines on a figure; contact lines never over the inside width; buried ones dropped), drawn as
+  instanced strips, `vertexNode` in view space: one face toward the camera = outline, both = inside, none = nothing. Caps on free
+  ends only. Pull 6 cm, outward share 0.8. Bounding sphere, box and `instanceCount` by hand; DoubleSide; depthWrite on; uniforms.
+- **Widths in metres (my default; OQ-0003-2 stays open for him):** units 0.0485, blocks 0.0353, inside 0.0212 = 5.5, 4.0, 2.4 px at him.
+- **Tones** on `outputNode` with `lights = false`, `materialColor` times the tone (never `colorNode`: 6.2's shadow pass runs it). The game's own sun
+  (0.30, 0.90, -0.32), lit over 0.37, shadow under 0; scales 1, 0.68, 0.42; lit warm, the others cool.
+- **Greys lifted, neutral, not palette A:** `dressYard` writes the drawn grey into `material.color` on one rising curve (0x40 to 0x6a, 0x50 to
+  0x72, blocks 0x80 to 0xd8). His veto, first in READY; palette A is one still beside it, not built.
+- **Files:** new render/ink.ts, look.ts and tests; soldiers.ts, three-picture.ts (floor and ink one object, freed on three paths; ink no
+  child of the floor), tests; comments in look-page/values.ts and look-page/ink.ts. scene.ts, inventory.ts, picture.ts unchanged. About 815 lines,
+  likely 700 to 950. Expected at spawn: +3 draw calls, +3 geometries, +2 programs. No slower than main expected.
+- **Marks:** no missing or cut line and no false line at the gables, ramp sides, window joints, coat below the arm; widths within half a pixel at
+  that place's scale; a box's top, +x, +z three tones 8 apart; aim line, tracer, bar whole; lane 1's specs green. One WebGPU pair.
+- **Rides along:** LOOK-START; "was there for him to open" (PAINT-TEST, LOOK_V2 §12, style sheet, §18's pin); picture.md's "Best rule"; values.ts:52-53;
+  look-page/ink.ts:2-4 and REPO_MAP (that file does not move).
+- **Here:** `.gate/tools/wb-0.2.130/wasm-bindgen` (SHAMBLE_WASM_BINDGEN), before pictures `.gate/renders/before`, the route script in the scratchpad.
+- **Next:** build in the plan's order; first plain push: say so in chat with the full head. Blocked: tell his Advisor with numbers.
 - **Open questions for Mustafa:** none.
