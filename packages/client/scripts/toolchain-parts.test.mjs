@@ -84,6 +84,37 @@ describe("the workflow's text holds the split together", () => {
     expect(head.some((line) => /continue-on-error/.test(line))).toBe(false);
   });
 
+  test("the check step is exactly a name, its env and its run: no if, no continue-on-error, no other shell", () => {
+    const at = LINES.indexOf("      - name: Every part green and done");
+    const end = LINES.findIndex((line, i) => i > at && (line.startsWith("      - ") || /^  \S/.test(line) || /^\S/.test(line)));
+    const keys = LINES.slice(at + 1, end).filter((line) => /^ {8}\S/.test(line)).map((line) => line.trim().split(":")[0]);
+    expect(at).toBeGreaterThan(0);
+    expect(keys).toEqual(["env", "run"]);
+    const env = LINES.slice(at + 1, end).filter((line) => /^ {10}[A-Z0-9_]+:/.test(line)).map((line) => line.trim());
+    expect(env).toEqual([
+      "RESULT: ${{ needs.parts.result }}",
+      ...PARTS.map((part) => `${part.toUpperCase()}: \${{ needs.parts.outputs.${part} }}`),
+    ]);
+    // It is the first step of the job, so nothing before it can end the job green.
+    const steps = LINES.indexOf("    steps:", LINES.indexOf("  toolchain:"));
+    expect(LINES[steps + 1]).toBe("      - name: Every part green and done");
+  });
+
+  test("each browser machine's proof stands in the cut: the shares counted, checked and summed, its run read whole", () => {
+    for (const line of [
+      'for n in "$all" "$one" "$two" "$rest"; do case "$n" in [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9]) ;; *) echo "a share is empty or not a count: \\"$n\\""; exit 1 ;; esac; done',
+      '[ "$((one + two + rest))" -eq "$all" ] || { echo "the three shares do not add up to every Chromium test"; exit 1; }',
+      '[ "$ran" = "$mine 0" ] || { echo "this machine ran \\"$ran\\" (run or skipped, then failed or flaky), not its share of $mine with none failed"; exit 1; }',
+      'npx --no -- playwright test -c packages/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 \\',
+      '$share --reporter=list,json --global-timeout=1200000',
+      'npx --no -- playwright test -c packages/e2e/playwright.config.ts --project=firefox --workers=1 --retries=0 \\',
+      '--reporter=list --global-timeout=300000',
+    ]) {
+      expect(LINES.filter((l) => l.trim() === line), line).toHaveLength(1);
+    }
+    expect(TEXT).toContain("    timeout-minutes: 45\n");
+  });
+
   test("the matrix holds the four parts, each with its own output, and the check reads every one", () => {
     expect(/^ {8}part: \[([a-z0-9_, ]+)\]$/m.exec(TEXT)?.[1].split(", ")).toEqual(PARTS);
     for (const part of PARTS) {
