@@ -68,6 +68,10 @@ export function putTones(material: THREE.MeshStandardNodeMaterial): void {
   const tone = select(facing.greaterThan(LOOK.toneEdges[0]), lit, select(facing.greaterThan(LOOK.toneEdges[1]), mid, shadow));
   material.lights = false;
   material.outputNode = vec4(materialColor.mul(tone), 1);
+  // Each face stands back by how steeply it runs away from the eye. A face seen edge-on changes its depth so fast that
+  // rounding inside one pixel set it before what hides it: a light hair over a coat or a line.
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = 1;
 }
 
 /** What the picture draws a match on: a floor and all that is drawn with it, put in, taken out and freed as one. */

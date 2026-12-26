@@ -69,6 +69,8 @@ test("a match's floor is dressed whole: every face in tones on the grey it is dr
     if (!(object instanceof THREE.Mesh)) continue;
     const material = object.material as THREE.MeshStandardNodeMaterial;
     expect([material.lights, material.outputNode !== null, material.colorNode], object.name).toEqual([false, true, null]);
+    // Each face stands back by its steepness: without it a hidden face seen edge-on shows through as a light hair.
+    expect([material.polygonOffset, material.polygonOffsetFactor], object.name).toEqual([true, 1]);
   }
   // The ink stands beside the floor, not in it, and throws no shadow when shadows come.
   expect(ground.group.children.map(({ name }) => name)).toEqual(["", "ink"]);

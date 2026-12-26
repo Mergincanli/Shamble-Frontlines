@@ -1,7 +1,7 @@
 // The look test page's ink: the tones, the hatching strokes, the scene pass and the line pass, in three's node language.
-// It is part of row 6 Look's ink, built early here and moved into src/render/ at change-set 6 (the plan's revision 2,
-// A2): it imports only three, takes every value as an argument (the page's values live in values.ts, which stays with
-// the page), and holds no state at module scope, no DOM and no page layout.
+// It stays with the page: the game draws its lines from the edges of its own blocks and figures (src/render/ink.ts,
+// change-set 6.1). It imports only three, takes every value as an argument (the page's values live in values.ts), and
+// holds no state at module scope, no DOM and no page layout.
 import * as THREE from "three/webgpu";
 import {
   abs,
