@@ -18,7 +18,7 @@ T.adsMoveMult	kept	content/movement/soldier.json#ads_speed_multiplier	the same
 T.arenaX	waits	slice-2	the first committed map's size
 T.arenaZ	waits	slice-2	the first committed map's size
 T.barHealth	waits	slice-4	the buildings
-T.bodyMult	waits	shoot-2	head, body and legs (HIT-SHAPE)
+T.bodyMult	kept	content/movement/soldier.json#body_damage_multiplier	the same
 T.camBack	replaced	content/camera/follow.json#distance_m	Export values.camera.distance_m
 T.camDeadX	kept	content/camera/follow.json#dead_zone_x	the same
 T.camDeadY	kept	content/camera/follow.json#dead_zone_y	the same
@@ -67,13 +67,13 @@ T.grenadeBuildingDamage	waits	slice-4	the buildings
 T.grenadeDamage	waits	throw	the grenade
 T.grenadeMax	waits	throw	the grenade
 T.grenadeRadius	waits	throw	the grenade
-T.headMult	waits	shoot-2	head, body and legs (HIT-SHAPE)
+T.headMult	kept	content/movement/soldier.json#head_damage_multiplier	the same
 T.hqHealth	waits	slice-4	the buildings
 T.incomeBase	dropped	-	never read
 T.incomeRefinery	dropped	-	never read
 T.jumpV	converted	content/movement/soldier.json#jump_reach_m	x²/2g + step
 T.killReward	waits	slice-4	the money
-T.legMult	waits	shoot-2	head, body and legs (HIT-SHAPE)
+T.legMult	kept	content/movement/soldier.json#legs_damage_multiplier	the same
 T.lookAheadBase	replaced	content/camera/follow.json#look_ahead_base_m	Export values.camera_framing.look_ahead_base_m
 T.lookAheadFloor	replaced	content/camera/follow.json#look_ahead_min_m	Export values.camera_framing.look_ahead_min_m
 T.lookAheadHip	replaced	content/camera/follow.json#look_ahead_max_m	Export values.camera_framing.look_ahead_max_m
@@ -110,7 +110,7 @@ T.shockRadius	waits	feel	the blast's fragments, dust, scorch and shake
 T.sprintMult	dropped	-	never read
 T.startCredits	waits	slice-4	the money
 T.stepUp	kept	content/movement/soldier.json#step_up_m	the same
-T.weaponPitchMax	waits	shoot-2	how far a gun aims up and down
+T.weaponPitchMax	waits	picture	how far the held gun tilts up and down; never a shot's
 TUNE.ai.losCapS	waits	slice-2	the bots
 TUNE.ai.losPerS	waits	slice-2	the bots
 TUNE.ai.losRecheckS	waits	slice-2	the bots
@@ -127,8 +127,8 @@ TEAMS[*].id	waits	slice-2	three teams
 TEAMS[*].name	waits	slice-2	three teams
 TEAMS[*].short	dropped	-	never read
 WEAPONS[*].auto	waits	guns	with each gun
-WEAPONS[0].auto	waits	shoot-2	it fires while held today, as the SMG does; a field once he wants a click a shot
-WEAPONS[2].auto	waits	shoot-2	it fires while held today; a field once a gun differs
+WEAPONS[0].auto	waits	guns	it fires while held today, as the SMG does; a field once he wants a click a shot
+WEAPONS[2].auto	waits	guns	it fires while held today; a field once a gun differs
 WEAPONS[*].cost	waits	guns	with each gun
 WEAPONS[*].damage	waits	guns	with each gun
 WEAPONS[0].damage	kept	content/weapons/rifle.json#damage	the same
@@ -334,18 +334,18 @@ BTN.MELEE	dropped	-	never read
 BTN.RELOAD	dropped	-	never read
 BTN.SHIELD	dropped	-	never read
 BTN.SPRINT	dropped	-	never read
-BODY.crouchDrop	waits	shoot-2	head, body and legs (HIT-SHAPE)
-BODY.headR	waits	shoot-2	head, body and legs (HIT-SHAPE)
-BODY.headY	waits	shoot-2	head, body and legs (HIT-SHAPE)
-BODY.legBotY	waits	shoot-2	head, body and legs (HIT-SHAPE)
-BODY.legR	waits	shoot-2	head, body and legs (HIT-SHAPE)
-BODY.legTopY	waits	shoot-2	head, body and legs (HIT-SHAPE)
-BODY.torsoBotY	waits	shoot-2	head, body and legs (HIT-SHAPE)
-BODY.torsoR	waits	shoot-2	head, body and legs (HIT-SHAPE)
-BODY.torsoTopY	waits	shoot-2	head, body and legs (HIT-SHAPE)
-PART.body	waits	shoot-2	head, body and legs (HIT-SHAPE)
-PART.head	waits	shoot-2	head, body and legs (HIT-SHAPE)
-PART.legs	waits	shoot-2	head, body and legs (HIT-SHAPE)
+BODY.crouchDrop	waits	slice-2	crouching, not decided
+BODY.headR	replaced	content/movement/soldier.json#hit_cylinder_radius_m	Export constants.shot_geometry.hit_cylinder_radius_m
+BODY.headY	replaced	content/movement/soldier.json#hit_cylinder_height_m	Export constants.shot_geometry.hit_cylinder_height_m
+BODY.legBotY	replaced	content/movement/soldier.json#hit_cylinder_height_m	Export constants.shot_geometry.hit_cylinder_height_m
+BODY.legR	replaced	content/movement/soldier.json#hit_cylinder_radius_m	Export constants.shot_geometry.hit_cylinder_radius_m
+BODY.legTopY	replaced	content/movement/soldier.json#hit_cylinder_height_m	Export constants.shot_geometry.hit_cylinder_height_m
+BODY.torsoBotY	replaced	content/movement/soldier.json#hit_cylinder_height_m	Export constants.shot_geometry.hit_cylinder_height_m
+BODY.torsoR	replaced	content/movement/soldier.json#hit_cylinder_radius_m	Export constants.shot_geometry.hit_cylinder_radius_m
+BODY.torsoTopY	replaced	content/movement/soldier.json#hit_cylinder_height_m	Export constants.shot_geometry.hit_cylinder_height_m
+PART.body	dropped	-	never read
+PART.head	dropped	-	never read
+PART.legs	dropped	-	never read
 RANK_TIERS[*].metal	waits	slice-4	the player's rank
 RANK_TIERS[*].motif	waits	slice-4	the player's rank
 RANK_TIERS[*].name	waits	slice-4	the player's rank

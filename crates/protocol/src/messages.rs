@@ -11,8 +11,9 @@
 /// (70 bytes where version 1 had 60). 3: a snapshot carries the tick's shots. 4 (the dummy and the hit): a shot carries
 /// the soldier it hit and the damage it did, the own soldier his health, and a snapshot the other soldiers. 5 (the
 /// reload): his weapon's rounds and reload are in use, and a flag bit says that the reload's one try is used up. 6 (the
-/// rifle): his weapon holds the rounds of the gun he put away, and a flag bit that its reload's try is used up.
-pub const PROTOCOL_VERSION: u16 = 6;
+/// rifle): his weapon holds the rounds of the gun he put away, and a flag bit that its reload's try is used up. 7 (head,
+/// body and legs): two more stop kinds, a soldier's head and his legs.
+pub const PROTOCOL_VERSION: u16 = 7;
 
 /// The most soldiers a match holds, one a slot (the room ties it to the simulation's table): every slot the wire
 /// names lies below it.
@@ -268,14 +269,23 @@ pub struct OwnSoldier {
 pub const MAX_SHOTS: usize = MAX_SOLDIERS;
 
 /// What stopped a shot, as the wire carries it: the simulation's own (the room ties the two lists). Nothing (a cast
-/// with no number: the shot ends where it starts), the end of its reach, the map's floor, a shape, a soldier's body.
+/// with no number: the shot ends where it starts), the end of its reach, the map's floor, a shape, a soldier: his body,
+/// his head or his legs. Whoever asks "a soldier?" asks `shot_stop_is_soldier`.
 pub const SHOT_STOP_NONE: u8 = 0;
 pub const SHOT_STOP_REACH: u8 = 1;
 pub const SHOT_STOP_FLOOR: u8 = 2;
 pub const SHOT_STOP_SHAPE: u8 = 3;
 pub const SHOT_STOP_SOLDIER: u8 = 4;
+pub const SHOT_STOP_HEAD: u8 = 5;
+pub const SHOT_STOP_LEGS: u8 = 6;
 /// The last stop kind: a decoder refuses any above it.
-pub const SHOT_STOP_MOST: u8 = 4;
+pub const SHOT_STOP_MOST: u8 = 6;
+
+/// Whether a stop kind is a soldier's, whatever part of him the shot hit: such a shot names him and its damage.
+#[must_use]
+pub const fn shot_stop_is_soldier(stop: u8) -> bool {
+    matches!(stop, SHOT_STOP_SOLDIER | SHOT_STOP_HEAD | SHOT_STOP_LEGS)
+}
 
 /// The slot and the generation of the soldier a shot hit when it hit none (the simulation's `SoldierId::NONE`).
 pub const NO_HIT: u16 = u16::MAX;
@@ -284,7 +294,7 @@ pub const NO_HIT: u16 = u16::MAX;
 /// and the slot's generation), the gun, what stopped it (`SHOT_STOP_*`), where it started and stopped, x, y, z in
 /// metres, each the bits of an `f32`, unquantised (Slice 3 codes the event section for the network), and the soldier
 /// it hit with the damage it did, in hundredths of a point. A shot has a wire form only when its stop kind is one of
-/// the five, its six numbers are finite, and it names a hit exactly when a soldier stopped it: then a slot within the
+/// the seven, its six numbers are finite, and it names a hit exactly when a soldier stopped it: then a slot within the
 /// match, and otherwise `NO_HIT` twice and no damage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]

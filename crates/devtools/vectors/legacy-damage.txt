@@ -1,0 +1,59 @@
+# What one shot of the old game takes, by gun, distance and part: made by packages/client/scripts/legacy-damage.mjs,
+# read by crates/devtools/tests/legacy_damage.rs. The old game's own code worked it out (inventory row CD8, and of CS7
+# what follows once a part is met): `castShot`, `falloffMult`, `damageEnemy`, `T` and `WEAPONS`, as they stand at commit
+# b9aad01954be666340a7ec5c6e9fc9353b11abf1:
+#   legacy/shamble-core.js  sha256 8eec678c19123cb80fce4c0a4074b79b0e7dd62e342692b0ce423c2d57795ae9
+#   legacy/shamble-game.js  sha256 6b84dd76e8e1afd17d9b7a0baf5a7bdd29fd779b31928391036e1205af6156b5
+# Standing in for the rest: `resolveShot` (gives the part and the point asked for), `applyDamage` (keeps the points it is
+# handed) and the calls that draw or ask for a team. So the old shapes, walls and floor are not in it (CS7 stays open).
+# The tolerance is half a hundredth of a point, our count's own step: on these rows the 1e-6 of PM-0005-22 answers the same.
+#   gun    our name, its damage, where its falloff starts and ends in metres, its least share
+#   part   its name, how many times the damage it takes
+#   shot   the gun, the distance in metres, the part, the points it takes
+gun	smg	8	15	35	0.2
+gun	rifle	34	300	300	1
+part	head	2.6
+part	body	1
+part	legs	0.65
+shot	smg	10	head	20.8
+shot	smg	10	body	8
+shot	smg	10	legs	5.2
+shot	smg	15	head	20.8
+shot	smg	15	body	8
+shot	smg	15	legs	5.2
+shot	smg	20	head	16.64
+shot	smg	20	body	6.4
+shot	smg	20	legs	4.16
+shot	smg	25	head	12.48
+shot	smg	25	body	4.8
+shot	smg	25	legs	3.12
+shot	smg	30	head	8.319999999999999
+shot	smg	30	body	3.1999999999999993
+shot	smg	30	legs	2.0799999999999996
+shot	smg	35	head	4.16
+shot	smg	35	body	1.6
+shot	smg	35	legs	1.04
+shot	smg	50	head	4.16
+shot	smg	50	body	1.6
+shot	smg	50	legs	1.04
+shot	rifle	10	head	88.4
+shot	rifle	10	body	34
+shot	rifle	10	legs	22.1
+shot	rifle	15	head	88.4
+shot	rifle	15	body	34
+shot	rifle	15	legs	22.1
+shot	rifle	20	head	88.4
+shot	rifle	20	body	34
+shot	rifle	20	legs	22.1
+shot	rifle	25	head	88.4
+shot	rifle	25	body	34
+shot	rifle	25	legs	22.1
+shot	rifle	30	head	88.4
+shot	rifle	30	body	34
+shot	rifle	30	legs	22.1
+shot	rifle	35	head	88.4
+shot	rifle	35	body	34
+shot	rifle	35	legs	22.1
+shot	rifle	50	head	88.4
+shot	rifle	50	body	34
+shot	rifle	50	legs	22.1

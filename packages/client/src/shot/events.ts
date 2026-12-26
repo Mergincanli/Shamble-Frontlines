@@ -29,8 +29,12 @@ export function tickOf(block: DataView | null): number {
   return block !== null && block.buffer.byteLength > 0 && block.byteLength >= BLOCK_BYTES ? block.getUint32(TICK, true) : -1;
 }
 
-/** A shot's `stop` when a soldier's body stopped it: it hit him (the block's layout). */
+/** A shot's `stop` when a soldier stopped it, by the part of him it hit: his body, his head, his legs (the block's layout). */
 export const STOP_SOLDIER = 4;
+export const STOP_HEAD = 5;
+export const STOP_LEGS = 6;
+/** Whether a stop kind is a soldier's, whatever part of him the shot hit. */
+const isSoldier = (stop: number | undefined): boolean => stop === STOP_SOLDIER || stop === STOP_HEAD || stop === STOP_LEGS;
 
 /**
  * The pool: a ring of the shots taken and not yet played, oldest first, each with its block's tick, its shooter (as
@@ -109,7 +113,7 @@ export class ShotEvents {
       this.#points[at + 3] = block.getFloat32(row + FIELD.end_x.offset, true);
       this.#points[at + 4] = block.getFloat32(row + FIELD.end_y.offset, true);
       this.#points[at + 5] = block.getFloat32(row + FIELD.end_z.offset, true);
-      const hit = this.#stop[place] === STOP_SOLDIER ? block.getUint32(row + FIELD.hit.offset, true) : NO_SOLDIER;
+      const hit = isSoldier(this.#stop[place]) ? block.getUint32(row + FIELD.hit.offset, true) : NO_SOLDIER;
       this.#body[place] = standingPose(null, block, 1, hit, this.#pose) ? hit : NO_SOLDIER;
       for (let n = 0; n < 3; n += 1) this.#points[at + 6 + n] = (this.#points[at + 3 + n] ?? 0) - (this.#pose[n] ?? 0);
       this.#count += 1;
@@ -151,9 +155,14 @@ export class ShotEvents {
     return this.#gun[(this.#first + k) % EVENTS_MOST] ?? 0;
   }
 
-  /** Whether the `k`th oldest shot hit a soldier: a body stopped it (`STOP_SOLDIER`). */
+  /** Whether the `k`th oldest shot hit a soldier, whatever part of him. */
   hitSoldier(k: number): boolean {
-    return this.#stop[(this.#first + k) % EVENTS_MOST] === STOP_SOLDIER;
+    return isSoldier(this.#stop[(this.#first + k) % EVENTS_MOST]);
+  }
+
+  /** Whether the `k`th oldest shot hit a soldier's head. */
+  hitHead(k: number): boolean {
+    return this.#stop[(this.#first + k) % EVENTS_MOST] === STOP_HEAD;
   }
 
   /** The id of the soldier the `k`th oldest shot hit and left standing, or `NO_SOLDIER`. */

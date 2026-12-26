@@ -1,7 +1,7 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
 import messagesText from "../../../../crates/protocol/src/messages.rs?raw";
-import { EVENT_AGE_TICKS, EVENTS_MOST, STOP_SOLDIER, ShotEvents, tickOf } from "./events.ts";
+import { EVENT_AGE_TICKS, EVENTS_MOST, STOP_HEAD, STOP_LEGS, STOP_SOLDIER, ShotEvents, tickOf } from "./events.ts";
 
 // The pool of the shots the blocks bring (events.ts): each block's shots taken once, in order; a frame's due shots
 // against its newer block's tick; the stale ones dropped unplayed; a full pool dropping its oldest; and a block of
@@ -116,6 +116,12 @@ test("a block that repeats the newest tick keeps the shots that wait", () => {
 
 // The dummy and the hit: the stop kind that marks a hit is the protocol's own number, read from its source, so a
 // change of it there that the page did not follow fails here (the review's netcode Low).
-test("a shot that hit a soldier carries the protocol's own stop kind", () => {
-  expect(messagesText).toContain(`pub const SHOT_STOP_SOLDIER: u8 = ${STOP_SOLDIER};`);
+test("a shot that hit a soldier carries the protocol's own stop kinds, his body's, his head's and his legs', and no other does", () => {
+  expect(messagesText).toContain(`pub const SHOT_STOP_SOLDIER: u8 = ${STOP_SOLDIER};\npub const SHOT_STOP_HEAD: u8 = ${STOP_HEAD};\npub const SHOT_STOP_LEGS: u8 = ${STOP_LEGS};\n`);
+  const block = blockOf(1, Array.from({ length: 9 }, () => [7, 1] as const));
+  for (let stop = 0; stop < 9; stop += 1) block.setUint8(SHOTS.offset + stop * SHOTS.stride + FIELD.stop.offset, stop);
+  const events = new ShotEvents();
+  events.take(block);
+  const kinds = (is: (k: number) => boolean): number[] => Array.from({ length: 9 }, (_, k) => k).filter(is);
+  expect([kinds((k) => events.hitSoldier(k)), kinds((k) => events.hitHead(k))]).toEqual([[4, 5, 6], [5]]);
 });

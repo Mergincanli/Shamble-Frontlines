@@ -9,8 +9,8 @@ test("every value of the old tuning file is accounted for, in these numbers", ()
   // `waits` is not yet mapped: PM-0005-14 stays open until its slices bring those in.
   expect(counts).toEqual([
     "docs/legacy-tuning.json b04b370b06a02c3ae010502e93859fb46dddfe6ed2a9105def1356ca03888d97",
-    "gameplay 493: converted 7, dropped 51, kept 31, replaced 25, waits feel 19, waits guns 115, waits picture 14, waits shoot-2 6, waits slice-2 108, waits slice-4 95, waits slice-5 1, waits throw 21",
-    "simulation 20: dropped 7, replaced 1, waits shoot-2 12",
+    "gameplay 493: converted 7, dropped 51, kept 34, replaced 25, waits feel 19, waits guns 117, waits picture 15, waits slice-2 108, waits slice-4 95, waits slice-5 1, waits throw 21",
+    "simulation 20: dropped 10, replaced 9, waits slice-2 1",
     "progression 212: converted 10, dropped 8, kept 25, waits feel 17, waits picture 3, waits slice-4 149",
     "look 2011: look 2002, waits slice-2 9",
     "empty 8: look 8",
@@ -22,14 +22,15 @@ test("every value of the old tuning file is accounted for, in these numbers", ()
   // A row says where the old game has the value, what it was, where it went and what it is there.
   expect(rows).toContain("WEAPONS[2].damage\tshamble-core.js:108\tgameplay\tkept\t8\tcontent/weapons/smg.json#damage\t8\tthe same");
   expect(rows).toContain("WEAPONS[0].damage\tshamble-core.js:108\tgameplay\tkept\t34\tcontent/weapons/rifle.json#damage\t34\tthe same");
+  expect(rows).toContain("T.headMult\tshamble-core.js:66\tgameplay\tkept\t2.6\tcontent/movement/soldier.json#head_damage_multiplier\t2.6\tthe same");
   expect(rows).toContain("WEAPONS[1].damage\tshamble-core.js:108\tgameplay\twaits guns\t11\tguns\t-\twith each gun");
   expect(rows).toContain("T.lookLerp\tshamble-core.js:66\tgameplay\treplaced\t9\tcontent/camera/follow.json#look_follow_rate_per_s\t5\tLOOK-FOLLOW");
 });
 
-test("the list names these seven decisions and no other", () => {
+test("the list names these six decisions and no other", () => {
   // Each is a recorded one, looked up by hand: a change to the decisions alone skips this test in CI, so it reads none.
   const named = new Set(readFileSync(FATES, "utf8").split("\n").filter((line) => !line.startsWith("#")).flatMap((line) => line.split("\t")[3]?.match(/\b[A-Z]+(-[A-Z]+)+\b/g) ?? []));
-  expect([...named].sort()).toEqual(["HIT-SHAPE", "LOOK-FOLLOW", "RESPAWN-TIME", "SPREAD-SIGHTS", "TECH-BOX", "WALK-HARVESTERS", "WALK-INCOME"]);
+  expect([...named].sort()).toEqual(["LOOK-FOLLOW", "RESPAWN-TIME", "SPREAD-SIGHTS", "TECH-BOX", "WALK-HARVESTERS", "WALK-INCOME"]);
 });
 
 const table = (group, values) => ({ where: "old.js:1", group, look_brief_pending: false, values });
