@@ -519,16 +519,20 @@ test.describe("the dummy", () => {
     const head = (await report(page)).shots;
     expect([head.crosses, head.headCrosses]).toEqual([shots + heads, heads]);
 
-    // One click with the cursor on the front of its boots: the legs' share, and a cross as on a body.
+    // One click with the cursor on the front of its boots: the legs' share, and a cross as on a body. A slow machine can hold
+    // a click past the gun's next round, so each hit it brought is asked for: a cross and the legs' share for every one.
     await onto(dummy[0] - forward[0] * 0.14, dummy[2] - forward[1] * 0.14, 0.2);
     const legsFrom = await tickNow(page);
     await page.mouse.down();
     await page.mouse.up();
-    await expect.poll(async () => (await report(page)).shots.crosses, { message: "the one hit's cross", timeout: 20_000, intervals: [50] }).toBe(shots + heads + 1);
-    const whole = left(legsTimes, 1);
-    expect(await healths(legsFrom)).toEqual([health, whole]);
-    expect((await report(page)).shots.headCrosses).toBe(heads);
-    console.log(`its head: ${heads} hits of ${(damage * headTimes).toFixed(2)} felled it, ${head.headCrosses} bigger crosses; its boots: one hit left ${whole}`);
+    await expect.poll(async () => (await report(page)).shots.crosses, { message: "the hit's cross", timeout: 20_000, intervals: [50] }).toBeGreaterThan(shots + heads);
+    await more(page, 10);
+    const boots = (await report(page)).shots;
+    const legs = boots.crosses - shots - heads;
+    const whole = left(legsTimes, legs);
+    expect(await healths(legsFrom)).toEqual(Array.from({ length: legs + 1 }, (_, hits) => left(legsTimes, hits)));
+    expect(boots.headCrosses).toBe(heads);
+    console.log(`its head: ${heads} hits of ${(damage * headTimes).toFixed(2)} felled it, ${head.headCrosses} bigger crosses; its boots: ${legs} left ${whole}`);
     await onto(dummy[0], dummy[2], 1);
 
     // The rifle on the same spot as before: one shot takes its whole damage off at once. From the hip its spread of 0.022 rad is
