@@ -46,7 +46,7 @@ function valueLines(): string[] {
     `Strokes (Q3): ${PAGE_VALUES.strokeSpacingM} m apart, ${Math.round(PAGE_VALUES.strokeShare * 100)} % ink, at ${PAGE_VALUES.strokeAngleDeg}°, ${hex(PAGE_VALUES.strokeColour)} (lightness ${lightness(linearOf(PAGE_VALUES.strokeColour))}); a hatched shadow averages lightness ${hatched(shadow)}, a hatched deepest tone ${hatched(deepest)}; where a period spans under about 2 px they fade to their mean ink`,
     `Painted recesses (Q5): ${RECESSES.length}, the ${RECESSES.join(", the ")}; and the undersides, which this camera does not see`,
     `Engine hatching where N·L is under ${PAGE_VALUES.hatchBelowNdotL}; the sun toward (${PAGE_VALUES.sunToward.join(", ")}), lit tint ${hex(PAGE_VALUES.litTint)}, shadow tint ${hex(PAGE_VALUES.shadowTint)}; no cast shadows, no occlusion`,
-    `Inside lines: contours where a surface steps ${PAGE_VALUES.planeStepM} m off another's plane (outline width), creases where faces turn more than ${crease}° (inside width), none on faces seen nearly edge-on; each line centred on its edge; no multisampling`,
+    `Inside lines: contours where one surface stands ${PAGE_VALUES.planeStepM} m in front of another's plane (outline width), creases where faces turn more than ${crease}° (inside width), none on faces seen nearly edge-on; each line centred on its edge; no multisampling`,
     "Q1 to Q5: answered by his Advisor on 25 December as these start values, defaults for his veto",
   ];
 }
