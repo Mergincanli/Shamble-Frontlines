@@ -102,17 +102,25 @@ test("the yard's own blocks: one roof a house, one wall round the window, no lin
   expect(covers(edges, [45, 1, 6])).toBe(true);
 });
 
-test("the figure: the arm begins at the coat, the hem runs right round, and the gun has no line inside his body", () => {
+test("the figure: the arm begins at the coat, the hem runs right round, and the gun has lines where it comes out of him and none inside", () => {
   const parts = bodySolids();
   expect(parts).toHaveLength(8);
   const edges = edgesOf(parts, "inside");
   // His coat's side is one plain face: no line on it above the hem and under its top.
   for (const z of [-0.06, 0, 0.06]) for (const y of [0.5, 0.86, 1]) expect(covers(edges, [0.245, y, z])).toBe(false);
   for (const x of [-0.2, -0.1, 0, 0.1, 0.2]) for (const z of [-0.14, 0.14]) expect(covers(edges, [x, 0.36, z]), `the hem at ${x}, ${z}`).toBe(true);
-  // The bar goes through his chest, 12 cm each way from his middle.
-  const gun = edgesOf(solidsOf((figure()[1] as THREE.Mesh).geometry as THREE.BufferGeometry, 36), "inside", parts);
-  expect(gun).toHaveLength(16);
-  for (const { a, b } of gun) expect(Math.min(a[2], b[2]) >= 0.1199 || Math.max(a[2], b[2]) <= -0.1199).toBe(true);
+  // The bar goes through his chest, 12 cm each way from his middle: its lines as they are drawn, 16 of its own and four
+  // round it at each of those two places, which show only with both the bar's side and the chest toward the camera.
+  const { attributes, instanceCount } = ((figure()[1] as THREE.Mesh).children[0] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry;
+  expect(instanceCount).toBe(24);
+  const read = (name: string, at: number): number[] => [0, 1, 2, 3].map((part) => (attributes[name] as THREE.BufferAttribute).getComponent(at, part));
+  const round: number[] = [];
+  for (let at = 0; at < 24; at += 1) {
+    const [from, to] = [read("inkFrom", at)[2] ?? 0, read("inkTo", at)[2] ?? 0];
+    expect(Math.min(from, to) >= 0.1199 || Math.max(from, to) <= -0.1199).toBe(true);
+    if (read("inkKind", at)[0] === 1) round.push(from, to);
+  }
+  expect(round.map((z) => Number(z.toFixed(3))).sort()).toEqual([...Array(8).fill(-0.12), ...Array(8).fill(0.12)]);
 });
 
 /** What the shader makes of an edge (`inkMaterial`), from how much each of its faces turns toward the camera. */

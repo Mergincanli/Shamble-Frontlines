@@ -32,6 +32,9 @@ const BODY: readonly Box[] = [
 ];
 /** The gun bar, from the numbers the sights' aim line's start is read from too (`soldier/stand-in.ts`). */
 const GUN: readonly Box[] = [GUN_BAR];
+/** What shows of the bar, behind the chest and before it: as two pieces, each gets a line where it comes out of him. */
+const [LEFT, LOW, BUTT, RIGHT, HIGH, TIP] = GUN_BAR;
+const GUN_ENDS: readonly Box[] = [[LEFT, LOW, BUTT, RIGHT, HIGH, -0.12], [LEFT, LOW, 0.12, RIGHT, HIGH, TIP]];
 
 /** A box's vertices: six faces of two triangles. */
 const BOX_VERTICES = 36;
@@ -97,7 +100,7 @@ export function buildSoldiers(heightM: number): Soldiers {
   // The lines of the figure his boxes make together, and of the gun bar where his body does not hide it.
   const parts = solidsOf(body, BOX_VERTICES);
   const bodyInk = inkGeometry(edgesOf(parts, "inside"));
-  const gunInk = inkGeometry(edgesOf(solidsOf(gun, BOX_VERTICES), "inside", parts));
+  const gunInk = inkGeometry(edgesOf(solidsOf(boxes(GUN_ENDS), BOX_VERTICES), "inside", parts));
   const ink = inkMaterial({ outlineM: LOOK.unitOutlineM, insideM: LOOK.insideM }, LOOK.ink);
   const scale = heightM / DRAWN_HEIGHT_M;
   const group = new THREE.Group();

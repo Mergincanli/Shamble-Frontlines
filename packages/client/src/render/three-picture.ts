@@ -35,7 +35,7 @@ const MAX_PIXEL_RATIO = 2;
 const PLAIN_LINE_COLOURS = [
   new THREE.Color(0xf2c230),
   new THREE.Color(0xe5342b),
-  new THREE.Color(0x5c5c5c),
+  new THREE.Color(0x2a2a2a),
   new THREE.Color(0xffe9a8),
   new THREE.Color(0xfff6e0),
   new THREE.Color(0xffffff),
