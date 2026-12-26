@@ -353,6 +353,8 @@ export async function startGame(source: ContentSource): Promise<void> {
         drawn: effects.shown,
         unplayed: link.shots.dropped + link.shots.stale,
         cut: effects.dropped,
+        crosses: effects.crosses,
+        headCrosses: effects.headCrosses,
         heard: sound.played,
         unheard: sound.unheard,
         clickToFlash: latency?.newest ?? Number.NaN,

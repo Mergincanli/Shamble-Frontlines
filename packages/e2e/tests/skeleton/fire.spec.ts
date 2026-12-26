@@ -379,7 +379,7 @@ function meets([ox, oy, oz, dx, dy, dz]: Ray, x: number, z: number, radius: numb
 // resting, the cursor inside its dead zone, so the cursor alone moves the ray), and fire is held. Tick by tick, from
 // every block the page took (the readout's tally): its health falls by the SMG's damage a shot, a shot every fire
 // interval, it falls on the thirteenth within a window of ticks from the press, and on the down time's tick after its
-// fall it stands again, whole. In a window as wide as a player's: the readout lies over the picture's whole top at
+// fall it stands again, whole. Then the same on its face as it is drawn, and one shot at its boots. In a window as wide as a player's: the readout lies over the picture's whole top at
 // 640 pixels, and here it covers the top 300 pixels, above the dummy.
 test.describe("the dummy", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
@@ -440,12 +440,16 @@ test.describe("the dummy", () => {
     const det = a * d - b * c;
     let at = guess;
     let near = p0;
-    for (let moves = 0; moves < 4 && Math.hypot(dummy[0] - near.x, dummy[2] - near.z) >= 0.01; moves += 1) {
-      const [ex, ez] = [dummy[0] - near.x, dummy[2] - near.z];
-      at = { x: at.x + (d * ex - b * ez) / det, y: at.y + (-c * ex + a * ez) / det };
-      near = await crossing(page, at, height);
-    }
-    expect(Math.hypot(dummy[0] - near.x, dummy[2] - near.z), "the cursor's ray passes through the dummy's middle").toBeLessThan(0.01);
+    const onto = async (x: number, z: number, up: number): Promise<void> => {
+      near = await crossing(page, at, floor + up);
+      for (let moves = 0; moves < 4 && Math.hypot(x - near.x, z - near.z) >= 0.01; moves += 1) {
+        const [ex, ez] = [x - near.x, z - near.z];
+        at = { x: at.x + (d * ex - b * ez) / det, y: at.y + (-c * ex + a * ez) / det };
+        near = await crossing(page, at, floor + up);
+      }
+      expect(Math.hypot(x - near.x, z - near.z), "the cursor's ray passes through the spot asked for").toBeLessThan(0.01);
+    };
+    await onto(dummy[0], dummy[2], 1);
     // The camera never moved: every ray started where the resting one did, bit for bit.
     expect([p0, px, py, near].every(({ ray }) => ray[0] === rest[0] && ray[1] === rest[1] && ray[2] === rest[2])).toBe(true);
     // The cursor is on the picture, clear of the readout, and the aim the server holds is on the dummy's body: a point
@@ -490,17 +494,52 @@ test.describe("the dummy", () => {
     await expect(page.locator("#overlay pre")).toContainText(` · dummies: 3 (0 down) · first's health: ${health.toFixed(2)} · falls: 1 · returns: 1`);
     const end = await report(page);
     expect([end.errors, end.messages.refused]).toEqual([0, 0]);
+    expect([end.shots.crosses, end.shots.headCrosses], "each of its hits drew a cross, none of them a head's").toEqual([shots, 0]);
     console.log(`the dummy: he stood ${off.toFixed(2)} m from it, the aim on its body at ${JSON.stringify(aimed.aim)}; the first hit ${(hits[0]?.tick ?? 0) - pressedAt} ticks after the press, ${hits.length} hits ${gaps.join(" ")} ticks apart, its fall at tick ${fall.tick} and its return ${back.tick - fall.tick} ticks after; ${end.shots.taken} shots taken, ${end.shots.drawn} drawn`);
 
-    // The rifle on the same spot: one shot takes its whole damage off at once. From the hip its spread of 0.022 rad is
+    // The head: the cursor on the drawn face (1.58 m up, 0.1 m before its middle), fire held until it falls again. Every hit
+    // takes the table's head share and draws the bigger cross.
+    const [headTimes, legsTimes] = [movement["head_damage_multiplier"] ?? Number.NaN, movement["legs_damage_multiplier"] ?? Number.NaN];
+    const healths = async (since: number): Promise<(number | null)[]> => {
+      const seen = (await ticks(page, since)).map((sample) => sample.dummies.firstHealth);
+      return seen.filter((now, index) => index === 0 || now !== seen[index - 1]).map((now) => (now === null ? null : Math.round(now * 100) / 100));
+    };
+    const left = (times: number, hits: number, from = health): number => Math.round(Math.max(0, from - hits * damage * times) * 100) / 100;
+    await onto(dummy[0] - forward[0] * 0.1, dummy[2] - forward[1] * 0.1, 1.58);
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.id, [at.x, at.y])).toBe("view");
+    const headFrom = await tickNow(page);
+    await page.mouse.down();
+    await expect.poll(async () => (await report(page)).dummies.falls, { message: "shots at its head fell the dummy", timeout: 20_000, intervals: [50] }).toBe(2);
+    await page.mouse.up();
+    await expect.poll(async () => (await report(page)).dummies.returns, { message: "the dummy stands again", timeout: 20_000, intervals: [100] }).toBe(2);
+    await more(page, 3);
+    const heads = Math.ceil(health / (damage * headTimes));
+    expect(heads).toBe(5);
+    expect(await healths(headFrom)).toEqual([...Array.from({ length: heads + 1 }, (_, hits) => left(headTimes, hits)), health]);
+    const head = (await report(page)).shots;
+    expect([head.crosses, head.headCrosses]).toEqual([shots + heads, heads]);
+
+    // One click with the cursor on the front of its boots: the legs' share, and a cross as on a body.
+    await onto(dummy[0] - forward[0] * 0.14, dummy[2] - forward[1] * 0.14, 0.2);
+    const legsFrom = await tickNow(page);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(async () => (await report(page)).shots.crosses, { message: "the one hit's cross", timeout: 20_000, intervals: [50] }).toBe(shots + heads + 1);
+    const whole = left(legsTimes, 1);
+    expect(await healths(legsFrom)).toEqual([health, whole]);
+    expect((await report(page)).shots.headCrosses).toBe(heads);
+    console.log(`its head: ${heads} hits of ${(damage * headTimes).toFixed(2)} felled it, ${head.headCrosses} bigger crosses; its boots: one hit left ${whole}`);
+    await onto(dummy[0], dummy[2], 1);
+
+    // The rifle on the same spot as before: one shot takes its whole damage off at once. From the hip its spread of 0.022 rad is
     // 11 cm here, inside the body, so whatever the page's seed it hits. Then the SMG again.
     const rifle = numbers("weapons/rifle.json");
     await page.keyboard.press("KeyQ");
     await expect(page.locator("#overlay pre")).toContainText("gun: rifle ready");
     await page.mouse.down();
     await page.mouse.up();
-    await expect.poll(async () => (await report(page)).dummies.firstHealth, { message: "the rifle's one hit", timeout: 20_000, intervals: [50] }).not.toBe(health);
-    expect((await report(page)).dummies.firstHealth).toBe(health - (rifle["damage"] ?? Number.NaN));
+    await expect.poll(async () => (await report(page)).dummies.firstHealth, { message: "the rifle's one hit", timeout: 20_000, intervals: [50] }).not.toBe(whole);
+    expect((await report(page)).dummies.firstHealth).toBeCloseTo(whole - (rifle["damage"] ?? Number.NaN), 2);
     await page.keyboard.press("KeyQ");
     await expect(page.locator("#overlay pre")).toContainText("gun: smg ready");
 
@@ -540,9 +579,9 @@ test.describe("the dummy", () => {
       return found;
     };
     await page.mouse.down();
-    await expect.poll(async () => (await report(page)).dummies.falls, { message: "held fire fells the walker", timeout: 60_000, intervals: [100] }).toBe(2);
+    await expect.poll(async () => (await report(page)).dummies.falls, { message: "held fire fells the walker", timeout: 60_000, intervals: [100] }).toBe(3);
     await page.mouse.up();
-    await expect.poll(async () => (await report(page)).dummies.returns, { message: "the walker stands again", timeout: 20_000, intervals: [100] }).toBe(2);
+    await expect.poll(async () => (await report(page)).dummies.returns, { message: "the walker stands again", timeout: 20_000, intervals: [100] }).toBe(3);
     const felled = (await report(page)).tick - from;
     // It walks through the resting cursor again until enough of the ticks that tell the two casts apart have come.
     await expect.poll(async () => (await onIt()).late, { message: "ticks whose ray met the walker as drawn and misses it where it stands", timeout: 40_000, intervals: [1000] }).toBeGreaterThanOrEqual(6);
