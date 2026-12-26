@@ -100,11 +100,10 @@ pub struct Rules {
     /// How far above a head or below feet a level shot still hits.
     pub level_grace: f32,
     /// Where on that cylinder a hit is a head's (this high above his feet, or higher) and the legs' (lower than this),
-    /// and what a hit on each part does to a shot's damage, in times the damage (`shot::body_part`,
-    /// `Rules::part_times`).
+    /// and what a hit on his body and on his legs does to a shot's damage, in times the damage (`shot::body_part`,
+    /// `Rules::part_times`; a head's times are the gun's own, `Gun::head_times`).
     pub head_from: f32,
     pub legs_to: f32,
-    pub head_times: f32,
     pub body_times: f32,
     pub legs_times: f32,
     /// The match's dummies' spawns: `take` gives none, and whoever makes a match with dummies sets them
@@ -384,7 +383,6 @@ impl Rules {
             level_grace: m.level_shot_height_grace_m as f32,
             head_from: m.hit_head_from_m as f32,
             legs_to: m.hit_legs_to_m as f32,
-            head_times: m.head_damage_multiplier as f32,
             body_times: m.body_damage_multiplier as f32,
             legs_times: m.legs_damage_multiplier as f32,
             targets: Targets::NONE,
@@ -422,12 +420,12 @@ impl Rules {
         }
     }
 
-    /// What a hit on this part of a soldier does to a shot's damage, in times the damage: the part as the kind of the
-    /// shot's stop (`shot::body_part`).
+    /// What a hit of this gun on this part of a soldier does to the damage, in times the damage: the part as the kind of
+    /// the shot's stop (`shot::body_part`). A head's is the gun's own number.
     #[must_use]
-    pub const fn part_times(&self, stop: u8) -> f32 {
+    pub const fn part_times(&self, gun: &Gun, stop: u8) -> f32 {
         match stop {
-            STOP_HEAD => self.head_times,
+            STOP_HEAD => gun.head_times,
             STOP_LEGS => self.legs_times,
             _ => self.body_times,
         }
@@ -443,7 +441,7 @@ impl Rules {
             push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
             push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
             slope_limit_tan, gun_height, aim_dead_zone, dummy_health: _, dummy_down: _, hit_radius, hit_height,
-            level_grace, head_from, legs_to, head_times, body_times, legs_times, targets: _, headroom_feet: _, gun: _,
+            level_grace, head_from, legs_to, body_times, legs_times, targets: _, headroom_feet: _, gun: _,
             second: _,
         } = *self;
         #[rustfmt::skip]
@@ -459,7 +457,7 @@ impl Rules {
             ("push_keep_going_gate", push_keep_going_gate), ("slope_limit_tan", slope_limit_tan),
             ("gun_height", gun_height), ("aim_dead_zone", aim_dead_zone), ("hit_radius", hit_radius),
             ("hit_height", hit_height), ("level_grace", level_grace), ("head_from", head_from), ("legs_to", legs_to),
-            ("head_times", head_times), ("body_times", body_times), ("legs_times", legs_times),
+            ("body_times", body_times), ("legs_times", legs_times),
         ];
         let mut named = floats.into_iter();
         named
@@ -546,7 +544,6 @@ mod tests {
             level_grace,
             head_from,
             legs_to,
-            head_times,
             body_times,
             legs_times,
             targets,
@@ -600,7 +597,6 @@ mod tests {
             ("level_grace", float(level_grace)),
             ("head_from", float(head_from)),
             ("legs_to", float(legs_to)),
-            ("head_times", float(head_times)),
             ("body_times", float(body_times)),
             ("legs_times", float(legs_times)),
             (
@@ -619,15 +615,15 @@ mod tests {
         ]
     }
 
-    /// Each of the 41 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
+    /// Each of the 40 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
     /// that use it (rust-reviewer 11.7 row 2; its plant, the stop's easing taken from the speed-up time, is red here).
     /// The gun's height reaches the shot's start alone (the refusal below holds it to his height), the close aim the
-    /// keep of his facing alone, and each of a dummy's five and of the parts' five its own count or measure.
+    /// keep of his facing alone, and each of a dummy's five and of the parts' four its own count or measure.
     #[test]
     fn each_field_reaches_its_own_rules_and_no_other() {
         type Move = fn(&mut Movement);
         #[rustfmt::skip]
-        let moves: [(&str, Move, &[&str]); 41] = [
+        let moves: [(&str, Move, &[&str]); 40] = [
             ("walk_speed_m_per_s", |m| m.walk_speed_m_per_s *= 0.9, &["walk", "sprint", "ads"]),
             ("sprint_multiplier", |m| m.sprint_multiplier *= 0.9, &["sprint"]),
             ("speed_up_time_to_90pct_s", |m| m.speed_up_time_to_90pct_s *= 0.9, &["ease_up", "ease_up_air"]),
@@ -666,7 +662,6 @@ mod tests {
             ("slope_limit_deg", |m| m.slope_limit_deg *= 0.9, &["slope_limit_tan"]),
             ("hit_head_from_m", |m| m.hit_head_from_m *= 0.9, &["head_from"]),
             ("hit_legs_to_m", |m| m.hit_legs_to_m *= 0.9, &["legs_to"]),
-            ("head_damage_multiplier", |m| m.head_damage_multiplier *= 0.9, &["head_times"]),
             ("body_damage_multiplier", |m| m.body_damage_multiplier *= 0.9, &["body_times"]),
             ("legs_damage_multiplier", |m| m.legs_damage_multiplier *= 0.9, &["legs_times"]),
         ];

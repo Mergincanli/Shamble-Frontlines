@@ -34,7 +34,7 @@
       "type": "number"
     },
     "damage": {
-      "description": "The health one shot takes from a soldier it hits, before the falloff, in points of health.",
+      "description": "The health one shot, or each of its pellets, takes from a soldier it hits, before the falloff, in points of health.",
       "exclusiveMinimum": 0,
       "maximum": 1000,
       "type": "number"
@@ -67,6 +67,12 @@
       "const": "shamble-weapon",
       "description": "The file's kind: shamble-weapon."
     },
+    "head_damage_multiplier": {
+      "description": "What a head hit does to this gun's damage, in times the damage.",
+      "exclusiveMinimum": 0,
+      "maximum": 10,
+      "type": "number"
+    },
     "id": {
       "$ref": "#/$defs/id",
       "description": "The weapon's id, which is its file's name."
@@ -74,6 +80,12 @@
     "magazine": {
       "description": "How many rounds the gun holds, a whole number: one shot takes one, and an empty gun reloads by itself.",
       "maximum": 1000,
+      "minimum": 1,
+      "type": "number"
+    },
+    "pellets": {
+      "description": "How many pellets leave with one shot, a whole number: each flies its own way inside the spread, and hits on its own.",
+      "maximum": 16,
       "minimum": 1,
       "type": "number"
     },
@@ -114,7 +126,7 @@
       "type": "number"
     },
     "version": {
-      "const": 4,
+      "const": 5,
       "description": "The version of the weapon format the file is written in."
     }
   },
@@ -128,8 +140,10 @@
     "falloff_start_m",
     "fire_interval_s",
     "format",
+    "head_damage_multiplier",
     "id",
     "magazine",
+    "pellets",
     "range_m",
     "recoil_view_kick",
     "reload_time_s",

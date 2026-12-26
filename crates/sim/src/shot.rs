@@ -1995,7 +1995,7 @@ mod tests {
         assert_eq!(soldiers, [STOP_SOLDIER, STOP_HEAD, STOP_LEGS]);
         let times: Vec<f32> = soldiers
             .iter()
-            .map(|stop| rules.part_times(*stop))
+            .map(|stop| rules.part_times(&crate::weapon::SMG, *stop))
             .collect();
         assert_eq!(times, [1.0, 2.6, 0.65]);
     }

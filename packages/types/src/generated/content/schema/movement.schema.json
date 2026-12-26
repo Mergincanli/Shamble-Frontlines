@@ -85,12 +85,6 @@
       "minimum": 0.1,
       "type": "number"
     },
-    "head_damage_multiplier": {
-      "description": "What a head hit does to a shot's damage, in times the damage.",
-      "exclusiveMinimum": 0,
-      "maximum": 10,
-      "type": "number"
-    },
     "hit_cylinder_height_m": {
       "description": "That cylinder's height, from its feet, in metres.",
       "maximum": 4,
@@ -264,7 +258,7 @@
       "type": "number"
     },
     "version": {
-      "const": 7,
+      "const": 8,
       "description": "The version of the movement format the file is written in."
     },
     "walk_speed_m_per_s": {
@@ -287,7 +281,6 @@
     "format",
     "gravity_m_per_s2",
     "gun_height_m",
-    "head_damage_multiplier",
     "hit_cylinder_height_m",
     "hit_cylinder_radius_m",
     "hit_head_from_m",

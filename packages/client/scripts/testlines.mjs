@@ -3,7 +3,7 @@
 //
 //   node packages/client/scripts/testlines.mjs --check       the content holds his Export's values; writes nothing
 //   node packages/client/scripts/testlines.mjs write         writes content/movement/soldier.json from his Export
-//   node packages/client/scripts/testlines.mjs write-weapon  writes content/weapons/smg.json and rifle.json from his Export
+//   node packages/client/scripts/testlines.mjs write-weapon  writes content/weapons/smg.json, rifle.json and shotgun.json from his Export
 //   node packages/client/scripts/testlines.mjs compare-old   his Export against the old game's tables; writes nothing
 //   node packages/client/scripts/testlines.mjs table         the table as people read it; writes nothing
 //   node packages/client/scripts/testlines.mjs write-camera  writes content/camera/follow.json from his Export, once
@@ -17,8 +17,8 @@
 // The files, all constants of this script (no path comes from an argument, the environment or a file's contents):
 // content/source/testlines-export.json (his Export, saved byte for byte from the chat), its manifest beside it,
 // content/source/testlines-table.json (which of its values goes to which field), the one file `write` makes,
-// content/movement/soldier.json, the two files `write-weapon` makes, content/weapons/smg.json and rifle.json, and the
-// one file `write-camera` makes, content/camera/follow.json. The table names fields, never files: a row cannot send a
+// content/movement/soldier.json, the three files `write-weapon` makes, content/weapons/smg.json, rifle.json and
+// shotgun.json, and the one file `write-camera` makes, content/camera/follow.json. The table names fields, never files: a row cannot send a
 // write anywhere (a row of a gun's group of his Export fills that gun's file, and which groups those are stands here,
 // in `WEAPONS`).
 
@@ -36,6 +36,7 @@ export const PATHS = {
   target: "content/movement/soldier.json",
   weapon: "content/weapons/smg.json",
   rifle: "content/weapons/rifle.json",
+  shotgun: "content/weapons/shotgun.json",
   camera: "content/camera/follow.json",
   legacy: "docs/legacy-tuning.json",
   legacyPage: "legacy/index.html",
@@ -50,7 +51,7 @@ export const EXPORT_SHA256 = "a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c
 
 /** The header of the file `write` makes: the movement kind's format and version, and the table's id. */
 // The version is the movement kind's newest (crates/content/src/movement.rs's VERSION; a test ties the two).
-export const HEADER = { format: "shamble-movement", id: "soldier", version: 7 };
+export const HEADER = { format: "shamble-movement", id: "soldier", version: 8 };
 /**
  * His word for the movement table: a number he typed in the builder chat that has no place in his Export or his
  * sandbox, so his word is its one source, as with the gun's below. "One tunable number, 45 degrees to start."
@@ -58,13 +59,14 @@ export const HEADER = { format: "shamble-movement", id: "soldier", version: 7 };
 export const MOVEMENT_HIS_WORD = [{ field: "slope_limit_deg", value: 45, word: "his answers of 2026-11-29, item 6 (SLOPE-WHERE)" }];
 /**
  * What else the movement table holds that neither his Export nor his sandbox has, since head, body and leg damage:
- * what a hit on each part does to the damage, read from the old game's own table (`T` in `docs/legacy-tuning.json`)
- * and never typed, and where on a soldier the head begins and the legs end. No number of his gives those two: they are
+ * what a hit on the body and on the legs does to the damage, read from the old game's own table (`T` in
+ * `docs/legacy-tuning.json`) and never typed (a head's number is each gun's own), and where on a soldier the head
+ * begins and the legs end. No number of his gives those two: they are
  * defaults for his veto, and said as such.
  */
 export const MOVEMENT = {
   hisWord: MOVEMENT_HIS_WORD,
-  old: { head_damage_multiplier: "headMult", body_damage_multiplier: "bodyMult", legs_damage_multiplier: "legMult" },
+  old: { body_damage_multiplier: "T.bodyMult", legs_damage_multiplier: "T.legMult" },
   defaults: [
     { field: "hit_head_from_m", value: 1.6, word: "the drawn soldier's shoulders, as the camera meets the cylinder a shot hits" },
     { field: "hit_legs_to_m", value: 0.45, word: "the drawn coat's hem, as the camera meets the cylinder a shot hits" },
@@ -76,7 +78,7 @@ export const MOVEMENT = {
  * Unlike the camera's, the gun's file stays his Export's: `--check` holds it as it holds the movement table.
  */
 // The format and version are the weapon kind's own (crates/content/src/weapon.rs; a test ties the two).
-export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 4 };
+export const WEAPON_HEADER = { format: "shamble-weapon", id: "smg", version: 5 };
 /**
  * The names of his Export's `smg` group that the game has no reader for yet: no row reads them, and each moves from
  * this list to a row of the table in the change that brings its reader. Every other name of the group has a row (a
@@ -98,8 +100,15 @@ export const WEAPON_HIS_WORD = [
   { field: "spread_rest_ads_rad", value: 0, replaces: 0.06, word: "SPREAD-SIGHTS (b), taken as recommended by his answer of 2026-11-30" },
   { field: "click_kept_within_s", value: 0.15, word: "SANDBOX-RULES (a), taken as recommended by his answer of 2026-11-30" },
 ];
-/** The gun's hand-over as `run` takes it: its file (of `PATHS`), the file's header, his Export's group, and the two lists above. */
-export const WEAPON = { file: "weapon", header: WEAPON_HEADER, group: "smg", later: WEAPON_LATER, hisWord: WEAPON_HIS_WORD };
+/**
+ * The gun's hand-over as `run` takes it: its file (of `PATHS`), the file's header, his Export's group, the two lists
+ * above, and what the old game's own tables give it (`old`): his Export has no pellets for this gun and no head's
+ * number for any, so both are read there and never typed.
+ */
+export const WEAPON = {
+  file: "weapon", header: WEAPON_HEADER, group: "smg", later: WEAPON_LATER, hisWord: WEAPON_HIS_WORD,
+  old: { pellets: "WEAPONS[2].pellets", head_damage_multiplier: "T.headMult" },
+};
 /**
  * The rifle's hand-over, held as the SMG's is, from his Export's group `rifle`. Two of its names wait for their reader:
  * they bound and settle the spread each shot adds, and that is 0 for this gun, a value the game is built for. The kept
@@ -114,9 +123,31 @@ export const RIFLE = {
   // No number of his: his Export has no falloff for this gun and the old one had none (legacy/shamble-core.js:110), so
   // it does its full damage as far as it reaches. A default for his veto, and said as one.
   defaults: ["falloff_start_m", "falloff_end_m", "falloff_min_share"].map((field) => ({ field, value: field === "falloff_min_share" ? 1 : 300, word: "the old rifle has no falloff" })),
+  old: { pellets: "WEAPONS[0].pellets", head_damage_multiplier: "T.headMult" },
+};
+/**
+ * The shotgun's hand-over, from his Export's group `shotgun`. Its rows stand here (`rows`) and not in the table, which
+ * lies under `content/source/`: each of these names fills the field of its own name, and one is a value the game is
+ * built for. They are read as the table's own are, so a row of the table for this group fills a field twice. The head's
+ * number is the one exception the old game made, for this gun.
+ */
+export const SHOTGUN = {
+  ...RIFLE,
+  file: "shotgun",
+  header: { ...WEAPON_HEADER, id: "shotgun" },
+  group: "shotgun",
+  rows: [
+    ...[
+      "fire_interval_s", "damage", "pellets", "magazine", "reload_time_s", "active_reload_window_start_pct", "active_reload_window_width_pct", "recoil_view_kick",
+      "spread_rest_rad", "spread_rest_ads_rad", "range_m", "falloff_start_m", "falloff_end_m", "falloff_min_share", "sprint_to_fire_delay_s",
+    ].map((field) => ({ export: `shotgun.${field}`, field })),
+    { export: "shotgun.spread_per_shot_rad", must_be: 0 },
+  ],
+  defaults: [],
+  old: { head_damage_multiplier: "WEAPONS[1].headMult" },
 };
 /** The game's guns, each with its own group of his Export and its own file. */
-export const WEAPONS = [WEAPON, RIFLE];
+export const WEAPONS = [WEAPON, RIFLE, SHOTGUN];
 /** The gun of `guns` whose group of his Export holds this row's place; none for a row of the movement table. */
 const gunOf = (row, guns) => (typeof own(row, "export") === "string" ? guns.find(({ group }) => group === row.export.split(".")[0]) : undefined);
 /**
@@ -421,31 +452,37 @@ function layHisWord(fills, hisWord, problems, header, byDefault = false) {
   }
 }
 
-/** The numbers the old game's table `T` gives the movement table, laid beside its other fills (`MOVEMENT.old`). */
+/**
+ * The numbers the old game's tables give a file, laid beside its other fills (`old` of a hand-over): each by its name
+ * there, `TABLE.name`, or `TABLE[place].name` in a list.
+ */
 function layOld(fills, names, legacy, problems) {
-  const values = own(own(own(legacy, "tables"), "T"), "values");
   for (const [field, name] of Object.entries(names)) {
-    const value = own(values, name);
-    if (typeof value !== "number" || !Number.isFinite(value)) problems.push(`the old game's T.${name} is ${JSON.stringify(value)}, no number for ${field}`);
+    const [, table, place, key] = /^([A-Z]+)(?:\[(\d+)\])?\.(\w+)$/.exec(name) ?? [];
+    const values = own(own(own(legacy, "tables"), table), "values");
+    const value = own(place === undefined ? values : Array.isArray(values) ? values[Number(place)] : undefined, key);
+    if (typeof value !== "number" || !Number.isFinite(value)) problems.push(`the old game's ${name} is ${JSON.stringify(value)}, no number for ${field}`);
     else if (fills.some((at) => at.field === field)) problems.push(`the old game's ${field}: the field is filled twice`);
-    else fills.push({ field, place: null, sandbox: null, value, old: `T.${name}` });
+    else fills.push({ field, place: null, sandbox: null, value, old: name });
   }
 }
 
 /**
- * The gun's file from his Export through the table: the rows of the gun's group (`readRows`), then his decisions
- * since (`gun.hisWord`) and, last, what neither gives (`gun.defaults`). The group is walked name by name, so that no
+ * The gun's file from his Export through the table: the rows of the gun's group (`readRows`), the table's and the
+ * gun's own (`gun.rows`), then his decisions since (`gun.hisWord`), the old game's numbers (`gun.old`, from `legacy`)
+ * and, last, what none of them gives (`gun.defaults`). The group is walked name by name, so that no
  * number of the gun stands unread and unseen:
  * `problems` holds a line for an Export without the group, for a name with neither a row nor a place among the names
  * that wait for their reader (`gun.later`), for a name with both, and for a waiting name his Export lacks.
  */
-export function weaponFills(exp, table, gun = WEAPON, guns = WEAPONS) {
-  const { weapons, problems: refused } = readRows(exp, table, [...guns, gun]);
+export function weaponFills(exp, table, gun = WEAPON, guns = WEAPONS, legacy = undefined) {
+  const all = [...table.rows, ...(gun.rows ?? [])];
+  const { weapons, problems: refused } = readRows(exp, { ...table, rows: all }, [...guns, gun]);
   const fills = weapons.get(gun.group).map((fill) => ({ ...fill }));
   const problems = [...refused];
   const group = own(own(exp, "values"), gun.group);
   if (!isObject(group)) return { fills, problems: [...problems, `his Export has no group ${gun.group}`] };
-  const rows = table.rows.map((row) => own(row, "export"));
+  const rows = all.map((row) => own(row, "export"));
   for (const name of Object.keys(group)) {
     const read = rows.includes(`${gun.group}.${name}`);
     if (read && gun.later.includes(name)) problems.push(`${gun.group}.${name} has a row and stands among the names that wait for their reader: one of the two`);
@@ -455,6 +492,7 @@ export function weaponFills(exp, table, gun = WEAPON, guns = WEAPONS) {
     if (!Object.hasOwn(group, name)) problems.push(`his Export has no ${gun.group}.${name} to wait for its reader`);
   }
   layHisWord(fills, gun.hisWord, problems, gun.header);
+  layOld(fills, gun.old ?? {}, legacy, problems);
   layHisWord(fills, gun.defaults ?? [], problems, gun.header, true);
   return { fills, problems };
 }
@@ -558,8 +596,8 @@ export function checkProblems(exp, table, text) {
  * The same for the gun's file: where it differs from his Export through the table's rows of the gun's group and his
  * decisions since, one line each; a table or an Export the hand-over refuses is said first, and nothing else.
  */
-export function weaponProblems(exp, table, text, gun = WEAPON) {
-  const { fills, problems } = weaponFills(exp, table, gun);
+export function weaponProblems(exp, table, text, gun = WEAPON, legacy = undefined) {
+  const { fills, problems } = weaponFills(exp, table, gun, WEAPONS, legacy);
   return problems.length > 0 ? problems : fileProblems(PATHS[gun.file], gun.header, fills, text, "write-weapon");
 }
 
@@ -645,7 +683,8 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hi
   if (mode === "table") return tableMarkdown(exp, table, guns);
   const { fills, problems } = readRows(exp, table, guns);
   layHisWord(fills, moves.hisWord ?? [], problems, HEADER);
-  if (moves.old !== undefined) layOld(fills, moves.old, JSON.parse(read("legacy")), problems);
+  const legacy = [moves, ...guns].some(({ old }) => old !== undefined) ? JSON.parse(read("legacy")) : undefined;
+  layOld(fills, moves.old ?? {}, legacy, problems);
   layHisWord(fills, moves.defaults ?? [], problems, HEADER, true);
   if (mode === "write") {
     if (problems.length > 0) throw new Error(`the table is refused, nothing is written:\n  ${problems.join("\n  ")}`);
@@ -655,7 +694,7 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hi
   if (mode === "write-weapon") {
     // A gun's file is his Export's and his decisions' as the movement table is his Export's: written whole each time.
     if (guns.length === 0) throw new Error("this hand-over names no gun group: nothing is written");
-    const made = guns.map((gun) => ({ gun, ...weaponFills(exp, table, gun, guns) }));
+    const made = guns.map((gun) => ({ gun, ...weaponFills(exp, table, gun, guns, legacy) }));
     for (const { problems: refused } of made) if (refused.length > 0) throw new Error(`the gun is refused, nothing is written:\n  ${refused.join("\n  ")}`);
     for (const { gun, fills: of } of made) writePlain(path.join(base, paths[gun.file]), contentText(of, gun.header), base);
     return made.map(({ gun, fills: of }) => `${paths[gun.file]}: ${counted(of, pinned)}, written`).join("\n");
@@ -694,7 +733,7 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hi
   if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | write-weapon | write-camera | write-camera-presets | write-camera-fields | compare-old | table");
   // A refused table is said once and stops the check; else each file's own lines, the movement table's first.
   const lines = problems.length > 0 ? problems : fileProblems(PATHS.target, HEADER, fills, read("target"), "write");
-  const made = problems.length > 0 ? [] : guns.map((gun) => ({ gun, ...weaponFills(exp, table, gun, guns) }));
+  const made = problems.length > 0 ? [] : guns.map((gun) => ({ gun, ...weaponFills(exp, table, gun, guns, legacy) }));
   for (const { gun, fills: of, problems: refused } of made) lines.push(...(refused.length > 0 ? refused : fileProblems(PATHS[gun.file], gun.header, of, read(gun.file), "write-weapon")));
   if (lines.length > 0) throw new Error(`the content is not his Export's and his sandbox's as the table names them:\n  ${lines.join("\n  ")}`);
   const said = [`${paths.target}: ${counted(fills, pinned)}, each as the table and his word name it`];

@@ -756,7 +756,7 @@ impl World {
                     let met_up = feet.map_or(0.0, |his| end.y - his.position.y);
                     let part = shot::body_part(rules, aimed_up, level, met_up);
                     let distance = (end - start).length_sq().sqrt();
-                    let damage = shot::damage_at(gun, distance, rules.part_times(part));
+                    let damage = shot::damage_at(gun, distance, rules.part_times(gun, part));
                     (part, self.hurt(target, damage, rules), damage)
                 }
                 None => (stop, SoldierId::NONE, 0),

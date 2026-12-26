@@ -11,7 +11,6 @@
   "format": "shamble-movement",
   "gravity_m_per_s2": 24,
   "gun_height_m": 1.36,
-  "head_damage_multiplier": 2.6,
   "hit_cylinder_height_m": 1.8,
   "hit_cylinder_radius_m": 0.3,
   "hit_head_from_m": 1.6,
@@ -41,6 +40,6 @@
   "step_allowance_m": 0.005,
   "step_up_m": 0.55,
   "stop_time_to_10pct_s": 0.164,
-  "version": 7,
+  "version": 8,
   "walk_speed_m_per_s": 6.3
 }

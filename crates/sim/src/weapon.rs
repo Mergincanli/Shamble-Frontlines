@@ -76,8 +76,8 @@ impl Weapon {
 }
 
 /// A gun's rules, worked out once when a match starts (`Gun::take`): its timers in whole units and its magazine, which
-/// the owner's step reads, and its range, the tangents of its two spreads, its damage and its falloff, which only the
-/// authority's shot reads. No `Eq`: the floats are compared bit for bit by the tests that need it.
+/// the owner's step reads, and its range, the tangents of its two spreads, its damage, its falloff, its pellets and
+/// what a head takes from it, which only the authority's shot reads. No `Eq`: the floats are compared bit for bit by the tests that need it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Gun {
     /// The time between two shots: a tick or more, so at most one shot leaves in a tick.
@@ -109,6 +109,11 @@ pub struct Gun {
     pub falloff_start: f32,
     pub falloff_end: f32,
     pub falloff_min: f32,
+    /// How many pellets leave with one shot, each its own way inside the spread and with the gun's whole damage: 1 or
+    /// more.
+    pub pellets: u8,
+    /// What a hit on a head does to its damage, in times the damage (`Rules::part_times`).
+    pub head_times: f32,
 }
 
 /// His SMG as his table stands since the reload (0.072 s; 0.15 s and the tick that sets it; 0.15 s; 36 rounds; 1.9 s,
@@ -130,6 +135,8 @@ pub(crate) const SMG: Gun = Gun {
     falloff_start: 15.0,
     falloff_end: 35.0,
     falloff_min: 0.2,
+    pellets: 1,
+    head_times: 2.6,
 };
 
 /// His rifle as his table stands (0.2 s; 0.25 s and the tick that sets it; 0.15 s; 1 round; 3.5 s with the SMG's band;
@@ -150,6 +157,8 @@ pub(crate) const RIFLE: Gun = Gun {
     falloff_start: 300.0,
     falloff_end: 300.0,
     falloff_min: 1.0,
+    pellets: 1,
+    head_times: 2.6,
 };
 
 /// A weapon table that no match can be played on, though every value is inside its range.
@@ -175,6 +184,8 @@ pub enum GunError {
     Damage,
     /// A falloff that ends before it starts.
     FalloffEndsBeforeStart,
+    /// Pellets that are no whole number from 1 to 255.
+    Pellets,
 }
 
 impl GunError {
@@ -208,6 +219,9 @@ impl GunError {
             Self::FalloffEndsBeforeStart => {
                 "the weapon's falloff_end_m is before its falloff_start_m".to_owned()
             }
+            Self::Pellets => {
+                "the weapon's pellets are no whole number from 1 to 255".to_owned()
+            }
         }
     }
 }
@@ -217,7 +231,8 @@ impl Gun {
     ///
     /// # Errors
     /// A table whose durations no tick can count, whose magazine is no count of rounds, whose band ends after its reload,
-    /// whose damage no count holds, or whose falloff ends before it starts, by name ([`GunError`]).
+    /// whose damage no count holds, whose falloff ends before it starts, or whose pellets are no whole number, by name
+    /// ([`GunError`]).
     pub fn take(table: &Table) -> Result<Self, GunError> {
         let units = |field: &'static str, seconds: f64| {
             units_from_seconds(seconds).map_err(|why| GunError::Duration { field, why })
@@ -263,6 +278,10 @@ impl Gun {
         if falloff_end < falloff_start {
             return Err(GunError::FalloffEndsBeforeStart);
         }
+        let pellets = table.pellets;
+        if pellets.fract() != 0.0 || !(1.0..=f64::from(u8::MAX)).contains(&pellets) {
+            return Err(GunError::Pellets);
+        }
         Ok(Self {
             interval: held("fire_interval_s", interval, u16::MAX)?,
             raise: held("sprint_to_fire_delay_s", wait, u16::MAX - TICK)? + TICK,
@@ -283,6 +302,9 @@ impl Gun {
             falloff_start,
             falloff_end,
             falloff_min: table.falloff_min_share as f32,
+            // Whole and in range by the lines above; the head's times are above 0 and at most 10 by the content.
+            pellets: pellets as u8,
+            head_times: table.head_damage_multiplier as f32,
         })
     }
 }
@@ -779,6 +801,8 @@ mod tests {
             reload_time_s: 1.9,
             active_reload_window_start_pct: 40.0,
             active_reload_window_width_pct: 20.0,
+            pellets: 1.0,
+            head_damage_multiplier: 2.6,
         }
     }
 
@@ -843,6 +867,7 @@ mod tests {
                 falloff_start: 10.0,
                 falloff_end: 30.0,
                 falloff_min: 0.3,
+                head_times: 3.0,
                 ..gun(270, 600, 300)
             }
         );
@@ -983,6 +1008,32 @@ mod tests {
                     .any(|known| known.name == field)
             );
         }
+    }
+
+    /// The pellets are a whole number, taken at both ends and refused past them and between two, by their field's name;
+    /// and the head's times are the table's own.
+    #[test]
+    fn the_pellets_are_whole_and_the_head_s_times_the_table_s() {
+        let take = |pellets: f64| {
+            let mut made = table(0.072, 0.15, 0.15);
+            (made.pellets, made.head_damage_multiplier) = (pellets, 1.2);
+            Gun::take(&made).map(|gun| (gun.pellets, gun.head_times))
+        };
+        for (put, pellets) in [(1.0, 1), (8.0, 8), (16.0, 16), (255.0, 255)] {
+            assert_eq!(take(put), Ok((pellets, 1.2)));
+        }
+        for no in [0.0, 0.5, 7.5, 256.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(take(no), Err(GunError::Pellets), "{no}");
+        }
+        assert_eq!(
+            GunError::Pellets.message(),
+            "the weapon's pellets are no whole number from 1 to 255"
+        );
+        assert!(
+            content::weapon::FIELDS
+                .iter()
+                .any(|known| known.name == "pellets")
+        );
     }
 
     /// The magazine is a whole number of rounds and the reload a unit or more, both within their 16 bits; each refusal

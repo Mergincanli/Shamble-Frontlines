@@ -12,29 +12,31 @@
 //! tuning panel): how strongly a shot of his own widens his view for a moment. The page alone reads it; the
 //! simulation has no kick. Version 4 adds the magazine and the reload: how many rounds the gun holds, how long a
 //! reload takes, and the band of it in which a second press ends it at once, in percent of the reload as his Export
-//! has them (the band's start and its width).
+//! has them (the band's start and its width). Version 5 adds how many pellets leave with one shot (the shotgun: `damage`
+//! is then one pellet's) and what a hit on a head does to the damage, which left the movement table: the old game kept
+//! one number for all its guns and another for its shotgun (`T.headMult` and `WEAPONS[1].headMult`).
 //!
 //! The ranges are wide bounds that keep a typing mistake out of the simulation; they are no tuning. The simulation
 //! works out the gun's own numbers from these once, when a match starts, and refuses there what a tick or a hit's
-//! count cannot hold, a falloff that ends before it starts, a magazine that is no whole number of rounds and a band
-//! that ends after its reload.
+//! count cannot hold, a falloff that ends before it starts, a magazine or pellets that are no whole number and a
+//! band that ends after its reload.
 
 use crate::error::Error;
 use crate::json::Node;
 use crate::read::{Field, Object, Range};
 
 /// The `format` of a weapon file, and its `version`: the one version the typed read takes (the advisor agent's
-/// VERSION-RULE: versions 1 to 3, without the damage and the falloff, the kick or the magazine, have no migration, as
-/// no such file exists outside the repository's history).
+/// VERSION-RULE: versions 1 to 4, without the damage and the falloff, the kick, the magazine or the pellets, have no
+/// migration, as no such file exists outside the repository's history).
 pub const FORMAT: &str = "shamble-weapon";
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 /// The fields, in the order of [`Weapon`]'s own. A spread stays under a quarter turn, so its tangent is finite. The
 /// damage and the falloff's three are above 0: the old game read a 0 there as no falloff, or as a least share of
 /// 0.25 (`falloffMult`), and the game does neither, so a 0 is refused rather than read another way. The kick is on
 /// the old game's own scale (its guns' `recoil`, 0.3 to 4.5), and 0 is no kick.
 #[rustfmt::skip]
-pub const FIELDS: [Field; 15] = [
+pub const FIELDS: [Field; 17] = [
     Field { name: "fire_interval_s", unit: "s", range: Range::above(0.0, 10.0) },
     Field { name: "spread_rest_rad", unit: "rad", range: Range::closed(0.0, 1.5) },
     Field { name: "spread_rest_ads_rad", unit: "rad", range: Range::closed(0.0, 1.5) },
@@ -50,6 +52,8 @@ pub const FIELDS: [Field; 15] = [
     Field { name: "reload_time_s", unit: "s", range: Range::above(0.0, 20.0) },
     Field { name: "active_reload_window_start_pct", unit: "%", range: Range::closed(0.0, 100.0) },
     Field { name: "active_reload_window_width_pct", unit: "%", range: Range::closed(0.0, 100.0) },
+    Field { name: "pellets", unit: "pellets", range: Range::closed(1.0, 16.0) },
+    Field { name: "head_damage_multiplier", unit: "times", range: Range::above(0.0, 10.0) },
 ];
 
 /// One weapon table, read and checked.
@@ -72,6 +76,8 @@ pub struct Weapon {
     pub reload_time_s: f64,
     pub active_reload_window_start_pct: f64,
     pub active_reload_window_width_pct: f64,
+    pub pellets: f64,
+    pub head_damage_multiplier: f64,
 }
 
 /// Reads a weapon file's tree: its header, each field inside its range, and no key beyond them.
@@ -99,6 +105,8 @@ pub fn read(top: &Node) -> Result<Weapon, Error> {
         reload_time_s,
         active_reload_window_start_pct,
         active_reload_window_width_pct,
+        pellets,
+        head_damage_multiplier,
     ] = values;
     Ok(Weapon {
         id,
@@ -117,6 +125,8 @@ pub fn read(top: &Node) -> Result<Weapon, Error> {
         reload_time_s,
         active_reload_window_start_pct,
         active_reload_window_width_pct,
+        pellets,
+        head_damage_multiplier,
     })
 }
 
@@ -140,6 +150,8 @@ pub fn checked(weapon: &Weapon) -> bool {
         weapon.reload_time_s,
         weapon.active_reload_window_start_pct,
         weapon.active_reload_window_width_pct,
+        weapon.pellets,
+        weapon.head_damage_multiplier,
     ];
     values
         .iter()
@@ -150,9 +162,9 @@ pub fn checked(weapon: &Weapon) -> bool {
 /// A valid weapon file's text with made-up values, for this crate's tests and the tools' (never a content file: no
 /// value of the game rests on it). No number in it is the SMG's and no two are alike, both spreads are above 0, the
 /// durations are ones a match can count (0.09 s is 270 units, 0.2 s is 600, 0.1 s is 300 and 1.5 s is 4,500), its
-/// falloff ends inside its range, after it starts, and its band inside its reload.
+/// falloff ends inside its range, after it starts, its band inside its reload, and one pellet leaves with a shot.
 #[doc(hidden)]
-pub const TEST_TEXT: &str = "{\n  \"active_reload_window_start_pct\": 50,\n  \"active_reload_window_width_pct\": 15,\n  \"click_kept_within_s\": 0.1,\n  \"damage\": 12,\n  \"falloff_end_m\": 30,\n  \"falloff_min_share\": 0.3,\n  \"falloff_start_m\": 10,\n  \"fire_interval_s\": 0.09,\n  \"format\": \"shamble-weapon\",\n  \"id\": \"test-smg\",\n  \"magazine\": 60,\n  \"range_m\": 40,\n  \"recoil_view_kick\": 2.5,\n  \"reload_time_s\": 1.5,\n  \"spread_rest_ads_rad\": 0.02,\n  \"spread_rest_rad\": 0.05,\n  \"sprint_to_fire_delay_s\": 0.2,\n  \"version\": 4\n}\n";
+pub const TEST_TEXT: &str = "{\n  \"active_reload_window_start_pct\": 50,\n  \"active_reload_window_width_pct\": 15,\n  \"click_kept_within_s\": 0.1,\n  \"damage\": 12,\n  \"falloff_end_m\": 30,\n  \"falloff_min_share\": 0.3,\n  \"falloff_start_m\": 10,\n  \"fire_interval_s\": 0.09,\n  \"format\": \"shamble-weapon\",\n  \"head_damage_multiplier\": 3,\n  \"id\": \"test-smg\",\n  \"magazine\": 60,\n  \"pellets\": 1,\n  \"range_m\": 40,\n  \"recoil_view_kick\": 2.5,\n  \"reload_time_s\": 1.5,\n  \"spread_rest_ads_rad\": 0.02,\n  \"spread_rest_rad\": 0.05,\n  \"sprint_to_fire_delay_s\": 0.2,\n  \"version\": 5\n}\n";
 
 #[cfg(test)]
 mod tests {
@@ -173,7 +185,7 @@ mod tests {
     #[test]
     fn a_weapon_file_reads_each_field_into_its_own_member() {
         let weapon = read_text(TEST_TEXT).expect("a weapon table");
-        // Fifteen different numbers, so a field read into another's member shows.
+        // Seventeen different numbers, so a field read into another's member shows.
         assert_eq!(
             weapon,
             Weapon {
@@ -193,6 +205,8 @@ mod tests {
                 reload_time_s: 1.5,
                 active_reload_window_start_pct: 50.0,
                 active_reload_window_width_pct: 15.0,
+                pellets: 1.0,
+                head_damage_multiplier: 3.0,
             }
         );
         // The text is the canonical writer's, as the loader asks of every file.
@@ -200,15 +214,15 @@ mod tests {
         assert_eq!(crate::write::canonical(&tree), TEST_TEXT);
     }
 
-    /// Version 4 holds fifteen numbers and no more: a key of his Export that is built for one value and is no field
+    /// Version 5 holds seventeen numbers and no more: a key of his Export that is built for one value and is no field
     /// (the spread each shot adds) is refused as any unknown key is, and so are a missing field (the damage, which
-    /// version 1 lacked, the kick, which version 2 did, and the magazine, which version 3 did), another kind's format
-    /// and every version but 4.
+    /// version 1 lacked, the kick, which version 2 did, the magazine, which version 3 did, and the pellets and the
+    /// head's times, which version 4 did), another kind's format and every version but 5.
     #[test]
     fn a_key_beyond_the_fields_a_missing_one_another_format_and_another_version_are_refused() {
         let kind = |find: &str, put: &str| with(find, put).expect_err("refused").kind;
         assert!(matches!(
-            kind("\"version\": 4", "\"version\": 4,\n  \"zoom\": 2"),
+            kind("\"version\": 5", "\"version\": 5,\n  \"zoom\": 2"),
             Kind::UnknownKey { .. }
         ));
         let added = "  \"spread_per_shot_rad\": 0,\n  \"spread_rest_rad\": 0.05,";
@@ -234,23 +248,33 @@ mod tests {
             kind("  \"magazine\": 60,\n", ""),
             Kind::MissingKey { key: "magazine" }
         );
+        for (key, line) in [
+            ("pellets", "  \"pellets\": 1,\n"),
+            (
+                "head_damage_multiplier",
+                "  \"head_damage_multiplier\": 3,\n",
+            ),
+        ] {
+            assert_eq!(kind(line, ""), Kind::MissingKey { key });
+        }
         assert!(matches!(
             kind("shamble-weapon", "shamble-movement"),
             Kind::WrongFormat { .. }
         ));
-        for version in ["0", "1", "2", "3", "5", "1.5", "-1"] {
+        for version in ["0", "1", "2", "3", "4", "6", "1.5", "-1"] {
             assert!(
                 matches!(
-                    kind("\"version\": 4", &format!("\"version\": {version}")),
-                    Kind::WrongVersion { newest: 4, .. }
+                    kind("\"version\": 5", &format!("\"version\": {version}")),
+                    Kind::WrongVersion { newest: 5, .. }
                 ),
                 "version {version}"
             );
         }
     }
 
-    /// Both sides of every bound: an interval, a range, the damage, the falloff's three and the reload must be above 0,
-    /// a magazine holds a round or more, a spread, the two waits, the kick and the band's two may be 0, and each top is taken while the next number written past it is refused, by the
+    /// Both sides of every bound: an interval, a range, the damage, the falloff's three, the reload and the head's times
+    /// must be above 0, a magazine holds a round or more and a shot a pellet or more, a spread, the two waits, the kick
+    /// and the band's two may be 0, and each top is taken while the next number written past it is refused, by the
     /// field's own name.
     #[test]
     fn each_field_is_taken_at_its_bounds_and_refused_past_them() {
@@ -271,6 +295,8 @@ mod tests {
             ("reload_time_s", "1.5", [("1e-9", true), ("20", true), ("0", false), ("20.01", false), ("-1.5", false)]),
             ("active_reload_window_start_pct", "50", [("0", true), ("100", true), ("-1", false), ("100.1", false), ("1e+300", false)]),
             ("active_reload_window_width_pct", "15", [("0", true), ("100", true), ("-1", false), ("100.1", false), ("1e+300", false)]),
+            ("pellets", "1", [("1", true), ("16", true), ("0", false), ("16.5", false), ("-8", false)]),
+            ("head_damage_multiplier", "3", [("1e-9", true), ("10", true), ("0", false), ("10.01", false), ("-3", false)]),
         ];
         assert_eq!(cases.len(), FIELDS.len());
         for (name, written, puts) in cases {
@@ -313,6 +339,8 @@ mod tests {
             |weapon, to| weapon.reload_time_s = to,
             |weapon, to| weapon.active_reload_window_start_pct = to,
             |weapon, to| weapon.active_reload_window_width_pct = to,
+            |weapon, to| weapon.pellets = to,
+            |weapon, to| weapon.head_damage_multiplier = to,
         ];
         for (field, put) in FIELDS.iter().zip(put) {
             let with = |to: f64| {

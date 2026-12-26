@@ -39,6 +39,8 @@ const SMG: Gun = Gun {
     falloff_start: 15.0,
     falloff_end: 35.0,
     falloff_min: 0.2,
+    pellets: 1,
+    head_times: 2.6,
 };
 
 /// The yard's dummy: the match's second soldier (slot 1, the first after his own), standing at its spawn, target_yard.
@@ -219,7 +221,7 @@ fn the_shoot_recording_fires_where_its_route_says() {
                     );
                     let generation = met[at].generation;
                     let distance = (path.stop_m - path.start).length_sq().sqrt();
-                    let done = damage_at(&SMG, distance, rules.part_times(part));
+                    let done = damage_at(&SMG, distance, rules.part_times(&SMG, part));
                     (part, SoldierId { slot, generation }, done)
                 }
                 ShotStop::Reach => (STOP_REACH, SoldierId::NONE, 0),
