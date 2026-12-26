@@ -494,7 +494,17 @@ test.describe("the dummy", () => {
     await expect(page.locator("#overlay pre")).toContainText(` · dummies: 3 (0 down) · first's health: ${health.toFixed(2)} · falls: 1 · returns: 1`);
     const end = await report(page);
     expect([end.errors, end.messages.refused]).toEqual([0, 0]);
-    expect([end.shots.crosses, end.shots.headCrosses], "each of its hits drew a cross, none of them a head's").toEqual([shots, 0]);
+    // What `hits` hits since the last call drew: a cross each, every one of them the bigger one or none. A page with no frame for
+    // ten ticks drops a shot unplayed and counts it (events.ts), so no more crosses may be missing than it counted.
+    let seen = { crosses: 0, headCrosses: 0, unplayed: 0 };
+    const drew = (now: Report["shots"], hits: number, onHead: boolean): void => {
+      const [crosses, bigger, missing] = [now.crosses - seen.crosses, now.headCrosses - seen.headCrosses, now.unplayed - seen.unplayed];
+      expect(crosses, `the crosses of ${hits} hits, ${missing} shots unplayed`).toBeGreaterThanOrEqual(Math.max(1, hits - missing));
+      expect(crosses).toBeLessThanOrEqual(hits);
+      expect(bigger, "the bigger crosses").toBe(onHead ? crosses : 0);
+      seen = now;
+    };
+    drew(end.shots, shots, false);
     console.log(`the dummy: he stood ${off.toFixed(2)} m from it, the aim on its body at ${JSON.stringify(aimed.aim)}; the first hit ${(hits[0]?.tick ?? 0) - pressedAt} ticks after the press, ${hits.length} hits ${gaps.join(" ")} ticks apart, its fall at tick ${fall.tick} and its return ${back.tick - fall.tick} ticks after; ${end.shots.taken} shots taken, ${end.shots.drawn} drawn`);
 
     // The head: the cursor on the drawn face (1.58 m up, 0.1 m before its middle), fire held until it falls again. Every hit
@@ -517,21 +527,32 @@ test.describe("the dummy", () => {
     expect(heads).toBe(5);
     expect(await healths(headFrom)).toEqual([...Array.from({ length: heads + 1 }, (_, hits) => left(headTimes, hits)), health]);
     const head = (await report(page)).shots;
-    expect([head.crosses, head.headCrosses]).toEqual([shots + heads, heads]);
+    drew(head, heads, true);
 
-    // One click with the cursor on the front of its boots: the legs' share, and a cross as on a body. A slow machine can hold
-    // a click past the gun's next round, so each hit it brought is asked for: a cross and the legs' share for every one.
+    // A click with the cursor on the front of its boots: the legs' share, and a cross as on a body. A slow machine can hold a
+    // click past the gun's next round, so the hits are counted from its health, each of them the legs' share. The counts are
+    // read once no shot came for fifteen ticks and each was drawn or left unplayed; a click left unplayed whole is made again.
     await onto(dummy[0] - forward[0] * 0.14, dummy[2] - forward[1] * 0.14, 0.2);
     const legsFrom = await tickNow(page);
-    await page.mouse.down();
-    await page.mouse.up();
-    await expect.poll(async () => (await report(page)).shots.crosses, { message: "the hit's cross", timeout: 20_000, intervals: [50] }).toBeGreaterThan(shots + heads);
-    await more(page, 10);
-    const boots = (await report(page)).shots;
-    const legs = boots.crosses - shots - heads;
+    const settled = async (): Promise<Report["shots"]> => {
+      const { taken } = (await report(page)).shots;
+      await more(page, 15);
+      const now = (await report(page)).shots;
+      return now.taken === taken && now.drawn + now.unplayed === taken ? now : settled();
+    };
+    let boots = head;
+    for (let clicks = 0; clicks < 4 && boots.crosses === head.crosses; clicks += 1) {
+      const { taken } = boots;
+      await page.mouse.down();
+      await page.mouse.up();
+      await expect.poll(async () => (await report(page)).shots.taken, { message: "the click's shot", timeout: 20_000, intervals: [50] }).toBeGreaterThan(taken);
+      boots = await settled();
+    }
+    const its = await healths(legsFrom);
+    const legs = its.length - 1;
     const whole = left(legsTimes, legs);
-    expect(await healths(legsFrom)).toEqual(Array.from({ length: legs + 1 }, (_, hits) => left(legsTimes, hits)));
-    expect(boots.headCrosses).toBe(heads);
+    expect(its).toEqual(Array.from({ length: legs + 1 }, (_, hits) => left(legsTimes, hits)));
+    drew(boots, legs, false);
     console.log(`its head: ${heads} hits of ${(damage * headTimes).toFixed(2)} felled it, ${head.headCrosses} bigger crosses; its boots: ${legs} left ${whole}`);
     await onto(dummy[0], dummy[2], 1);
 
