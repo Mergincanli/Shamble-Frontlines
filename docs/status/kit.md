@@ -8,13 +8,13 @@ His point 7c of 7 December: "Guard findings stay in class words only." Every sec
 _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a security finding, tagged or not._
 
 ## State
-- The guard fix: #85 (guard-repair, a draft): R4-1 and his named gaps closed; NO-WAIT (FU-P4b) in work on his word of 25 December. GUARD-KIT stays open.
+- The guard fix: #85 (guard-repair, a draft): R4-1 and his named gaps closed; NO-WAIT (FU-P4b) in review, on his word of 25 December. GUARD-KIT stays open.
 - The gate step (foundation step 2.3): its chat stays stopped; the findings parked for it are below. The CI diet merged (#111), then chrome-room (#118).
 - ci-speedup (#125, the CI Builder): cards ride along in the docs-only skip; the types written by their three crates. Item (c) dropped by his CI-C1 (a).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - R4-1 (Critical, security): Guard reading gap: one command form hid a program. Closed by #85; residues INPUT-RUN, L1, L16. old 9
-- FU-P4b (decision): Guard: the cost of asks on every day line it cannot fully read; a change is his call. old 44
+- FU-P4b (decision): Guard: asks on day lines it cannot fully read. NO-WAIT in #85 (his word, 25 December); adopted only by his go on #85's exact head. old 44
 - kit-v2-2 finding 4 (Medium, security): Advisor approval read from a PR comment by the account every session posts as. Day-look lets it carry a merge. old 44
 - ROUTINE-MERGE (decision): Change-set to narrow the PR Advisor routine's merge list to his item 11: his to name. old 45
 - PX-1 (Medium, security): Merge check trusts the gate and smoke runs by name alone. old 52
@@ -188,7 +188,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - PHASE0-STALE (Low, security): advisor.md's 'v2 phase 0' still says no engine code. old 104
 - STALE-CITES (Low, security): 47 mentions in 8 docs still name a moved report or the archive by its old path. old 104
 - T10 (mark, security): Main wall T10 (holds security Low SA-MW-R3): check merges #76, #77 done; his web merge, second account unmeasured. old 106
-- D-ASK: Guard: day lines it cannot fully read ask (not parsed). old 109
+- D-ASK: Guard: day lines it cannot fully read ask (not parsed); with NO-WAIT (#85) they are refused at once, with how to write them. old 109
 - L1 (kit-v3-3): Guard stated limit: scripts and other runners are not inspected. old 109
 - L10: Guard stated limit: routines can still read other repositories by some tools. old 109
 - L11: Guard stated limit: worktrees and new clones outside the main folder. old 109
@@ -198,6 +198,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - (security) Guard stated limit (#85): the two kept preview commands, scratch scripts and the screenshot runner run files a session can edit.
 - Guard stated limit (#85): a scratch script named after a folder change the guard cannot follow is read from the project folder.
 - Guard stated limit (#85): the merge check reads toolchain by its job name; a renamed job refuses every guarded merge (fails closed).
+- Guard stated limit (#85, NO-WAIT): a line it can read that writes a kit or gate file, takes a protected git step or moves the main folder still asks.
 - L13: Guard stated limit: the ask untested in a cloud day session and in bypass mode. old 109
 - L14: Guard stated limit: git aliases in day sessions. old 109
 - L15: Guard stated limit: the user's shell profile can move the folder. old 109
