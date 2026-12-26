@@ -49,9 +49,9 @@ export const PAGE_VALUES = {
   litTint: 0xfff4e6,
   shadowTint: 0xeef1f8,
   /**
-   * Edge thresholds of the line pass (no record; G10): an inner contour where a surface steps off the centre's surface
-   * plane by this many metres; a crease where faces turn by more than this cosine allows; no crease on a face seen
-   * nearly edge-on (its view normal's depth part under this), whose pixels are slivers.
+   * Edge thresholds of the line pass (no record; G10): an inner contour where one of two neighbouring points stands
+   * this many metres in front of the other's surface plane; a crease where faces turn by more than this cosine allows;
+   * no crease on a face seen nearly edge-on (its view normal's depth part under this), whose pixels are slivers.
    */
   planeStepM: 0.05,
   creaseCos: 0.82,
