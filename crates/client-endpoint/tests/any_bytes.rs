@@ -16,8 +16,8 @@ use protocol::codec::{
 use protocol::messages::{
     AimPoint, Command, Input, JoinAccepted, JoinRejected, MAX_OTHERS, MAX_SHOTS, NO_HIT,
     OtherSoldier, OwnSoldier, OwnState, OwnWeapon, REDUNDANCY_CAP, RejectReason, SHOT_STOP_MOST,
-    SHOT_STOP_SOLDIER, SOLDIER_FLAGS, SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, ShotEvent, Snapshot,
-    WEAPON_FLAGS,
+    SOLDIER_FLAGS, SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, ShotEvent, Snapshot, WEAPON_FLAGS,
+    shot_stop_is_soldier,
 };
 use protocol::wrap::press_edges;
 use sim::aim::AimCm;
@@ -147,7 +147,7 @@ impl Random {
         }
     }
 
-    /// A shot a decoder takes: any slot, generation and gun, a stop kind among the five, six finite floats, and the
+    /// A shot a decoder takes: any slot, generation and gun, a stop kind among the seven, six finite floats, and the
     /// stop's hit: a soldier's names a slot of the match with any generation and damage, any other none.
     fn shot(&mut self) -> ShotEvent {
         let finite = |random: &mut Self| loop {
@@ -156,8 +156,8 @@ impl Random {
                 return bits;
             }
         };
-        let stop = self.below(5) as u8;
-        let (hit_slot, hit_generation, damage) = if stop == SHOT_STOP_SOLDIER {
+        let stop = self.below(u64::from(SHOT_STOP_MOST) + 1) as u8;
+        let (hit_slot, hit_generation, damage) = if shot_stop_is_soldier(stop) {
             (
                 self.below(48) as u16,
                 self.next() as u16,
@@ -541,7 +541,7 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     endpoint.write_block(random.next() as u32);
                     let block = endpoint.block();
                     assert_eq!(block[4..8], LAYOUT_HASH.to_le_bytes(), "{at}");
-                    // The block's shots: at most the section's rows, each with a stop kind among the four and six
+                    // The block's shots: at most the section's rows, each with a stop kind the wire has and six
                     // finite floats, and every row past the count all zero.
                     let word = |place: usize| {
                         let bytes = [0, 1, 2, 3].map(|k| block[place + k]);

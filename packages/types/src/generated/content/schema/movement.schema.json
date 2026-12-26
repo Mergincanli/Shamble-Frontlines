@@ -33,6 +33,12 @@
       "minimum": 0,
       "type": "number"
     },
+    "body_damage_multiplier": {
+      "description": "What a body hit does to a shot's damage, in times the damage.",
+      "exclusiveMinimum": 0,
+      "maximum": 10,
+      "type": "number"
+    },
     "body_height_m": {
       "description": "His height, for headroom and the head bump, in metres.",
       "maximum": 4,
@@ -79,6 +85,12 @@
       "minimum": 0.1,
       "type": "number"
     },
+    "head_damage_multiplier": {
+      "description": "What a head hit does to a shot's damage, in times the damage.",
+      "exclusiveMinimum": 0,
+      "maximum": 10,
+      "type": "number"
+    },
     "hit_cylinder_height_m": {
       "description": "That cylinder's height, from its feet, in metres.",
       "maximum": 4,
@@ -91,6 +103,18 @@
       "minimum": 0.01,
       "type": "number"
     },
+    "hit_head_from_m": {
+      "description": "A hit this high above a soldier's feet or higher is a head hit, in metres.",
+      "maximum": 4,
+      "minimum": 0,
+      "type": "number"
+    },
+    "hit_legs_to_m": {
+      "description": "A hit lower than this above a soldier's feet is a leg hit, in metres; between the two it is a body hit.",
+      "maximum": 4,
+      "minimum": 0,
+      "type": "number"
+    },
     "id": {
       "$ref": "#/$defs/id",
       "description": "The table's id, which is its file's name."
@@ -99,6 +123,12 @@
       "description": "The highest ledge a jump reaches, in metres.",
       "maximum": 10,
       "minimum": 0,
+      "type": "number"
+    },
+    "legs_damage_multiplier": {
+      "description": "What a leg hit does to a shot's damage, in times the damage.",
+      "exclusiveMinimum": 0,
+      "maximum": 10,
       "type": "number"
     },
     "level_shot_height_grace_m": {
@@ -234,7 +264,7 @@
       "type": "number"
     },
     "version": {
-      "const": 6,
+      "const": 7,
       "description": "The version of the movement format the file is written in."
     },
     "walk_speed_m_per_s": {
@@ -248,6 +278,7 @@
     "ads_speed_multiplier",
     "aim_dead_zone_m",
     "air_control_pct",
+    "body_damage_multiplier",
     "body_height_m",
     "body_radius_m",
     "dummy_down_time_s",
@@ -256,10 +287,14 @@
     "format",
     "gravity_m_per_s2",
     "gun_height_m",
+    "head_damage_multiplier",
     "hit_cylinder_height_m",
     "hit_cylinder_radius_m",
+    "hit_head_from_m",
+    "hit_legs_to_m",
     "id",
     "jump_reach_m",
+    "legs_damage_multiplier",
     "level_shot_height_grace_m",
     "pull_done_under_m",
     "pull_share_per_step",

@@ -110,7 +110,7 @@ for (const [name, query] of [["the default backend", ""], ["the forced WebGL 2 f
     expect(data.content).toEqual([
       { path: "camera/follow.json", format: "shamble-camera", version: 3 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
-      { path: "movement/soldier.json", format: "shamble-movement", version: 6 },
+      { path: "movement/soldier.json", format: "shamble-movement", version: 7 },
       { path: "weapons/rifle.json", format: "shamble-weapon", version: 4 },
       { path: "weapons/smg.json", format: "shamble-weapon", version: 4 },
     ]);

@@ -155,6 +155,16 @@ impl<'a> Bodies<'a> {
         })
     }
 
+    /// How high above his feet `point` lay on the soldier in `slot`, where he stood as the tick began (`began`); nothing
+    /// where it lay on none of him, or another stands there now. Asked of the one a shot met, before the point is taken
+    /// along with him (`aim::carried`), so that no rounding on the way can turn a head into a body.
+    pub(crate) fn aimed_up(&self, began: &Stood, slot: u16, point: V3) -> Option<f32> {
+        let at = usize::from(slot);
+        let (feet, generation) = (*began.get(at)?)?;
+        let same = self.rows.get(at)?.generation == generation;
+        (same && on_cylinder(feet, [self.radius, self.height], point)).then_some(point.y - feet.y)
+    }
+
     /// The way from the body in `slot` as it is here to its place among `now`: none at all where `now` has no such row.
     pub(crate) fn way_to(&self, now: &[Soldier], slot: u16) -> V3 {
         let place = |rows: &[Soldier]| rows.get(usize::from(slot)).map(|row| row.position);
@@ -584,12 +594,49 @@ pub fn shot_path(
 }
 
 /// What stopped a shot, as one byte of the state, the wire and the block: nothing (a cast `shot_stop` refuses: the
-/// shot ends where it starts), the end of its reach, the map's floor, a shape of the static world, or a soldier's body.
+/// shot ends where it starts), the end of its reach, the map's floor, a shape of the static world, or a soldier: his
+/// body, his head or his legs (`body_part`). Whoever asks "a soldier?" asks `stop_is_soldier`.
 pub const STOP_NONE: u8 = 0;
 pub const STOP_REACH: u8 = 1;
 pub const STOP_FLOOR: u8 = 2;
 pub const STOP_SHAPE: u8 = 3;
 pub const STOP_SOLDIER: u8 = 4;
+pub const STOP_HEAD: u8 = 5;
+pub const STOP_LEGS: u8 = 6;
+
+/// Whether a soldier stopped the shot, whatever part of him it hit.
+#[must_use]
+pub const fn stop_is_soldier(stop: u8) -> bool {
+    matches!(stop, STOP_SOLDIER | STOP_HEAD | STOP_LEGS)
+}
+
+/// The part of a soldier a shot hit, as the kind of its stop: what he pointed at is what he hit. `aimed_up` is how
+/// high above that soldier's feet the aimed point lay, where it lay on him (`Bodies::aimed_up`), and it decides. With
+/// no such point a level shot (at the floor, or along his facing) is a body hit: it counts above a head and below feet
+/// too (`level_grace`), where its height says nothing. Else, a shot aimed at something behind him, the height where it
+/// went in: `met_up` above his feet. The rules hold where the head begins and the legs end.
+#[must_use]
+pub fn body_part(rules: &Rules, aimed_up: Option<f32>, level: bool, met_up: f32) -> u8 {
+    let up = match aimed_up {
+        Some(up) => up,
+        None if level => return STOP_SOLDIER,
+        None => met_up,
+    };
+    if up >= rules.head_from {
+        STOP_HEAD
+    } else if up < rules.legs_to {
+        STOP_LEGS
+    } else {
+        STOP_SOLDIER
+    }
+}
+
+/// The soldier a shot met: his slot, and whether the shot flew level (its way's y exactly 0, as `cylinder_t` asks it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Met {
+    pub slot: u16,
+    pub level: bool,
+}
 
 /// One shot of a tick, as the authority's part of the state holds it (ADR 0004 part 19's event list, the shots'
 /// part): who fired it (his slot and its generation), the gun, what stopped it (`STOP_*`), where it started and where
@@ -623,13 +670,17 @@ impl Shot {
 }
 
 /// One hit's damage, in hundredths of a point, from a shot that met a body `distance` metres from where it started
-/// (the 3D distance from its start to the point it hit): the gun's damage times its falloff's share, by the old
-/// game's curve in its own order (`falloffMult`, legacy/shamble-game.js:1484): the whole at or under the falloff's
-/// start, its least share at or past its end, and in between a straight line down. Worked out once in `f32` and made
-/// a count by the one rule (`health::hundredths`; the advisor agent's condition 12). A distance that is no number
-/// does none.
+/// (the 3D distance from its start to the point it hit), on a part that takes `times` the damage (`Rules::part_times`):
+/// the gun's damage times its falloff's share times the part's, by the old game's curve in its own order
+/// (`falloffMult`, legacy/shamble-game.js:1484; `damageEnemy`): the whole at or under the falloff's start, its least
+/// share at or past its end, and in between a straight line down. Worked out once in `f32` and made a count by the one
+/// rule (`health::hundredths`; the advisor agent's condition 12); more than a count holds is the most it holds. A
+/// distance that is no number does none.
 #[must_use]
-pub fn damage_at(gun: &Gun, distance: f32) -> u16 {
+pub fn damage_at(gun: &Gun, distance: f32, times: f32) -> u16 {
+    if distance.is_nan() {
+        return 0;
+    }
     let share = if distance <= gun.falloff_start {
         1.0
     } else if distance >= gun.falloff_end {
@@ -638,8 +689,18 @@ pub fn damage_at(gun: &Gun, distance: f32) -> u16 {
         let along = (distance - gun.falloff_start) / (gun.falloff_end - gun.falloff_start);
         1.0 - (1.0 - gun.falloff_min) * along
     };
-    hundredths(gun.damage * share).unwrap_or(0)
+    let points = gun.damage * share * times;
+    // Asked by a comparison, not `f32::min`, which is a routine of the standard library in the Wasm file.
+    let held = if points < MOST_POINTS {
+        points
+    } else {
+        MOST_POINTS
+    };
+    hundredths(held).unwrap_or(0)
 }
+
+/// The most points a count of hundredths holds.
+const MOST_POINTS: f32 = 655.35;
 
 /// A shot's way turned sideways by `k` times its own way across the map turned a quarter (`(-z, 0, x)`): across only,
 /// never up or down (his SANDBOX-RULES (a)), so a level shot stays level. `k` is a tangent: the turn is `atan(k)`, and
@@ -659,7 +720,8 @@ pub fn spread_turn(direction: V3, k: f32) -> V3 {
 /// is the sights' while he aims down them (`aiming`), else the one from the hip; it turns `shot_direction`'s way by
 /// `signed_unit(word)` times its tangent (`spread_turn`), and the shot stops where `shot_stop` says at the gun's range,
 /// among `bodies`. So with no spread and no body the shot is `shot_path`'s at that reach, start and stop by their bits
-/// (the aim line's tie). Gives the start, the stop, what stopped it, and the slot of the body it met; a cast
+/// (the aim line's tie). Gives the start, the stop, what stopped it, and the soldier it met, whose stop is the body's:
+/// which part it was is the world's to say (`body_part`), who alone knows where he stood when he was aimed at. A cast
 /// `shot_stop` refuses ends at its start, stopped by nothing.
 #[must_use]
 #[allow(clippy::too_many_arguments)]
@@ -673,7 +735,7 @@ pub fn fire(
     aim: AimCm,
     aiming: bool,
     word: u32,
-) -> (V3, V3, u8, Option<u16>) {
+) -> (V3, V3, u8, Option<Met>) {
     let start = shot_start(rules, feet);
     let tangent = if aiming {
         gun.spread_tan_sights
@@ -690,7 +752,10 @@ pub fn fire(
                 ShotStop::Reach => (STOP_REACH, None),
                 ShotStop::Floor => (STOP_FLOOR, None),
                 ShotStop::Shape(_) => (STOP_SHAPE, None),
-                ShotStop::Soldier(slot) => (STOP_SOLDIER, Some(slot)),
+                ShotStop::Soldier(slot) => {
+                    let level = turned.y == 0.0;
+                    (STOP_SOLDIER, Some(Met { slot, level }))
+                }
             };
             (start, start + turned.scale(t), kind, hit)
         }
@@ -1877,7 +1942,7 @@ mod tests {
     #[test]
     fn a_hit_does_the_gun_s_damage_times_the_falloff_s_share_in_whole_hundredths() {
         let smg = crate::weapon::SMG;
-        let at = |distance: f32| damage_at(&smg, distance);
+        let at = |distance: f32| damage_at(&smg, distance, 1.0);
         assert_eq!([at(0.0), at(10.0), at(15.0)], [800; 3]);
         assert_eq!(at(away(15.0)), 800);
         assert_eq!([at(20.0), at(25.0), at(30.0)], [640, 480, 320]);
@@ -1898,9 +1963,58 @@ mod tests {
             ..smg
         };
         assert_eq!(
-            [damage_at(&cliff, 20.0), damage_at(&cliff, away(20.0))],
+            [20.0, away(20.0)].map(|distance| damage_at(&cliff, distance, 1.0)),
             [800, 160]
         );
+    }
+
+    /// The part's three steps in their order, on his table (the head from 1.6 m, the legs under 0.45 m): the aim's height
+    /// before all else, then a level shot is a body hit, then the height it went in at; each border a hair to both sides;
+    /// and which stops are a soldier's.
+    #[test]
+    fn a_part_is_the_aim_s_then_a_level_shot_s_body_then_the_entry_s() {
+        let rules = his();
+        let part = |aimed_up, level, met_up| body_part(&rules, aimed_up, level, met_up);
+        for (up, kind) in [
+            (away(1.6), STOP_HEAD),
+            (1.6, STOP_HEAD),
+            (toward_zero(1.6), STOP_SOLDIER),
+            (0.45, STOP_SOLDIER),
+            (toward_zero(0.45), STOP_LEGS),
+            (-0.1, STOP_LEGS),
+        ] {
+            for level in [false, true] {
+                assert_eq!(part(Some(up), level, 1.0), kind, "aimed {up}");
+            }
+            assert_eq!(part(None, false, up), kind, "met {up}");
+            assert_eq!(part(None, true, up), STOP_SOLDIER, "level at {up}");
+        }
+        let soldiers: Vec<u8> = (0..=u8::MAX)
+            .filter(|stop| stop_is_soldier(*stop))
+            .collect();
+        assert_eq!(soldiers, [STOP_SOLDIER, STOP_HEAD, STOP_LEGS]);
+        let times: Vec<f32> = soldiers
+            .iter()
+            .map(|stop| rules.part_times(*stop))
+            .collect();
+        assert_eq!(times, [1.0, 2.6, 0.65]);
+    }
+
+    /// More than a count holds is the most it holds: a gun of 253 points does a head 655.35, where 657.8 would be no
+    /// count and once was no damage at all. A distance that is no number still does none, on any part.
+    #[test]
+    fn a_hit_past_what_a_count_holds_does_the_most_it_holds() {
+        let gun = |damage| crate::weapon::Gun {
+            damage,
+            ..crate::weapon::SMG
+        };
+        assert_eq!(damage_at(&gun(253.0), 5.0, 2.6), u16::MAX);
+        assert_eq!(damage_at(&gun(252.0), 5.0, 2.6), 65_520);
+        assert_eq!(damage_at(&gun(655.35), 5.0, 1.0), u16::MAX);
+        assert_eq!(damage_at(&gun(655.35), 5.0, 10.0), u16::MAX);
+        for times in [0.65, 1.0, 2.6, 10.0] {
+            assert_eq!(damage_at(&gun(655.35), f32::NAN, times), 0, "{times}");
+        }
     }
 
     /// The line meets bodies (the advisor agent's condition 16): on his table (a 0.3 m round, 1.8 m tall), a body

@@ -74,8 +74,16 @@ const _: () = {
             && wire::SHOT_STOP_FLOOR == shot::STOP_FLOOR
             && wire::SHOT_STOP_SHAPE == shot::STOP_SHAPE
             && wire::SHOT_STOP_SOLDIER == shot::STOP_SOLDIER
-            && wire::SHOT_STOP_MOST == shot::STOP_SOLDIER
+            && wire::SHOT_STOP_HEAD == shot::STOP_HEAD
+            && wire::SHOT_STOP_LEGS == shot::STOP_LEGS
+            && wire::SHOT_STOP_MOST == shot::STOP_LEGS
     );
+    // And both sides call the same kinds a soldier's, whatever the byte.
+    let mut stop = u8::MAX;
+    while wire::shot_stop_is_soldier(stop) == shot::stop_is_soldier(stop) && stop > 0 {
+        stop -= 1;
+    }
+    assert!(stop == 0 && !wire::shot_stop_is_soldier(0) && !shot::stop_is_soldier(0));
     // The wire's match is the simulation's: every slot of its table is one the wire names, so each shot, each hit
     // and every soldier but the receiver fits its list; and "no hit" is the simulation's id that names no soldier.
     assert!(wire::MAX_SOLDIERS == soldiers::MAX_SOLDIERS);
@@ -804,10 +812,10 @@ mod tests {
             "no snapshot while nobody has joined"
         );
         let rejected = |reason| Some(Control::JoinRejected(JoinRejected { reason }));
-        // The version before this one (a weapon with no second gun behind it) and the one after are both refused, and
-        // the first.
-        assert_eq!(PROTOCOL_VERSION, 6);
-        for other in [1, 5, 7] {
+        // The version before this one (no head and no legs among the stops) and the one after are both refused, and the
+        // first.
+        assert_eq!(PROTOCOL_VERSION, 7);
+        for other in [1, 6, 8] {
             assert_eq!(
                 answer(&mut room, &join(other, HASH)),
                 rejected(RejectReason::ProtocolVersion)

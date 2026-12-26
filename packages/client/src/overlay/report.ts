@@ -73,7 +73,7 @@ export interface ReloadRows {
 /**
  * The shots as the page took and drew them (shot/): the shots the blocks brought; the effects begun (one a shot
  * played); the shots never played (a full pool, or too old when their frame came) and the effects cut short at the
- * plain lines' most; the shots heard and not; and the click-to-flash time, from a press of fire made while his gun
+ * plain lines' most; the hit crosses begun and those of them on a head; the shots heard and not; and the click-to-flash time, from a press of fire made while his gun
  * was still to the frame that drew his flash: the newest, the median of the last 20, and how many are held (in
  * milliseconds; no number before the first).
  */
@@ -82,6 +82,8 @@ export interface ShotRows {
   readonly drawn: number;
   readonly unplayed: number;
   readonly cut: number;
+  readonly crosses: number;
+  readonly headCrosses: number;
   readonly heard: number;
   readonly unheard: number;
   readonly clickToFlash: number;
@@ -221,7 +223,7 @@ function shotWords(shots: ShotRows): string {
     shots.clickToFlashCount === 0
       ? "no reading yet"
       : `${ms(shots.clickToFlash)} (median ${ms(shots.clickToFlashMedian)} of ${shots.clickToFlashCount})`;
-  return `${shots.taken} taken · ${shots.drawn} drawn · ${shots.unplayed} unplayed · ${shots.cut} cut · ${shots.heard} heard · click to flash: ${timed}`;
+  return `${shots.taken} taken · ${shots.drawn} drawn · ${shots.unplayed} unplayed · ${shots.cut} cut · ${shots.crosses} hits (${shots.headCrosses} on a head) · ${shots.heard} heard · click to flash: ${timed}`;
 }
 
 /**
@@ -390,6 +392,8 @@ export function formatReport(data: ReportData): string {
     ["shots.drawn", data.shots.drawn],
     ["shots.unplayed", data.shots.unplayed],
     ["shots.cut", data.shots.cut],
+    ["shots.crosses", data.shots.crosses],
+    ["shots.headCrosses", data.shots.headCrosses],
     ["shots.heard", data.shots.heard],
     ["shots.unheard", data.shots.unheard],
     ["shots.clickToFlash", ms(data.shots.clickToFlash)],
