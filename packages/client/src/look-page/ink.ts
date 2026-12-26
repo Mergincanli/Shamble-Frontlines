@@ -180,7 +180,8 @@ export function lineOutput(
       const bothUnit = centreUnit.mul(there.a).greaterThan(0.5);
       outline = min(outline, select(abs(there.a.sub(centreUnit)).greaterThan(0.5), float(reach), none));
       // One point in front of the other's surface, asked from both: a curved part seen nearly edge-on still inks its own
-      // side, and a convex edge, where each point lies behind the other's surface, stays a crease at the inside width.
+      // side, and a convex edge, where each point lies behind the other's surface, stays a crease at the inside width;
+      // where one of its faces is seen edge-on, that face's sliver gets neither, so a dashed core shows (picture.md).
       const thereNormal = unpackRGBToNormal(there.rgb);
       const apart = placeAt(at).sub(centrePlace);
       const offPlane = max(dot(apart, centreNormal), dot(apart.negate(), thereNormal)).greaterThan(edges.planeStepM);

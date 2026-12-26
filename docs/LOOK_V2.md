@@ -291,9 +291,9 @@ the rendering draft was written before them.
   - (*summary*) 2026-12-01: PAINT-TEST (engine hatching beside painted hatching on one turning unit) is decided on a
     test page in the game, not by words; with it, whether the engine's inside lines are switched off on painted units
     (the unit style sheet's rule 8c).
-  - `[DECIDED]` 2026-12-25, his tap after a look at the test page, as his Advisor's session relays it (`DECISIONS.md`,
-    PAINT-TEST): "Painted hatching, inside lines on". Hatching is painted; the engine's inside lines stay on, on
-    painted units.
+  - `[DECIDED]` 2026-12-25, his tap on his Advisor's card, with the test page open to him, as his Advisor's session
+    relays it (`DECISIONS.md`, PAINT-TEST): "Painted hatching, inside lines on". Hatching is painted; the engine's
+    inside lines stay on, on painted units.
   - `[DEFAULT]` His Advisor's reading, a default for his veto: the line where one part overlaps another stays on with
     the inside lines. `[OPEN]` Whether it belongs to the outline, and its width, are his call.
 
@@ -407,7 +407,7 @@ set here.
 ## 18. The unit style sheet
 - `[DECIDED]` `docs/art/UNIT_STYLE_SHEET.md` is part of this brief, as version 1.1 stood on main on 2026-12-06 (commit
   e5d8d321, blob 1201f905), with one line added on 2026-12-25 under its rules 8c and 8d naming his PAINT-TEST picks
-  (blob 4603532f). His approval of version 1, 2026-11-25: "Apply this information into the sheet accordingly,
+  (blob ad1607bf). His approval of version 1, 2026-11-25: "Apply this information into the sheet accordingly,
   and you'll have my approval". Version 1.1 of 2026-12-01 follows his word of that day that the board is the target
   (§5). A later version of the sheet enters this brief only through an update of the brief, on his go.
 - Its section 6, lines a to i (what must never change), holds as written there.
