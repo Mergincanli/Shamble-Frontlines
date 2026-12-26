@@ -16,6 +16,8 @@
 // every routine call (the bootstrap's beforeExit check).
 // An ask (kit-v3-3: a day session's kit write or main-folder move) is printed as an ask only on PreToolUse with no
 // SHAMBLE_ROLE; anywhere else it is printed as a deny with the same reason (C5: an ask never reaches a routine).
+// NO-WAIT (FU-P4b, guard-repair): an ask the rules mark (noWait: a line they cannot read or resolve) is printed on a
+// day session's PreToolUse as a deny with that refusal text, at once, so nobody waits on an ask for it.
 import { readFileSync } from 'node:fs';
 
 const role = process.env.SHAMBLE_ROLE || '';
@@ -41,7 +43,8 @@ try {
   if (!input) throw new Error('unreadable hook input');
   const { decide, realIo } = await import('./routine-guard.mjs');
   const d = await decide(input, realIo());
-  if (d && d.deny === undefined && d.ask !== undefined) print(d.ask, false, event === 'PreToolUse' && !role);
+  if (!role && event === 'PreToolUse' && d && d.deny === undefined && d.ask !== undefined && d.noWait !== undefined) print(String(d.noWait || d.ask));
+  else if (d && d.deny === undefined && d.ask !== undefined) print(d.ask, false, event === 'PreToolUse' && !role);
   else if (d) print(d.deny, d.interrupt);
 } catch (e) {
   if (role) print(`guard error (${String(e?.message ?? e).slice(0, 300)}): refused, because a routine fails closed`, true);

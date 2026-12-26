@@ -85,6 +85,17 @@ for (const cmd of NEEDED) {
 for (const cmd of NEVER) {
   test(`never, denied by a static rule: ${cmd}`, () => assert.equal(deniedBy(cmd), true, `no static deny catches: ${cmd}`));
 }
+// guard-repair (RUNNERS, Mustafa 2026-12-01): a script-runner allow rule names the file it runs; none matches a form
+// that loads another file (the two NEEDED preview runs above stay matched, each by its exact rule)
+const RUNS_ASKED = [
+  'node --check tools/gate.mjs', 'node tools/preview.js', 'node tools/preview.js . eval .gate/x.js', 'node tools/preview.js . eval tools/sim.js x',
+  'node --expose-gc tools/preview.js . eval .gate/x.js', 'xvfb-run -a node tools/preview.js . eval tools/sim.js',
+  'xvfb-run -a node --expose-gc tools/preview.js . eval tools/perfbots.js',
+  'python tools/village.py out.json', 'python3 tools/village.py out.json', // his RUNNERS-MORE condition
+];
+for (const cmd of RUNS_ASKED) {
+  test(`guard-repair, matched by no allow: ${cmd}`, () => assert.equal(allowedBy(cmd), false, `an allow rule still matches: ${cmd}`));
+}
 
 // ---- GUARD-FILE: the guard's hook command, run the way Claude Code runs it ----
 // A session keeps the hook settings it loaded while a branch switch changes the files on disk, so guard.mjs can go
@@ -211,9 +222,13 @@ test('S2-S5 the real guard: a day kit write or main-folder move asks, a routine 
   assert.match(s2.permissionDecisionReason, /ask first.*\.claude\/settings\.json/, 'S2: the ask names the file');
   const s3 = out(runGuardHook('PreToolUse', root, bash('echo x > .claude/settings.json'), 'night-shift'));
   assert.equal(s3?.permissionDecision, 'deny', 'S3 night-shift: the same write is refused');
-  const s4 = out(runGuardHook('PreToolUse', root, bash('git switch cs/x'), ''));
-  assert.equal(s4?.permissionDecision, 'ask', 'S4 day: git switch in the main folder asks');
-  assert.match(s4.permissionDecisionReason, /worktree add/, 'S4: the ask names the worktree way');
+  const s4 = out(runGuardHook('PreToolUse', root, bash('git switch cs/x.lock'), ''));
+  // NO-WAIT (guard-repair): cs/x.lock can be no branch in any checkout, so the guard cannot compare it: refused at once
+  assert.equal(s4?.permissionDecision, 'deny', 'S4 day: a git switch the guard cannot compare is refused at once');
+  assert.match(s4.permissionDecisionReason, /^refused at once, not asked \(NO-WAIT\): .*git worktree add/, 'S4: the refusal names the worktree way');
+  const s4r = out(runGuardHook('PreToolUse', root, bash('git switch -c cs/y cs/x.lock'), ''));
+  assert.equal(s4r?.permissionDecision, 'ask', 'S4 day: a git switch the guard can read, in the main folder, asks');
+  assert.match(s4r.permissionDecisionReason, /worktree add/, 'S4: the ask names the worktree way');
   assert.equal(out(runGuardHook('PreToolUse', root, bash('git worktree add .gate/x origin/main'), '')), null, 'S5 day: worktree add, no output');
 });
 // S2 and S3 in the Edit-tool form (kit-v3-3 step 4b, R1): the same file through Edit, Write, MultiEdit, NotebookEdit.
