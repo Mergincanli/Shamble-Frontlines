@@ -8,6 +8,9 @@
 - **Branch:** `claude/look-6-1-179828588132419` (stands in for `cs/look-6-1`), from main 2da2ed4f (#140 merged).
 - **Last pushed commit:** this card's.
 - **Done:** the approved change-set 6 plan (`.gate/notes/look-lines/cs6-plan.md`, outside git); assignment saved
-  (`.gate/notes/look-6-1/assignment.md`).
-- **Next:** read V11's live branch; write the 6.1/6.2 plan; engine-architect and the advisor agent.
+  (`.gate/notes/look-6-1/assignment.md`); the 6.1/6.2 plan (`.gate/notes/look-6-1/plan.md`): render/ files to lane 2
+  now (three-picture, scene whole, soldiers, inventory, index, ray, their tests, new ink.ts and look.ts); lane 1 keeps
+  picture.ts, health-bars, soldier/, camera/, boot, overlay, harness, content, the e2e counts baseline (request R1).
+  V11's damage branch was not on the remote at 11:55 UTC.
+- **Next:** engine-architect's read of the split and the advisor agent's review (both running); then build 6.1.
 - **Open questions for Mustafa:** none.
