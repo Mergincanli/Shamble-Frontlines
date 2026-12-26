@@ -8,7 +8,7 @@ His point 7c of 7 December: "Guard findings stay in class words only." Every sec
 _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a security finding, tagged or not._
 
 ## State
-- The guard fix: #85 (guard-repair, a draft): R4-1 and his named gaps closed; NO-WAIT (FU-P4b) in review, on his word of 25 December. GUARD-KIT stays open.
+- The guard fix: #85 (guard-repair, a draft): R4-1 and his named gaps closed; NO-WAIT (FU-P4b) reviewed, on his word of 25 December. GUARD-KIT stays open.
 - The gate step (foundation step 2.3): its chat stays stopped; the findings parked for it are below. The CI diet merged (#111), then chrome-room (#118).
 - ci-speedup (#125, the CI Builder): cards ride along in the docs-only skip; the types written by their three crates. Item (c) dropped by his CI-C1 (a).
 
@@ -199,6 +199,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - Guard stated limit (#85): a scratch script named after a folder change the guard cannot follow is read from the project folder.
 - Guard stated limit (#85): the merge check reads toolchain by its job name; a renamed job refuses every guarded merge (fails closed).
 - Guard stated limit (#85, NO-WAIT): a line it can read that writes a kit or gate file, takes a protected git step or moves the main folder still asks.
+- Guard stated limit (#85, NO-WAIT): a quoted name or pattern refspec with glob signs keeps its ask (no other spelling); with a dollar or backtick, refused.
 - L13: Guard stated limit: the ask untested in a cloud day session and in bypass mode. old 109
 - L14: Guard stated limit: git aliases in day sessions. old 109
 - L15: Guard stated limit: the user's shell profile can move the folder. old 109

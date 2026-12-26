@@ -1355,6 +1355,43 @@ test("mutation: guard.mjs's fail-closed ask is needed by A37", () => {
   assert.throws(() => A37_CHECKS((rules, stdin, role) => launcherWith(mutated, rules, stdin, role)), /fails closed/);
 });
 
+// NO-WAIT fix pass (NW-S6): a write target with a tilde prefix the shell expands (~+, ~-, ~name) is no literal relative
+// path: the main session is refused at once, an agent is refused; a plain ~/ path is still read as the home folder
+const TILDE_CASES = [
+  ['~+ names the working folder', dsh('echo x > ~+/.claude/settings.json'), ASK],
+  ["~name names that user's home", dsh('echo x >> ~root/.gitconfig'), ASK],
+  ['~- names the previous folder', dsh('echo x > ~-/out.txt'), ASK],
+  ['an agent is refused', dsh('echo x > ~+/.claude/settings.json', { agent_id: 'a1' }), DENY],
+];
+for (const [name, input, want] of TILDE_CASES) {
+  test(`NO-WAIT fix pass, tilde targets: ${name}`, async () => {
+    const d = await decide(input, dayIo());
+    assert.equal(kindOf(d), want, JSON.stringify(d));
+    if (want === ASK) assert.match(d.noWait ?? '', /^refused at once, not asked \(NO-WAIT\): .*which the guard cannot resolve/);
+  });
+}
+test('NO-WAIT fix pass, tilde targets: a plain ~/ path is still the home folder (no decision)', async () => {
+  assert.equal(await decide(dsh('echo x > ~/out.txt'), dayIo()), null);
+});
+test('NO-WAIT fix pass, tilde targets: a mutation run (each tilde test is needed)', async () => {
+  const src = readFileSync(join(HERE, 'routine-guard.mjs'), 'utf8');
+  const dir = mkdtempSync(join(tmpdir(), 'nw-tilde-'));
+  try {
+    for (const [i, [from, to]] of [['|^~[^/]/.test(raw)) {', '/.test(raw)) {'], ['if (/[$`]|^~/.test(raw) ||', 'if (/[$`]/.test(raw) ||']].entries()) {
+      assert.equal(src.split(from).length - 1, 1, `${from}: occurs exactly once`);
+      const file = join(dir, `t${i}.mjs`);
+      writeFileSync(file, src.replace(from, () => to));
+      const m = await import(pathToFileURL(file).href);
+      let caught = false;
+      for (const [, input, want] of TILDE_CASES) {
+        const d = await m.decide(input, dayIo());
+        if (kindOf(d) !== want || (want === ASK && !/^refused at once/.test(d.noWait ?? ''))) caught = true;
+      }
+      assert.ok(caught, `the mutant of ${from} is not caught`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 // Mutation runs for section 5: each day rule, switched off in a copy, makes at least one day case fail.
 const DAY_MUTANTS = [
   ['the day ask (shell writes)', 'first ??= ask(`kit and gate files ask first in a day session: ${rel} (${what})`);', ''],
@@ -1362,7 +1399,7 @@ const DAY_MUTANTS = [
   ["kitPath: the path's own git top first (projectRel first instead)", 'const g = gitPlace(abs, io);\n  if (!projectCommon',
     '{ const pr0 = projectRel(p, cwd, io); if (pr0 !== null) return protectedRel(pr0) ? pr0 : null; }\n  const g = gitPlace(abs, io);\n  if (!projectCommon'],
   ['folder targets', "if (rel === '.' || rel === '.claude' || rel === '.github' || rel === 'tools') return rel;", ''],
-  ['unresolvable targets ask', "if (/[$`*?[{]/.test(raw)) {", 'if (false) {'],
+  ['unresolvable targets ask', 'if (/[$`*?[{]|^~[^/]/.test(raw)) {', 'if (false) {'],
   // fix round 2 (SA-8) replaced the prefix-only test this row switched off: the line check, its raw-text and word halves
   ['SA-8 a line naming GIT_DIR and the like asks', 'if (!role && (GIT_PLACE_VARS.test(command) ||', 'if (!role && false && (GIT_PLACE_VARS.test(command) ||'],
   ['SA-8 the raw text half', 'if (!role && (GIT_PLACE_VARS.test(command) ||', 'if (!role && (false ||'],
@@ -4068,18 +4105,18 @@ const GR_MUTANTS = [
   ['MAIN-REF --stdin', '/^--(st(d(in?)?)?$|refma?(=|$))|[$`*?[{]/.test(w) || ', '/[$`*?[{]/.test(w) || '],
   ['MAIN-REF a shortened --stdin', '/^--(st(d(in?)?)?$|', '/^--(stdin$|'],
   ['MAIN-REF a shortened --refmap', '|refma?(=|$))|', '|refmap(=|$))|'],
-  ['MAIN-REF another way: a push to a path or URL', "(sub === 'push' || sub === 'send-pack') && /^[.~\\/$`]|[:*?[{]/.test(rest.find((w) => w !== '--') ?? '')", 'false'],
+  ['MAIN-REF another way: a push to a path or URL', "(sub === 'push' || sub === 'send-pack') && /^[.~\\/]|[$`:*?[{]/.test(rest.find((w) => w !== '--') ?? '')", 'false'],
   ['MAIN-REF another way: send-pack', "(sub === 'push' || sub === 'send-pack')", "(sub === 'push')"],
-  ["MAIN-REF another way, the remote word: a dot", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[~\\/$`]|[:*?[{]/.test(rest.find("],
-  ["MAIN-REF another way, the remote word: a slash", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~$`]|[:*?[{]/.test(rest.find("],
-  ["MAIN-REF another way, the remote word: a dollar", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/`]|[:*?[{]/.test(rest.find("],
-  ["MAIN-REF another way, the remote word: a backtick", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$]|[:*?[{]/.test(rest.find("],
-  ["MAIN-REF another way, the remote word: a colon", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[*?[{]/.test(rest.find("],
-  ["MAIN-REF another way, the remote word: a star", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:?[{]/.test(rest.find("],
-  ["MAIN-REF another way, the remote word: a question mark", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*[{]/.test(rest.find("],
-  ["MAIN-REF another way, the remote word: a bracket", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*?{]/.test(rest.find("],
-  ["MAIN-REF another way, the remote word: a brace", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*?[]/.test(rest.find("],
-  ['MAIN-REF another way: a home-folder path as the remote', '/^[.~\\/$`]|[:*?[{]/.test(rest.find(', '/^[.\\/$`]|[:*?[{]/.test(rest.find('],
+  ["MAIN-REF another way, the remote word: a dot", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[~\\/]|[$`:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a slash", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[.~]|[$`:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a dollar", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[.~\\/]|[`:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a backtick", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[.~\\/]|[$:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a colon", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[.~\\/]|[$`*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a star", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[.~\\/]|[$`:?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a question mark", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[.~\\/]|[$`:*[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a bracket", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[.~\\/]|[$`:*?{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a brace", "/^[.~\\/]|[$`:*?[{]/.test(rest.find(", "/^[.~\\/]|[$`:*?[]/.test(rest.find("],
+  ['MAIN-REF another way: a home-folder path as the remote', '/^[.~\\/]|[$`:*?[{]/.test(rest.find(', '/^[.\\/]|[$`:*?[{]/.test(rest.find('],
   ['MAIN-REF another way: the remote after --', "rest.find((w) => w !== '--') ?? ''", "rest[0] ?? ''"],
   ['MAIN-REF another way: fast-import', '/^(fast-import|receive-pack|http-backend)$/.test(sub)', '/^(receive-pack|http-backend)$/.test(sub)'],
   ['MAIN-REF another way: receive-pack', '/^(fast-import|receive-pack|http-backend)$/.test(sub)', '/^(fast-import|http-backend)$/.test(sub)'],
@@ -4181,8 +4218,9 @@ export const NW_CASES = [
   ['git behind a program the guard does not read', dsh('sudo git push origin cs/x'), () => dayIo(), /does not read sudo in front of git or gh; run git or gh as their own command/],
   ['an input-fed wrapper behind a program', dsh('echo x | sudo xargs sudo'), () => dayIo(), /does not follow xargs.* behind sudo/],
   ['a word-carrying wrapper behind a program', dsh('sudo env -Sgit status'), () => dayIo(), /does not follow env -S behind sudo/],
-  ["a line naming the variables that move git's folder", dsh('grep -rn GIT_DIR docs'), () => dayIo(), /names GIT_DIR.*search for those names with the Grep tool, or cd to that folder in a call of its own/],
+  ["a line naming the variables that move git's folder", dsh('grep -rn GIT_DIR docs'), () => dayIo(), /names GIT_DIR.*search for those names with the Grep tool, put text that names them in a file with the Write tool \(git commit -F <file>, gh's --body-file <file>\), or cd to that folder in a call of its own/],
   ["the same line for a subagent: an ask the launcher refuses", dsh('grep -rn GIT_DIR docs', { agent_id: 'a1' }), () => dayIo(), /names GIT_DIR/],
+  ['a commit message that names those variables: the how names the file form', dsh('git commit -m "the GIT_DIR rule"'), () => dayIo(), /names GIT_DIR.*git commit -F <file>/],
   ["a line that sets git's config variables and runs git", dsh('HOME=.gate/h git fetch origin'), () => dayIo(), /sets a variable that changes the config or objects git reads/],
   ['a write target the shell expands', dsh('echo x > out-*.txt'), () => dayIo(), /a redirect writes out-\*\.txt, which the guard cannot resolve/],
   ['two targets: a kit write first, then one the shell expands (the mark is carried)', dsh('echo x | tee .claude/settings.json out-*.txt'), () => dayIo(), /tee writes out-\*\.txt, which the guard cannot resolve/],
@@ -4194,9 +4232,12 @@ export const NW_CASES = [
   ['a mixed fetch: a readable refspec and an expanded word (the mark wins)', dsh('git fetch origin cs/a:cs/b $R'), () => dayIo(), /takes refspecs from its input/],
   ['a push to a remote the shell expands', dsh('git push $PWD cs/e:refs/remotes/origin/main'), () => dayIo(), /remote is a word the shell expands/],
   ['a mixed push remote: a path with a glob (the mark wins)', dsh('git push /tmp/* cs/e'), () => dayIo(), /remote is a word the shell expands/],
-  ['a main-folder switch the guard cannot tell', dsh('git switch -'), () => dayIo(), /cannot tell what this git switch does to the main folder/],
-  ['a main-folder merge after an earlier git step in the line', dsh('git fetch -q origin main && git merge --ff-only cs/x'), () => dayIo({ diffs: { 'cs/x': '' } }), /could move cs\/x/],
-  ['a main-folder switch the guard cannot compare', dsh('git switch cs/y'), () => dayIo(), /can't compare cs\/y/],
+  ['a main-folder switch the guard cannot tell', dsh('git switch -'), () => dayIo(), /cannot tell what this git switch does to the main folder.*; work there in a worktree instead: git worktree add \.gate\/<slug> <ref>$/],
+  ['a main-folder merge after an earlier git step in the line', dsh('git fetch -q origin main && git merge --ff-only cs/x'), () => dayIo({ diffs: { 'cs/x': '' } }), /could move cs\/x.*; run git fetch in a call of its own, then the merge alone$/],
+  ['a main-folder switch the guard cannot compare', dsh('git switch cs/y'), () => dayIo(), /can't compare cs\/y.*; work there in a worktree instead: git worktree add \.gate\/<slug> cs\/y$/],
+  ['a main-folder merge of a word the shell expands', dsh('git merge --ff-only $X'), () => dayIo(), /cannot tell what this git merge does to the main folder.*git worktree add \.gate\/<slug>/],
+  ['a main-folder branch started from a word the shell expands', dsh('git switch -c cs/n $B'), () => dayIo(), /cannot tell what this git switch does to the main folder \(it starts cs\/n from \$B/],
+  ['kept: a readable main-folder merge', dsh('git merge cs/x'), () => dayIo(), null],
   ['a main-folder move after a folder change the guard cannot follow', dsh('cd $X && git switch cs/x'), () => dayIo({ diffs: { 'cs/x': '.claude/settings.json' } }), /after a folder change the guard cannot follow, it cannot tell whether git moves the main folder/],
   ['kept: a fetch refspec that says where refs land', dsh('git fetch origin cs/e:refs/remotes/origin/main'), () => dayIo(), null],
   ['kept: a push to a path', dsh('git push . cs/e:refs/remotes/origin/main'), () => dayIo(), null],
@@ -4206,6 +4247,17 @@ export const NW_CASES = [
   ['a form the guard cannot read first, then a kit write', dsh('ls # list\necho x > .claude/settings.json'), () => dayIo(), /a comment/],
   ['a kit write first, then a gh part the guard cannot follow: its mark is carried', dsh('echo x > .claude/settings.json; gh --weird pr view 5'), () => dayIo(), /gh's --weird/],
   ['a kit write first, then a later command writes a target the shell expands: its mark is carried', dsh('echo x > .claude/settings.json; echo y > out-*.txt'), () => dayIo(), /writes out-\*\.txt, which the guard cannot resolve/],
+  // the fix pass: forms with no other spelling keep their ask; the shell's own expansions and script words are marked
+  ['kept: a quoted file name with a glob sign has no other spelling', dsh("rm 'a[1].txt'"), () => dayIo(), null],
+  ['kept: a quoted pattern refspec has no other spelling', dsh("git fetch origin '+refs/pull/*/head:refs/remotes/origin/pr/*'"), () => dayIo(), null],
+  ['a perl in-place edit whose script word is read as a file name', dsh("perl -pi 's/a*/b/' src/x.js"), () => dayIo(), /perl writes s\/a\*\/b\/, which the guard cannot resolve/],
+  ['a write target named by a variable', dsh('echo x > $OUT'), () => dayIo(), /a redirect writes \$OUT, which the guard cannot resolve/],
+  ['a fetch of a glob the shell expands', dsh('git fetch origin cs/*'), () => dayIo(), /takes refspecs from its input or from a word the shell expands/],
+  ['a push to a remote holding a word the shell expands', dsh('git push x$R cs/e:refs/remotes/origin/main'), () => dayIo(), /git push's remote is a word the shell expands/],
+  ['a config line holding a word the shell expands', dsh('git config $K x'), () => dayIo(), /git config holds a word the shell expands, which the guard cannot read; write its key and value plainly/],
+  ['real case 2 with an absolute cd: the pipe leaves the folder unknown', dsh('cd /p/legacy && grep -n x a.js | head -3 > out.txt'), () => dayIo(), /a redirect writes the relative out\.txt where the guard cannot tell the folder/],
+  ["a long write word is cut, so the how fits the launcher's 2000 characters", dsh(`sed -i 's/${'a'.repeat(2100)}*/b/' src/x.js`), () => dayIo(), /^[^]{0,1990}give a sed script with -e/],
+  ['a long relative target is cut, so the how fits', dsh(`cd legacy && echo x > ${'a'.repeat(2100)}.txt`), () => dayIo(), /^[^]{0,1990}write to an absolute path/],
 ];
 for (const [name, input, io, mark] of NW_CASES) {
   test(`NO-WAIT: ${name}`, async () => {
@@ -4214,9 +4266,19 @@ for (const [name, input, io, mark] of NW_CASES) {
     if (mark) { assert.match(d.noWait ?? '', NWX); assert.match(d.noWait, mark); } else assert.equal(d.noWait, undefined, JSON.stringify(d));
   });
 }
-// the census: every ask of the day tables is marked (the launcher refuses it at once) or one of the kept classes
-const keptAsk = (t) => !/the guard |the line (names|sets)/.test(t) && /^(kit and gate files ask first in a day session: |the main folder stays on main's reviewed rules)/.test(t);
-test('NO-WAIT census: every day ask is marked or one of the kept classes (a readable kit write or a readable protected git step)', async () => {
+test('NO-WAIT control: the same absolute cd with no pipe writes a known folder (no decision)', async () => {
+  assert.equal(await decide(dsh('cd /p/legacy && grep -n x a.js > out.txt'), dayIo()), null);
+});
+for (const command of ['git push x$R cs/e:refs/remotes/origin/main', 'git config $K x']) {
+  test(`NO-WAIT, the fix pass: an agent is refused: ${command}`, async () => {
+    assert.equal(kindOf(await decide(dsh(command, { agent_id: 'a1' }), dayIo())), DENY);
+  });
+}
+// the census: every ask of four day tables and of the NO-WAIT rows is marked (the launcher refuses it at once) or one
+// of the kept classes (a quoted literal name the guard cannot resolve keeps its ask: it has no other spelling)
+const keptAsk = (t) => (!/the guard |the line (names|sets)/.test(t) || /, which the guard cannot resolve \(a variable, substitution or glob\)$/.test(t))
+  && /^(kit and gate files ask first in a day session: |the main folder stays on main's reviewed rules)/.test(t);
+test('NO-WAIT census: every ask of the four day tables is marked or one of the kept classes (a readable kit write or a readable protected git step)', async () => {
   const rows = [...DAY_CASES.map(([n, i, w, o]) => [n, i, w, () => dayIo(o)]), ...PASS3_DAY_CASES.map(([n, i, w, o]) => [n, i, w, () => dayIo(o)]),
     ...GR_CASES, ...NW_CASES.map(([n, i, io]) => [n, i, ASK, io])];
   const tally = { marked: 0, kept: 0 }, odd = [];
@@ -4230,7 +4292,7 @@ test('NO-WAIT census: every day ask is marked or one of the kept classes (a read
   }
   console.log(`NO-WAIT census: ${tally.marked} marked, ${tally.kept} kept`);
   assert.deepEqual(odd, []);
-  assert.ok(tally.marked > 100 && tally.kept > 20, JSON.stringify(tally));
+  assert.deepEqual(tally, { marked: 362, kept: 163 }, 'a row moved between marked and kept: name it in the pull request text');
 });
 // through the real launcher with the real rules, as the hook runs it, in a project folder of its own
 const runLauncher = (launcher, input, env = {}) => {
@@ -4245,6 +4307,7 @@ const NW_LAUNCH = [
   ['real case 2 (rebuilt) is refused at once', 'cd legacy && grep -n x a.js | head -3 > out.txt', {}, 'deny', /write to an absolute path/],
   ['real case 3 (rebuilt) is refused at once', 'cd legacy && node t.js | tee out.txt', {}, 'deny', /write to an absolute path/],
   ['real case 4 (rebuilt) is refused at once', "ls src | xargs sed -i 's/a/b/'", {}, 'deny', /does not follow xargs/],
+  ['a long sed word still shows its how through the launcher', `sed -i 's/${'a'.repeat(2100)}*/b/' src/x.js`, {}, 'deny', /give a sed script with -e/],
   ["a subagent's line naming git's folder variables is refused", 'grep -rn GIT_DIR docs', { agent_id: 'a1' }, 'deny', /names GIT_DIR/],
   ['a readable kit write in the shell still asks', "sed -i -e 's/a/b/' .claude/settings.json", {}, 'ask', /ask first in a day session: \.claude\/settings\.json/],
   ["a subagent's input-fed line is refused, as before", "ls src | xargs sed -i 's/a/b/'", { agent_id: 'a1' }, 'deny', /an agent runs commands without xargs/],
@@ -4270,21 +4333,31 @@ test('NO-WAIT through the real launcher: the four real cases are refused at once
     }
   } finally { rmSync(proj, { recursive: true, force: true }); }
 });
-test('NO-WAIT through the launcher: a malformed mark still prints a refusal, never nothing', () => {
+test('NO-WAIT through the launcher: a malformed mark still prints a refusal, never nothing; only a day tool call prints the mark', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nw-mark-'));
   try {
     copyFileSync(join(HERE, 'guard.mjs'), join(dir, 'guard.mjs'));
-    for (const mark of ["''", '{}', 'null']) {
+    for (const mark of ["''", '{}', 'null', "'the mark'"]) {
       writeFileSync(join(dir, 'routine-guard.mjs'), `export const decide = () => ({ ask: 'the ask', noWait: ${mark} }); export const realIo = () => ({});`);
       const r = runLauncher(join(dir, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'ls' } });
       assert.equal(r.kind, 'deny', `mark ${mark}: ${JSON.stringify(r)}`);
       assert.ok(r.reason.length > 0, `mark ${mark}: a reason is printed`);
+      // a routine and the other events print the ask's own text, as before NO-WAIT (C5)
+      const n = runLauncher(join(dir, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'ls' } }, { SHAMBLE_ROLE: 'night-shift' });
+      assert.deepEqual([n.kind, n.reason], ['deny', 'the ask'], `mark ${mark}, a routine: ${JSON.stringify(n)}`);
+      for (const ev of ['PermissionRequest', 'ConfigChange']) {
+        const p = runLauncher(join(dir, 'guard.mjs'), { hook_event_name: ev, tool_name: 'Bash', tool_input: { command: 'ls' }, source: 'project_settings' });
+        assert.deepEqual([p.kind, p.reason], [ev === 'ConfigChange' ? 'block' : 'deny', 'the ask'], `mark ${mark}, ${ev}: ${JSON.stringify(p)}`);
+      }
     }
+    const last = runLauncher(join(dir, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'ls' } });
+    assert.deepEqual([last.kind, last.reason], ['deny', 'the mark'], 'a day tool call prints the mark itself');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 const NW_MUTANTS = [
   ['the helper keeps the mark', '(noWait === undefined ? { ask: reason } : { ask: reason, noWait })', '({ ask: reason })'],
   ["the variables that move git's folder", 'lost = `${NW}the line names GIT_DIR', 'void `${NW}the line names GIT_DIR'],
+  ['the folder-variable how names the file form', "put text that names them in a file with the Write tool (git commit -F <file>, gh's --body-file <file>), ", ''],
   ['an unparsed form', "lost ??= `${NW}the guard can't fully read", "void `${NW}the guard can't fully read"],
   ['a wrapper form not followed', 'lost ??= `${NW}the guard does not follow ${u.unreadable}', 'void `${NW}the guard does not follow ${u.unreadable}'],
   ['git or gh behind a program', 'lost ??= `${NW}the guard does not read', 'void `${NW}the guard does not read'],
@@ -4294,16 +4367,32 @@ const NW_MUTANTS = [
   ['the git and gh marks are carried', 'lost ??= r.noWait ?? (', 'lost ??= null ?? ('],
   ['a main-folder check after a folder change the guard cannot follow', '(dirs.known || !/^the main folder stays/.test(r.ask) ? null :', '(true ? null :'],
   ["the line's mark is set on its first ask", 'return lost && dayAsk ? { ...dayAsk, noWait: lost } : dayAsk;', 'return dayAsk;'],
-  ['a write target the shell expands', 'lost ??= `${NW}${what} writes ${raw}, which', 'void `${NW}${what} writes ${raw}, which'],
+  ['a write target the shell expands', 'lost ??= `${NW}${what} writes ${raw.slice(0, 200)}, which', 'void `${NW}${what} writes ${raw.slice(0, 200)}, which'],
+  ['a quoted literal name keeps its ask', ".test(raw) || c.expand || prog === 'sed' || prog === 'perl') lost ??=", '.test(raw) || true) lost ??='],
+  ['a variable marks the write', 'if (/[$`]', 'if (/[^\\s\\S]'],
+  ['an unquoted glob marks the write', '|| c.expand ||', '||'],
+  ['a sed script word marks the write', "|| prog === 'sed' ||", '||'],
+  ['a perl script word marks the write', "|| prog === 'perl') lost", ') lost'],
+  ['a long write word is cut', '${raw.slice(0, 200)}, which the guard cannot resolve', '${raw}, which the guard cannot resolve'],
   ['a relative target in a folder the guard cannot tell', 'lost ??= `${NW}${what} writes the relative', 'void `${NW}${what} writes the relative'],
-  ['a folder git could not list', 'if (/could not list/.test(rel)) lost ??=', 'if (false) lost ??='],
+  ['a long relative target is cut', 'writes the relative ${raw.slice(0, 200)} where', 'writes the relative ${raw} where'],
+  ['a folder git could not list', "if (/ \\(the guard could not list (this repository's worktrees|its files)\\)$/.test(rel)) lost ??=", 'if (false) lost ??='],
   ["the writes' mark is set on their first ask", 'return lost ? { ...first, noWait: lost } : first;', 'return first;'],
-  ['a push remote the shell expands', "/^(push|send-pack)$/.test(sub) && /^[$`]|[*?[{]/.test(rest.filter(", "false && /^[$`]|[*?[{]/.test(rest.filter("],
-  ['fetch refspecs from input', '/^--st(d(in?)?)?$|[$`*?[{]/.test(w))\n', '/[$`*?[{]/.test(w))\n'],
-  ['fetch refspecs in a word the shell expands', '/^--st(d(in?)?)?$|[$`*?[{]/.test(w))\n', '/^--st(d(in?)?)?$/.test(w))\n'],
-  ['a main-folder target the guard cannot tell', "/cannot tell|could move|can't compare/.test(why)", "/could move|can't compare/.test(why)"],
-  ['a main-folder step after an earlier git step', "/cannot tell|could move|can't compare/.test(why)", "/cannot tell|can't compare/.test(why)"],
-  ['a main-folder compare that fails', "/cannot tell|could move|can't compare/.test(why)", '/cannot tell|could move/.test(why)'],
+  ['a push remote the shell expands', "/^(push|send-pack)$/.test(sub) && /[$`*?[{]/.test(rest.filter(", "false && /[$`*?[{]/.test(rest.filter("],
+  ['a push remote holding an expanded word anywhere is asked', '/^[.~\\/]|[$`:*?[{]/', '/^[.~\\/$`]|[:*?[{]/'],
+  ['a push remote holding an expanded word anywhere is marked', "/^(push|send-pack)$/.test(sub) && /[$`*?[{]/.test(rest.filter(", "/^(push|send-pack)$/.test(sub) && /^[$`]|[*?[{]/.test(rest.filter("],
+  ['a config word the shell expands is asked', ' || args.some((a) => /[$`*?[{]/.test(a)) || (args.some', ' || (args.some'],
+  ['a config word the shell expands is marked', ": sub === 'config' && args.some((a) => /[$`*?[{]/.test(a)) ?", ': false ?'],
+  ['fetch refspecs from input', '/^--st(d(in?)?)?$|[$`]/.test(w) ||', '/[$`]/.test(w) ||'],
+  ['fetch refspecs in a word the shell expands', '/^--st(d(in?)?)?$|[$`]/.test(w) ||', '/^--st(d(in?)?)?$/.test(w) ||'],
+  ['a fetch glob marks the refspec', " || (/[*?[{]/.test(w) && !w.includes(':')))", ')'],
+  ['a pattern refspec keeps its ask', " && !w.includes(':'))", ')'],
+  ['a main-folder target the guard cannot tell', "/^(the guard cannot tell|an earlier git command|the guard can't compare)/.test(why)", "/^(an earlier git command|the guard can't compare)/.test(why)"],
+  ['a main-folder step after an earlier git step', "/^(the guard cannot tell|an earlier git command|the guard can't compare)/.test(why)", "/^(the guard cannot tell|the guard can't compare)/.test(why)"],
+  ['a main-folder compare that fails', "/^(the guard cannot tell|an earlier git command|the guard can't compare)/.test(why)", '/^(the guard cannot tell|an earlier git command)/.test(why)'],
+  ['a main-folder target the shell expands', ' || args.some((w) => /[$`*?[{]/.test(w))\n', '\n'],
+  ['the main-folder how names the worktree command', 'work there in a worktree instead: git worktree add .gate/<slug> ${ref}', 'work there in a worktree instead'],
+  ['the main-folder how after an earlier git step', '`run git fetch in a call of its own, then the ${sub} alone`', '`work there`'],
   ["gh's flags before its command", ",\n      `${NW}the guard does not follow gh's", ",\n      void `${NW}the guard does not follow gh's"],
 ];
 test('NO-WAIT, mutation runs: every mark is needed by some case', async () => {
@@ -4328,7 +4417,7 @@ test('NO-WAIT, mutation runs: every mark is needed by some case', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
   assert.deepEqual(survivors, [], `mutants no case catches: ${survivors.join('; ')}`);
 });
-test('NO-WAIT, a launcher mutation run: the refusal line is needed', () => {
+test('NO-WAIT, a launcher mutation run: the refusal line and its day-only conditions are needed', () => {
   const src = readFileSync(join(HERE, 'guard.mjs'), 'utf8');
   const from = 'd.noWait !== undefined) print(String(d.noWait || d.ask));';
   assert.equal(src.split(from).length - 1, 1, 'the target text occurs exactly once');
@@ -4339,6 +4428,16 @@ test('NO-WAIT, a launcher mutation run: the refusal line is needed', () => {
       writeFileSync(join(dir, 'guard.mjs'), src.replace(from, () => to));
       const r = runLauncher(join(dir, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cd legacy && grep -n x a.js | head -3 > out.txt' }, cwd: proj }, { CLAUDE_PROJECT_DIR: proj });
       assert.ok(r.kind !== 'deny' || !NWX.test(r.reason), `the mutant "${to}" is not caught: ${JSON.stringify(r)}`);
+    }
+    // the day-only conditions, with fake rules that mark their ask: the malformed-mark test above expects 'the ask' here
+    writeFileSync(join(dir, 'routine-guard.mjs'), "export const decide = () => ({ ask: 'the ask', noWait: 'the mark' }); export const realIo = () => ({});");
+    const head = "if (!role && event === 'PreToolUse' && d && d.deny === undefined";
+    assert.equal(src.split(head).length - 1, 1, 'the launcher line occurs exactly once');
+    for (const [to, env, ev] of [["if (event === 'PreToolUse' && d && d.deny === undefined", { SHAMBLE_ROLE: 'night-shift' }, 'PreToolUse'],
+      ['if (!role && d && d.deny === undefined', {}, 'PermissionRequest']]) {
+      writeFileSync(join(dir, 'guard.mjs'), src.replace(head, () => to));
+      const r = runLauncher(join(dir, 'guard.mjs'), { hook_event_name: ev, tool_name: 'Bash', tool_input: { command: 'ls' } }, env);
+      assert.notEqual(r.reason, 'the ask', `the mutant "${to}" is not caught: ${JSON.stringify(r)}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); rmSync(proj, { recursive: true, force: true }); }
 });

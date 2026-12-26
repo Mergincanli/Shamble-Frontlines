@@ -764,7 +764,7 @@ async function bash(command, cwd, role, io, input) {
   if (!role && (GIT_PLACE_VARS.test(command) || cmds.some((c) => [...c.argv, ...c.redirects, ...c.reads].some((w) => GIT_PLACE_VARS.test(w))))) {
     dayAsk = ask('kit and gate files ask first in a day session: the line names GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or ' +
       'GIT_INDEX_FILE, which point git at another folder or index, and the guard cannot follow it');
-    lost = `${NW}the line names GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE, which point git at another folder the guard cannot follow; search for those names with the Grep tool, or cd to that folder in a call of its own and run git there`;
+    lost = `${NW}the line names GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE, which point git at another folder the guard cannot follow; search for those names with the Grep tool, put text that names them in a file with the Write tool (git commit -F <file>, gh's --body-file <file>), or cd to that folder in a call of its own and run git there`;
   }
   // MAIN-REF (guard-repair): a line that sets a variable which changes what git reads (its config: a GIT_CONFIG variable,
   // HOME or XDG_CONFIG_HOME; its objects: GIT_REPLACE_REF_BASE), as a word NAME=value once quotes are removed or as the
@@ -1009,12 +1009,13 @@ function dayShellWrites(c, argv, vcwd, io, input) {
   const targets = [...c.redirects.map((t) => ['a redirect', t]), ...writtenBy(argv).map((t) => [writer, t])];
   for (const [what, raw] of targets) {
     if (raw === '/dev/null' || /^\/dev\/(stdout|stderr|tty|fd\/\d+)$/.test(raw)) continue;
-    if (/[$`*?[{]/.test(raw)) {
+    if (/[$`*?[{]|^~[^/]/.test(raw)) { // NW-S6: a ~+, ~- or ~name prefix is expanded by the shell, not a relative path
       if (agent) return deny(`${KIT_AGENT}; an agent spells its write targets out (${what} writes ${raw}, a ` +
         'variable, substitution or glob the guard cannot resolve)');
       first ??= ask(`kit and gate files ask first in a day session: ${what} writes ${raw}, which the guard cannot ` +
         'resolve (a variable, substitution or glob)');
-      lost ??= `${NW}${what} writes ${raw}, which the guard cannot resolve (a variable, substitution or glob); name each file plainly, give a sed script with -e, or change the file with the Edit tool`;
+      // NO-WAIT: a quoted literal name with these signs has no other spelling, so only expanded or script words are marked
+      if (/[$`]|^~/.test(raw) || c.expand || prog === 'sed' || prog === 'perl') lost ??= `${NW}${what} writes ${raw.slice(0, 200)}, which the guard cannot resolve (a variable, substitution or glob); name each file plainly, give a sed script with -e, or change the file with the Edit tool`;
       continue;
     }
     const t = raw.replace(/^~(?=\/|$)/, io.home);
@@ -1023,14 +1024,14 @@ function dayShellWrites(c, argv, vcwd, io, input) {
         `relative ${raw} (${UNKNOWN_FIX})`);
       first ??= ask(`kit and gate files ask first in a day session: ${what} writes ${raw} after a cd the guard ` +
         `cannot follow, so it cannot tell which folder that is (${UNKNOWN_FIX})`);
-      lost ??= `${NW}${what} writes the relative ${raw} where the guard cannot tell the folder (after a pipe, a subshell or a cd it cannot follow); write to an absolute path`;
+      lost ??= `${NW}${what} writes the relative ${raw.slice(0, 200)} where the guard cannot tell the folder (after a pipe, a subshell or a cd it cannot follow); write to an absolute path`;
       continue;
     }
     const rel = kitPath(t, vcwd ?? io.projectDir, io) ?? kitDir(t, vcwd ?? io.projectDir, io);
     if (rel === null) continue;
     if (agent) return deny(`${KIT_AGENT}: ${rel}`);
     first ??= ask(`kit and gate files ask first in a day session: ${rel} (${what})`);
-    if (/could not list/.test(rel)) lost ??= `${NW}git could not list what ${raw} reaches (${rel}); retry, or write to a named file rather than a folder`;
+    if (/ \(the guard could not list (this repository's worktrees|its files)\)$/.test(rel)) lost ??= `${NW}git could not list what ${raw.slice(0, 200)} reaches; retry, or write to a named file rather than a folder`;
   }
   return lost ? { ...first, noWait: lost } : first;
 }
@@ -1241,15 +1242,16 @@ async function git(argv, vcwd, role, io, input = {}, line = {}) {
   // its input, a symbolic-ref or git remote that writes, and a config line that opens the editor or names a remote, url
   // or include key outside its read forms
   const moves = role ? null
-    : (sub === 'push' || sub === 'send-pack') && /^[.~\/$`]|[:*?[{]/.test(rest.find((w) => w !== '--') ?? '') ? 'a path, a URL or an expanded word as the remote can be this repository'
+    : (sub === 'push' || sub === 'send-pack') && /^[.~\/]|[$`:*?[{]/.test(rest.find((w) => w !== '--') ?? '') ? 'a path, a URL or an expanded word as the remote can be this repository'
     : /^(fast-import|receive-pack|http-backend)$/.test(sub) ? 'it writes any ref its input names'
     : sub === 'symbolic-ref' && (rest.length > 1 || args.some((w) => /^(-d|--delete)$/.test(w))) ? 'a symbolic ref can repoint origin/main'
     : sub === 'remote' && !(!args.length || /^(get-url|show)$/.test(args[0]) || (args.length === 1 && /^(-v|--verbose)$/.test(args[0]))) ? 'it changes what origin names'
-    : sub === 'config' && (args[0] === 'edit' || args.some((a) => /^(-e|--edit)$/.test(a)) || (args.some((a) => /^(remote|url|include|includeif)\./i.test(a))
+    : sub === 'config' && (args[0] === 'edit' || args.some((a) => /^(-e|--edit)$/.test(a)) || args.some((a) => /[$`*?[{]/.test(a)) || (args.some((a) => /^(remote|url|include|includeif)\./i.test(a))
       && !(args.length === 1 || (args.length === 2 && /^(--get|get)$/.test(args[0]))))) ? 'the editor form or that key decides what a fetch brings and where it lands' : null;
   if (moves) {
     return !input.agent_id ? ask(`kit and gate files ask first in a day session: git ${sub} can move origin/main, the ref the main-folder rule trusts (${moves}); approve it, or leave it out`,
-      /^(push|send-pack)$/.test(sub) && /^[$`]|[*?[{]/.test(rest.filter((w) => w !== '--')[0] ?? '') ? `${NW}git ${sub}'s remote is a word the shell expands, which the guard cannot resolve; name the remote plainly` : undefined)
+      /^(push|send-pack)$/.test(sub) && /[$`*?[{]/.test(rest.filter((w) => w !== '--')[0] ?? '') ? `${NW}git ${sub}'s remote is a word the shell expands, which the guard cannot resolve; name the remote plainly`
+        : sub === 'config' && args.some((a) => /[$`*?[{]/.test(a)) ? `${NW}git config holds a word the shell expands, which the guard cannot read; write its key and value plainly` : undefined)
       : deny(`${KIT_AGENT}; an agent leaves git ${sub} to the main session where it can move origin/main (${moves})`);
   }
   // MAIN-REF (guard-repair): a fetch or pull that says where its refs land can repoint origin/main, the ref the main-folder
@@ -1258,7 +1260,7 @@ async function git(argv, vcwd, role, io, input = {}, line = {}) {
   if ((sub === 'fetch' || sub === 'pull') && args.some((w) => /^--(st(d(in?)?)?$|refma?(=|$))|[$`*?[{]/.test(w) || w.includes(':') || w.startsWith('+') || /^--refmap(=|$)/.test(w))) {
     const how = `git ${sub} names no refspec with ':' or '+', no --refmap or --stdin and no word the shell expands (they can repoint origin/main); fetch as git fetch origin <branch>`;
     if (role) return deny(`routine (${role}): ${how}`);
-    return !input.agent_id ? ask(`kit and gate files ask first in a day session: ${how}, or approve it`, args.some((w) => /^--st(d(in?)?)?$|[$`*?[{]/.test(w))
+    return !input.agent_id ? ask(`kit and gate files ask first in a day session: ${how}, or approve it`, args.some((w) => /^--st(d(in?)?)?$|[$`]/.test(w) || (/[*?[{]/.test(w) && !w.includes(':')))
       ? `${NW}git ${sub} takes refspecs from its input or from a word the shell expands, which the guard cannot read; name each refspec as a plain word` : undefined) : deny(`${KIT_AGENT}; an agent's ${how}`);
   }
   if (role) { // SA-2 (fix round): what could repoint origin/main or main, or redirect the next fetch, is refused
@@ -1519,8 +1521,8 @@ function mainFolderMove(sub, args, vcwd, io, input, line = {}) {
       'already on main, git fetch origin main, then git merge --ff-only origin/main' : '';
   const reason = `the main folder stays on main's reviewed rules: ${say} would move it (${why}). Work there in a ` +
     `worktree instead: git worktree add .gate/<slug> ${ref}${stale}`;
-  return input.agent_id ? deny(`${reason}. A subagent never moves the main folder`) : ask(reason, /cannot tell|could move|can't compare/.test(why)
-    ? `${NW}the guard cannot tell what this ${say} does to the main folder (${why}); run it in a call of its own, after any git fetch in a call of its own, or in a worktree` : undefined);
+  return input.agent_id ? deny(`${reason}. A subagent never moves the main folder`) : ask(reason, /^(the guard cannot tell|an earlier git command|the guard can't compare)/.test(why) || args.some((w) => /[$`*?[{]/.test(w))
+    ? `${NW}the guard cannot tell what this ${say} does to the main folder (${why}); ${/^an earlier/.test(why) ? `run git fetch in a call of its own, then the ${sub} alone` : `work there in a worktree instead: git worktree add .gate/<slug> ${ref}`}` : undefined);
 }
 
 async function gh(argv, role, io, vcwd = io.projectDir, input = {}) {
