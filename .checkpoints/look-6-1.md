@@ -12,5 +12,11 @@
   now (three-picture, scene whole, soldiers, inventory, index, ray, their tests, new ink.ts and look.ts); lane 1 keeps
   picture.ts, health-bars, soldier/, camera/, boot, overlay, harness, content, the e2e counts baseline (request R1).
   V11's damage branch was not on the remote at 11:55 UTC.
-- **Next:** engine-architect's read of the split and the advisor agent's review (both running); then build 6.1.
+- **Plan revision 2** (after the advisor agent's REVISE, 11 conditions, and engine-architect's H1, M1-M6): the look
+  page's frame reads about 767 ms headless against about 230 ms of headroom in lane 1's allocation spec, so the game's
+  line pass becomes two steps (edges between neighbouring pixels, then a separable width pass, about 25 reads a pixel);
+  it is also the dot mend's first candidate, N8 the second. Single-sampled scene pass; overlay as the pass's default
+  mark; the look inside buildSoldiers; tones keep their order; widths scale from 1080p; R1 and R2 reworded.
+  V11's branch: `origin/claude/body-parts-179827483311` (1410b0ef), nothing in render/.
+- **Next:** the graphics-engineer's read of the two-step pass and the advisor agent's re-look (both running); then 6.1.
 - **Open questions for Mustafa:** none.
