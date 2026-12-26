@@ -57,7 +57,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `.github/workflows/gate.yml` | Jobs gate (checks 1-4, 5b-5d) and smoke (5a: the legacy pages in headless Chromium), on each pull request and push to main |
 | `.github/workflows/preview-close.yml` | Marks a pull request's close, so that preview.yml's reconcile runs on main; no secret, no checkout |
 | `.github/workflows/preview.yml` | The preview links: tests, check, deploy, the link comment, reconcile; when it fails, docs/runbooks/previews.md |
-| `.github/workflows/toolchain.yml` | Job toolchain: Rust and npm builds and tests, network cut, Wasm and browser tests; a pull request of docs and cards only skips them |
+| `.github/workflows/toolchain.yml` | Job parts on four machines (units; chromium_1 to 3, each a share of the browser tests), each in its network cut; job toolchain, the required check, green only when all four are; a pull request of docs and cards only skips them |
 | `.gitignore` | What git leaves out: node_modules, .gate/, build output (dist, target, pkg), logs, .env files, local settings |
 | `CLAUDE.md` | The rules for Claude Code: the stack, whose word counts, the change-set loop, reviewers, merges, models, never-list |
 | `Cargo.lock` | The Rust lockfile; every CI cargo command runs with --locked |
@@ -141,6 +141,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `packages/client/src/shot/` | The shots on the page: the blocks' shots pooled, their stand-in tracers and flashes, each gun's stand-in sound, the click-to-flash time; numbers in feel.json |
 | `packages/client/src/soldier/` | The soldiers as the page reads them from the blocks: rows, blending between ticks, the stand-in and its gun bar, his own gun's rounds and reload |
 | `packages/e2e/` | Playwright tests: playwright.config.ts (projects node, chromium, firefox) and the specs in tests/ |
+| `packages/e2e/shards/` | Which Chromium specs CI's machines chromium_1 and chromium_2 run (1.txt, 2.txt); chromium_3 runs every other spec |
 | `packages/e2e/tests/` | The specs, one folder per area: skeleton, rules, replay, paced, node, and the two below |
 | `packages/e2e/tests/economy-scene/` | The economy scene's specs (bridge, page, walls) on the development build |
 | `packages/e2e/tests/editor/` | The level tool's specs: page, Play, the plan view, the verdict |

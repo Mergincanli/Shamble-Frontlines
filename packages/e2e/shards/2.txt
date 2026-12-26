@@ -1,0 +1,14 @@
+# CI-SPLIT (ci-split, 2026-12-26): the Chromium specs the toolchain job's machine `chromium_2` runs, one file a line,
+# by its path from packages/e2e (Playwright's --test-list). See 1.txt. This machine runs nothing else, so its share is
+# the largest (about 360 s of 945 on main's run 51943567953).
+tests/economy-scene/page.spec.ts
+tests/paced/paced.spec.ts
+tests/rules/static-world.spec.ts
+tests/rules/wasm-rules.spec.ts
+tests/skeleton/allocation.spec.ts
+tests/skeleton/clock.spec.ts
+tests/skeleton/gun-panel.spec.ts
+tests/skeleton/isolation.spec.ts
+tests/skeleton/presses.spec.ts
+tests/skeleton/sights.spec.ts
+tests/skeleton/soldier.spec.ts
