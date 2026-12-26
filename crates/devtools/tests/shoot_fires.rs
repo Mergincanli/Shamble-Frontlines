@@ -14,7 +14,7 @@ use sim::aim::AimCm;
 use sim::ids::SoldierId;
 use sim::rules::Rules;
 use sim::shot::{
-    Bodies, STOP_FLOOR, STOP_REACH, STOP_SHAPE, STOP_SOLDIER, Shot, ShotStop, damage_at, shot_path,
+    Bodies, STOP_FLOOR, STOP_REACH, STOP_SHAPE, Shot, ShotStop, body_part, damage_at, shot_path,
 };
 use sim::soldiers::{AIMING, ALIVE, GROUNDED, OCCUPIED, SPRINTING, Soldier};
 use sim::vec::V3;
@@ -47,14 +47,17 @@ const DUMMY_AT: [f32; 3] = [22.0, 0.0, 1.0];
 /// shots cross.
 const WALKERS: [u16; 2] = [2, 3];
 
+/// How high above his feet an aim lies on the round of a soldier who stands at `at`, where it does (`sim`'s
+/// `Bodies::aimed_up`, worked out anew here).
+fn aimed_up(aim: AimCm, at: V3) -> Option<f32> {
+    let off = (f32::from(aim.x) / 100.0 - at.x).hypot(f32::from(aim.z) / 100.0 - at.z);
+    (aim.y > 0 && (off - 0.3).abs() < 0.01).then(|| f32::from(aim.y) / 100.0 - at.y)
+}
+
 /// The aim of a shot at `aim` once the tick has moved the walker it lies on (`sim`'s `aim::carried`, worked out anew
 /// here): along by the walker's way in whole centimetres; any other aim as it is.
 fn along_with(aim: AimCm, before: &[Soldier], after: &[Soldier]) -> AimCm {
-    let on = |slot: &&u16| {
-        let at = before[usize::from(**slot)].position;
-        let off = (f32::from(aim.x) / 100.0 - at.x).hypot(f32::from(aim.z) / 100.0 - at.z);
-        aim.y > 0 && (off - 0.3).abs() < 0.01
-    };
+    let on = |slot: &&u16| aimed_up(aim, before[usize::from(**slot)].position).is_some();
     let Some(slot) = WALKERS.iter().find(on).map(|slot| usize::from(*slot)) else {
         return aim;
     };
@@ -197,29 +200,32 @@ fn the_shoot_recording_fires_where_its_route_says() {
                 SMG.range_m,
             )
             .expect("a path");
-            // A shot that met a body names its soldier, as it stood, and does the gun's damage at the distance from
-            // its start to the point it hit; any other meets no one and does none.
-            let (named, done) = match path.stop {
-                ShotStop::Soldier(body) => (
-                    SoldierId {
-                        slot: body,
-                        generation: met[usize::from(body)].generation,
-                    },
-                    damage_at(&SMG, (path.stop_m - path.start).length_sq().sqrt()),
-                ),
-                _ => (SoldierId::NONE, 0),
+            // A shot that met a body names its soldier, as it stood, and the part of him the aim lay on as the tick
+            // began, and does the gun's damage to that part at the distance from its start to the point it hit; any
+            // other meets no one and does none.
+            let (kind, named, done) = match path.stop {
+                ShotStop::Soldier(body) => {
+                    let (slot, at) = (body, usize::from(body));
+                    let part = body_part(
+                        &rules,
+                        aimed_up(his.aim_cm, before[at].position),
+                        path.direction.y == 0.0,
+                        path.stop_m.y - met[at].position.y,
+                    );
+                    let generation = met[at].generation;
+                    let distance = (path.stop_m - path.start).length_sq().sqrt();
+                    let done = damage_at(&SMG, distance, rules.part_times(part));
+                    (part, SoldierId { slot, generation }, done)
+                }
+                ShotStop::Reach => (STOP_REACH, SoldierId::NONE, 0),
+                ShotStop::Floor => (STOP_FLOOR, SoldierId::NONE, 0),
+                ShotStop::Shape(_) => (STOP_SHAPE, SoldierId::NONE, 0),
             };
             assert_eq!((*hit, *damage), (named, done), "step {step}");
             if *hit != SoldierId::NONE {
                 hits.push((step - 1, *hit, *damage));
             }
             let bits = |point: V3| point.to_array().map(f32::to_bits);
-            let kind = match path.stop {
-                ShotStop::Reach => STOP_REACH,
-                ShotStop::Floor => STOP_FLOOR,
-                ShotStop::Shape(_) => STOP_SHAPE,
-                ShotStop::Soldier(_) => STOP_SOLDIER,
-            };
             assert_eq!(
                 (bits(*start), bits(*end), *stop),
                 (bits(path.start), bits(path.stop_m), kind),

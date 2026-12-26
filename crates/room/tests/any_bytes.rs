@@ -10,6 +10,7 @@ use protocol::codec::{
 use protocol::messages::{
     AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, SHOT_STOP_SOLDIER,
     SOLDIER_AIMING, SOLDIER_ALIVE, SOLDIER_SPRINTING, Snapshot, SnapshotAck, ViewTime,
+    shot_stop_is_soldier,
 };
 use protocol::wrap::press_edges;
 use room::{CATCH_UP_CAP, Room};
@@ -114,7 +115,7 @@ impl Random {
             let [x, z] = TARGETS[self.below(4) as usize];
             return AimPoint {
                 x: (x * 100 - 35) as i16,
-                y: 100 + self.below(60) as u16,
+                y: 1 + self.below(180) as u16,
                 z: (z * 100) as i16,
             };
         }
@@ -218,6 +219,7 @@ fn the_room_keeps_its_rules_whatever_arrives() {
     let (mut aimed, mut shots) = (0u64, 0u64);
     // The dummies: the hits the shots named, the felled rows and the returns the snapshots showed, the other
     // soldiers' records written, and the aims the room took as none.
+    let mut parts = [0_u64; 3];
     let (mut hits, mut felled, mut returns, mut records, mut blanked) =
         (0u64, 0u64, 0u64, 0u64, 0u64);
     for life in 0..MATCHES {
@@ -374,8 +376,11 @@ fn the_room_keeps_its_rules_whatever_arrives() {
                     shots += u64::from(now.shot_count);
                     hits += listed
                         .iter()
-                        .filter(|shot| shot.stop == SHOT_STOP_SOLDIER)
+                        .filter(|shot| shot_stop_is_soldier(shot.stop))
                         .count() as u64;
+                    for shot in listed.iter().filter(|shot| shot_stop_is_soldier(shot.stop)) {
+                        parts[usize::from(shot.stop - SHOT_STOP_SOLDIER)] += 1;
+                    }
                     for other in &now.others[..usize::from(now.other_count)] {
                         records += 1;
                         felled += u64::from(other.flags & SOLDIER_ALIVE == 0);
@@ -460,11 +465,12 @@ fn the_room_keeps_its_rules_whatever_arrives() {
     assert!(others.iter().all(|count| *count > 100), "{totals:?}");
     // The dummies were hit and felled, and stood again, many times, among the lies: every snapshot carrying them
     // was written and decoded above.
+    // On every part of them: his body, his head and his legs.
     println!(
-        "the dummies: {hits} hits, {felled} felled rows, {returns} returns, {records} records written, {blanked} aims taken as none"
+        "the dummies: {hits} hits (by part {parts:?}), {felled} felled rows, {returns} returns, {records} records written, {blanked} aims taken as none"
     );
     assert!(
-        hits > 100 && felled > 100 && returns > 10 && records > 100_000,
-        "{hits} {felled} {returns} {records}"
+        parts.iter().all(|part| *part > 100) && felled > 100 && returns > 10 && records > 100_000,
+        "{parts:?} {felled} {returns} {records}"
     );
 }

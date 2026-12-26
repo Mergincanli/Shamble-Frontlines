@@ -809,7 +809,11 @@ mod tests {
         // The tangents of so small angles lie a hair above the angles themselves.
         assert!(hip > 0.022 && hip < 0.022_01 && sights > 0.006 && sights < 0.006_001);
         for metres in [0.0, 10.0, 100.0, 299.9, 300.0] {
-            assert_eq!(crate::shot::damage_at(&rifle, metres), 3_400, "{metres} m");
+            assert_eq!(
+                crate::shot::damage_at(&rifle, metres, 1.0),
+                3_400,
+                "{metres} m"
+            );
         }
     }
 

@@ -10,6 +10,7 @@ use crate::TICK_HZ;
 use crate::come_back::down_units;
 use crate::fmath::{facing_of, share_per_tick};
 use crate::health::hundredths;
+use crate::shot::{STOP_HEAD, STOP_LEGS};
 use crate::soldiers::Targets;
 use crate::time::UNITS_PER_TICK;
 use crate::weapon::Gun;
@@ -418,6 +419,17 @@ impl Rules {
             0 => self.gun.as_ref(),
             1 => self.second.as_ref(),
             _ => None,
+        }
+    }
+
+    /// What a hit on this part of a soldier does to a shot's damage, in times the damage: the part as the kind of the
+    /// shot's stop (`shot::body_part`).
+    #[must_use]
+    pub const fn part_times(&self, stop: u8) -> f32 {
+        match stop {
+            STOP_HEAD => self.head_times,
+            STOP_LEGS => self.legs_times,
+            _ => self.body_times,
         }
     }
 

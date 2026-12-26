@@ -9,7 +9,7 @@
 use client_endpoint::post::{Post, PostRay, VIEW_PARTS};
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
-use sim::shot::{STOP_SOLDIER, Stood, drawn_between, stood};
+use sim::shot::{STOP_HEAD, STOP_LEGS, Stood, drawn_between, stood, stop_is_soldier};
 use sim::soldiers::{spawn_points, target_spawns};
 use sim::vec::V3;
 use sim::weapon::Gun;
@@ -78,9 +78,20 @@ fn a_match([x, z]: [f32; 2]) -> LocalMatch {
 /// With `on_body` every spot lies on the body he sees, and the aim he then holds must be that spot of it. Without
 /// `seen` the posts carry no view time, as they did before.
 fn shots(
+    place: (u16, [f32; 2]),
+    frames: [f64; 2],
+    how: [bool; 2],
+    spot: &dyn Fn(u32, [f32; 2], [f32; 2]) -> V3,
+) -> [u32; 2] {
+    shots_at(place, frames, how, None, spot)
+}
+
+/// The same, where every shot that meets the dummy must hit `part` of it, when one is given.
+fn shots_at(
     (slot, him): (u16, [f32; 2]),
     [fps, phase]: [f64; 2],
     [seen, on_body]: [bool; 2],
+    part: Option<u8>,
     spot: &dyn Fn(u32, [f32; 2], [f32; 2]) -> V3,
 ) -> [u32; 2] {
     let mut pointed = V3::new(0.0, 0.0, 0.0);
@@ -144,8 +155,11 @@ fn shots(
             assert_eq!(shot.slot, PLAYER_SLOT);
             let rows = world.soldiers().rows();
             let met = shot.hit.slot == slot;
-            counts[0] += u32::from(met || shot.stop != STOP_SOLDIER);
+            counts[0] += u32::from(met || !stop_is_soldier(shot.stop));
             counts[1] += u32::from(met);
+            if let (true, Some(part)) = (met, part) {
+                assert_eq!(shot.stop, part, "tick {step}: {pointed:?}");
+            }
             if on_body {
                 // The aim he holds is that spot of the walker as the last snapshot before this tick had it.
                 let (was, _) = places[step as usize - 1][usize::from(slot)].expect("it stands");
@@ -203,6 +217,30 @@ fn a_shot_at_any_spot_of_a_walker_he_sees_hits_it_at_every_frame_rate() {
             assert_eq!(met, left, "dummy {slot} at {fps} frames a second");
             // The control: the standing one needs no view time, a walker does.
             assert_eq!(before_met * 10 > before * 9, slot == 1, "no view time");
+        }
+    }
+}
+
+/// Head, body and legs on one who walks (the advisor agent's C1): the cursor on his head, 2 cm over where it begins, and
+/// on his boots, 2 cm under where the legs end, at each of the page's frame rates. He stands beyond the walker, on the
+/// far side from the camera, where a shot goes in lower than the head it is aimed at. Every hit is the part pointed at.
+#[test]
+fn a_shot_at_a_walker_s_head_or_boots_hits_that_part_at_every_frame_rate() {
+    for (slot, him) in [(2, [38.0, 23.0]), (3, [33.0, 4.0])] {
+        for (up, part) in [(1.62, STOP_HEAD), (0.42, STOP_LEGS)] {
+            let mut all = [0; 2];
+            for fps in [7.0, 20.0, 30.0, 60.0, 144.0] {
+                let place = (slot, him);
+                let some = shots_at(place, [fps, 0.5], [true, true], Some(part), &|_, way, _| {
+                    V3::new(-0.3 * way[0], up, -0.3 * way[1])
+                });
+                all = std::array::from_fn(|at| all[at] + some[at]);
+            }
+            println!(
+                "dummy {slot}, {up} m up: {} of {} hit that part",
+                all[1], all[0]
+            );
+            assert!(all[0] > 800 && all[0] == all[1], "{all:?}");
         }
     }
 }

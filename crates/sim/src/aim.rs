@@ -202,6 +202,11 @@ pub fn lies_on(world: &StaticWorld, bodies: &Bodies<'_>, aim: AimCm) -> bool {
     aim != AimCm::NONE && (on_world(world, aim) || bodies.any_holds(point_of(aim)))
 }
 
+/// A real aim's point, in metres; nothing for no aim yet or a spot on the map's floor, which a shot flies level over.
+pub(crate) fn point_aimed_at(world: &StaticWorld, aim: AimCm) -> Option<V3> {
+    (aim != AimCm::NONE && !on_floor(world, aim)).then(|| point_of(aim))
+}
+
 /// A real aim's point, in metres.
 fn point_of(aim: AimCm) -> V3 {
     V3::new(
@@ -902,7 +907,7 @@ mod tests {
         assert!(lies_on(&world, &bodies, aim));
         let shot_bodies = Bodies::of(&rows, 0, &rules);
         let gun = crate::weapon::SMG;
-        let (_, _, stop, hit) = shot::fire(
+        let (_, _, stop, met) = shot::fire(
             &world,
             &shot_bodies,
             &rules,
@@ -913,7 +918,11 @@ mod tests {
             false,
             0,
         );
-        assert_eq!((stop, hit), (shot::STOP_SOLDIER, Some(1)));
+        let (slot, level) = (1, false);
+        assert_eq!(
+            (stop, met),
+            (shot::STOP_SOLDIER, Some(shot::Met { slot, level }))
+        );
         let ledge = super::aim_point(&world, &bodies, camera, toward(v(10.0, 0.95, 0.0)));
         let (aim, from) = ledge.expect("an aim");
         assert_eq!((from, aim.x), (AimFrom::Hit, 1_000));
