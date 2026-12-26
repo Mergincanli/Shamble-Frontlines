@@ -42,13 +42,18 @@ function fakeIo(o = {}) {
     role = '', branch = 'cs/x', branchDiff = 'docs/a.md\n', staged = 'docs/a.md\n', unstaged = '',
     tracked = ['tools/gate.mjs', '.claude/scripts/checkpoint.mjs', 'tools/village.py', 'tools/preview.js', 'docs/a.md', 'changed.mjs'],
     changed = ['changed.mjs'], manifestSame = true, npmrc = [],
-    headSha = SHA, prHeadSha = headSha, fork = false, checks = [['gate', 'completed', 'success'], ['smoke', 'completed', 'success']],
+    headSha = SHA, prHeadSha = headSha, fork = false, checks: rawChecks = [['gate', 'completed', 'success'], ['smoke', 'completed', 'success']], noToolchain = false,
     prFiles = 'docs/a.md\t\n', ghFail = false,
     // kit-v3-5: total_count and changed_files default to what is listed (noTotal, noChanged leave the field out)
-    totalCount = checks.length, noTotal = false, changedFiles = lineCount(prFiles), noChanged = false,
+    totalCount: rawTotal, noTotal = false, changedFiles = lineCount(prFiles), noChanged = false,
     // kit-v3-5 (SA5-1): an untracked tools/npm-shrinkwrap.json, or a tracked one that differs from main's
     untrackedShrinkwrap = false, shrinkwrapDiffers = false,
   } = o;
+  // guard-repair: a green toolchain run rides every check list, unless the case names toolchain itself or opts out
+  // (noToolchain); a total_count the case sets counts that run too, so a count case keeps its own margin and reason
+  const rides = !noToolchain && !rawChecks.some(([n]) => n === 'toolchain');
+  const checks = rides ? [...rawChecks, ['toolchain', 'completed', 'success']] : rawChecks;
+  const totalCount = rawTotal === undefined ? checks.length : rawTotal + (rides ? 1 : 0);
   // prHeadSha is what the PR object reports as its head; headSha is the SHA the check-runs are keyed by (= the expected
   // head in the green case). They differ only in the "head moved" case, to isolate the head-equality check.
   const pr = (ref, n) => JSON.stringify({ number: n, head: { sha: prHeadSha, ref, repo: { full_name: fork ? 'someone/fork' : REPO } }, base: { repo: { full_name: REPO } }, ...(noChanged ? {} : { changed_files: changedFiles }) });
@@ -783,6 +788,7 @@ const kindOf = (d) => (d ? (d.ask !== undefined && d.deny === undefined ? 'ask' 
 const ASK = 'ask', DENY = 'deny';
 const OTHER = { 'cs/other': 'tools/gate.mjs\n' };
 // [name, input, expected kind, dayIo options, reason pattern]
+// ASK in these rows is the rules' kind; since NO-WAIT (guard-repair) the launcher refuses a marked ask at once (its census below)
 export const DAY_CASES = [
   // group "day ask-first (item 1)", through the shell
   ['A4s docs/STATUS.md', dsh('echo x > docs/STATUS.md'), null],
@@ -1598,10 +1604,11 @@ export const ROUTINE_FIX_CASES = [
   ['pr-advisor: remote control: git remote get-url origin', PRA, dsh('git remote get-url origin'), null],
   ['night: remote control: git remote', NIGHT, dsh('git remote'), null],
   ['night: git branch --edit-description (writes git config, waits for an editor)', NIGHT, dsh('git branch --edit-description'), DENY],
-  // day sessions are not changed by these rules (L12: a day fetch can repoint origin/main; Fi1-Fi3)
-  ['Fi1 day: fetch origin cs/evil:refs/remotes/origin/main goes on (L12)', DAY, dsh('git fetch origin cs/evil:refs/remotes/origin/main'), null],
-  ['Fi3 day: fetch ...:refs/remotes/origin/main && merge --ff-only origin/main goes on (L12)', DAY,
-    dsh('git fetch origin cs/evil:refs/remotes/origin/main && git merge --ff-only origin/main'), null],
+  // day sessions: the fetch rule reaches them since guard-repair (2026-12-01): the stated limit L12 is closed, so a day
+  // fetch that can repoint origin/main asks (Fi1, Fi3: moved cases, they went on before); the other rules stay routine-only
+  ['Fi1 day: fetch origin cs/evil:refs/remotes/origin/main asks (L12, closed by guard-repair)', DAY, dsh('git fetch origin cs/evil:refs/remotes/origin/main'), ASK],
+  ['Fi3 day: fetch ...:refs/remotes/origin/main && merge --ff-only origin/main asks (L12, closed by guard-repair)', DAY,
+    dsh('git fetch origin cs/evil:refs/remotes/origin/main && git merge --ff-only origin/main'), ASK],
   ['day: git branch origin/main cs/x goes on (unchanged)', DAY, dsh('git branch origin/main cs/x'), null],
   // step 9 (WT-NIGHT (a)), rows added only: the night's switch check also refuses a target it cannot resolve, which
   // hid the name rule in the switch rows above; these targets resolve and equal main in kit files, so the name rule
@@ -1899,10 +1906,11 @@ test("real git (fix round 2, SA-2): the auditor's routine rows are refused; orig
     assert.match((await run(NIGHT, 'git push origin cs/ok'))?.deny ?? '', /can't resolve refs\/remotes\/origin\/main/, 'no full ref: refused');
     g('fetch', '-q', 'origin', 'main');
     assert.equal(rev('refs/remotes/origin/main'), main0, 'setup: fetched again');
-    // day sessions: stated limit L12 (Fi1-Fi3 go on), the routines' rules do not reach them
-    assert.equal(await run('', forge), null, 'Fi1 (L12)');
+    // day sessions: the stated limit L12 is closed by guard-repair (2026-12-01): Fi1 and Fi3 ask (moved cases, they
+    // went on before); Fi2, the merge alone, goes on as before
+    assert.equal(kindOf(await run('', forge)), ASK, 'Fi1 (L12, closed)');
     assert.equal(await run('', 'git merge --ff-only origin/main'), null, 'Fi2');
-    assert.equal(await run('', `${forge} && git merge --ff-only origin/main`), null, 'Fi3 (L12)');
+    assert.equal(kindOf(await run('', `${forge} && git merge --ff-only origin/main`)), ASK, 'Fi3 (L12, closed)');
   } finally {
     if (prev === undefined) delete process.env.CLAUDE_PROJECT_DIR; else process.env.CLAUDE_PROJECT_DIR = prev;
     rmSync(root, { recursive: true, force: true });
@@ -3873,4 +3881,464 @@ test('real git (fix pass 4, P4-S4): a worktree under .gate/ or the scratchpad ca
     rmSync(root, { recursive: true, force: true });
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ---------- guard-repair (Mustafa's repair of 2026-12-01): each gap's rows are red on the guard before it ----------
+// [name, input, expected kind, a fresh io, reason pattern]
+const GH_IN = { owner: 'Mergincanli', repo: 'Shamble-Frontlines', pullNumber: 27, expectedHeadSha: SHA };
+const day2 = (label, lines, re, agentRe) => lines.flatMap((l) => [[`${label} ${l}: ask`, dsh(l), ASK, () => dayIo(), re],
+  [`${label} ${l}: an agent is refused`, dsh(l, { agent_id: 'a1' }), DENY, () => dayIo(), agentRe]]);
+const deny2 = (label, lines, re) => lines.flatMap((l) => [[`${label} ${l}: refused`, dsh(l), DENY, () => dayIo(), re],
+  [`${label} ${l}: an agent is refused`, dsh(l, { agent_id: 'a1' }), DENY, () => dayIo(), re]]);
+const still = (label, lines) => lines.map((l) => [`${label} ${l}: stays silent`, dsh(l), null, () => dayIo()]);
+const mon = (tool_input, extra = {}) => ({ ...dsh('', extra), tool_name: 'Monitor', tool_input });
+export const GR_CASES = [
+  // R4-1: a wrapper whose options carry command words, behind a program the guard does not strip
+  ...day2('R4-1', ['sudo env -Sgit push --force origin cs/x', 'sudo env --split-string=git push --force origin cs/x', 'sudo -- env -Sgh pr merge 1',
+    'setsid env -Sgit push --force origin cs/x', 'sudo env -u X -Sgit push --force origin cs/x', 'sudo env -iSgit push --force origin cs/x',
+    "sudo env -S'git push --force origin cs/x'", "sudo nice env -S'git push --force origin cs/x'", 'echo git push | sudo env -Sxargs sudo',
+    'echo git push | sudo env --split-string=xargs sudo', "echo git push | sudo env -S'xargs sudo'", 'echo git push | sudo /usr/bin/env -Sxargs sudo'],
+  /does not follow env \S+ behind/),
+  ...day2('R4-1 (xargs, as before)', ['echo git push | sudo xargs sudo'], /does not follow xargs \(its input adds words\) behind/),
+  ...still('R4-1', ['sudo env X=1 ls', 'sudo env -i ls -la', 'sudo env -u X ls', 'docker run img env', 'python -m venv env', 'setsid nice -n 5 ls',
+    `sudo ${'env '.repeat(8)}ls`]),
+  ...day2('R4-1', [`sudo ${'env '.repeat(9)}ls`], /does not follow more than 8 wrappers behind/),
+  // MAIN-REF: a fetch or pull that says where its refs land asks in a day session (an agent refused); a routine is refused
+  ...day2('MAIN-REF', ['git fetch . cs/e:refs/remotes/origin/main', 'git fetch origin +cs/e:refs/remotes/origin/main', 'git fetch origin +cs/e',
+    'git fetch --refmap=+refs/heads/cs/e:refs/remotes/origin/main origin cs/e', 'git fetch --refmap x origin cs/e', 'git fetch --stdin origin < .gate/r.txt',
+    'git fetch origin $R', 'git fetch origin "$(cat .gate/r.txt)"', 'git fetch origin cs/*', 'git fetch origin {a,b}', 'git pull origin cs/e:refs/remotes/origin/main',
+    'git fetch -q --stdin origin', 'git fetch https://github.com/o/r.git main'],
+  /names no refspec with ':' or '\+', no --refmap or --stdin and no word the shell expands/, /an agent's git (fetch|pull) names no refspec/),
+  // shortened spellings of the two options, with no option list
+  ...['git fetch --stdi origin', 'git fetch --st origin', 'git fetch --refm=x origin cs/e', 'git fetch --refma=x origin cs/e'].flatMap((l) => [
+    [`MAIN-REF (a shortened option, no option list) ${l}: ask`, dsh(l), ASK, () => ({ ...dayIo(), gitLongOptions: () => [] }), /names no refspec with/],
+    [`MAIN-REF (a shortened option, no option list) ${l}: an agent is refused`, dsh(l, { agent_id: 'a1' }), DENY, () => ({ ...dayIo(), gitLongOptions: () => [] }), /an agent's git fetch names no refspec/],
+    ...[NIGHT, PRA].map((role) => [`MAIN-REF (a shortened option, no option list) ${role}: ${l} is refused`, sh(l), DENY, () => ({ ...fakeIo({ role }), gitLongOptions: () => [] }), /names no refspec with/])]),
+  ...['git pull --stat origin main', 'git fetch --shallow-submodules origin main'].map((l) => [`MAIN-REF control (no option list): ${l} is not this rule's`, dsh(l, { cwd: '/p/.gate/x' }), null, () => ({ ...dayIo(), gitLongOptions: () => [] })]),
+  ...[NIGHT, PRA].flatMap((role) => ['git fetch --stdin origin', 'git fetch origin --stdin']
+    .map((l) => [`MAIN-REF ${role}: ${l} is refused`, sh(l), DENY, () => fakeIo({ role }), /no --refmap or --stdin/])),
+  ...still('MAIN-REF', ['git fetch', 'git fetch -q origin main', 'git fetch origin cs/x --prune', 'git fetch --all --tags', 'git pull --ff-only origin main',
+    'git fetch origin main --depth=1']),
+  ['MAIN-REF control: a routine fetches main', sh('git fetch -q origin main'), null, () => fakeIo({ role: NIGHT })],
+  // MAIN-REF, the other ways (his SAME-GAP-REST (a)): each closed way has a row that is red on the guard before it
+  ...day2('MAIN-REF (another way)', ['git push . cs/e:refs/remotes/origin/main', 'git push /p cs/e:refs/remotes/origin/main', 'git push file:///p cs/e:refs/replace/aaaa',
+    'git send-pack . cs/e:refs/remotes/origin/main', 'git fast-import', 'git symbolic-ref refs/remotes/origin/main refs/heads/cs/e', 'git symbolic-ref -d refs/remotes/origin/HEAD',
+    'git remote set-url origin /tmp/x', 'git remote add o2 .', 'git remote rename origin o2', 'git remote -v set-url origin /tmp/x',
+    'git config remote.origin.fetch +refs/heads/cs/e:refs/remotes/origin/main', 'git config url./tmp/x.insteadOf https://github.com/', 'git config include.path /tmp/x.cfg',
+    'git config set remote.origin.url /tmp/x', 'git config --add remote.origin.fetch x',
+    'git push $PWD cs/e:refs/remotes/origin/main', 'git push "$(pwd)" cs/e:refs/remotes/origin/main', 'git push -- . cs/e:refs/remotes/origin/main', 'git send-pack -- . cs/e:refs/remotes/origin/main',
+    'git push {.,x} cs/e:refs/remotes/origin/main', 'git push ~/r cs/e:refs/remotes/origin/main', 'git config includeIf.gitdir:/p/.path /tmp/x.cfg', 'git receive-pack . < .gate/p', 'git-receive-pack . < .gate/p', 'git http-backend < .gate/p',
+    'git config --edit', 'git config --global -e', 'git config edit'],
+  /can move origin\/main, the ref the main-folder rule trusts/, /an agent leaves git \S+ to the main session where it can move origin\/main/),
+  ...day2('MAIN-REF (a config variable)', ['export GIT_CONFIG_COUNT+=1 GIT_CONFIG_KEY_0+=remote.origin.url GIT_CONFIG_VALUE_0+=/tmp/e; git fetch origin',
+    'printf -v GIT_CONFIG_PARAMETERS x; export GIT_CONFIG_PARAMETERS; git fetch origin', 'read GIT_CONFIG_PARAMETERS < f; git fetch origin', 'declare -x GIT_CONFIG_PARAMETERS+=x; git fetch origin',
+    'HOME=.gate/h git fetch origin', 'XDG_CONFIG_HOME=.gate/x git fetch origin', 'export HOME=.gate/h; git fetch origin', 'git fetch origin; export HOME=.gate/h',
+    'GIT_REPLACE_REF_BASE=refs/heads/ git switch -c cs/n origin/main', 'export GIT_REPLACE_REF_BASE=refs/tags/; git merge --ff-only origin/main',
+    'read GIT_REPLACE_REF_BASE < f; export GIT_REPLACE_REF_BASE; git merge --ff-only origin/main',
+    'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.fetch GIT_CONFIG_VALUE_0=x git fetch origin',
+    'GIT_CONFIG_PARAMETERS="\'remote.origin.fetch=x\'" git fetch origin', 'GIT_CONFIG_GLOBAL=/tmp/x.cfg git fetch origin', "GIT_CONF''IG_COUNT=1 git fetch origin", 'export GIT_CONFIG_COUNT=1 && git fetch origin', 'env GIT_CONFIG_NOSYSTEM=1 git fetch origin'],
+  /sets a GIT_CONFIG variable, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME and runs git/, /an agent runs git on a line that sets no GIT_CONFIG variable, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME/),
+  ...still('MAIN-REF (a config variable: the same git lines without it)', ['git switch -c cs/n origin/main', 'git merge --ff-only origin/main']),
+  ...still('MAIN-REF (a config variable is only mentioned, or no git runs)', ["node -e 'const env = { GIT_CONFIG_NOSYSTEM: 1 }'", 'grep -rn GIT_CONFIG_GLOBAL tools', 'echo "x GIT_CONFIG_COUNT=1"',
+    'echo $HOME', 'HOME=.gate/h node tools/gate.mjs', 'export GIT_CONFIG_COUNT=1', 'ls ~/.config', 'git grep -n GIT_CONFIG_GLOBAL', 'git commit -m "docs: HOME and GIT_CONFIG_COUNT"']),
+  // MAIN-REF, git's own config files: a write through a file tool or the shell asks (an agent is refused)
+  ...['Write', 'Edit'].flatMap((t) => ['/home/u/.gitconfig', '/home/u/.config/git/config', '/etc/gitconfig'].flatMap((f) => [
+    [`MAIN-REF (git's own config file) ${t} ${f}: ask`, ded(t, f), ASK, () => dayIo(), /git's own config file/],
+    [`MAIN-REF (git's own config file) ${t} ${f}: an agent is refused`, ded(t, f, { agent_id: 'a1' }), DENY, () => dayIo(), /git's own config file/]])),
+  ...day2("MAIN-REF (git's own config file)", ['tee -a ~/.gitconfig', 'cat .gate/c >> /etc/gitconfig', 'cp .gate/c ~/.config/git/config', 'cp .gate/c /home/u/.gitconfig',
+    'cp .gate/x/.gitconfig ~/', 'cp -r .gate/x/. ~/.config/', 'cp -r .gate/x/. /etc'], /git's own config file/, /git's own config file/),
+  ...still("MAIN-REF (git's own config file)", ['echo hi > ~/notes.txt', 'cp a.txt ~/docs/', 'cp a.txt /tmp/x/', 'mkdir -p ~/.config/other']),
+  ...['cp -r .gate/c ~/.config', 'mv .gate/c ~/.config'].flatMap((l) => [
+    [`MAIN-REF (git's own config file) a folder above one that does not exist yet, ${l}: ask`, dsh(l), ASK, () => dayIo({ missing: ['/home/u/.config'] }), /a folder above git's own config file/],
+    [`MAIN-REF (git's own config file) a folder above one that does not exist yet, ${l}: an agent is refused`, dsh(l, { agent_id: 'a1' }), DENY, () => dayIo({ missing: ['/home/u/.config'] }), /a folder above git's own config file/]]),
+  ["MAIN-REF (git's own config file) control: a new folder elsewhere stays silent", dsh('cp -r .gate/c ~/new'), null, () => dayIo({ missing: ['/home/u/new'] })],
+  ["MAIN-REF (git's own config file) under XDG_CONFIG_HOME: ask", ded('Write', '/x/git/config'), ASK, () => { const io = dayIo(); io.env.XDG_CONFIG_HOME = '/x'; return io; }, /git's own config file/],
+  ...['/home/u/notes.txt', '/home/u/.config/other/config', '/home/u/.gitconfig.bak'].map((f) => [`MAIN-REF (git's own config file) control: Write ${f} stays silent`, ded('Write', f), null, () => dayIo()]),
+  ...still('MAIN-REF (another way)', ['git push origin cs/x', 'git symbolic-ref HEAD', 'git symbolic-ref --short refs/remotes/origin/HEAD', 'git remote', 'git remote -v',
+    'git remote get-url origin', 'git remote show origin', 'git config --get remote.origin.url', 'git config remote.origin.url', 'git config get remote.origin.url', 'git config user.name x']),
+  // MERGE-AGENT (his answer of 2026-12-01): a subagent never merges; the two merge routes his rules keep still work
+  ['MERGE-AGENT a day session\'s subagent is refused', ev('mcp__github__merge_pull_request', GH_IN, { agent_id: 'a1' }), DENY, () => fakeIo(), /a subagent never merges/],
+  ['MERGE-AGENT the PR Advisor routine\'s subagent is refused', ev('mcp__github__merge_pull_request', GH_IN, { agent_id: 'a1' }), DENY, () => fakeIo({ role: PRA }), /a subagent never merges/],
+  ['MERGE-AGENT control (a route he keeps): the PR Advisor routine\'s own merge step goes on', merge(), null, () => fakeIo({ role: PRA })],
+  ['MERGE-AGENT control (a route he keeps): a day session\'s revert runs in the main session', dsh(`git revert -m 1 ${SHA}`), null, () => dayIo()],
+  ['MERGE-AGENT control (a route he keeps): the revert\'s pull request merges through the github connector', merge(), null, () => fakeIo()],
+  // FLAG-POSITION: gh's noun and verb are read past its flags
+  ...deny2('FLAG-POSITION', ['gh -R o/r pr merge 27', 'gh pr -R o/r merge 27', 'gh --repo o/r pr merge 27', 'gh pr --repo=o/r merge 27', 'gh -Ro/r pr merge 27',
+    'gh -R o/r secret set X', 'gh -R o/r variable set X', 'gh -R o/r auth token', 'gh -R o/r repo delete o/r', 'gh repo -R o/r edit --visibility public',
+    'gh -R o/r alias set co x', 'gh alias import aliases.yml', 'gh -R o/r config set editor vim', 'gh -R o/r api -X POST repos/o/r/pulls',
+    'gh -R o/r api repos/o/r/issues -f title=x', 'gh --weird pr merge 27']),
+  ...day2('FLAG-POSITION', ['gh --weird pr view 5'], /does not follow gh's --weird before its command/),
+  ...day2('FLAG-POSITION', ['gh -h github.com auth token', 'gh config -h github.com set pager x', 'gh pr -h'], /does not follow gh's -h before its command/, /an agent runs gh without -h before its command/),
+  ...day2('FLAG-POSITION', ['gh -R o/r pr checkout 5'], /gh pr checkout would move it/),
+  ...still('FLAG-POSITION', ['gh pr view 5 --json state', 'gh -R o/r pr view 5', 'gh -Ro/r pr view 5', 'gh pr -R o/r list', 'gh api repos/o/r/pulls',
+    'gh api --paginate repos/o/r/pulls --jq .x', 'gh --version', 'gh pr list --help', 'gh -R -X api repos/o/r/pulls']),
+  ...[`gh pr -R ${REPO} view 5`, `gh -R ${REPO} pr view 5`, `gh --weird pr view 5`]
+    .map((l) => [`FLAG-POSITION, a routine names gh's command first: ${l}`, sh(l), DENY, () => fakeIo({ role: NIGHT })]),
+  ['FLAG-POSITION control: a routine reads a PR', sh('gh pr view 5'), null, () => fakeIo({ role: NIGHT })],
+  // MERGE-SCOPE: a merge tool under another connector name or a prefix
+  ...['mcp__plugin_engineering_github__merge_pull_request', 'mcp__gh__merge_pull_request', 'mcp__gh__enable_pr_auto_merge', 'mcp__a__b__merge_pull_request',
+    'mcp__github__x__merge_pull_request', 'mcp__github__x__enable_pr_auto_merge']
+    .flatMap((t) => [[`MERGE-SCOPE ${t}: refused`, ev(t, GH_IN), DENY, () => fakeIo(), /only through the github connector/],
+      [`MERGE-SCOPE ${t}: an agent is refused (MERGE-AGENT comes first)`, ev(t, GH_IN, { agent_id: 'a1' }), DENY, () => fakeIo(), /a subagent never merges/]]),
+  ['MERGE-SCOPE control: the github connector\'s merge reaches the merge check and goes on', merge(), null, () => fakeIo()],
+  ['MERGE-SCOPE control: another connector\'s other tool stays silent', ev('mcp__Miro__board_create', { name: 'x' }), null, () => fakeIo()],
+  ['MERGE-SCOPE control: a routine still uses no other connector', ev('mcp__gh__merge_pull_request', GH_IN), DENY, () => fakeIo({ role: PRA }), /connector is not used in routines/],
+  // the toolchain check joins gate and smoke at a merge
+  ['toolchain: a merge with no toolchain run is refused', merge(), DENY, () => fakeIo({ noToolchain: true }), /no toolchain check/],
+  ['toolchain: a failed run is refused', merge(), DENY, () => fakeIo({ checks: [['gate', 'completed', 'success'], ['smoke', 'completed', 'success'], ['toolchain', 'completed', 'failure']] }), /toolchain is not green/],
+  ['toolchain: a run still going is refused', merge(), DENY, () => fakeIo({ checks: [['gate', 'completed', 'success'], ['smoke', 'completed', 'success'], ['toolchain', 'in_progress', null]] }), /toolchain is still running/],
+  ['toolchain: the PR Advisor is refused too', merge(), DENY, () => fakeIo({ role: PRA, noToolchain: true }), /no toolchain check/],
+  ['toolchain control: green on all three goes on', merge(), null, () => fakeIo()],
+  // TOOL-SHELL: a tool that carries a shell line has it read as Bash's, as a background call, whatever
+  // the tool's name; its own rules still run after a silent line; a socket form is not for routines
+  ['TOOL-SHELL a day session: a refused line is refused', mon({ command: 'git push --force origin cs/x' }), DENY, () => dayIo(), /is not allowed here/],
+  ['TOOL-SHELL a day session: a kit write asks', mon({ command: 'echo x > .claude/settings.json' }), ASK, () => dayIo(), /kit and gate files ask first/],
+  ['TOOL-SHELL a day session: an agent\'s kit write is refused', mon({ command: 'echo x > .claude/settings.json' }, { agent_id: 'a1' }), DENY, () => dayIo()],
+  ['TOOL-SHELL a day session: git behind a program asks', mon({ command: 'sudo git push origin cs/x' }), ASK, () => dayIo(), /in front of git or gh/],
+  ...[NIGHT, PRA].flatMap((role) => [
+    [`TOOL-SHELL ${role}: a program off the routines' list is refused`, ev('Monitor', { command: 'tail -f x.log' }), DENY, () => fakeIo({ role }), /is not a routine program/],
+    [`TOOL-SHELL ${role}: git in a background call is refused`, ev('Monitor', { command: 'git status' }), DENY, () => fakeIo({ role }), /routines run git in the foreground/],
+    [`TOOL-SHELL ${role}: the socket form is refused`, ev('Monitor', { ws: { url: 'wss://example.com/x' } }), DENY, () => fakeIo({ role }), /routines don't read the web/],
+    [`TOOL-SHELL ${role}: a socket beside a shell line is refused`, ev('Monitor', { command: 'date', ws: { url: 'wss://example.com/x' } }), DENY, () => fakeIo({ role }), /routines don't read the web/],
+    [`TOOL-SHELL ${role}: the tool's name does not matter`, ev('Watch', { command: 'tail -f x.log' }), DENY, () => fakeIo({ role }), /is not a routine program/]]),
+  ['TOOL-SHELL a day session: the tool\'s name does not matter', { ...mon({ command: 'git push --force origin cs/x' }), tool_name: 'Watch' }, DENY, () => dayIo(), /is not allowed here/],
+  ['TOOL-SHELL a day session: a silent line does not hide a kit edit', { ...ded('Edit', '/p/.claude/settings.json'), tool_input: { file_path: '/p/.claude/settings.json', command: 'ls' } }, ASK, () => dayIo()],
+  ['TOOL-SHELL a routine: a silent line does not hide a kit edit', ev('Edit', { file_path: `${P}/.claude/settings.json`, command: 'date' }), DENY, () => fakeIo({ role: NIGHT })],
+  ['TOOL-SHELL control: a day session watches a log', mon({ command: 'tail -f .gate/x.log' }), null, () => dayIo()],
+  ['TOOL-SHELL control: a day session opens a socket', mon({ ws: { url: 'wss://example.com/x' } }), null, () => dayIo()],
+  ['TOOL-SHELL control: a routine reads the clock', ev('Monitor', { command: 'date' }), null, () => fakeIo({ role: NIGHT })],
+  // RUNNERS: a script named under .gate/ resolves inside .gate/
+  ...deny2('RUNNERS', ['node .gate/../tools/x.mjs', 'node .gate/a/../../x.js', 'node ./.gate/../x.mjs', 'cd tools && node .gate/../x.mjs', 'xvfb-run -a node .gate/../x.mjs',
+    'cd ./tools && node .gate/x.mjs', 'cd /tmp && node .gate/x.mjs', 'cd $X && node .gate/../x.mjs', 'node .gate/$X/x.mjs', 'node .gate/{..,a}/x.mjs', 'node .gate/*/x.mjs',
+    'node ".gate/$(cat .gate/n.txt)/x.mjs"'], /must be a file inside the project's \.gate\//),
+  ['RUNNERS a link out of .gate/ is refused', dsh('node .gate/out/x.mjs'), DENY, () => ({ ...dayIo(), realpath: (p) => (p.startsWith('/p/.gate/out') ? `/p/tools${p.slice(12)}` : p) }), /must be a file inside the project's \.gate\//],
+  ...still('RUNNERS', ['node .gate/x.mjs', 'node .gate/sub/y.js arg', 'node .gate/a/../b.mjs', 'node tools/gate.mjs', 'node .gate/x.mjs .gate/../data.json',
+    'cd .gate/w && node ../x.mjs', 'cd docs && node ../.gate/x.mjs', 'cd /p && node .gate/x.mjs 2>&1 | tail -5', 'echo a | cat\ncd /p && node .gate/x.mjs']),
+  ['RUNNERS control: from a worktree under .gate/', dsh('node .gate/x.mjs', { cwd: '/p/.gate/w' }), null, () => dayIo()],
+  // HERE-DOCUMENT: a body the shell expands
+  ...day2('HERE-DOCUMENT', ['cat <<EOF\n$(git push origin cs/x)\nEOF', 'cat <<EOF\n`git push origin cs/x`\nEOF', 'cat <<-EOF\n\t$(git push origin cs/x)\n\tEOF',
+    'cat <<EOF\na \\\nEOF\ngit status\nEOF', 'cat <<EOF > .gate/x.txt\n$HOME\nEOF'], /a here-document body the shell expands/),
+  ...still('HERE-DOCUMENT', ["cat <<'EOF'\n$(git push origin cs/x)\nEOF", 'cat <<"EOF"\n`x` \\\nEOF', 'cat <<\\EOF\n$(x)\nEOF', 'cat <<EOF\nplain words, 100% plain\nEOF',
+    'cat <<EOF > .gate/x.txt\nline one\nline two\nEOF']),
+  // the fix pass (the one review pass): a row of its own for each member of a closed path that had none
+  ...day2('FLAG-POSITION', ['gh --weird api repos/o/r/pulls'], /does not follow gh's --weird before its command/, /an agent runs gh without --weird before its command/),
+  ['FLAG-POSITION gh --weird pr checkout 5, outside the main folder: ask', dsh('gh --weird pr checkout 5', { cwd: '/p/.gate/x' }), ASK, () => dayIo(), /does not follow gh's --weird before its command/],
+  ...still('FLAG-POSITION', ['gh --repo=o/r pr view 5', 'gh pr --help']),
+  ...day2('MAIN-REF (a config variable)', ['export GIT_CONFIG_PARAMETERS; git fetch origin', 'declare -x GIT_CONFIG_PARAMETERS; git fetch origin', 'typeset -x GIT_CONFIG_PARAMETERS; git fetch origin',
+    'local GIT_CONFIG_PARAMETERS; git fetch origin', 'readonly GIT_CONFIG_PARAMETERS; git fetch origin', 'printf -v GIT_CONFIG_PARAMETERS x; git fetch origin', 'read HOME < f; git fetch origin',
+    'read XDG_CONFIG_HOME < f; git fetch origin'],
+  /sets a GIT_CONFIG variable, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME and runs git/, /an agent runs git on a line that sets no GIT_CONFIG variable, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME/),
+  ...day2('MAIN-REF (another way)', ['git push `pwd` cs/e:refs/remotes/origin/main', 'git push * cs/e', 'git push ?? cs/e', 'git push [.] cs/e', 'git symbolic-ref --delete refs/remotes/origin/HEAD'],
+  /can move origin\/main, the ref the main-folder rule trusts/, /an agent leaves git \S+ to the main session where it can move origin\/main/),
+  ...day2('MAIN-REF', ['git fetch origin `cat .gate/r.txt`', 'git fetch origin cs/e?x', 'git fetch origin cs/[e]'],
+  /names no refspec with ':' or '\+', no --refmap or --stdin and no word the shell expands/, /an agent's git (fetch|pull) names no refspec/),
+  ['MAIN-REF git pull that says where its refs land, outside the main folder: ask', dsh('git pull origin cs/e:refs/remotes/origin/main', { cwd: '/p/.gate/x' }), ASK, () => dayIo(), /names no refspec with/],
+  ...deny2('RUNNERS', ['node .gate/`x`/a.mjs', 'node .gate/.?/x.mjs', 'node .gate/.[.]/x.mjs'], /must be a file inside the project's \.gate\//),
+];
+for (const [name, input, want, io, re] of GR_CASES) {
+  test(`guard-repair: ${name}`, async () => {
+    const d = await decide(input, io());
+    assert.equal(kindOf(d), want, JSON.stringify(d));
+    if (re) assert.match(d.deny ?? d.ask, re);
+  });
+}
+const GR_MUTANTS = [
+  ['R4-1 a wrapper whose options carry words is read behind a program', 'return Boolean(o?.split || o?.input);', 'return Boolean(o?.input);'],
+  ['R4-1 keeps xargs', 'return Boolean(o?.split || o?.input);', 'return Boolean(o?.split);'],
+  ['FLAG-POSITION -R takes its value', "else if (t === '-R' || t === '--repo') k++;", ''],
+  ['FLAG-POSITION an attached -R is known', '(-R.|--repo=|', '(--repo=|'],
+  ['FLAG-POSITION --repo= is known', '-R.|--repo=|', '-R.|'],
+  ['FLAG-POSITION --help before the command is known', '|--help$|--version$)/', '|--version$)/'],
+  ['FLAG-POSITION the api path asks for a flag it does not follow', '    return unread();\n', '    return null;\n'],
+  ['FLAG-POSITION the checkout path asks for a flag it does not follow', "mainFolderMove('pr checkout', [], vcwd, io, input) ?? unread();", "mainFolderMove('pr checkout', [], vcwd, io, input);"],
+  ['FLAG-POSITION -h before the verb is not followed', '--help$|--version$)/', '--help$|-h$|--version$)/'],
+  ['FLAG-POSITION a flag the guard does not follow asks', 'odd ??= t;', ';'],
+  ['FLAG-POSITION alias import', "/^(set|import)$/.test(sub2)", "sub2 === 'set'"],
+  ['FLAG-POSITION api reads its words after the noun', 'for (let i = at + 1; i < argv.length; i++) {', 'for (let i = 2; i < argv.length; i++) {'],
+  ['FLAG-POSITION a routine names the command first', 'if (role && (at !== 1 || ', 'if (false && (at !== 1 || '],
+  ['MERGE-SCOPE the exact tool name', 'tool !== `mcp__github__${last}`', "server !== 'github'"],
+  ['MERGE-SCOPE the last part of the name', "const last = tool.split('__').pop();", 'const last = name;'],
+  ['toolchain is required at a merge', "for (const nm of ['gate', 'smoke', 'toolchain']) {", "for (const nm of ['gate', 'smoke']) {"],
+  ['TOOL-SHELL a tool\'s line is read', "const shell = ti.command !== undefined ? await bash(", 'const shell = false ? await bash('],
+  ['TOOL-SHELL its refusal or ask stands', 'if (shell) return shell;', ''],
+  ['TOOL-SHELL such a call runs in the background', "input.tool_name !== 'Bash' || ", ''],
+  ['TOOL-SHELL the socket form is off for routines', 'if (role && ti.ws !== undefined) return deny(', 'if (false) return deny('],
+  ['R4-1 a ninth such word asks', "?? (seen > 8 ? 'more than 8 wrappers' : null)", '?? null'],
+  ['MAIN-REF a day session asks', '    if (role) return deny(`routine (${role}): ${how}`);\n', '    if (role) return deny(`routine (${role}): ${how}`);\n    return null;\n'],
+  ['MAIN-REF --stdin', '/^--(st(d(in?)?)?$|refma?(=|$))|[$`*?[{]/.test(w) || ', '/[$`*?[{]/.test(w) || '],
+  ['MAIN-REF a shortened --stdin', '/^--(st(d(in?)?)?$|', '/^--(stdin$|'],
+  ['MAIN-REF a shortened --refmap', '|refma?(=|$))|', '|refmap(=|$))|'],
+  ['MAIN-REF another way: a push to a path or URL', "(sub === 'push' || sub === 'send-pack') && /^[.~\\/$`]|[:*?[{]/.test(rest.find((w) => w !== '--') ?? '')", 'false'],
+  ['MAIN-REF another way: send-pack', "(sub === 'push' || sub === 'send-pack')", "(sub === 'push')"],
+  ["MAIN-REF another way, the remote word: a dot", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[~\\/$`]|[:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a slash", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~$`]|[:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a dollar", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/`]|[:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a backtick", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$]|[:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a colon", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a star", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a question mark", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a bracket", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*?{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a brace", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*?[]/.test(rest.find("],
+  ['MAIN-REF another way: a home-folder path as the remote', '/^[.~\\/$`]|[:*?[{]/.test(rest.find(', '/^[.\\/$`]|[:*?[{]/.test(rest.find('],
+  ['MAIN-REF another way: the remote after --', "rest.find((w) => w !== '--') ?? ''", "rest[0] ?? ''"],
+  ['MAIN-REF another way: fast-import', '/^(fast-import|receive-pack|http-backend)$/.test(sub)', '/^(receive-pack|http-backend)$/.test(sub)'],
+  ['MAIN-REF another way: receive-pack', '/^(fast-import|receive-pack|http-backend)$/.test(sub)', '/^(fast-import|http-backend)$/.test(sub)'],
+  ['MAIN-REF another way: http-backend', '/^(fast-import|receive-pack|http-backend)$/.test(sub)', '/^(fast-import|receive-pack)$/.test(sub)'],
+  ['MAIN-REF another way: the config editor by its word', "(args[0] === 'edit' || ", '('],
+  ['MAIN-REF another way: the config editor by its option', "args.some((a) => /^(-e|--edit)$/.test(a)) || ", ''],
+  ['MAIN-REF another way: symbolic-ref with a target', '(rest.length > 1 || args.some((w) => /^(-d|--delete)$/.test(w)))', '(args.some((w) => /^(-d|--delete)$/.test(w)))'],
+  ['MAIN-REF another way: symbolic-ref -d', '(rest.length > 1 || args.some((w) => /^(-d|--delete)$/.test(w)))', '(rest.length > 1)'],
+  ['MAIN-REF another way: symbolic-ref, the short delete option', '/^(-d|--delete)$/.test(w)', '/^(--delete)$/.test(w)'],
+  ['MAIN-REF another way: symbolic-ref, the long delete option', '/^(-d|--delete)$/.test(w)', '/^(-d)$/.test(w)'],
+  ['MAIN-REF another way: git remote that writes', ": sub === 'remote' && !(!args.length", ": false && !(!args.length"],
+  ['MAIN-REF another way: -v before a writing form', '(args.length === 1 && /^(-v|--verbose)$/.test(args[0])))', '/^(-v|--verbose)$/.test(args[0]))'],
+  ['MAIN-REF another way: a remote key', '/^(remote|url|include|includeif)\\./i', '/^(url|include|includeif)\\./i'],
+  ['MAIN-REF another way: a url key', '/^(remote|url|include|includeif)\\./i', '/^(remote|include|includeif)\\./i'],
+  ['MAIN-REF another way: an include key', '/^(remote|url|include|includeif)\\./i', '/^(remote|url|includeif)\\./i'],
+  ['MAIN-REF another way: an includeIf key', '/^(remote|url|include|includeif)\\./i', '/^(remote|url|include)\\./i'],
+  ['MAIN-REF another way: the read forms stay', "\n      && !(args.length === 1 || (args.length === 2 && /^(--get|get)$/.test(args[0]))))) ? ", ')) ? '],
+  ['MAIN-REF another way: an agent is refused', 'if (moves) {\n    return !input.agent_id ? ask(', 'if (moves) {\n    return true ? ask('],
+  ['MAIN-REF a config variable set on a line that runs git', "if (setsConfig && prog === 'git') {", 'if (false) {'],
+  ['MAIN-REF a config variable: only where git runs', "if (setsConfig && prog === 'git') {", 'if (setsConfig) {'],
+  ['MAIN-REF a config variable: only a setting, not a mention', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)', '/GIT_CONFIG|HOME/.test(w)'],
+  ['MAIN-REF a config variable: NAME+=value', '|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)', '|HOME|XDG_CONFIG_HOME)=/.test(w)'],
+  ['MAIN-REF a config variable: the bare name after export or read', "\n    || (/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w) && /^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0]))));", '));'],
+  ['MAIN-REF a config variable: HOME', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|XDG_CONFIG_HOME)\\+?=/.test(w)'],
+  ['MAIN-REF a config variable: XDG_CONFIG_HOME', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME)\\+?=/.test(w)'],
+  ['MAIN-REF the variable that changes git\'s objects, set', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)', '/^(GIT_CONFIG\\w*|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)'],
+  ['MAIN-REF the variable that changes git\'s objects, by its bare name', '(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)', '(/^(GIT_CONFIG\\w*|HOME|XDG_CONFIG_HOME)$/.test(w)'],
+  ["MAIN-REF a config variable by its bare name: a GIT_CONFIG name", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)", "(/^(GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)"],
+  ["MAIN-REF a config variable by its bare name: HOME", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|XDG_CONFIG_HOME)$/.test(w)"],
+  ["MAIN-REF a config variable by its bare name: XDG_CONFIG_HOME", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME)$/.test(w)"],
+  ["MAIN-REF a config variable by its bare name, after: export", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: declare", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|typeset|local|readonly|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: typeset", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|local|readonly|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: local", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|typeset|readonly|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: readonly", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|typeset|local|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: read", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|typeset|local|readonly|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: printf", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|typeset|local|readonly|read)$/.test(c.argv[0])"],
+  ["MAIN-REF git's own config files ask", 'if (gitConfigs(io).includes(fold(abs, io))) return ', 'if (false) return '],
+  ["MAIN-REF git's own config files: a folder above one", 'if (relIn(fold(abs, io), pd) === null && gitConfigs(io).some((f) => relIn(fold(abs, io), f) !== null)) return ', 'if (false) return '],
+  ["MAIN-REF git's own config files: the one under XDG_CONFIG_HOME", "join(io.env?.XDG_CONFIG_HOME || join(io.home ?? '', '.config'), 'git', 'config')", "join(io.home ?? '', '.config', 'git', 'config')"],
+  ['MERGE-AGENT a subagent never merges', "if (input.agent_id && /__(merge_pull_request|enable_pr_auto_merge)$/.test(tool)) return deny(", 'if (false) return deny('],
+  ["MAIN-REF a word the shell expands: a dollar", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[`*?[{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a backtick", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$*?[{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a star", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$`?[{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a question mark", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$`*[{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a bracket", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$`*?{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a brace", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$`*?[]/.test(w) || "],
+  ['RUNNERS the name resolves inside .gate/', "|| !insideDir(argv[1], join(io.projectDir, '.gate'), vcwd, io))) {", ')) {'],
+  ['RUNNERS the project\'s .gate/, not the folder\'s', "join(io.projectDir, '.gate'), vcwd, io))) {", "resolve(vcwd, '.gate'), vcwd, io))) {"],
+  ["RUNNERS a word the shell expands: a dollar", "(/[$`*?[{]/.test(argv[1]) || ", "(/[`*?[{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a backtick", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$*?[{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a star", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$`?[{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a question mark", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$`*[{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a bracket", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$`*?{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a brace", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$`*?[]/.test(argv[1]) || "],
+  ['RUNNERS a ./ before .gate/ is read', "/^(\\.\\/)*\\.gate\\//.test(argv[1] ?? '')", "/^\\.gate\\//.test(argv[1] ?? '')"],
+  ['HERE-DOCUMENT an expanded body is read', 'raw: d === s.slice(from, i) }', 'raw: false }'],
+  ['HERE-DOCUMENT a backslash in the body counts', '/[\\\\$`]/.test(lines.slice(0, k)', '/[`$]/.test(lines.slice(0, k)'],
+  ['HERE-DOCUMENT a backtick in the body counts', '/[\\\\$`]/.test(lines.slice(0, k)', '/[\\\\$]/.test(lines.slice(0, k)'],
+  ['HERE-DOCUMENT a $ in the body counts', '/[\\\\$`]/.test(lines.slice(0, k)', '/[\\\\`]/.test(lines.slice(0, k)'],
+];
+test('guard-repair, mutation runs: every repaired rule is needed by some case', async () => {
+  const src = readFileSync(join(HERE, 'routine-guard.mjs'), 'utf8');
+  const dir = mkdtempSync(join(tmpdir(), 'guard-repair-mut-'));
+  const survivors = [];
+  try {
+    for (const [i, [label, from, to]] of GR_MUTANTS.entries()) {
+      assert.equal(src.split(from).length - 1, 1, `mutant "${label}": its target text occurs exactly once`);
+      const file = join(dir, `g${i}.mjs`);
+      writeFileSync(file, src.replace(from, () => to));
+      const m = await import(pathToFileURL(file).href);
+      let caught = false;
+      for (const [, input, want, io] of GR_CASES) {
+        let d;
+        try { d = await m.decide(input, io()); } catch { d = 'threw'; }
+        if ((d === 'threw' ? 'threw' : kindOf(d)) !== want) { caught = true; break; }
+      }
+      if (!caught) survivors.push(label);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  assert.deepEqual(survivors, [], `mutants no case catches: ${survivors.join('; ')}`);
+});
+// ---------- NO-WAIT (FU-P4b, guard-repair; his word of 25 December): in a day session a line the guard cannot read or
+// resolve is refused at once, by the launcher, instead of asked; a kit or gate write it can read keeps its ask ----------
+// [name, input, a fresh io, the mark's pattern (null: an ask with no mark)]. The four real cases are rebuilt from the
+// forms the main Advisor named; Builder V11's own lines are not in this repository.
+const NWX = /^refused at once, not asked \(NO-WAIT\): /;
+export const NW_CASES = [
+  ['real case 1 (rebuilt): a sed in-place edit whose script word is read as a file name', dsh("sed -i 's/a*/b/' src/x.js"), () => dayIo(), /sed writes s\/a\*\/b\/, which the guard cannot resolve .*give a sed script with -e/],
+  ['real case 2 (rebuilt): a relative redirect after a cd in a line with a pipe', dsh('cd legacy && grep -n x a.js | head -3 > out.txt'), () => dayIo(), /a redirect writes the relative out\.txt where the guard cannot tell the folder .*write to an absolute path/],
+  ['real case 3 (rebuilt): a relative tee target after a cd in a line with a pipe', dsh('cd legacy && node t.js | tee out.txt'), () => dayIo(), /tee writes the relative out\.txt where the guard cannot tell the folder/],
+  ['real case 4 (rebuilt): an input-fed program in front of the edit', dsh("ls src | xargs sed -i 's/a/b/'"), () => dayIo(), /does not follow xargs.* in front of a command; write the command plainly/],
+  ['a readable kit write still asks (shell)', dsh("sed -i -e 's/a/b/' .claude/settings.json"), () => dayIo(), null],
+  ['a readable kit write still asks (Edit tool)', ded('Edit', '/p/.claude/settings.json'), () => dayIo(), null],
+  ['an unparsed form: a comment', dsh('ls # list'), () => dayIo(), /can't fully read this line \(a comment\); write it without that/],
+  ['an unparsed form: a line continuation', dsh('ls \\\n -la'), () => dayIo(), /can't fully read this line \(a line continuation\)/],
+  ['an unparsed form: a here-document body the shell expands', dsh('cat <<EOF\n$(x)\nEOF'), () => dayIo(), /a here-document body the shell expands.*a quoted here-document delimiter/],
+  ['a wrapper form not followed', dsh('env -C /tmp git status'), () => dayIo(), /does not follow env -C in front of a command/],
+  ['git behind a program the guard does not read', dsh('sudo git push origin cs/x'), () => dayIo(), /does not read sudo in front of git or gh; run git or gh as their own command/],
+  ['an input-fed wrapper behind a program', dsh('echo x | sudo xargs sudo'), () => dayIo(), /does not follow xargs.* behind sudo/],
+  ['a word-carrying wrapper behind a program', dsh('sudo env -Sgit status'), () => dayIo(), /does not follow env -S behind sudo/],
+  ["a line naming the variables that move git's folder", dsh('grep -rn GIT_DIR docs'), () => dayIo(), /names GIT_DIR.*search for those names with the Grep tool, or cd to that folder in a call of its own/],
+  ["the same line for a subagent: an ask the launcher refuses", dsh('grep -rn GIT_DIR docs', { agent_id: 'a1' }), () => dayIo(), /names GIT_DIR/],
+  ["a line that sets git's config variables and runs git", dsh('HOME=.gate/h git fetch origin'), () => dayIo(), /sets a variable that changes the config or objects git reads/],
+  ['a write target the shell expands', dsh('echo x > out-*.txt'), () => dayIo(), /a redirect writes out-\*\.txt, which the guard cannot resolve/],
+  ['two targets: a kit write first, then one the shell expands (the mark is carried)', dsh('echo x | tee .claude/settings.json out-*.txt'), () => dayIo(), /tee writes out-\*\.txt, which the guard cannot resolve/],
+  ['a relative target after a cd the guard cannot follow', dsh('cd $X && echo x > out.txt'), () => dayIo(), /writes the relative out\.txt where the guard cannot tell the folder/],
+  ['a folder write git could not list', dsh('cp a.txt /p/docs/'), () => dayIo({ wtFail: true }), /git could not list what \/p\/docs\/ reaches/],
+  ["gh flags before its command", dsh('gh --weird pr view 5'), () => dayIo(), /does not follow gh's --weird before its command; put gh's flags after its command/],
+  ['a fetch with refspecs from its input', dsh('git fetch --stdin origin < .gate/r.txt'), () => dayIo(), /takes refspecs from its input or from a word the shell expands/],
+  ['a fetch with a word the shell expands', dsh('git fetch origin $R'), () => dayIo(), /takes refspecs from its input or from a word the shell expands/],
+  ['a mixed fetch: a readable refspec and an expanded word (the mark wins)', dsh('git fetch origin cs/a:cs/b $R'), () => dayIo(), /takes refspecs from its input/],
+  ['a push to a remote the shell expands', dsh('git push $PWD cs/e:refs/remotes/origin/main'), () => dayIo(), /remote is a word the shell expands/],
+  ['a mixed push remote: a path with a glob (the mark wins)', dsh('git push /tmp/* cs/e'), () => dayIo(), /remote is a word the shell expands/],
+  ['a main-folder switch the guard cannot tell', dsh('git switch -'), () => dayIo(), /cannot tell what this git switch does to the main folder/],
+  ['a main-folder merge after an earlier git step in the line', dsh('git fetch -q origin main && git merge --ff-only cs/x'), () => dayIo({ diffs: { 'cs/x': '' } }), /could move cs\/x/],
+  ['a main-folder switch the guard cannot compare', dsh('git switch cs/y'), () => dayIo(), /can't compare cs\/y/],
+  ['a main-folder move after a folder change the guard cannot follow', dsh('cd $X && git switch cs/x'), () => dayIo({ diffs: { 'cs/x': '.claude/settings.json' } }), /after a folder change the guard cannot follow, it cannot tell whether git moves the main folder/],
+  ['kept: a fetch refspec that says where refs land', dsh('git fetch origin cs/e:refs/remotes/origin/main'), () => dayIo(), null],
+  ['kept: a push to a path', dsh('git push . cs/e:refs/remotes/origin/main'), () => dayIo(), null],
+  ['kept: a ref writer that reads its input', dsh('git fast-import'), () => dayIo(), null],
+  ['kept: a readable main-folder move', dsh('git switch cs/x'), () => dayIo({ diffs: { 'cs/x': '.claude/settings.json' } }), null],
+  ['a kit write first, then a form the guard cannot read: the first text stays, the mark is carried', dsh('echo x > .claude/settings.json; ls # list'), () => dayIo(), /a comment/],
+  ['a form the guard cannot read first, then a kit write', dsh('ls # list\necho x > .claude/settings.json'), () => dayIo(), /a comment/],
+  ['a kit write first, then a gh part the guard cannot follow: its mark is carried', dsh('echo x > .claude/settings.json; gh --weird pr view 5'), () => dayIo(), /gh's --weird/],
+  ['a kit write first, then a later command writes a target the shell expands: its mark is carried', dsh('echo x > .claude/settings.json; echo y > out-*.txt'), () => dayIo(), /writes out-\*\.txt, which the guard cannot resolve/],
+];
+for (const [name, input, io, mark] of NW_CASES) {
+  test(`NO-WAIT: ${name}`, async () => {
+    const d = await decide(input, io());
+    assert.equal(kindOf(d), ASK, `the rules' kind stays an ask: ${JSON.stringify(d)}`);
+    if (mark) { assert.match(d.noWait ?? '', NWX); assert.match(d.noWait, mark); } else assert.equal(d.noWait, undefined, JSON.stringify(d));
+  });
+}
+// the census: every ask of the day tables is marked (the launcher refuses it at once) or one of the kept classes
+const keptAsk = (t) => !/the guard |the line (names|sets)/.test(t) && /^(kit and gate files ask first in a day session: |the main folder stays on main's reviewed rules)/.test(t);
+test('NO-WAIT census: every day ask is marked or one of the kept classes (a readable kit write or a readable protected git step)', async () => {
+  const rows = [...DAY_CASES.map(([n, i, w, o]) => [n, i, w, () => dayIo(o)]), ...PASS3_DAY_CASES.map(([n, i, w, o]) => [n, i, w, () => dayIo(o)]),
+    ...GR_CASES, ...NW_CASES.map(([n, i, io]) => [n, i, ASK, io])];
+  const tally = { marked: 0, kept: 0 }, odd = [];
+  for (const [name, input, want, io] of rows) {
+    if (want !== ASK) continue;
+    const d = await decide(input, io());
+    if (d?.ask === undefined) continue; // the row's own test reports a kind that moved
+    if (d.noWait !== undefined) { tally.marked++; if (!NWX.test(d.noWait)) odd.push(`${name}: a mark without the NO-WAIT text`); }
+    else if (keptAsk(d.ask)) tally.kept++;
+    else odd.push(`${name}: ${d.ask.slice(0, 120)}`);
+  }
+  console.log(`NO-WAIT census: ${tally.marked} marked, ${tally.kept} kept`);
+  assert.deepEqual(odd, []);
+  assert.ok(tally.marked > 100 && tally.kept > 20, JSON.stringify(tally));
+});
+// through the real launcher with the real rules, as the hook runs it, in a project folder of its own
+const runLauncher = (launcher, input, env = {}) => {
+  const r = spawnSync(process.execPath, [launcher], { input: JSON.stringify(input), encoding: 'utf8', timeout: 30000,
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env } });
+  const out = r.stdout ? JSON.parse(r.stdout) : null;
+  return { status: r.status, kind: out?.hookSpecificOutput?.permissionDecision ?? out?.hookSpecificOutput?.decision?.behavior ?? out?.decision ?? null,
+    reason: out?.hookSpecificOutput?.permissionDecisionReason ?? out?.hookSpecificOutput?.decision?.message ?? out?.reason ?? '' };
+};
+const NW_LAUNCH = [
+  ['real case 1 (rebuilt) is refused at once', "sed -i 's/a*/b/' src/x.js", {}, 'deny', /give a sed script with -e/],
+  ['real case 2 (rebuilt) is refused at once', 'cd legacy && grep -n x a.js | head -3 > out.txt', {}, 'deny', /write to an absolute path/],
+  ['real case 3 (rebuilt) is refused at once', 'cd legacy && node t.js | tee out.txt', {}, 'deny', /write to an absolute path/],
+  ['real case 4 (rebuilt) is refused at once', "ls src | xargs sed -i 's/a/b/'", {}, 'deny', /does not follow xargs/],
+  ["a subagent's line naming git's folder variables is refused", 'grep -rn GIT_DIR docs', { agent_id: 'a1' }, 'deny', /names GIT_DIR/],
+  ['a readable kit write in the shell still asks', "sed -i -e 's/a/b/' .claude/settings.json", {}, 'ask', /ask first in a day session: \.claude\/settings\.json/],
+  ["a subagent's input-fed line is refused, as before", "ls src | xargs sed -i 's/a/b/'", { agent_id: 'a1' }, 'deny', /an agent runs commands without xargs/],
+];
+test('NO-WAIT through the real launcher: the four real cases are refused at once, a readable kit write still asks', () => {
+  const proj = mkdtempSync(join(tmpdir(), 'nw-proj-'));
+  try {
+    for (const [name, command, extra, want, re] of NW_LAUNCH) {
+      const r = runLauncher(join(HERE, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd: proj, ...extra }, { CLAUDE_PROJECT_DIR: proj });
+      assert.equal(r.status, 0, name);
+      assert.equal(r.kind, want, `${name}: ${JSON.stringify(r)}`);
+      assert.match(r.reason, re, name);
+      if (want === 'deny' && !extra.agent_id) assert.match(r.reason, NWX, name);
+    }
+    const e = runLauncher(join(HERE, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: join(proj, '.claude', 'settings.json') }, cwd: proj }, { CLAUDE_PROJECT_DIR: proj });
+    assert.equal(e.kind, 'ask', `an Edit-tool kit write still asks: ${JSON.stringify(e)}`);
+    const n = runLauncher(join(HERE, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cd legacy && grep -n x a.js | head -3 > out.txt' }, cwd: proj }, { CLAUDE_PROJECT_DIR: proj, SHAMBLE_ROLE: 'night-shift' });
+    assert.equal(n.kind, 'deny', 'a routine is refused, as before');
+    assert.doesNotMatch(n.reason, NWX, 'a routine keeps its own refusal');
+    for (const ev of ['PermissionRequest', 'ConfigChange']) {
+      const p = runLauncher(join(HERE, 'guard.mjs'), { hook_event_name: ev, tool_name: 'Bash', tool_input: { command: 'ls # list' }, source: 'project_settings' }, { CLAUDE_PROJECT_DIR: proj });
+      assert.equal(p.kind, null, `${ev} in a day session prints nothing, as before`);
+    }
+  } finally { rmSync(proj, { recursive: true, force: true }); }
+});
+test('NO-WAIT through the launcher: a malformed mark still prints a refusal, never nothing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nw-mark-'));
+  try {
+    copyFileSync(join(HERE, 'guard.mjs'), join(dir, 'guard.mjs'));
+    for (const mark of ["''", '{}', 'null']) {
+      writeFileSync(join(dir, 'routine-guard.mjs'), `export const decide = () => ({ ask: 'the ask', noWait: ${mark} }); export const realIo = () => ({});`);
+      const r = runLauncher(join(dir, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'ls' } });
+      assert.equal(r.kind, 'deny', `mark ${mark}: ${JSON.stringify(r)}`);
+      assert.ok(r.reason.length > 0, `mark ${mark}: a reason is printed`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+const NW_MUTANTS = [
+  ['the helper keeps the mark', '(noWait === undefined ? { ask: reason } : { ask: reason, noWait })', '({ ask: reason })'],
+  ["the variables that move git's folder", 'lost = `${NW}the line names GIT_DIR', 'void `${NW}the line names GIT_DIR'],
+  ['an unparsed form', "lost ??= `${NW}the guard can't fully read", "void `${NW}the guard can't fully read"],
+  ['a wrapper form not followed', 'lost ??= `${NW}the guard does not follow ${u.unreadable}', 'void `${NW}the guard does not follow ${u.unreadable}'],
+  ['git or gh behind a program', 'lost ??= `${NW}the guard does not read', 'void `${NW}the guard does not read'],
+  ['a wrapper behind a program', 'lost ??= `${NW}the guard does not follow ${xu}', 'void `${NW}the guard does not follow ${xu}'],
+  ["git's config variables", 'lost ??= `${NW}the line sets a variable', 'void `${NW}the line sets a variable'],
+  ['the shell-write mark is carried', '      lost ??= w?.noWait;\n', ''],
+  ['the git and gh marks are carried', 'lost ??= r.noWait ?? (', 'lost ??= null ?? ('],
+  ['a main-folder check after a folder change the guard cannot follow', '(dirs.known || !/^the main folder stays/.test(r.ask) ? null :', '(true ? null :'],
+  ["the line's mark is set on its first ask", 'return lost && dayAsk ? { ...dayAsk, noWait: lost } : dayAsk;', 'return dayAsk;'],
+  ['a write target the shell expands', 'lost ??= `${NW}${what} writes ${raw}, which', 'void `${NW}${what} writes ${raw}, which'],
+  ['a relative target in a folder the guard cannot tell', 'lost ??= `${NW}${what} writes the relative', 'void `${NW}${what} writes the relative'],
+  ['a folder git could not list', 'if (/could not list/.test(rel)) lost ??=', 'if (false) lost ??='],
+  ["the writes' mark is set on their first ask", 'return lost ? { ...first, noWait: lost } : first;', 'return first;'],
+  ['a push remote the shell expands', "/^(push|send-pack)$/.test(sub) && /^[$`]|[*?[{]/.test(rest.filter(", "false && /^[$`]|[*?[{]/.test(rest.filter("],
+  ['fetch refspecs from input', '/^--st(d(in?)?)?$|[$`*?[{]/.test(w))\n', '/[$`*?[{]/.test(w))\n'],
+  ['fetch refspecs in a word the shell expands', '/^--st(d(in?)?)?$|[$`*?[{]/.test(w))\n', '/^--st(d(in?)?)?$/.test(w))\n'],
+  ['a main-folder target the guard cannot tell', "/cannot tell|could move|can't compare/.test(why)", "/could move|can't compare/.test(why)"],
+  ['a main-folder step after an earlier git step', "/cannot tell|could move|can't compare/.test(why)", "/cannot tell|can't compare/.test(why)"],
+  ['a main-folder compare that fails', "/cannot tell|could move|can't compare/.test(why)", '/cannot tell|could move/.test(why)'],
+  ["gh's flags before its command", ",\n      `${NW}the guard does not follow gh's", ",\n      void `${NW}the guard does not follow gh's"],
+];
+test('NO-WAIT, mutation runs: every mark is needed by some case', async () => {
+  const src = readFileSync(join(HERE, 'routine-guard.mjs'), 'utf8');
+  const dir = mkdtempSync(join(tmpdir(), 'nw-mut-'));
+  const survivors = [];
+  try {
+    for (const [i, [label, from, to]] of NW_MUTANTS.entries()) {
+      assert.equal(src.split(from).length - 1, 1, `mutant "${label}": its target text occurs exactly once`);
+      const file = join(dir, `n${i}.mjs`);
+      writeFileSync(file, src.replace(from, () => to));
+      const m = await import(pathToFileURL(file).href);
+      let caught = false;
+      for (const [, input, io, mark] of NW_CASES) {
+        let d;
+        try { d = await m.decide(input, io()); } catch { caught = true; break; }
+        const ok = kindOf(d) === ASK && (mark ? NWX.test(d.noWait ?? '') && mark.test(d.noWait) : d.noWait === undefined);
+        if (!ok) { caught = true; break; }
+      }
+      if (!caught) survivors.push(label);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  assert.deepEqual(survivors, [], `mutants no case catches: ${survivors.join('; ')}`);
+});
+test('NO-WAIT, a launcher mutation run: the refusal line is needed', () => {
+  const src = readFileSync(join(HERE, 'guard.mjs'), 'utf8');
+  const from = 'd.noWait !== undefined) print(String(d.noWait || d.ask));';
+  assert.equal(src.split(from).length - 1, 1, 'the target text occurs exactly once');
+  const dir = mkdtempSync(join(tmpdir(), 'nw-lmut-')), proj = mkdtempSync(join(tmpdir(), 'nw-lproj-'));
+  try {
+    copyFileSync(join(HERE, 'routine-guard.mjs'), join(dir, 'routine-guard.mjs'));
+    for (const to of ['false) print(String(d.noWait || d.ask));', 'd.noWait !== undefined) print(String(d.ask));']) {
+      writeFileSync(join(dir, 'guard.mjs'), src.replace(from, () => to));
+      const r = runLauncher(join(dir, 'guard.mjs'), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cd legacy && grep -n x a.js | head -3 > out.txt' }, cwd: proj }, { CLAUDE_PROJECT_DIR: proj });
+      assert.ok(r.kind !== 'deny' || !NWX.test(r.reason), `the mutant "${to}" is not caught: ${JSON.stringify(r)}`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); rmSync(proj, { recursive: true, force: true }); }
 });
