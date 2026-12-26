@@ -10,7 +10,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 ## State
 - The guard fix: #85 (guard-repair, a draft): R4-1 and his named gaps closed; NO-WAIT (FU-P4b) reviewed, on his word of 25 December. GUARD-KIT stays open.
 - The gate step (foundation step 2.3): its chat stays stopped; the findings parked for it are below. The CI diet merged (#111), then chrome-room (#118).
-- ci-speedup (#125, the CI Builder): cards ride along in the docs-only skip; the types written by their three crates. Item (c) dropped by his CI-C1 (a).
+- ci-speedup merged (#125). ci-split (the CI Builder, his CI-SPLIT go): toolchain's tests on four machines side by side; `toolchain` judges them.
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - R4-1 (Critical, security): Guard reading gap: one command form hid a program. Closed by #85; residues INPUT-RUN, L1, L16. old 9
