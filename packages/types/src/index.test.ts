@@ -174,10 +174,15 @@ test("values of the eight content types build as a content file writes them (the
     hit_cylinder_height_m: 1.7,
     level_shot_height_grace_m: 0.45,
     slope_limit_deg: 50,
+    hit_head_from_m: 1.5,
+    hit_legs_to_m: 0.5,
+    head_damage_multiplier: 3,
+    body_damage_multiplier: 1,
+    legs_damage_multiplier: 0.5,
   };
   expect(map.shapes.map((shape) => shape.type)).toEqual(["box", "ramp"]);
   expect([flat.type, wedge.id, thin.min.length]).toEqual(["ramp", "roof", 2]);
-  expect(Object.keys(movement)).toHaveLength(37);
+  expect(Object.keys(movement)).toHaveLength(42);
 });
 
 // The camera table (change-set 4c, step 4; the two turn numbers with the turn by the mouse; the sights camera's five

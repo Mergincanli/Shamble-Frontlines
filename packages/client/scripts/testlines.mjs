@@ -50,12 +50,26 @@ export const EXPORT_SHA256 = "a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c
 
 /** The header of the file `write` makes: the movement kind's format and version, and the table's id. */
 // The version is the movement kind's newest (crates/content/src/movement.rs's VERSION; a test ties the two).
-export const HEADER = { format: "shamble-movement", id: "soldier", version: 6 };
+export const HEADER = { format: "shamble-movement", id: "soldier", version: 7 };
 /**
  * His word for the movement table: a number he typed in the builder chat that has no place in his Export or his
  * sandbox, so his word is its one source, as with the gun's below. "One tunable number, 45 degrees to start."
  */
 export const MOVEMENT_HIS_WORD = [{ field: "slope_limit_deg", value: 45, word: "his answers of 2026-11-29, item 6 (SLOPE-WHERE)" }];
+/**
+ * What else the movement table holds that neither his Export nor his sandbox has, since head, body and leg damage:
+ * what a hit on each part does to the damage, read from the old game's own table (`T` in `docs/legacy-tuning.json`)
+ * and never typed, and where on a soldier the head begins and the legs end. No number of his gives those two: they are
+ * defaults for his veto, and said as such.
+ */
+export const MOVEMENT = {
+  hisWord: MOVEMENT_HIS_WORD,
+  old: { head_damage_multiplier: "headMult", body_damage_multiplier: "bodyMult", legs_damage_multiplier: "legMult" },
+  defaults: [
+    { field: "hit_head_from_m", value: 1.6, word: "the drawn soldier's shoulders, as the camera meets the cylinder a shot hits" },
+    { field: "hit_legs_to_m", value: 0.45, word: "the drawn coat's hem, as the camera meets the cylinder a shot hits" },
+  ],
+};
 /**
  * The gun's hand-over (Shoot's first half, "the trigger"). The SMG's rows stand in the one table: a row whose place
  * lies in his Export's group `smg` fills the gun's file, `content/weapons/smg.json`, and not the movement table.
@@ -285,9 +299,11 @@ function exportValue(exp, place) {
 /**
  * Where a filled value comes from, as the check's lines name it: whose it is, and its place there. A value his word
  * set (`word`) is his word's, whether it replaced his Export's number or has no place in his Export; one nobody gave
- * is the default's (`byDefault`), and never said to be his.
+ * is the default's (`byDefault`), and one read from the old game's table (`old`, its name there) is the old game's:
+ * neither is said to be his.
  */
-const fromWhere = ({ place, sandbox, word, byDefault }) => {
+const fromWhere = ({ place, sandbox, word, byDefault, old }) => {
+  if (old !== undefined) return ["the old game", old];
   if (word !== undefined) return [byDefault ? "the default" : "his word", word];
   return place === null ? ["his sandbox", sandbox] : ["his Export", blockOf(place) === null ? `values.${place}` : place];
 };
@@ -402,6 +418,17 @@ function layHisWord(fills, hisWord, problems, header, byDefault = false) {
       fill.value = value;
       fill.word = word;
     }
+  }
+}
+
+/** The numbers the old game's table `T` gives the movement table, laid beside its other fills (`MOVEMENT.old`). */
+function layOld(fills, names, legacy, problems) {
+  const values = own(own(own(legacy, "tables"), "T"), "values");
+  for (const [field, name] of Object.entries(names)) {
+    const value = own(values, name);
+    if (typeof value !== "number" || !Number.isFinite(value)) problems.push(`the old game's T.${name} is ${JSON.stringify(value)}, no number for ${field}`);
+    else if (fills.some((at) => at.field === field)) problems.push(`the old game's ${field}: the field is filled twice`);
+    else fills.push({ field, place: null, sandbox: null, value, old: `T.${name}` });
   }
 }
 
@@ -607,7 +634,7 @@ export function tableMarkdown(exp, table, guns = WEAPONS) {
 }
 
 /** One mode of the script on the files of `paths` under `base`. Returns what to print; throws what stops it. */
-export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hisWord = CAMERA_HIS_WORD, guns = WEAPONS, moves = MOVEMENT_HIS_WORD) {
+export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hisWord = CAMERA_HIS_WORD, guns = WEAPONS, moves = MOVEMENT) {
   // Every folder from `base` down is held to be no link, the content folder included.
   const read = (name) => readPlain(path.join(base, paths[name]), base);
   const { exp, table } = readSource({ exportText: read("export"), manifestText: read("manifest"), tableText: read("table") }, pinned);
@@ -617,7 +644,9 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hi
   }
   if (mode === "table") return tableMarkdown(exp, table, guns);
   const { fills, problems } = readRows(exp, table, guns);
-  layHisWord(fills, moves, problems, HEADER);
+  layHisWord(fills, moves.hisWord ?? [], problems, HEADER);
+  if (moves.old !== undefined) layOld(fills, moves.old, JSON.parse(read("legacy")), problems);
+  layHisWord(fills, moves.defaults ?? [], problems, HEADER, true);
   if (mode === "write") {
     if (problems.length > 0) throw new Error(`the table is refused, nothing is written:\n  ${problems.join("\n  ")}`);
     writePlain(path.join(base, paths.target), contentText(fills), base);
@@ -679,16 +708,18 @@ export const CAMERA_NOT_CHECKED = (paths = PATHS) =>
 
 /**
  * How many values a file holds, and from where: his Export (by its sha256), his sandbox, his own word since in the
- * place of an Export's number, his word alone (a number with no place in his Export or his sandbox), and a default.
+ * place of an Export's number, his word alone (a number with no place in his Export or his sandbox), the old game's
+ * table, and a default.
  */
 function counted(fills, pinned) {
   const fromSandbox = fills.filter(({ place, sandbox }) => place === null && sandbox !== null).length;
   const defaults = fills.filter(({ byDefault }) => byDefault).length;
-  const alone = fills.filter(({ place, sandbox }) => place === null && sandbox === null).length - defaults;
+  const old = fills.filter((fill) => fill.old !== undefined).length;
+  const alone = fills.filter(({ place, sandbox }) => place === null && sandbox === null).length - defaults - old;
   const replaced = fills.filter(({ place, word }) => place !== null && word !== undefined).length;
   const since = replaced > 0 ? `, ${replaced} of his Export's replaced by his word since` : "";
-  const beside = (alone > 0 ? `, and ${alone} by his word alone` : "") + (defaults > 0 ? `, and ${defaults} a default for his veto` : "");
-  return `${fills.length} values, ${fills.length - fromSandbox - alone - defaults} from his Export (sha256 ${pinned.slice(0, 8)}...) and ${fromSandbox} from his sandbox${since}${beside}`;
+  const beside = (alone > 0 ? `, and ${alone} by his word alone` : "") + (old > 0 ? `, and ${old} from the old game's table` : "") + (defaults > 0 ? `, and ${defaults} a default for his veto` : "");
+  return `${fills.length} values, ${fills.length - fromSandbox - alone - old - defaults} from his Export (sha256 ${pinned.slice(0, 8)}...) and ${fromSandbox} from his sandbox${since}${beside}`;
 }
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

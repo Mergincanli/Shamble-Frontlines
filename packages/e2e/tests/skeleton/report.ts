@@ -47,10 +47,10 @@ export interface Report {
   /** His rounds and what is left of his reload, the reloads begun, ended and hit, what the last hit left, and the clicks heard. */
   reload: { rounds: number; rest: number; began: number; ended: number; hits: number; hitWith: number; clicks: number };
   /**
-   * The shots as the page took and drew them (shot/), and the click-to-flash time in milliseconds: the newest, the
-   * median of the last twenty, and how many are held (no number before the first).
+   * The shots as the page took and drew them (shot/), the hit crosses and those of them on a head, and the click-to-flash
+   * time in milliseconds: the newest, the median of the last twenty, and how many are held (no number before the first).
    */
-  shots: { taken: number; drawn: number; unplayed: number; cut: number; heard: number; unheard: number; clickToFlash: number; clickToFlashMedian: number; clickToFlashCount: number };
+  shots: { taken: number; drawn: number; unplayed: number; cut: number; crosses: number; headCrosses: number; heard: number; unheard: number; clickToFlash: number; clickToFlashMedian: number; clickToFlashCount: number };
   /**
    * The other soldiers, the dummies, as every block so far showed them: how many the newest block holds and how many
    * of them are down, the first one's health (`null` with none), and how many falls and returns the blocks showed.

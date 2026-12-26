@@ -11,7 +11,7 @@ use crate::ids::SoldierId;
 use crate::movement::{Intent, push_pass, step_soldier};
 use crate::rng::{ChaCha8, SPREAD_STREAM};
 use crate::rules::Rules;
-use crate::shot::{self, Bodies, Shot, Stood};
+use crate::shot::{self, Bodies, Met, Shot, Stood};
 use crate::soldiers::{
     AIMING, ALIVE, GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint, TARGET_TEAM,
 };
@@ -706,8 +706,8 @@ impl World {
     /// shot draws exactly one word of the spread's stream, before its row is written, a shot the cast refuses too, so
     /// the stream's place counts the shots. The stream is made on the stack from the seed and its place, and only the
     /// place is kept (C2). A shot a body stops takes its damage from that soldier's health at once (`hurt`), at the
-    /// distance from its start to the point it hit (`shot::damage_at`), so a later shot of the tick meets him as the
-    /// earlier left him. Each shot is a row of the tick's list.
+    /// distance from its start to the point it hit and by the part of him it hit (`shot::body_part`, `shot::damage_at`),
+    /// so a later shot of the tick meets him as the earlier left him. Each shot is a row of the tick's list.
     fn shoot(
         &mut self,
         rules: &Rules,
@@ -744,12 +744,22 @@ impl World {
                 row.flags & AIMING != 0,
                 word,
             );
-            let (hit, damage) = match met {
-                Some(target) => {
-                    let damage = shot::damage_at(gun, (end - start).length_sq().sqrt());
-                    (self.hurt(target, damage, rules), damage)
+            let (stop, hit, damage) = match met {
+                Some(Met {
+                    slot: target,
+                    level,
+                }) => {
+                    // The aim as the tick began, on the soldier it hit, where he stood then.
+                    let aimed_up = aim::point_aimed_at(statics, aim)
+                        .and_then(|point| bodies.aimed_up(began, target, point));
+                    let feet = self.soldiers.rows().get(usize::from(target));
+                    let met_up = feet.map_or(0.0, |his| end.y - his.position.y);
+                    let part = shot::body_part(rules, aimed_up, level, met_up);
+                    let distance = (end - start).length_sq().sqrt();
+                    let damage = shot::damage_at(gun, distance, rules.part_times(part));
+                    (part, self.hurt(target, damage, rules), damage)
                 }
-                None => (SoldierId::NONE, 0),
+                None => (stop, SoldierId::NONE, 0),
             };
             if let Some(place) = self.shots.get_mut(usize::from(self.shot_count)) {
                 *place = Shot {
@@ -3052,7 +3062,7 @@ mod tests {
                 (shot::STOP_SOLDIER, near, 800)
             );
             let distance = (shot.end - shot.start).length_sq().sqrt();
-            assert_eq!(shot.damage, shot::damage_at(&weapon::SMG, distance));
+            assert_eq!(shot.damage, shot::damage_at(&weapon::SMG, distance, 1.0));
             // On the near side of its 0.35 m round, to the f32 arithmetic's few millionths of a metre.
             assert!((shot.end.to_array()[0] - 9.65).abs() < 1e-5, "{shot:?}");
         }
