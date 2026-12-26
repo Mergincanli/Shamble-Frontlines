@@ -69,9 +69,10 @@ export function putTones(material: THREE.MeshStandardNodeMaterial): void {
   material.lights = false;
   material.outputNode = vec4(materialColor.mul(tone), 1);
   // Each face stands back by how steeply it runs away from the eye. A face seen edge-on changes its depth so fast that
-  // rounding inside one pixel set it before what hides it: a light hair over a coat or a line.
+  // rounding inside one pixel set it before what hides it: a light hair over a coat or a line. One step more than it
+  // stood back already: by those steps the floor keeps its ground under its patches (`scene.ts`).
+  material.polygonOffsetFactor += 1;
   material.polygonOffset = true;
-  material.polygonOffsetFactor = 1;
 }
 
 /** What the picture draws a match on: a floor and all that is drawn with it, put in, taken out and freed as one. */
