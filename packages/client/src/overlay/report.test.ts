@@ -51,7 +51,7 @@ const DATA: ReportData = {
   gunName: "smg",
   gunTuned: "",
   reload: { rounds: 31, rest: 3400, began: 3, ended: 1, hits: 1, hitWith: 3500, clicks: 4 },
-  shots: { taken: 14, drawn: 13, unplayed: 1, cut: 0, heard: 12, unheard: 1, clickToFlash: 61.25, clickToFlashMedian: 58.5, clickToFlashCount: 9 },
+  shots: { taken: 14, drawn: 13, unplayed: 1, cut: 0, crosses: 7, headCrosses: 2, heard: 12, unheard: 1, clickToFlash: 61.25, clickToFlashMedian: 58.5, clickToFlashCount: 9 },
   dummies: { count: 0, down: 0, firstHealth: null, falls: 0, returns: 0 },
   soldiers: 1,
   blend: 0.42,
@@ -95,7 +95,7 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
     "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · on the ground · stamina 87 %",
     "aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42",
     "gun: smg ready · waits: 2 · last wait: 5 ticks · 31 rounds, loading · reloads: 3 (1 hit)",
-    "shots: 14 taken · 13 drawn · 1 unplayed · 0 cut · 12 heard · click to flash: 61.25 ms (median 58.50 ms of 9)",
+    "shots: 14 taken · 13 drawn · 1 unplayed · 0 cut · 7 hits (2 on a head) · 12 heard · click to flash: 61.25 ms (median 58.50 ms of 9)",
     "presses: 12 made · 12 echoed · 0 lost · 0 doubled",
     "errors: 0",
     "last pause: 61.2 s hidden · ticks while hidden: 0 (a match that ran on: about 1837)",
@@ -164,15 +164,17 @@ test("the gun's line: its name and its state now, the waits after a sprint or a 
 // The shot: what the blocks brought and the page drew and played, and the click-to-flash time (latency.ts).
 test("the shots' line: taken, drawn, unplayed, cut and heard, and the click-to-flash time once there is one", () => {
   const line = (shots: ReportData["shots"]): string | undefined => readoutLines({ ...DATA, shots })[9];
-  expect(line(DATA.shots)).toBe("shots: 14 taken · 13 drawn · 1 unplayed · 0 cut · 12 heard · click to flash: 61.25 ms (median 58.50 ms of 9)");
-  const none = { taken: 0, drawn: 0, unplayed: 0, cut: 0, heard: 0, unheard: 0, clickToFlash: Number.NaN, clickToFlashMedian: Number.NaN, clickToFlashCount: 0 };
-  expect(line(none)).toBe("shots: 0 taken · 0 drawn · 0 unplayed · 0 cut · 0 heard · click to flash: no reading yet");
+  expect(line(DATA.shots)).toBe("shots: 14 taken · 13 drawn · 1 unplayed · 0 cut · 7 hits (2 on a head) · 12 heard · click to flash: 61.25 ms (median 58.50 ms of 9)");
+  const none = { taken: 0, drawn: 0, unplayed: 0, cut: 0, crosses: 0, headCrosses: 0, heard: 0, unheard: 0, clickToFlash: Number.NaN, clickToFlashMedian: Number.NaN, clickToFlashCount: 0 };
+  expect(line(none)).toBe("shots: 0 taken · 0 drawn · 0 unplayed · 0 cut · 0 hits (0 on a head) · 0 heard · click to flash: no reading yet");
   const rows = (shots: ReportData["shots"]): string[] => formatReport({ ...DATA, shots }).split("\n").filter((row) => row.startsWith("shots."));
   expect(rows(DATA.shots)).toEqual([
     "shots.taken: 14",
     "shots.drawn: 13",
     "shots.unplayed: 1",
     "shots.cut: 0",
+    "shots.crosses: 7",
+    "shots.headCrosses: 2",
     "shots.heard: 12",
     "shots.unheard: 1",
     "shots.clickToFlash: 61.25 ms",

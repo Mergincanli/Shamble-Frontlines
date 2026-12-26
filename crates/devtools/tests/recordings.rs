@@ -469,8 +469,9 @@ fn without_the_walkers() -> Vec<u8> {
 /// The walkers, the aim taken along with a body and the view time changed no match of before: on the content without
 /// the walkers every tick's two hashes are main's, with nothing left out, for the three recordings with nobody else in
 /// them (`walk` up to its slopes) and for `shoot` up to its last part, the yard's dummy hit, felled and back among
-/// them. Nor did the slope limit: the table is version 6 here, and every hash is still that of before. Nor the magazine
-/// and the reload while there are rounds: the gun's magazine is one no route empties, and the rounds are read as 0.
+/// them. Nor did the slope limit, nor the numbers for head, body and legs: the table is version 7 here, and every hash
+/// is still that of before. Nor the magazine and the reload while there are rounds: the gun's magazine is one no route
+/// empties, and the rounds are read as 0.
 #[test]
 fn the_hashes_of_before_the_walkers_come_back() {
     let before_them = bottomless(without_the_walkers());
@@ -501,12 +502,15 @@ fn the_hashes_of_before_the_walkers_come_back() {
 
 /// The rifle made the soldier's row two bytes longer (the rounds of the gun he put away) and changed nothing else in a
 /// match with one gun: with those two bytes left out, every tick's two hashes are main's of before (6a138847), for all
-/// five recordings as they are, reloads and all.
+/// five recordings as they were then, reloads and all: `shoot` up to its shots at the dummy's boots and head.
 #[test]
 fn the_hashes_of_before_the_rifle_come_back_with_the_second_gun_s_rounds_left_out() {
     for (name, before) in BEFORE_THE_RIFLE {
         let bytes = read(&format!("{name}.rec"));
-        let recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let mut recording = Recording::decode(&bytes).expect("a committed recording reads");
+        if name == "shoot" {
+            recording.steps.truncate(1_496);
+        }
         let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
         let mut replay = Replay::new(&recording, &content).expect("this build replays it");
         let mut lines = Vec::new();

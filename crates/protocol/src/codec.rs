@@ -40,9 +40,9 @@
 use crate::messages::{
     AimPoint, BUTTONS, Command, Input, Join, JoinAccepted, JoinRejected, MAX_ACKS,
     MAX_MODE_ID_BYTES, MAX_OTHERS, MAX_SHOTS, MAX_SOLDIERS, MAX_TOKEN_BYTES, NO_HIT, OtherSoldier,
-    OwnSoldier, OwnState, OwnWeapon, REDUNDANCY_CAP, RejectReason, SHOT_STOP_MOST,
-    SHOT_STOP_SOLDIER, SOLDIER_FLAGS, SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, ShotEvent, Snapshot,
-    SnapshotAck, ViewTime, WEAPON_FLAGS,
+    OwnSoldier, OwnState, OwnWeapon, REDUNDANCY_CAP, RejectReason, SHOT_STOP_MOST, SOLDIER_FLAGS,
+    SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, ShotEvent, Snapshot, SnapshotAck, ViewTime,
+    WEAPON_FLAGS, shot_stop_is_soldier,
 };
 use crate::wire::{Reader, put_i8, put_i16, put_u8, put_u16, put_u32, put_u64};
 
@@ -452,7 +452,7 @@ fn shot_fault(shot: &ShotEvent) -> Option<DecodeError> {
     if !finite {
         return Some(DecodeError::NotFinite);
     }
-    let hit = if shot.stop == SHOT_STOP_SOLDIER {
+    let hit = if shot_stop_is_soldier(shot.stop) {
         usize::from(shot.hit_slot) < MAX_SOLDIERS
     } else {
         (shot.hit_slot, shot.hit_generation, shot.damage) == (NO_HIT, NO_HIT, 0)
@@ -803,8 +803,8 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
 mod tests {
     use super::*;
     use crate::messages::{
-        SHOT_STOP_SHAPE, SOLDIER_AIMING, SOLDIER_ALIVE, WEAPON_CLICK_KEPT, WEAPON_RELOAD_TRIED,
-        WEAPON_STOWED_TRIED,
+        SHOT_STOP_HEAD, SHOT_STOP_LEGS, SHOT_STOP_SOLDIER, SOLDIER_AIMING, SOLDIER_ALIVE,
+        WEAPON_CLICK_KEPT, WEAPON_RELOAD_TRIED, WEAPON_STOWED_TRIED,
     };
 
     fn command(tick: u32, sequence: u16, salt: u8) -> Command {
@@ -910,10 +910,10 @@ mod tests {
     }
 
     /// A made shot, numbers that differ shot by shot, each finite (a minus zero and the largest finite float among
-    /// them), the five stop kinds in turn: a soldier's stop names a hit of the match and its damage, any other none.
+    /// them), the seven stop kinds in turn: a soldier's stop names a hit of the match and its damage, any other none.
     fn shot(at: u8) -> ShotEvent {
-        let stop = at % 5;
-        let (hit_slot, hit_generation, damage) = if stop == SHOT_STOP_SOLDIER {
+        let stop = at % 7;
+        let (hit_slot, hit_generation, damage) = if matches!(stop, 4..=6) {
             (
                 u16::from(at),
                 0x2000 | u16::from(at),
@@ -1329,11 +1329,11 @@ mod tests {
     #[test]
     fn the_tick_s_shots_travel_whole_and_a_shot_that_is_none_is_refused() {
         let mut one = snapshot(0);
-        (one.shots[0], one.shot_count) = (shot(5), 1);
+        (one.shots[0], one.shot_count) = (shot(7), 1);
         let bytes = snapshot_bytes(&one);
         let shot_bytes: [&[u8]; 4] = [
-            &[5, 0, 5, 1, 2, 0],
-            &[5, 0, 0, 0x3F, 0, 0, 0, 0x80, 0xFF, 0xFF, 0x7F, 0x7F],
+            &[7, 0, 7, 1, 1, 0],
+            &[7, 0, 0, 0x3F, 0, 0, 0, 0x80, 0xFF, 0xFF, 0x7F, 0x7F],
             &[1, 0, 0, 0, 0xFF, 0xFF, 0x7F, 0xFF, 0, 0, 0x44, 0xC1],
             &[0xFF, 0xFF, 0xFF, 0xFF, 0, 0],
         ];
@@ -1344,13 +1344,19 @@ mod tests {
         .concat();
         assert_eq!(bytes, expected);
         assert_eq!((bytes.len(), FLAG_SHOTS, SHOT_BYTES), (8 + 36, 32, 36));
-        // A soldier's stop: the hit's slot and generation and the damage close the shot's bytes.
-        (one.shots[0], one.shot_count) = (shot(9), 1);
-        let bytes = snapshot_bytes(&one);
-        assert_eq!(bytes[8 + 5], SHOT_STOP_SOLDIER);
-        assert_eq!(bytes[8 + 30..], [9, 0, 9, 0x20, 0x09, 0x03]);
-        assert_eq!(decode_snapshot(&bytes), Ok(one.clone()));
-        assert_eq!(decode_snapshot(&bytes), Ok(one.clone()));
+        // A soldier's stop, his body, his head and his legs: the hit's slot and generation and the damage close the
+        // shot's bytes.
+        for (at, stop) in [
+            (11, SHOT_STOP_SOLDIER),
+            (12, SHOT_STOP_HEAD),
+            (13, SHOT_STOP_LEGS),
+        ] {
+            (one.shots[0], one.shot_count) = (shot(at), 1);
+            let bytes = snapshot_bytes(&one);
+            assert_eq!(bytes[8 + 5], stop);
+            assert_eq!(bytes[8 + 30..], [at, 0, at, 0x20, at, 0x03]);
+            assert_eq!(decode_snapshot(&bytes), Ok(one.clone()));
+        }
         // Every count, with every other part: what is decoded is what was sent, the rows past the count none.
         for count in 1..=48 {
             let mut message = snapshot(31 | 32);
@@ -1366,8 +1372,8 @@ mod tests {
         let count_at = 7 + 6 + 18 + OWN_SOLDIER_BYTES;
         assert_eq!((whole[count_at], whole.len()), (48, count_at + 1 + 48 * 36));
         let row = |shot: usize| count_at + 1 + shot * SHOT_BYTES;
-        // A stop kind past the last, in any shot: refused, named by it; each of the five is taken, with its hit.
-        for (at, stop) in [(0, 5), (17, 6), (47, 0xFF)] {
+        // A stop kind past the last, in any shot: refused, named by it; each of the seven is taken, with its hit.
+        for (at, stop) in [(0, 7), (17, 8), (47, 0xFF)] {
             let mut bytes = whole.clone();
             bytes[row(at) + 5] = stop;
             assert_eq!(
@@ -1380,7 +1386,7 @@ mod tests {
         for stop in 0..=SHOT_STOP_MOST {
             let mut bytes = whole.clone();
             bytes[row(9) + 5] = stop;
-            let hit: [u8; 6] = if stop == SHOT_STOP_SOLDIER {
+            let hit: [u8; 6] = if stop >= 4 {
                 [9, 0, 9, 0x20, 0x09, 0x03]
             } else {
                 [0xFF, 0xFF, 0xFF, 0xFF, 0, 0]
@@ -1389,18 +1395,21 @@ mod tests {
             assert!(decode_snapshot(&bytes).is_ok(), "{stop}");
         }
         // A hit that is not its stop's: a soldier's stop with no hit or a slot past the match's last; another stop
-        // with a hit's slot, its generation or a damage. Shot 4 is a soldier's (`shot`), shot 3 a shape's.
+        // with a hit's slot, its generation or a damage. Shots 4, 5 and 6 are a soldier's (`shot`), shot 3 a shape's.
         let hit_refused = |shot: usize, hit: [u8; 6]| {
             let mut bytes = whole.clone();
             bytes[hit_at(shot)..hit_at(shot) + 6].copy_from_slice(&hit);
             decode_snapshot(&bytes)
         };
-        assert_eq!(whole[row(4) + 5], SHOT_STOP_SOLDIER);
-        assert_eq!(whole[row(3) + 5], SHOT_STOP_SHAPE);
+        assert_eq!([3, 4, 5, 6].map(|shot| whole[row(shot) + 5]), [3, 4, 5, 6]);
         for (shot, hit) in [
             (4, [0xFF, 0xFF, 0xFF, 0xFF, 0, 0]),
             (4, [0xFF, 0xFF, 4, 0x20, 0x07, 0x03]),
             (4, [48, 0, 4, 0x20, 0x07, 0x03]),
+            (5, [0xFF, 0xFF, 0xFF, 0xFF, 0, 0]),
+            (5, [48, 0, 4, 0x20, 0x07, 0x03]),
+            (6, [0xFF, 0xFF, 0xFF, 0xFF, 0, 0]),
+            (6, [48, 0, 4, 0x20, 0x07, 0x03]),
             (3, [3, 0, 0xFF, 0xFF, 0, 0]),
             (3, [0xFF, 0xFF, 0, 0, 0, 0]),
             (3, [0xFF, 0xFF, 0xFF, 0xFF, 1, 0]),
@@ -1411,7 +1420,9 @@ mod tests {
                 "{shot} {hit:?}"
             );
         }
-        assert!(hit_refused(4, [47, 0, 0, 0, 0, 0]).is_ok());
+        for shot in [4, 5, 6] {
+            assert!(hit_refused(shot, [47, 0, 0, 0, 0, 0]).is_ok(), "{shot}");
+        }
         // A float that is no finite number, in any of the six: refused.
         for float in 0..6 {
             for bits in [0x7FC0_0000_u32, 0xFF80_0000, 0x7F80_0000] {
@@ -1451,9 +1462,11 @@ mod tests {
         let mut nan = snapshot(32);
         nan.shots[40].end[1] = 0x7FC0_0000;
         wrong.push(nan);
-        let mut no_hit = snapshot(32);
-        no_hit.shots[4].hit_slot = NO_HIT;
-        wrong.push(no_hit);
+        for shot in [4, 5, 6] {
+            let mut no_hit = snapshot(32);
+            no_hit.shots[shot].hit_slot = NO_HIT;
+            wrong.push(no_hit);
+        }
         let mut damage = snapshot(32);
         damage.shots[3].damage = 1;
         wrong.push(damage);

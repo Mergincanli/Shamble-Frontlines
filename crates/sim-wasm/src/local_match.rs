@@ -304,15 +304,14 @@ mod tests {
     fn the_loopback_carries_a_snapshot_with_every_shot_whole() {
         use protocol::codec::{MAX_JOIN_BYTES, encode_snapshot};
         use protocol::messages::{
-            MAX_OTHERS, MAX_SHOTS, OtherSoldier, OwnState, SHOT_STOP_MOST, SHOT_STOP_SOLDIER,
-            SOLDIER_OCCUPIED, ShotEvent, Snapshot,
+            MAX_OTHERS, MAX_SHOTS, OtherSoldier, OwnState, SHOT_STOP_HEAD, SOLDIER_OCCUPIED,
+            ShotEvent, Snapshot,
         };
-        assert_eq!(SHOT_STOP_MOST, SHOT_STOP_SOLDIER);
         let shot = ShotEvent {
             slot: 3,
             generation: 1,
             gun: 0,
-            stop: SHOT_STOP_SOLDIER,
+            stop: SHOT_STOP_HEAD,
             start: [0.5_f32.to_bits(); 3],
             end: [40.25_f32.to_bits(); 3],
             hit_slot: 5,

@@ -113,7 +113,7 @@ impl Section {
 /// them (the header's); a row past the count is all zero. `shooter` is the soldier who fired, as a row's `id`;
 /// `start_x` to `start_z` where the shot started and `end_x` to `end_z` where it stopped, in metres, the bits the
 /// snapshot brought; `gun` the gun's rank in the match; `stop` what stopped it: 0 nothing (a cast with no number), 1
-/// its reach, 2 the floor, 3 a shape, 4 a soldier's body. The bytes at 30 and 31 are spare and 0. `hit` is the soldier
+/// its reach, 2 the floor, 3 a shape, 4 a soldier's body, 5 his head, 6 his legs. The bytes at 30 and 31 are spare and 0. `hit` is the soldier
 /// it hit, as a row's `id`, and `damage` the damage it did him, in hundredths of a point; a shot that hit nobody has a
 /// `hit` of all ones and a `damage` of 0. Each block's shots are new ones: the page takes them once, from the block
 /// they came in.
