@@ -17,12 +17,14 @@ Stop line 2,600 counted lines (size only). The plan and its review: `.gate/notes
   `content_files.rs`, the recordings' frozen contents (only the changed tables' text), `guns()` in sim-wasm (three tables make no match yet).
 
 ## Then, in this order
-1. The round of three: `third`, `gun_of(2)`, `stowed` as `[u8; 2]`, a second tried flag, the swap by the counter's change. 
-2. The blast in `World::shoot`. 3. The old game's 18 rows. 4. Wire (protocol 8, ranks 0 to 2, 96 rows), room, block. 5. A `shotgun` recording. 6. The page. 7. fire.spec.ts. 8. The close.
+1. The round of three: `third`, `gun_of(2)`, `stowed` as `[u8; 2]`, a second tried flag, the swap by the counter's change.
+2. The blast in `World::shoot`. 3. The old game's 18 rows. 4. Wire (protocol 8, ranks 0 to 2, 96 rows), room, block.
+5. A `shotgun` recording. 6. The page. 7. fire.spec.ts. 8. The close.
 
 ## The review's ten conditions
 - C1 No row under `content/source/`: read name by name, unknown refused, `spread_per_shot_rad` 0, `--check` holds the file. Else stop, tell his Advisor.
-- C2 The content keeps magazines to 1,000; a match of more than one gun refuses over 255 by name (`local_constants`). `bottomless()` stays; `tune_gun.rs:47` takes 255.
+- C2 The content keeps magazines to 1,000; a match of more than one gun refuses over 255 by name (`local_constants`).
+  `bottomless()` stays; `tune_gun.rs:47` takes 255.
 - C3 `take_up` is told how many guns there are: two give `[old, 0]`. Recordings keep their own guns, never `--freeze`. Test: with two guns the second byte and
   flag stay 0 on every tick; all six recordings keep main's hashes.
 - C4 Start, carried aim and way once a blast, before the first pellet; then each pellet its word, cast, damage. Test: a walker felled in mid-blast, one fan.
