@@ -69,7 +69,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `content/maps/` | The maps; test-scene.json is the scene the page and the tests load |
 | `content/movement/` | The soldier's movement table (soldier.json), written from the Testlines export by testlines.mjs, never by hand |
 | `content/source/` | What content is made from: the Testlines export, its manifest and table; a change here needs Mustafa's go |
-| `content/weapons/` | The weapons' tables (smg.json), written from the Testlines export by testlines.mjs, never by hand |
+| `content/weapons/` | The weapons' tables (smg.json, rifle.json), written from the Testlines export by testlines.mjs, never by hand |
 | `crates/` | The v2 Rust crates, one folder each below; the workspace is the root Cargo.toml |
 | `crates/client-endpoint/` | The client's side of the exchange: commands, presses, the aim cast, the block for the page and its layout |
 | `crates/content/` | The content reader and writer: canonical JSON, the kinds (map, movement, camera, weapon), bundles, the time unit |
@@ -130,16 +130,16 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `packages/client/src/assets/` | The model checker: the GLB reader, the export rules' checks, the budget rows (tools/model-check.mjs runs it) |
 | `packages/client/src/camera/` | The follow camera, the sights and the camera panel: where the camera stands each frame, from the camera table |
 | `packages/client/src/cast/` | The page's copy of the simulation's cast, aim and shot, for the aim line: presentation only, numbers only, no three and no DOM |
-| `packages/client/src/gun/` | The live gun tuning panel, development builds only: five numbers of the running match's gun, Reset and Copy values |
+| `packages/client/src/gun/` | The live gun tuning panel, development builds only: five numbers of the running match's guns, the one in his hand shown, Reset and Copy values |
 | `packages/client/src/harness/` | Measuring helpers: frame times and what names a run |
 | `packages/client/src/hud/` | The page's own HUD, in every build: the stamina bar, the rounds and the reload's bar |
 | `packages/client/src/input/` | Keyboard and mouse: the actions table, buttons by physical key, press counts, the move, the cursor and the camera turn |
-| `packages/client/src/look-page/` | The look test page (the picture track's): look.html and main.ts, in development builds only, no Worker, no WebAssembly |
+| `packages/client/src/look-page/` | The look test page (the picture track's, PAINT-TEST): a stand-in in the game's camera, engine hatching beside painted hatching; `ink.ts` moves to `render/` at change-set 6; development builds only, no Worker, no WebAssembly |
 | `packages/client/src/overlay/` | The development readout, its Copy report button and the key diagram; cut from production builds |
 | `packages/client/src/picture.ts` | The interface between the app shell and the picture; engine-architect reviews every change to it |
 | `packages/client/src/render/` | The picture on three.js's WebGPU renderer with the WebGL 2 fallback: scene, floor, soldiers, health bars, plain lines, counts |
-| `packages/client/src/shot/` | The shots on the page: the blocks' shots pooled, their stand-in tracers and flashes, the stand-in sound, the click-to-flash time; numbers in feel.json |
-| `packages/client/src/soldier/` | The soldiers as the page reads them from the blocks: rows, blending between ticks, the stand-in and its gun bar |
+| `packages/client/src/shot/` | The shots on the page: the blocks' shots pooled, their stand-in tracers and flashes, each gun's stand-in sound, the click-to-flash time; numbers in feel.json |
+| `packages/client/src/soldier/` | The soldiers as the page reads them from the blocks: rows, blending between ticks, the stand-in and its gun bar, his own gun's rounds and reload |
 | `packages/e2e/` | Playwright tests: playwright.config.ts (projects node, chromium, firefox) and the specs in tests/ |
 | `packages/e2e/tests/` | The specs, one folder per area: skeleton, rules, replay, paced, node, and the two below |
 | `packages/e2e/tests/economy-scene/` | The economy scene's specs (bridge, page, walls) on the development build |

@@ -46,7 +46,7 @@ export interface SoldierRows {
 
 /**
  * The page's own soldier's gun, as every block so far showed it (the link's latch; the shape is stated here): up
- * (`ready`), down while he sprints, down in the wait after a sprint (`waiting`), or no soldier of his yet; how many
+ * (`ready`), down while he sprints, down in the wait after a sprint or a swap (`waiting`), or no soldier of his yet; how many
  * waits the page saw end with the gun up; and the last one's length in ticks (0 before the first).
  */
 export interface GunRows {
@@ -162,8 +162,10 @@ export interface ReportData {
   /** `null` until a block holds the page's own soldier. */
   readonly soldier: SoldierRows | null;
   readonly gun: GunRows;
-  /** Whether the match plays other gun numbers than its content's, by the live gun panel: a reading then says so. */
-  readonly gunTuned: boolean;
+  /** The gun in his hand, by its id in the content. */
+  readonly gunName: string;
+  /** The ids of the guns the match plays other numbers for than their content's, by the live gun panel, or "": a reading then says so. */
+  readonly gunTuned: string;
   readonly reload: ReloadRows;
   readonly shots: ShotRows;
   readonly dummies: DummyRows;
@@ -207,10 +209,10 @@ function reloadWords(reload: ReloadRows): string {
   return `${reload.rounds} rounds${reload.rest > 0 ? ", loading" : ""} · reloads: ${reload.began} (${reload.hits} hit)`;
 }
 
-/** The gun in words, for the readout: its state now, and the waits after a sprint that the page saw end. */
-function gunWords(gun: GunRows): string {
+/** The gun in words, for the readout: its name, its state now, and the waits after a sprint or a swap that the page saw end. */
+function gunWords(gun: GunRows, name: string): string {
   const last = gun.waits === 0 ? "none yet" : `${gun.lastWaitTicks} ticks`;
-  return `${gun.state === "none" ? "none yet" : gun.state} · waits: ${gun.waits} · last wait: ${last}`;
+  return `${gun.state === "none" ? "none yet" : `${name} ${gun.state}`} · waits: ${gun.waits} · last wait: ${last}`;
 }
 
 /** The shots in words, for the readout: how many came, were drawn, went unplayed or were cut, were heard, and the click-to-flash time. */
@@ -290,7 +292,7 @@ export function readoutLines(data: ReportData): string[] {
     `soldier: ${soldierWords(data.soldier)}`,
     `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}${dummyWords(data.dummies)}`,
     // His rounds and reloads on the gun's own line: a line more would lay the readout over more of the picture.
-    `gun: ${gunWords(data.gun)} · ${reloadWords(data.reload)}${data.gunTuned ? " · tuned live" : ""}`,
+    `gun: ${gunWords(data.gun, data.gunName)} · ${reloadWords(data.reload)}${data.gunTuned === "" ? "" : ` · tuned live: ${data.gunTuned}`}`,
     `shots: ${shotWords(data.shots)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
@@ -378,10 +380,11 @@ export function formatReport(data: ReportData): string {
           ["soldier.sprintLocked", data.soldier.sprintLocked] as [string, boolean],
           ["soldier.aim", pointWords(data.soldier.aim)] as [string, string],
         ]),
+    ["gun.name", data.gunName],
     ["gun.state", data.gun.state],
     ["gun.waits", data.gun.waits],
     ["gun.lastWaitTicks", data.gun.waits === 0 ? "(none)" : data.gun.lastWaitTicks],
-    ["gun.tunedLive", data.gunTuned],
+    ["gun.tunedLive", data.gunTuned === "" ? "(none)" : data.gunTuned],
     ...Object.entries(data.reload).map(([name, value]): [string, number] => [`reload.${name}`, value]),
     ["shots.taken", data.shots.taken],
     ["shots.drawn", data.shots.drawn],

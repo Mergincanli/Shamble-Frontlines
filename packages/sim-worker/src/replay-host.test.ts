@@ -191,7 +191,7 @@ test("every tick takes the recording's 13 numbers and its host time, whatever th
 
 test("the gun panel changes no gun of a replayed match, while it runs and after its last step: it is told so", async () => {
   const { host, posts, runTimer, verdicts } = await setUp({ steps: 3 });
-  const tune = { type: "tune-gun", fireIntervalS: 0.2, spreadRestRad: 0, spreadRestAdsRad: 0, sprintToFireDelayS: 0.15 };
+  const tune = { type: "tune-gun", gun: 0, fireIntervalS: 0.2, spreadRestRad: 0, spreadRestAdsRad: 0, sprintToFireDelayS: 0.15 };
   const refused = { type: "gun-tuned", refusal: "a replayed match keeps the gun it was recorded with" };
   host.start();
   runTimer();

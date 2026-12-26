@@ -88,8 +88,8 @@ test("the block holds the player's soldier: the header counts him, his row is hi
   expect(read(view, soldiers, "flags")).toBe(0b0111);
   expect(Math.hypot(read(view, soldiers, "facing_x"), read(view, soldiers, "facing_z"))).toBeCloseTo(1, 6);
   expect([read(view, own, "stamina"), read(view, own, "own_flags")]).toEqual([255, 2]);
-  // His gun is full, his SMG's 36 rounds, and no reload is under way.
-  expect([read(view, own, "rounds"), read(view, own, "reload")]).toEqual([36, 0]);
+  // His first gun is in his hand and full, his SMG's 36 rounds, and no reload is under way.
+  expect(["gun", "rounds", "reload"].map((name) => read(view, own, name))).toEqual([0, 36, 0]);
   expect(["aim_x", "aim_y", "aim_z"].map((name) => read(view, own, name))).toEqual([3, 0, -4]);
   for (const name of ["pos_x", "pos_y", "pos_z", "vel_x", "vel_y", "vel_z"]) expect(Number.isFinite(read(view, soldiers, name)), name).toBe(true);
   // Every other row is zero.
@@ -339,8 +339,9 @@ test("in the glue, each per-tick call reaches exactly one export", () => {
 });
 
 test("a gun tuned on the built file: its four numbers in their places, a refused gun, and the content's own again", () => {
-  // Which number reaches which place of the gun is held natively (sim-wasm's tune_gun.rs); here the built glue must
-  // hand the four on, the pace first, and bring the answer back.
+  // Which number reaches which place of which gun is held natively (sim-wasm's tune_gun.rs); here the built glue must
+  // hand the gun's rank and the four on, the pace first, and bring the answer back. The bundle has one gun, so another
+  // rank is refused.
   const sim = new Sim(SEED, 0, 0, BUNDLE);
   const shotTicks = (from, count) => {
     const ticks = [];
@@ -353,14 +354,15 @@ test("a gun tuned on the built file: its four numbers in their places, a refused
     return ticks;
   };
   const gaps = (ticks) => ticks.slice(1).map((tick, at) => tick - ticks[at]);
-  expect(sim.tune_gun(0.2, 0, 0, 0.15)).toBe(true);
+  expect(sim.tune_gun(0, 0.2, 0, 0, 0.15)).toBe(true);
   const slow = gaps(shotTicks(1, 60));
   expect(slow.length).toBeGreaterThan(7);
   expect(new Set(slow)).toEqual(new Set([6]));
   // Refused whole: the pace stays. The first number is the pace, and the last is not.
-  for (const four of [[Number.NaN, 0, 0, 0.15], [0.01, 0, 0, 0.15], [0.1, -1, 0, 0.15], [0.1, 0, 2, 0.15], [0.1, 0, 0, Number.POSITIVE_INFINITY]]) expect(sim.tune_gun(...four), String(four)).toBe(false);
+  for (const four of [[Number.NaN, 0, 0, 0.15], [0.01, 0, 0, 0.15], [0.1, -1, 0, 0.15], [0.1, 0, 2, 0.15], [0.1, 0, 0, Number.POSITIVE_INFINITY]]) expect(sim.tune_gun(0, ...four), String(four)).toBe(false);
+  for (const rank of [1, 2, 2 ** 32 - 1]) expect(sim.tune_gun(rank, 0.1, 0, 0, 0.2), `rank ${rank}`).toBe(false);
   expect(new Set(gaps(shotTicks(61, 60)).slice(1))).toEqual(new Set([6]));
-  expect(sim.tune_gun(0.1, 0, 0, 0.2)).toBe(true);
+  expect(sim.tune_gun(0, 0.1, 0, 0, 0.2)).toBe(true);
   expect(new Set(gaps(shotTicks(121, 60)).slice(1))).toEqual(new Set([3]));
   sim.free();
 });

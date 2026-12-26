@@ -682,6 +682,7 @@ mod tests {
                 raise: 300,
                 ammo: 0,
                 reload: 0,
+                stowed: 0,
             },
             health: 10_000,
         }

@@ -62,14 +62,14 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
   // brings other held keys or another move than the step before differs at that step: the script's second stretch
   // starts there (step 46 of first-loop, where the held keys change; step 11 of lane-walk and step 21 of walk, where
   // he starts to walk; step 31 of shoot, where the fire button is first held: the click ten steps before it moves a
-  // press count alone; step 11 of reload, where it is held too).
+  // press count alone; step 11 of reload and of rifle, where it is held too).
   const turn = recording.steps.findIndex((step, index) => index > 0 && (step.held !== recording.steps[index - 1].held || step.movement !== recording.steps[index - 1].movement));
   expect(turn).toBeGreaterThan(0);
   if (name === "first-loop") expect(turn).toBe(45);
   if (name === "lane-walk") expect(turn).toBe(10);
   if (name === "walk") expect(turn).toBe(20);
   if (name === "shoot") expect(turn).toBe(30);
-  if (name === "reload") expect(turn).toBe(10);
+  if (name === "reload" || name === "rifle") expect(turn).toBe(10);
   const skipping = new Sim(recording.seed, recording.mode, 0, content);
   skipping.rebase(recording.steps[0].hostMs);
   const skipped = recording.steps.map((step, index) => {

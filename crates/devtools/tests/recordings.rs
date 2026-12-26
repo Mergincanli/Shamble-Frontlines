@@ -28,16 +28,17 @@ fn read(name: &str) -> Vec<u8> {
 /// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps, and the
 /// found shapes the step had no answer for, which must be none (PM-0004-35). Each of the others is half of what the
 /// first run that committed the counts gave (change-set 4c-2, step 6-iii; for `shoot`, the trigger's step 6; for
-/// `reload`, its own), rounded down; a zero stands where the recording asks nothing of that kind (in `first-loop` he
-/// never moves; the lane holds no shape near him, and neither do the grass `shoot` crosses and the street of `reload`),
+/// `reload` and `rifle`, their own), rounded down; a zero stands where the recording asks nothing of that kind (in `first-loop` he
+/// never moves; the lane holds no shape near him, and neither do the grass `shoot` crosses and the street of the last two),
 /// and is held as "none", exactly. A route edited so that it stops going near the shapes, or stops moving, fails here
 /// and is not committed as the new truth.
-const COUNTS_AT_LEAST: [(&str, [u32; 4]); 5] = [
+const COUNTS_AT_LEAST: [(&str, [u32; 4]); 6] = [
     ("first-loop", [900, 0, 0, 0]),
     ("lane-walk", [600, 0, 595, 0]),
     ("walk", [1_200, 430, 1_073, 0]),
     ("shoot", [491, 0, 91, 0]),
     ("reload", [456, 0, 34, 0]),
+    ("rifle", [460, 0, 36, 0]),
 ];
 
 #[test]
@@ -177,6 +178,31 @@ const BEFORE_THE_WALKERS: [(&str, &str); 4] = [
     ),
 ];
 
+/// The five recordings' hashes as they stood before the rifle (main 6a138847): the sha256 of each hashes file below its
+/// first line, taken from git.
+const BEFORE_THE_RIFLE: [(&str, &str); 5] = [
+    (
+        "first-loop",
+        "5951810be62cd0b0b362a85b286ef2249ce0b456819c5dcce4841e9d13f8508b",
+    ),
+    (
+        "lane-walk",
+        "6c17d2a463ca984104a15392b00a390ec0a6bc87e0dcc48f15cdc8f7dc1e7400",
+    ),
+    (
+        "walk",
+        "c696c1376de14b41339b3b05323043c9b6dc505d6240b37f543a95e61cdc24f1",
+    ),
+    (
+        "shoot",
+        "1a4bab12eaa9bfe3643ed918be6fc8a8a634df562759318d088eac9054aa5f0d",
+    ),
+    (
+        "reload",
+        "8fb5403ce093d25700fbad5e804c7e80dc072a92036f1f600ad62119e8f80ab3",
+    ),
+];
+
 /// The shot's fields of the state: the spread stream's place, the tick's count of shots and each shot's fields (its
 /// hit and its damage since the dummy).
 fn the_shot(name: &str) -> bool {
@@ -201,10 +227,12 @@ fn the_weapon_the_shot_or_the_dummy(name: &str) -> bool {
 /// A reader of the state that hashes its canonical bytes less the fields `leave` names, counting those it leaves
 /// out, noting whether one of them held a byte that is not zero, and counting the bytes it keeps: `shared` is the
 /// hash where the authority's part begins, and `hash` at the end the whole state's. The rounds, which the state had room
-/// for before there were any, it takes as the 0 they were. The seed comes as a `Secret`,
+/// for before there were any, it takes as the 0 they were, unless told to read them (`rounds`). The rounds of a second gun,
+/// which no state of before had, it leaves out of every reading and holds to 0: these recordings have one gun. The seed comes as a `Secret`,
 /// which it folds in without seeing it (E2-3).
 struct Less {
     leave: fn(&str) -> bool,
+    rounds: bool,
     hash: Fnv1a64,
     bytes: usize,
     shared: u64,
@@ -216,6 +244,7 @@ impl Less {
     fn new(leave: fn(&str) -> bool) -> Self {
         Self {
             leave,
+            rounds: false,
             hash: Fnv1a64::start(),
             bytes: 0,
             shared: 0,
@@ -225,12 +254,14 @@ impl Less {
     }
 
     fn put(&mut self, name: &str, bytes: &[u8]) {
-        if (self.leave)(name) {
+        if name == "soldier.weapon.stowed" {
+            assert!(bytes.iter().all(|byte| *byte == 0), "a second gun's rounds");
+        } else if (self.leave)(name) {
             self.left_out += 1;
             self.left_not_zero |= bytes.iter().any(|byte| *byte != 0);
         } else {
-            let rounds = name == "soldier.weapon.ammo";
-            self.hash.write(if rounds { &[0, 0] } else { bytes });
+            let none = name == "soldier.weapon.ammo" && !self.rounds;
+            self.hash.write(if none { &[0, 0] } else { bytes });
             self.bytes += bytes.len();
         }
     }
@@ -310,10 +341,10 @@ fn the_hashes_of_before_the_weapon_come_back_with_its_fields_left_out() {
             // The weapon's six fields a row and its health, each slot's six of its count down, and the stream's
             // place and the count of shots: no shot is listed.
             assert_eq!(less.left_out, 13 * sim::soldiers::MAX_SOLDIERS + 2);
-            // What is kept is the state of before, byte for byte in length: twelve bytes less a row.
+            // What is kept is the state of before, byte for byte in length: fourteen bytes less a row.
             assert_eq!(
                 less.bytes,
-                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 12 * sim::soldiers::MAX_SOLDIERS
+                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 14 * sim::soldiers::MAX_SOLDIERS
             );
             lines.push(TickHashes {
                 tick: with.tick,
@@ -383,7 +414,7 @@ fn the_hashes_of_before_the_shot_come_back_with_its_fields_left_out() {
             );
             assert_eq!(
                 less.bytes,
-                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 2 * sim::soldiers::MAX_SOLDIERS,
+                sim::SHARED_STATE_BYTES + sim::SEED_BYTES - 4 * sim::soldiers::MAX_SOLDIERS,
                 "{name}: the state of before, byte for byte in length"
             );
             lines.push(TickHashes {
@@ -459,6 +490,36 @@ fn the_hashes_of_before_the_walkers_come_back() {
                 tick: with.tick,
                 shared: whole.shared,
                 whole: whole.hash.finish(),
+            });
+        }
+        assert_eq!(lines.len(), recording.steps.len());
+        let text = hashes_text(&bytes, &lines);
+        let (_, below) = text.split_once('\n').expect("a first line");
+        assert_eq!(hex(&sha256(below.as_bytes())), before, "{name}");
+    }
+}
+
+/// The rifle made the soldier's row two bytes longer (the rounds of the gun he put away) and changed nothing else in a
+/// match with one gun: with those two bytes left out, every tick's two hashes are main's of before (6a138847), for all
+/// five recordings as they are, reloads and all.
+#[test]
+fn the_hashes_of_before_the_rifle_come_back_with_the_second_gun_s_rounds_left_out() {
+    for (name, before) in BEFORE_THE_RIFLE {
+        let bytes = read(&format!("{name}.rec"));
+        let recording = Recording::decode(&bytes).expect("a committed recording reads");
+        let content = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
+        let mut replay = Replay::new(&recording, &content).expect("this build replays it");
+        let mut lines = Vec::new();
+        while let Some(with) = replay.next() {
+            let mut less = Less {
+                rounds: true,
+                ..Less::new(|_| false)
+            };
+            replay.sim().local().room().world().visit(&mut less);
+            lines.push(TickHashes {
+                tick: with.tick,
+                shared: less.shared,
+                whole: less.hash.finish(),
             });
         }
         assert_eq!(lines.len(), recording.steps.len());

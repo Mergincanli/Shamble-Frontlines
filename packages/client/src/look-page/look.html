@@ -10,6 +10,53 @@
       This page does not run when it is opened as a file. In its folder, run "node serve.mjs" and open look.html at the
       address it prints.
     </p>
+    <main id="look" hidden>
+      <div id="frame">
+        <div id="stage">
+          <canvas id="picture" width="1920" height="1080"></canvas>
+          <p class="label" id="label-engine">Engine hatching: placed by the light, it follows the shadow as the unit turns</p>
+          <p class="label" id="label-painted">Painted hatching: fixed in the recesses (the undersides too, out of this camera's sight)</p>
+        </div>
+      </div>
+      <section id="panel">
+        <fieldset>
+          <legend>Turning</legend>
+          <label><input id="turning" type="checkbox" checked /> Turning</label>
+          <label>Speed <input id="speed" type="range" min="0" max="90" step="1" value="20" /></label>
+          <label>Angle <input id="angle" type="range" min="0" max="359" step="1" value="35" /></label>
+        </fieldset>
+        <fieldset>
+          <legend>The engine's inside lines (contours and creases; off leaves only the outline)</legend>
+          <label><input id="inside-engine" type="checkbox" checked /> On the left (engine hatching)</label>
+          <label><input id="inside-painted" type="checkbox" checked /> On the right (painted hatching)</label>
+          <p>
+            Where one part overlaps another, as the turret over the hull, the line counts here as an inside line and goes
+            when they are off. Whether such lines belong to the outline is Mustafa's call: the style sheet's rule 8c does
+            not say.
+          </p>
+        </fieldset>
+        <fieldset>
+          <legend>View</legend>
+          <label><input id="one-to-one" type="checkbox" /> One picture pixel to one screen pixel</label>
+        </fieldset>
+        <p id="backend"></p>
+        <p id="scale"></p>
+        <p id="frame-readout"></p>
+        <h2>What this page picks</h2>
+        <p>Nothing. It shows both ways side by side; the pick is Mustafa's.</p>
+        <h2>Values: the decided ones say so; the rest are the page's own, not the look</h2>
+        <ul id="values"></ul>
+        <h2>What this page does not show</h2>
+        <ul>
+          <li>The panel lines paint may carry inside a unit (the unit style sheet's rule 8c).</li>
+          <li>Brushwork, wear, dirt, scratches and dots: only where hatching sits, and whether it moves.</li>
+          <li>How a real model carries its paint (textures and their limit are his call).</li>
+          <li>Cast shadows and occlusion: the engine half hatches only where a face turns from the sun, never a recess the sun faces.</li>
+          <li>Line widths as a screenshot reads them: the ink is mixed in light, so a screenshot measures about 5.0 and 2.2 px where the light measures 5.5 and 2.4.</li>
+          <li>Any unit of the style sheet: the stand-in is no unit, and no pass mark of the look is met here.</li>
+        </ul>
+      </section>
+    </main>
     <p id="status"></p>
     <script type="module" src="./main.ts"></script>
   </body>

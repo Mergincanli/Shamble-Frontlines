@@ -38,10 +38,12 @@ export interface Report {
   content: "holding" | "none" | "refused" | { path: string; format: string; version: number }[];
   scene: { map: string; boxes: number; ramps: number; regions: number } | null;
   soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; aiming: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
-  /** His gun as every block so far showed it: its state now, the waits after a sprint that ended, the last one's ticks. */
+  /** His gun as every block so far showed it: its state now, the waits after a sprint or a swap that ended, the last one's ticks. */
   gun: { state: "none" | "ready" | "sprinting" | "waiting"; waits: number; lastWaitTicks: number };
-  /** Whether the match plays other gun numbers than its content's (the live gun panel). */
-  gunTuned: boolean;
+  /** The gun in his hand, by its id in the content. */
+  gunName: string;
+  /** The ids of the guns the match plays other numbers for than their content's (the live gun panel); "" for none. */
+  gunTuned: string;
   /** His rounds and what is left of his reload, the reloads begun, ended and hit, what the last hit left, and the clicks heard. */
   reload: { rounds: number; rest: number; began: number; ended: number; hits: number; hitWith: number; clicks: number };
   /**
@@ -91,8 +93,11 @@ export interface TickSample {
   gun: Report["gun"]["state"];
   /** The other soldiers, the dummies, as the page's tally held them once it took that tick's block. */
   dummies: Report["dummies"];
-  /** How many shots the blocks had brought once that tick's was taken. */
+  /** How many shots the blocks had brought once that tick's was taken, and the gun in his hand, by its id. */
   taken: number;
+  gunName: string;
+  /** The angle from top to bottom of the last frame drawn by then, in degrees. */
+  lens: number;
 }
 /** The cursor's ray of the page's newest input post: its origin, then its direction, in metres. */
 export type Ray = [number, number, number, number, number, number];
@@ -123,7 +128,7 @@ export async function watch(page: Page): Promise<void> {
       if (data === undefined || own === null || kept.__ticks.at(-1)?.tick === data.tick) return;
       // Ten minutes of ticks at the most: a longer test reads them in parts.
       if (kept.__ticks.length >= 18_000) kept.__ticks.shift();
-      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded, sprinting: own.sprinting, gun: data.gun.state, dummies: data.dummies, taken: data.shots.taken });
+      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded, sprinting: own.sprinting, gun: data.gun.state, dummies: data.dummies, taken: data.shots.taken, gunName: data.gunName, lens: data.drawnLensDeg ?? Number.NaN });
     };
     const add = EventTarget.prototype.addEventListener;
     let added = false;

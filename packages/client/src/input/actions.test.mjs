@@ -26,8 +26,8 @@ function tie(sources, actions) {
     if (!actions.includes(action)) throw new Error(`the page has no action "${action}"`);
     return actions.indexOf(action);
   };
-  // The simulation's five buttons are the actions' places.
-  const sim = { BUTTON_JUMP: "jump", BUTTON_SPRINT: "sprint", BUTTON_AIM: "aim", BUTTON_FIRE: "fire", BUTTON_RELOAD: "reload" };
+  // The simulation's six buttons are the actions' places.
+  const sim = { BUTTON_JUMP: "jump", BUTTON_SPRINT: "sprint", BUTTON_AIM: "aim", BUTTON_FIRE: "fire", BUTTON_RELOAD: "reload", BUTTON_SWAP: "swap" };
   for (const [name, action] of Object.entries(sim)) {
     const value = constant(sources.world, `pub const ${name}: usize`);
     if (value !== String(place(action))) throw new Error(`${name} is ${value}, and the page's "${action}" is button ${place(action)}`);
@@ -47,14 +47,14 @@ function tie(sources, actions) {
 }
 
 test("the table binds every action once or more, no key or mouse button twice, and names each button for the diagram", () => {
-  expect([...ACTIONS]).toEqual(["forward", "left", "back", "right", "jump", "sprint", "aim", "fire", "reload"]);
+  expect([...ACTIONS]).toEqual(["forward", "left", "back", "right", "jump", "sprint", "aim", "fire", "reload", "swap"]);
   expect([...PAGE_ACTIONS]).toEqual(["turn"]);
   expect(BINDINGS.map((row) => row.action).filter((action, at, all) => all.indexOf(action) === at)).toEqual([...ACTIONS, ...PAGE_ACTIONS]);
   const bound = BINDINGS.map((row) => ("key" in row ? `key ${row.key}` : `mouse ${row.mouse}`));
   expect(new Set(bound).size).toBe(bound.length);
-  expect(bound).toEqual(["key KeyW", "key KeyA", "key KeyS", "key KeyD", "key Space", "key ShiftLeft", "key ShiftRight", "mouse 2", "mouse 0", "key KeyR", "mouse 1"]);
-  expect([...BUTTON_NAMES]).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB", "R"]);
-  expect(ACTIONS.map(actionBit)).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256]);
+  expect(bound).toEqual(["key KeyW", "key KeyA", "key KeyS", "key KeyD", "key Space", "key ShiftLeft", "key ShiftRight", "mouse 2", "mouse 0", "key KeyR", "key KeyQ", "mouse 1"]);
+  expect([...BUTTON_NAMES]).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB", "R", "Q"]);
+  expect(ACTIONS.map(actionBit)).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256, 512]);
 });
 
 test("the aim is the right mouse button and no key (his ROWS-6-7); fire is the left one and no key; the camera turns on the middle one (his CAM-TURN)", () => {
@@ -68,7 +68,7 @@ test("the aim is the right mouse button and no key (his ROWS-6-7); fire is the l
 });
 
 test("the buttons are numbered alike by the page, the simulation and the recordings' scripts", () => {
-  expect(tie(SOURCES, ACTIONS)).toBe(14);
+  expect(tie(SOURCES, ACTIONS)).toBe(15);
 });
 
 test("the tie refuses a number moved on any side, and a constant it cannot find, each by name", () => {
@@ -76,7 +76,7 @@ test("the tie refuses a number moved on any side, and a constant it cannot find,
     expect(SOURCES[source].split(from), from).toHaveLength(2);
     return { ...SOURCES, [source]: SOURCES[source].replace(from, () => to) };
   };
-  const swapped = ["forward", "left", "back", "right", "jump", "aim", "sprint", "fire", "reload"];
+  const swapped = ["forward", "left", "back", "right", "jump", "aim", "sprint", "fire", "reload", "swap"];
   expect(() => tie(SOURCES, swapped)).toThrow('BUTTON_SPRINT is 5, and the page\'s "sprint" is button 6');
   expect(() => tie(SOURCES, ACTIONS.slice(0, 6))).toThrow('the page has no action "aim"');
   expect(() => tie(SOURCES, ACTIONS.slice(0, 7))).toThrow('the page has no action "fire"');

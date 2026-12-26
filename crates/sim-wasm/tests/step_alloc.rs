@@ -163,8 +163,8 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     let mut carried = 0u32;
     for number in 3..18_003 {
         // A gun put in between two ticks (the gun tuning panel) takes no memory either: here the match's own again.
-        let gun = *local.room().gun().expect("the bundle's gun");
-        local.set_gun(gun);
+        let gun = *local.room().gun(0).expect("the bundle's gun");
+        local.set_gun(0, gun);
         step(&mut local, number);
         hashes ^= local.shared_hash();
         let weapon = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)].weapon;

@@ -158,7 +158,7 @@ or the code." By that rule the look starts fresh from those three sources.
 - `[DECIDED]` **His starting numbers for the budgets** (LOOK-LINES, 2026-12-05) stand under this list. They are starting
   numbers.
 - `[OPEN]` **Textures.** His words of 2026-11-25 (§12) have hatching, dots and dirt painted onto the models, which needs
-  textures, and no texture limit per unit exists; how hatching is made is his pick on the look test page (PAINT-TEST,
+  textures, and no texture limit per unit exists; hatching is painted, his PAINT-TEST pick of 2026-12-25 (relayed,
   §12). The draft model rules allow no images or textures (AX-R16, `docs/research/asset-export-rules.md`). Whether
   textures pass that rule, and their limit, are his call.
 - `[DECIDED]` (*summary*) 2026-11-14: models are built in Blender where possible, with an open mind on other routes.
@@ -281,17 +281,21 @@ the rendering draft was written before them.
     about 5.5 px, inside lines about 2.4 px.
   - `[OPEN]` Any width past this start is his to tweak.
 - **Hatching, dots and dirt.** Three dated lines stand side by side:
-  - `[DECIDED]` for dots and dirt, `[OPEN]` for hatching since the two lines below (*summary, with his words*)
+  - `[DECIDED]` for dots and dirt, and for hatching since 2026-12-25 (below) (*summary, with his words*)
     2026-11-25, hatching, dots and dirt: "Option (b): yes, painted onto the models. That needs textures, and there are
     no texture limits per unit yet." The texture limit is `[OPEN]` (§8).
   - The unit style sheet's rule 8d, from his Advisor's block of 2026-11-25, 18:50, which he pasted (the sheet's section
     8); in the sheet's words: "**Hatching.** Painted only where light never reaches: recesses and undersides. Hatching
     that follows the shadow as the unit turns is the engine's job. The look proof test shows both ways side by side on
     one turning unit, and Mustafa picks there. Wear, dirt, scratches, dots and markings are painted."
-  - `[OPEN]` (*summary*) 2026-12-01: PAINT-TEST (engine hatching beside painted hatching on one turning unit) is decided
-    on a test page in the game, not by words. With it, whether the engine's inside lines are switched off on painted
-    units (the unit style sheet's rule 8c). He picks both on the page; the page picks nothing.
-  - So how hatching is made, by the engine or by paint, is `[OPEN]`: his pick on the look test page.
+  - (*summary*) 2026-12-01: PAINT-TEST (engine hatching beside painted hatching on one turning unit) is decided on a
+    test page in the game, not by words; with it, whether the engine's inside lines are switched off on painted units
+    (the unit style sheet's rule 8c).
+  - `[DECIDED]` 2026-12-25, his tap on his Advisor's card, with the test page open to him, as his Advisor's session
+    relays it (`DECISIONS.md`, PAINT-TEST): "Painted hatching, inside lines on". Hatching is painted; the engine's
+    inside lines stay on, on painted units.
+  - `[DEFAULT]` His Advisor's reading, a default for his veto: the line where one part overlaps another stays on with
+    the inside lines. `[OPEN]` Whether it belongs to the outline, and its width, are his call.
 
 ## 13. What shows through what
 - `[DECIDED]` (*summary*) 2026-11-13: his own character behind an object shows through a transparent occlusion mask.
@@ -402,7 +406,8 @@ set here.
 
 ## 18. The unit style sheet
 - `[DECIDED]` `docs/art/UNIT_STYLE_SHEET.md` is part of this brief, as version 1.1 stood on main on 2026-12-06 (commit
-  e5d8d321, blob 1201f905). His approval of version 1, 2026-11-25: "Apply this information into the sheet accordingly,
+  e5d8d321, blob 1201f905), with one line added on 2026-12-25 under its rules 8c and 8d naming his PAINT-TEST picks
+  (blob ad1607bf). His approval of version 1, 2026-11-25: "Apply this information into the sheet accordingly,
   and you'll have my approval". Version 1.1 of 2026-12-01 follows his word of that day that the board is the target
   (§5). A later version of the sheet enters this brief only through an update of the brief, on his go.
 - Its section 6, lines a to i (what must never change), holds as written there.
@@ -410,9 +415,9 @@ set here.
   always wins over these words, and nothing here rejects an approved unit."
 - Its section 8, rules a to d, are working rules for paint. In the sheet's words: "From the Advisor's block of
   2026-11-25, 18:50, pasted by Mustafa. They hold for the Art project's work from that day." Rule b sets no texture
-  limit (§8). Rules c and d leave two picks to him, on the look test page (§12).
+  limit (§8). Rules c and d left two picks to him on the look test page; he made them on 2026-12-25 (§12).
 - Where the sheet goes further than this brief, the sheet holds. Its section 7 names the lines: §1 (the sheet adds
-  hatching, dots and dirt painted onto the models; how hatching is made is his pick on the page, §12), §5 (small parts
+  hatching, dots and dirt painted onto the models; hatching is painted, his pick of 2026-12-25, §12), §5 (small parts
   decorate only: the sheet's sections 2 and 6c), §6.2 (the starting widths: the sheet's section 4; §12 here), §6.3
   (prompts add the game's camera: the sheet's line 6i) and §8 (textures are needed, and no limit per unit exists).
 - Its section 7 also sets four notes read from his board beside his pictures (§11 here holds the lines of those notes).
@@ -440,8 +445,7 @@ section 11) without its first item, which ROOF-BEHIND closed (§13), and with th
 - the Allied marking's improved drawing (§11);
 - the tree style (§4, §8);
 - whether the pictures in the upper rows are modelled as they are (§5);
-- PAINT-TEST, how hatching is made, by the engine or by paint, and whether the engine's inside lines are switched off on
-  painted units (§12);
+- whether the line where one part overlaps another belongs to the outline, and its width (§12);
 - sizes against the screen, parked, and the character's size in the world (§10);
 - textures: the limit per unit, and whether they pass the draft model rules (§8);
 - line widths past their start, and the final call on the two widths, which he judges in Brave at change-set 6 (§2,

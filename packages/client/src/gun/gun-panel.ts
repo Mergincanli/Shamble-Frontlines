@@ -4,11 +4,11 @@ import schemaText from "../../../types/src/generated/content/schema/weapon.schem
 import { copyValues, make as makeIn, PlainWords, typedOver } from "../camera/panel-parts.ts";
 import { shown, typed } from "../camera/settings.ts";
 import { GUN_PLAIN } from "./plain.ts";
-import { beside, copyText, gunNumbers, gunSliders, type GunSlider, outside, TunedNumbers } from "./settings.ts";
+import { beside, copyText, GunsHeld, gunSliders, type GunSlider, outside } from "./settings.ts";
 
 // The live gun panel (his order of 2026-12-11: development builds only, modelled on the camera panel, with copy of the
-// values): a slider for each of five numbers of the match's gun, "Reset" and "Copy values". Four of them are the
-// simulation's: they are asked of the running match when a slider is let go or a value typed, and the match either
+// values): a slider for each of five numbers of the gun in his hand, which Q changes, "Reset" for that gun and "Copy
+// values" for all of his. What he tuned on the gun he put away stays in force. Four of the numbers are the simulation's: they are asked of the running match when a slider is let go or a value typed, and the match either
 // plays all four from its next tick or keeps the ones it has, and the panel says which. The fifth, the view's kick, is
 // the page's own and changes as the slider moves. It saves nothing: the copied text is the way to the content. In a
 // chunk of its own, loaded by the page behind the development flag; every text goes through `textContent` or a form
@@ -16,24 +16,28 @@ import { beside, copyText, gunNumbers, gunSliders, type GunSlider, outside, Tune
 
 /** What the panel asks of the page. */
 export interface GunPanelLink {
-  /** Asks the running match to play these four numbers; `answered` hears why not, or "". */
-  tune(numbers: TunedGun, answered: (refusal: string) => void): void;
-  /** The view's kick from now on. */
-  kick(strength: number): void;
-  /** Whether the match now plays other numbers than its content's. */
-  tuned(live: boolean): void;
+  /** Asks the running match to play these four numbers for its gun of this rank; `answered` hears why not, or "". */
+  tune(rank: number, numbers: TunedGun, answered: (refusal: string) => void): void;
+  /** The view's kick of the gun of this rank from now on. */
+  kick(rank: number, strength: number): void;
+  /** The ids of the guns the match now plays other numbers for than their content's; "" for none. */
+  tuned(ids: string): void;
 }
 
-/** Puts the panel into `host` for the match's gun, to the left of `neighbour`, the camera panel's place. */
-export function mountGunPanel(host: HTMLElement, gun: Weapon, link: GunPanelLink, neighbour: HTMLElement): void {
+/**
+ * Puts the panel into `host` for the match's guns, by rank, to the left of `neighbour`, the camera panel's place. It shows
+ * the first; the function given back shows the gun of another rank.
+ */
+export function mountGunPanel(host: HTMLElement, guns: readonly Weapon[], link: GunPanelLink, neighbour: HTMLElement): (rank: number) => void {
   const document = host.ownerDocument;
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = ""): HTMLElementTagNameMap[K] => makeIn(document, tag, text);
   const sliders = gunSliders(schemaText);
-  const numbers = new TunedNumbers(gunNumbers(gun));
+  const held = new GunsHeld(guns);
   const words = new PlainWords(host);
-  const copy = copyValues(document, () => copyText(gun.id, numbers.inForce));
-  host.replaceChildren(make("h2", `Gun: ${gun.id}`));
-  const legend = make("p", "Live in this match only. Copy values to keep them.");
+  const copy = copyValues(document, () => copyText(held.guns));
+  const title = make("h2");
+  host.replaceChildren(title);
+  const legend = make("p", guns.length > 1 ? "Live in this match only. Q shows your other gun. Copy values takes both." : "Live in this match only. Copy values to keep them.");
   legend.className = "legend";
   host.append(legend);
   const refused = make("p");
@@ -43,18 +47,21 @@ export function mountGunPanel(host: HTMLElement, gun: Weapon, link: GunPanelLink
   const rows: { slider: GunSlider; input: HTMLInputElement; value: HTMLOutputElement; note: HTMLElement }[] = [];
   const showOne = ({ slider, value, note }: (typeof rows)[number], number: number): void => {
     value.textContent = shown(slider, number);
-    note.textContent = beside(slider.name, number);
+    note.textContent = beside(slider.name, number, held.shown.reloadS);
   };
   const show = (): void => {
+    const { id, numbers, refusal } = held.shown;
+    title.textContent = `Gun: ${id}`;
+    refused.textContent = refusal === "" ? "" : `Not taken: ${refusal}.`;
     copy.changed();
     for (const row of rows) {
       row.input.value = String(numbers.wanted[row.slider.name]);
       showOne(row, numbers.wanted[row.slider.name]);
     }
-    link.tuned(numbers.tuned);
+    link.tuned(held.tuned);
   };
   const settled = (refusal: string): void => {
-    refused.textContent = refusal === "" ? "" : `Not taken: ${refusal}.`;
+    held.shown.refusal = refusal;
     show();
   };
   /** One number changed by hand: outside the content's limits it is not taken, and the row goes back to what is in force. */
@@ -62,12 +69,12 @@ export function mountGunPanel(host: HTMLElement, gun: Weapon, link: GunPanelLink
     const why = outside(slider, value);
     if (why !== "") return settled(why);
     if (slider.name === "recoil_view_kick") {
-      numbers.setKick(value);
-      link.kick(value);
+      held.shown.numbers.setKick(value);
+      link.kick(held.shown.rank, value);
       return settled("");
     }
-    numbers.wanted[slider.name] = value;
-    numbers.ask(link.tune, settled);
+    held.shown.numbers.wanted[slider.name] = value;
+    held.ask(link.tune, show);
   };
 
   for (const slider of sliders) {
@@ -105,10 +112,11 @@ export function mountGunPanel(host: HTMLElement, gun: Weapon, link: GunPanelLink
   const reset = make("button", "Reset");
   reset.type = "button";
   reset.addEventListener("click", () => {
+    const { numbers, rank } = held.shown;
     numbers.wanted = { ...numbers.content };
     numbers.setKick(numbers.content.recoil_view_kick);
-    link.kick(numbers.content.recoil_view_kick);
-    numbers.ask(link.tune, settled);
+    link.kick(rank, numbers.content.recoil_view_kick);
+    held.ask(link.tune, show);
     reset.blur();
   });
   const buttons = make("div");
@@ -122,4 +130,10 @@ export function mountGunPanel(host: HTMLElement, gun: Weapon, link: GunPanelLink
   show();
   // The two show and hide together, also when the key was pressed before this one was here.
   host.hidden = neighbour.hidden;
+  return (rank) => {
+    // A value's box opened since he pressed Q gives its text to the gun it was opened for, before the panel turns.
+    if (host.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    held.show(rank);
+    show();
+  };
 }

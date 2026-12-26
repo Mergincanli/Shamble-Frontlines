@@ -25,9 +25,9 @@ export const MODE_LOCAL_TARGETS = 1;
 export const MAX_BUNDLE_BYTES = 8 * 1024 * 1024;
 
 /**
- * The four numbers of the match's gun a development build's gun panel may change while the match runs (sim-wasm's
+ * The four numbers of one of the match's guns a development build's gun panel may change while the match runs (sim-wasm's
  * `Sim::tune_gun`), under his Export's meanings: seconds between two shots, radians of spread from the hip and at the
- * sights, seconds of wait after a sprint.
+ * sights, seconds of wait after a sprint or a swap.
  */
 export interface TunedGun {
   readonly fireIntervalS: number;
@@ -87,9 +87,10 @@ export type PageToWorker =
   | { readonly type: "replay"; readonly recording: ArrayBuffer; readonly bundle: ArrayBuffer; readonly hashes: ArrayBuffer; readonly steps: number }
   /**
    * Development builds only (a production build's guard refuses it): put these numbers into the running match's gun
-   * from its next tick on. Each is answered by one `gun-tuned`, in the order they were asked.
+   * of rank `gun` (0 the one he starts with, 1 the second) from its next tick on. Each is answered by one `gun-tuned`, in
+   * the order they were asked.
    */
-  | ({ readonly type: "tune-gun" } & TunedGun);
+  | ({ readonly type: "tune-gun"; readonly gun: number } & TunedGun);
 
 /** From the Worker to the page. */
 export type WorkerToPage =
@@ -183,7 +184,7 @@ function isTime(value: unknown): value is number {
 /** The six numbers of an input post's cursor ray: the origin, then the direction. */
 const RAY_FIELDS = ["ox", "oy", "oz", "dx", "dy", "dz"] as const;
 
-/** The four numbers of a `tune-gun`: any finite number passes here; which ones make a gun is the simulation's to say. */
+/** The four numbers of a `tune-gun`: any finite number passes here; which ones make a gun is the simulation's to say, and which rank has one. */
 const TUNED_FIELDS = ["fireIntervalS", "spreadRestRad", "spreadRestAdsRad", "sprintToFireDelayS"] as const;
 
 /**
@@ -243,7 +244,8 @@ export function isPageToWorker(value: unknown): value is PageToWorker {
       // cap: the longest recording the reader takes is under it, and so is its hashes file.
       return __SHAMBLE_DEVTOOLS__ && isBundle(value["recording"]) && isBundle(value["bundle"]) && isBundle(value["hashes"]) && isCount(value["steps"]);
     case "tune-gun":
-      return __SHAMBLE_DEVTOOLS__ && TUNED_FIELDS.every((field) => Number.isFinite(value[field]));
+      // The rank is a whole number: the bindings would turn a NaN or a 0.5 into the first gun without a word.
+      return __SHAMBLE_DEVTOOLS__ && isCount(value["gun"]) && TUNED_FIELDS.every((field) => Number.isFinite(value[field]));
     default:
       return false;
   }

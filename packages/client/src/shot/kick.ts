@@ -1,5 +1,5 @@
 // What his own shot does to the page's picture for a moment (the gun tuning panel): the view's kick and the drawn gun's
-// jolt. Drawn only: no ray, no aim and no shot reads either. The view widens by his gun's `recoil_view_kick` (his
+// jolt. Drawn only: no ray, no aim and no shot reads either. The view widens by the `recoil_view_kick` of the gun that shot (his
 // Export's number; 0 is no kick) as the old game's did on each shot (`fireOnce`, legacy/shamble-game.js:1481, its fall
 // at :2839), without that game's fixed part, so his 0 shows none, and without its shake. It is counted at the old
 // game's 52-degree lens and handed on as a share of the lens in use, its fall with it, so a kick keeps its shape on
@@ -22,8 +22,8 @@ export interface KickFeel {
 
 /** The view's kick and the gun's jolt, frame by frame. Made once a page. */
 export class ViewKick {
-  /** The gun's own kick, `recoil_view_kick`: the match's content sets it, and a development build's gun panel. */
-  strength = 0;
+  /** Each gun's own kick, `recoil_view_kick`, by its rank: the match's content sets both, a development build's gun panel the first. */
+  readonly strengths = [0, 0];
   /**
    * How far back his drawn gun stands this frame, in metres at the figure's drawn height: 0 at rest. One number in one
    * array, which everything that draws the gun or starts at its tip reads: the figure, the aim line, his tracers.
@@ -40,16 +40,18 @@ export class ViewKick {
   }
 
   /**
-   * One frame at `timeMs` that begins `shots` of his own: what is left of the kick first comes back, then they add to it.
+   * One frame at `timeMs` that begins this many shots of his own, `first` of his first gun and `second` of the other: what
+   * is left of the kick first comes back, then they add to it.
    * Not called `frame`: the browser's allocation test (allocation.spec.ts) adds up the link's own `frame` by that name.
    */
-  advance(timeMs: number, shots: number): void {
+  advance(timeMs: number, first: number, second: number): void {
     const feel = this.#feel;
     const seconds = timeMs > this.#frameMs ? (timeMs - this.#frameMs) / 1000 : 0;
     this.#frameMs = timeMs;
     this.#wide = Math.max(0, this.#wide - feel.kick_fall_deg_per_s * seconds);
-    if (shots > 0) {
-      this.#wide = Math.min(feel.kick_most_deg, this.#wide + feel.kick_per_unit_deg * this.strength * shots);
+    if (first + second > 0) {
+      const units = (this.strengths[0] ?? 0) * first + (this.strengths[1] ?? 0) * second;
+      this.#wide = Math.min(feel.kick_most_deg, this.#wide + feel.kick_per_unit_deg * units);
       this.#shotMs = timeMs;
     }
     const since = (timeMs - this.#shotMs) / 1000;

@@ -34,11 +34,12 @@ export const STOP_SOLDIER = 4;
 
 /**
  * The pool: a ring of the shots taken and not yet played, oldest first, each with its block's tick, its shooter (as
- * a soldiers' row's `id`), its start and end, x, y, z each in metres, the bits the block brought, and what stopped it.
+ * a soldiers' row's `id`) and its gun's rank, its start and end, x, y, z each in metres, the bits the block brought, and what stopped it.
  * A shot that hit a soldier who still stands in that block has his `id` too, and its end as seen from his feet there.
  */
 export class ShotEvents {
   readonly #shooter = new Uint32Array(EVENTS_MOST);
+  readonly #gun = new Uint8Array(EVENTS_MOST);
   readonly #stop = new Uint8Array(EVENTS_MOST);
   readonly #tick = new Uint32Array(EVENTS_MOST);
   readonly #body = new Uint32Array(EVENTS_MOST);
@@ -99,6 +100,7 @@ export class ShotEvents {
       const row = SHOTS.offset + shot * SHOTS.stride;
       const at = place * 9;
       this.#shooter[place] = block.getUint32(row + FIELD.shooter.offset, true);
+      this.#gun[place] = block.getUint8(row + FIELD.gun.offset);
       this.#stop[place] = block.getUint8(row + FIELD.stop.offset);
       this.#tick[place] = tick;
       this.#points[at] = block.getFloat32(row + FIELD.start_x.offset, true);
@@ -131,17 +133,22 @@ export class ShotEvents {
     return due;
   }
 
-  /** How many of the shots due against `tick` (`due`) are `shooter`'s. */
-  dueFrom(tick: number, shooter: number): number {
+  /** How many of the shots due against `tick` (`due`) are `shooter`'s and left his gun of rank `gun`. */
+  dueFrom(tick: number, shooter: number, gun: number): number {
     const due = this.due(tick);
     let his = 0;
-    for (let k = 0; k < due; k += 1) if (this.shooter(k) === shooter) his += 1;
+    for (let k = 0; k < due; k += 1) if (this.shooter(k) === shooter && this.gun(k) === gun) his += 1;
     return his;
   }
 
   /** The shooter of the `k`th oldest shot, as a soldiers' row's `id`. */
   shooter(k: number): number {
     return this.#shooter[(this.#first + k) % EVENTS_MOST] ?? 0;
+  }
+
+  /** The rank of the gun the `k`th oldest shot left: 0 for its shooter's first, 1 for his second. */
+  gun(k: number): number {
+    return this.#gun[(this.#first + k) % EVENTS_MOST] ?? 0;
   }
 
   /** Whether the `k`th oldest shot hit a soldier: a body stopped it (`STOP_SOLDIER`). */

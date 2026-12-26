@@ -103,7 +103,7 @@ export interface PictureFrame {
 export const PLAIN_LINES_MOST = 32;
 /**
  * A segment's colour, by number: the plain line's; the red of a shot that stops short; the plain line's darker grey
- * while his gun comes back up after a sprint; a shot's tracer; its flash at the gun; the cross where a shot hit a
+ * while his gun comes up after a sprint or a swap; a shot's tracer; its flash at the gun; the cross where a shot hit a
  * soldier (the dummy and the hit). What each looks like is the picture's.
  */
 export const PLAIN_LINE_PLAIN = 0;

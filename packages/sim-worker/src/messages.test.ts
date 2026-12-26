@@ -228,14 +228,16 @@ test("a replay's verdict is taken by a development build alone: counts, and a fi
   for (const message of good) expect(isWorkerToPage(message), JSON.stringify(message)).toBe(false);
 });
 
-test("the gun panel's four numbers and their answer are taken by a development build alone", () => {
+test("the gun panel's four numbers, the gun they are for and their answer are taken by a development build alone", () => {
   vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
-  const tune = { type: "tune-gun", fireIntervalS: 0.2, spreadRestRad: 0, spreadRestAdsRad: 0.02, sprintToFireDelayS: 0.15 } as const;
-  // Whether four numbers make a gun is the simulation's to say: any finite number passes.
-  const asks: PageToWorker[] = [tune, { ...tune, fireIntervalS: -1 }, { ...tune, spreadRestRad: Number.MAX_VALUE }];
+  const tune = { type: "tune-gun", gun: 1, fireIntervalS: 0.2, spreadRestRad: 0, spreadRestAdsRad: 0.02, sprintToFireDelayS: 0.15 } as const;
+  // Whether four numbers make a gun, and which rank has one, is the simulation's to say: any finite number passes, and any
+  // whole one for the rank.
+  const asks: PageToWorker[] = [tune, { ...tune, gun: 0 }, { ...tune, gun: 7 }, { ...tune, fireIntervalS: -1 }, { ...tune, spreadRestRad: Number.MAX_VALUE }];
   for (const message of asks) expect(isPageToWorker(message), JSON.stringify(message)).toBe(true);
   const names = ["fireIntervalS", "spreadRestRad", "spreadRestAdsRad", "sprintToFireDelayS"];
-  const wrong = names.flatMap((name) => [undefined, Number.NaN, Number.POSITIVE_INFINITY, "0.2", null, 2n].map((value) => ({ ...tune, [name]: value })));
+  const wrong: Record<string, unknown>[] = names.flatMap((name) => [undefined, Number.NaN, Number.POSITIVE_INFINITY, "0.2", null, 2n].map((value) => ({ ...tune, [name]: value })));
+  for (const gun of [undefined, Number.NaN, 0.5, 1.5, -1, 2 ** 32, "1", null, true]) wrong.push({ ...tune, gun });
   wrong.forEach((message, at) => expect(isPageToWorker(message), `wrong[${at}]`).toBe(false));
   const answers: WorkerToPage[] = [{ type: "gun-tuned", refusal: "" }, { type: "gun-tuned", refusal: "it keeps its own" }];
   for (const message of answers) expect(isWorkerToPage(message)).toBe(true);

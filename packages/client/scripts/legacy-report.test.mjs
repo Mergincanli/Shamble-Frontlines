@@ -9,7 +9,7 @@ test("every value of the old tuning file is accounted for, in these numbers", ()
   // `waits` is not yet mapped: PM-0005-14 stays open until its slices bring those in.
   expect(counts).toEqual([
     "docs/legacy-tuning.json b04b370b06a02c3ae010502e93859fb46dddfe6ed2a9105def1356ca03888d97",
-    "gameplay 493: converted 6, dropped 51, kept 20, replaced 25, waits feel 18, waits guns 131, waits picture 14, waits shoot-2 5, waits slice-2 108, waits slice-4 94, waits slice-5 1, waits throw 20",
+    "gameplay 493: converted 7, dropped 51, kept 31, replaced 25, waits feel 19, waits guns 115, waits picture 14, waits shoot-2 6, waits slice-2 108, waits slice-4 95, waits slice-5 1, waits throw 21",
     "simulation 20: dropped 7, replaced 1, waits shoot-2 12",
     "progression 212: converted 10, dropped 8, kept 25, waits feel 17, waits picture 3, waits slice-4 149",
     "look 2011: look 2002, waits slice-2 9",
@@ -21,7 +21,8 @@ test("every value of the old tuning file is accounted for, in these numbers", ()
   expect(rows).toHaveLength(2757 + 8 + 59 + 36);
   // A row says where the old game has the value, what it was, where it went and what it is there.
   expect(rows).toContain("WEAPONS[2].damage\tshamble-core.js:108\tgameplay\tkept\t8\tcontent/weapons/smg.json#damage\t8\tthe same");
-  expect(rows).toContain("WEAPONS[0].damage\tshamble-core.js:108\tgameplay\twaits guns\t34\tguns\t-\twith each gun");
+  expect(rows).toContain("WEAPONS[0].damage\tshamble-core.js:108\tgameplay\tkept\t34\tcontent/weapons/rifle.json#damage\t34\tthe same");
+  expect(rows).toContain("WEAPONS[1].damage\tshamble-core.js:108\tgameplay\twaits guns\t11\tguns\t-\twith each gun");
   expect(rows).toContain("T.lookLerp\tshamble-core.js:66\tgameplay\treplaced\t9\tcontent/camera/follow.json#look_follow_rate_per_s\t5\tLOOK-FOLLOW");
 });
 
