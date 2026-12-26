@@ -21,13 +21,13 @@ const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const OWN = BLOCK_LAYOUT.own;
 /**
  * Round numbers, so each place below is worked out by hand: a tracer of 2 m at 100 m a second, a flash of 50 ms, a
- * hit cross of 200 ms whose strokes reach 0.5 m from its middle.
+ * hit cross of 200 ms whose strokes reach 0.5 m from its middle, and 1 m on a head.
  */
-const FEEL: EffectFeel = { tracer_speed_m_per_s: 100, tracer_length_m: 2, flash_time_s: 0.05, flash_size_m: 0.5, hit_cross_time_s: 0.2, hit_cross_size_m: 0.5 };
+const FEEL: EffectFeel = { tracer_speed_m_per_s: 100, tracer_length_m: 2, flash_time_s: 0.05, flash_size_m: 0.5, hit_cross_time_s: 0.2, hit_cross_size_m: 0.5, head_cross_size_m: 1 };
 const HIM = ((5 << 16) | 1) >>> 0;
 const OTHER = ((9 << 16) | 3) >>> 0;
-/** A shot's stop when a soldier's body stopped it (the block's layout). */
-const BODY = 4;
+/** A shot's stop when a soldier's body, his head or his legs stopped it (the block's layout). */
+const [BODY, HEAD, LEGS] = [4, 5, 6] as const;
 
 type Shot = readonly [shooter: number, start: readonly [number, number, number], end: readonly [number, number, number], stop?: number, gun?: number];
 
@@ -215,6 +215,23 @@ test("a shot that hit a soldier marks where it stopped with a cross for its time
   expect(effects.alive).toBe(0);
 });
 
+test("the cross on a head is bigger than on a body or on legs, keeps its size when an older effect leaves, and is counted", () => {
+  const events = new ShotEvents();
+  // A miss 1 m long, over by 60 ms, then a hit on each part, all along +x at a height of its own.
+  events.take(blockOf(1, [[OTHER, [0, 9, 0], [1, 9, 0]], [HIM, [0, 1, 0], [10, 1, 0], BODY], [HIM, [0, 2, 0], [10, 2, 0], HEAD], [HIM, [0, 3, 0], [10, 3, 0], LEGS]]));
+  const effects = new ShotEffects(FEEL);
+  effects.start(events, 1, 0, HIM, null);
+  expect([effects.crosses, effects.headCrosses]).toEqual([3, 1]);
+  effects.draw(60, NO_POINTS, NO_COLOURS, 0);
+  expect(effects.alive).toBe(3);
+  // Half of each stroke, with the height of its middle.
+  const strokes = segments(effects).filter((_, place) => colours(effects)[place] === PLAIN_LINE_HIT);
+  const sizes = strokes.map(([ax = 0, ay = 0, , bx = 0, by = 0]) => [Math.round((ay + by) / 2), Math.round((Math.hypot(bx - ax, by - ay) / 2) * 1000) / 1000]);
+  expect(sizes).toEqual([[1, 0.5], [1, 0.5], [2, 1], [2, 1], [3, 0.5], [3, 0.5]]);
+  // The committed sizes: a head's clearly bigger.
+  expect(feel.head_cross_size_m).toBeGreaterThan(1.5 * feel.hit_cross_size_m);
+});
+
 /** `block` with a soldier `id` at `feet` in his row, up unless `flags` say otherwise, and every shot in it on him. */
 function withBody(block: DataView, id: number, feet: readonly [number, number, number], flags = SOLDIER_OCCUPIED | SOLDIER_ALIVE): DataView {
   const row = SOLDIERS.offset + (id >>> 16) * SOLDIERS.stride;
@@ -299,7 +316,7 @@ test("held fire at a dummy at his gun's rate, with the aim line, the tracers, th
   expect(most).toBeLessThanOrEqual(PLAIN_LINES_MOST);
 });
 
-test("feel.json holds the effects' six numbers, the sound's five, its rifle's four and its click's six, the kick's six and the health bar's four, each a positive number", () => {
+test("feel.json holds the effects' seven numbers, the sound's five, its rifle's four and its click's six, the kick's six and the health bar's four, each a positive number", () => {
   // Typed as each reader takes it: a number missing or misnamed does not compile (the bar's: render/health-bars.test.ts).
   const effects: EffectFeel = feel;
   const sound: SoundFeel = feel;
@@ -309,7 +326,7 @@ test("feel.json holds the effects' six numbers, the sound's five, its rifle's fo
   expect([kick.jolt_back_m, kick.jolt_time_s]).toEqual([0.06, 0.08]);
   expect([effects.tracer_speed_m_per_s, effects.flash_time_s, sound.sound_peak, sound.sound_voices_most]).toEqual([250, 0.05, 0.25, 3]);
   expect([sound.rifle_length_s, sound.rifle_decay_s, sound.rifle_smoothing, sound.rifle_peak]).toEqual([0.3, 0.06, 0.9, 0.4]);
-  expect([effects.hit_cross_time_s, effects.hit_cross_size_m]).toEqual([0.2, 0.15]);
+  expect([effects.hit_cross_time_s, effects.hit_cross_size_m, effects.head_cross_size_m]).toEqual([0.2, 0.15, 0.25]);
   expect(Object.keys(feel).sort()).toEqual([
     "click_decay_s",
     "click_length_s",
@@ -319,6 +336,7 @@ test("feel.json holds the effects' six numbers, the sound's five, its rifle's fo
     "click_rate_hit",
     "flash_size_m",
     "flash_time_s",
+    "head_cross_size_m",
     "health_bar_above_m",
     "health_bar_edge_m",
     "health_bar_height_m",

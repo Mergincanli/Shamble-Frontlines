@@ -531,19 +531,19 @@ mod tests {
         let error = load(write(&[("movement/test-soldier.json", &broken)]).as_bytes())
             .expect_err("out of range");
         assert_eq!(error.file.as_deref(), Some("movement/test-soldier.json"));
-        // `step_up_m` stands on the test text's line 37 since its version 6 (the gun's height, the close aim, a dummy's
-        // five and the slope limit sort before it too).
+        // `step_up_m` stands on the test text's line 42 since its version 7 (the gun's height, the close aim, a dummy's
+        // five, the slope limit and the parts' five sort before it too).
         assert_eq!(
             (error.line, error.col, error.path.as_str()),
-            (37, 16, "step_up_m")
+            (42, 16, "step_up_m")
         );
         // A file that is valid but not canonical: refused, with the place of its first wrong byte.
-        let loose = TEST_TEXT.replace("\"version\": 6,", "\"version\": 6 ,");
+        let loose = TEST_TEXT.replace("\"version\": 7,", "\"version\": 7 ,");
         assert_ne!(loose, TEST_TEXT);
         let error = load_file("movement/test-soldier.json", loose.as_bytes())
             .expect_err("a space before a comma");
         assert!(matches!(error.kind, Kind::NotCanonical { .. }));
-        assert_eq!((error.line, error.col), (39, 15));
+        assert_eq!((error.line, error.col), (44, 15));
         assert_eq!(error.file.as_deref(), Some("movement/test-soldier.json"));
     }
 

@@ -8,7 +8,7 @@ import type { ShotEvents } from "./events.ts";
 // on the first frame whose newer block is its tick's or later, a flash at the gun (a small star) and a tracer (a
 // short streak that runs from the gun to where the shot stopped); a shot that hit a soldier, a hit marker too (the
 // dummy and the hit): a small cross where it stopped, across the view and upright, which goes along with the body it
-// hit as the frame draws it, while that body stands (`ride`, the walkers). His
+// hit as the frame draws it, while that body stands (`ride`, the walkers), and is clearly bigger on a head. His
 // own shot leaves his gun where his figure holds it this frame, as his aim line does; any other soldier's leaves from
 // where the server started it, never from his gun. The frame's plain lines are one buffer: the aim line's segments
 // first, then the effects', oldest first; when they would pass the picture's most, the oldest effect is dropped, and
@@ -28,6 +28,8 @@ export interface EffectFeel {
   readonly hit_cross_time_s: number;
   /** Half the length of each of the cross's two strokes, in metres. */
   readonly hit_cross_size_m: number;
+  /** The same for a shot that hit his head: a bigger cross is the one sign of a head hit. */
+  readonly head_cross_size_m: number;
 }
 
 /** The most effects alive at once: as many as the buffer has segments, so the cap below always decides first. */
@@ -78,10 +80,11 @@ export class ShotEffects {
   readonly #flashSize: number;
   readonly #crossMs: number;
   readonly #crossSize: number;
+  readonly #headSize: number;
   /**
    * The effects alive, oldest first: when each began, where its shot left from and stopped, how far that is, and
-   * whether it hit a soldier (`MISS`, `STAYS`, `RIDES`); then its cross: the body it rides on, its spot as seen from
-   * that body's feet, and its middle.
+   * whether it hit a soldier (`MISS`, `STAYS`, `RIDES`); then its cross: its size, the body it rides on, its spot as seen
+   * from that body's feet, and its middle.
    */
   #alive = 0;
   readonly #since = new Float64Array(EFFECTS_MOST);
@@ -89,10 +92,12 @@ export class ShotEffects {
   readonly #to = new Float32Array(EFFECTS_MOST * 3);
   readonly #reach = new Float64Array(EFFECTS_MOST);
   readonly #hit = new Uint8Array(EFFECTS_MOST);
+  readonly #size = new Float64Array(EFFECTS_MOST);
   readonly #body = new Uint32Array(EFFECTS_MOST);
   readonly #spot = new Float32Array(EFFECTS_MOST * 3);
   readonly #cross = new Float32Array(EFFECTS_MOST * 3);
   #crosses = 0;
+  #headCrosses = 0;
   #shown = 0;
   #dropped = 0;
   // Scratch: one shot's start, end and spot on the body it hit, as the pool hands them.
@@ -105,6 +110,7 @@ export class ShotEffects {
     this.#flashSize = feel.flash_size_m;
     this.#crossMs = feel.hit_cross_time_s * 1000;
     this.#crossSize = feel.hit_cross_size_m;
+    this.#headSize = feel.head_cross_size_m;
   }
 
   /** Effects begun so far: one a shot played. */
@@ -115,6 +121,11 @@ export class ShotEffects {
   /** Hit crosses begun so far: one a shot played that hit a soldier. */
   get crosses(): number {
     return this.#crosses;
+  }
+
+  /** Those of them on a head, the bigger ones. */
+  get headCrosses(): number {
+    return this.#headCrosses;
   }
 
   /** Effects dropped before their time: the oldest, when the buffer or the list was full. */
@@ -163,6 +174,9 @@ export class ShotEffects {
       this.#body[at] = body;
       this.#hit[at] = body !== NO_SOLDIER ? RIDES : hit ? STAYS : MISS;
       if (hit) this.#crosses += 1;
+      const head = events.hitHead(k);
+      this.#size[at] = head ? this.#headSize : this.#crossSize;
+      if (head) this.#headCrosses += 1;
       this.#alive += 1;
       this.#shown += 1;
     }
@@ -266,7 +280,7 @@ export class ShotEffects {
       // at 45 degrees.
       const acrossX = Math.cos(this.yaw);
       const acrossZ = -Math.sin(this.yaw);
-      const reach = this.#crossSize * Math.SQRT1_2;
+      const reach = (this.#size[at] ?? 0) * Math.SQRT1_2;
       for (let stroke = 0; stroke < CROSS_SEGMENTS; stroke += 1) {
         const up = stroke === 0 ? 1 : -1;
         const base = this.count * 6;
@@ -294,6 +308,7 @@ export class ShotEffects {
     this.#since[to] = this.#since[from] ?? 0;
     this.#reach[to] = this.#reach[from] ?? 0;
     this.#hit[to] = this.#hit[from] ?? 0;
+    this.#size[to] = this.#size[from] ?? 0;
     this.#body[to] = this.#body[from] ?? 0;
     for (let n = 0; n < 3; n += 1) {
       this.#spot[to * 3 + n] = this.#spot[from * 3 + n] ?? 0;
