@@ -18,6 +18,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - kit-v2-2 finding 4 (Medium, security): Advisor approval read from a PR comment by the account every session posts as. Day-look lets it carry a merge. old 44
 - ROUTINE-MERGE (decision): Change-set to narrow the PR Advisor routine's merge list to his item 11: his to name. old 45
 - PX-1 (Medium, security): Merge check trusts the gate and smoke runs by name alone. old 52
+- CI-SPLIT-MARKS (Low, security): toolchain's check step prints the four parts' marks unescaped before it judges them.
 - GUARD-LINES (security): Guard merge check read gate and smoke only. Closed by #85: it also reads toolchain.
 - DAY-LOOK-TEXT: Guard refusal at routine-guard.mjs:1590 says "on Mustafa's go"; a day-look PR merges on none (his rules of 11 December). Guard change-set.
 - LOOK-RECORD (Low, security): The word-for-word look reads a chat record the builder's own session can write.
