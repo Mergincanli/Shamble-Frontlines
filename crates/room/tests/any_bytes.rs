@@ -105,7 +105,7 @@ impl Random {
     }
 
     /// An aim an honest client sends: one time in four "no aim yet", else mostly a point on a dummy's side toward
-    /// -x (the test table's 0.35 m round, 1 to 1.6 m up), else a point in `held`, the map's bounds in whole
+    /// -x (the test table's 0.35 m round, 1 cm to 1.8 m up), else a point in `held`, the map's bounds in whole
     /// centimetres, the faces included.
     fn honest_aim(&mut self, [low, high]: [[i32; 3]; 2]) -> AimPoint {
         if self.chance(25) {

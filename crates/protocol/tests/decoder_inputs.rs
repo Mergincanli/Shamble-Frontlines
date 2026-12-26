@@ -217,18 +217,18 @@ impl Kind {
                 }
                 if flags & 32 != 0 {
                     // The tick's shots (the shot's pull request): 1 to 48, often at the ends, 36 bytes each,
-                    // random, with each stop kind among the five, each of the six floats a finite number, and the
+                    // random, with each stop kind among the seven, each of the six floats a finite number, and the
                     // hit the stop's: a soldier's stop names a slot below 48, any other `NO_HIT` twice and no damage.
                     let count = 1 + rng.edgy(47);
                     out.push(count as u8);
                     for _ in 0..count {
                         let shot = out.len();
                         rng.bytes(36, out);
-                        out[shot + 5] %= 5;
+                        out[shot + 5] %= 7;
                         for float in [6, 10, 14, 18, 22, 26] {
                             finite(rng, out, shot + float);
                         }
-                        if out[shot + 5] == 4 {
+                        if matches!(out[shot + 5], 4..=6) {
                             (out[shot + 30], out[shot + 31]) = (out[shot + 30] % 48, 0);
                         } else {
                             out[shot + 30..shot + 36]

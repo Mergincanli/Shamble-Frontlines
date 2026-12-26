@@ -202,7 +202,8 @@ fn a_level_shot_is_a_body_hit_unless_the_aim_lies_on_him() {
     // The gun is 1.36 m over his feet: 1.64 m over the dummy's, then 0.36 m.
     assert_eq!(one(0.28, 0.0, cm(470, 164, 0)), STOP_HEAD);
     assert_eq!(one(0.0, 1.0, cm(470, 136, 0)), STOP_LEGS);
-    for aim in [cm(3_000, 0, 0), AimCm::NONE] {
+    // A floor spot far behind the dummy, one right at its boots (on its round, but on the floor), and no aim at all.
+    for aim in [cm(3_000, 0, 0), cm(470, 0, 0), AimCm::NONE] {
         for (his, its) in [(0.28, 0.0), (0.5, 0.0), (1.0, 0.0), (0.0, 0.5), (0.0, 1.0)] {
             assert_eq!(one(his, its, aim), STOP_SOLDIER, "{his} and {its}: {aim:?}");
         }

@@ -128,9 +128,10 @@ _Each item: its id and its severity (if it had them), "security" for a security 
 - postUsed: a snapshot without his soldier keeps his row. old 88
 - Heap test: one run had two windows with bytes; cause not shown. old 89
 - NC-6-WALK (security): settled for local play (cast, check and shot share one tick, nothing lost). Open for any link with delay or loss: the room's
-  check and the shot's carry must use the body at the command's view time, bounded (ADR 0001 part 8); today such an aim is blanked, his last one stays.
+  check, the shot's carry and part must use the body at the command's view time, bounded (ADR 0001 part 8); today such an aim is blanked, his last one stays.
 - NC-6-SEEN (security): No check that the camera could see the aim's point (any face, floor point or body side passes).
   Once bodies are filtered, NC-6 and the carry must judge only those he is shown, or a kept, blanked or moved aim tells where one stands.
+  It also lets a forged aim name a head no camera sees: 2.6 times the damage.
 - (Low, security) NC-6 costs the room 9 µs a datagram of 8 aims on nothing, 19 µs lifted 1 cm (512 boxes, 15 dummies;
   0.23 µs with no aim): Slice 3's message rate limit must budget it.
 - (Low) A level shot gets no graze: 3 % at a body's side miss there.
