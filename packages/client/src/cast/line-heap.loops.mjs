@@ -127,7 +127,7 @@ function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim, du
   }
   const tally = new Uint32Array(3);
   const step = (n) => {
-    if (kick !== null) kick.advance(TIMES[n & (RAYS - 1)], n % 5 === 0 ? 1 : 0);
+    if (kick !== null) kick.advance(TIMES[n & (RAYS - 1)], n % 5 === 0 ? 1 : 0, 0);
     line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true, n, jolt);
     tally[0] += 1;
     if (!frame(line)) tally[1] += 1;
@@ -187,6 +187,8 @@ const boxed = [{}, 0];
 /** The frames' times, at 60 a second, each a number already on the heap (beside an object), as the browser hands one over. */
 const TIMES = [{}, ...Array.from({ length: RAYS }, (_, at) => at * 16.7 + 0.35)].slice(1);
 const feel = JSON.parse(readFileSync(new URL("../shot/feel.json", import.meta.url), "utf8"));
+const KICK = new ViewKick(feel);
+KICK.strengths[0] = 5;
 const HIM = { feet: [26, 0, 7], rays: circle };
 const LOOPS = [
   idle(),
@@ -206,7 +208,7 @@ const LOOPS = [
   // the shot meets its round first and the line ends there, on what it aims at: the line and the upright mark.
   loopOf("subject", "a walker under the cursor: the aim on its body as drawn, the line ends on it", { feet: [10, 0, 16], rays: grid(14.07, 14.13, 16.02, 16.08), dummy: [14.1, 0, 16.05] }, (line) => line.count === 2 && line.points[3] < 14.1 - 0.29),
   // The gun tuning panel: held fire, the view kicked and the drawn gun jolted, both on their way back in most calls.
-  loopOf("subject", "a shot every fifth call: the kick and the jolt, and the line from the jolted gun", { ...HIM, rays: grid(24, 25, 6, 8), kick: Object.assign(new ViewKick(feel), { strength: 5 }) }, (line) => line.count === 2),
+  loopOf("subject", "a shot every fifth call: the kick and the jolt, and the line from the jolted gun", { ...HIM, rays: grid(24, 25, 6, 8), kick: KICK }, (line) => line.count === 2 && KICK.jolt[0] > 0),
   loopOf("planted-a", "planted A: the mixed circle, and a 64-byte array a call", HIM, open, () => {
     kept = new Uint8Array(64);
   }),
@@ -322,6 +324,7 @@ console.log(
     calls: CALLS,
     windows: WINDOWS,
     stops,
+    kicked: KICK.widen > 0,
     planted: { a: kept === null ? 0 : kept.length, b: typeof boxed[1] === "number" && boxed[1] !== 0 },
     ms: Math.round(performance.now() - started),
     loops,

@@ -98,6 +98,7 @@ test("the shots due of one shooter's gun are counted, and stay in the pool: anot
   // The tick he swapped in and the one after: a shot of each gun.
   events.take(blockOf(3, [[7, 5, 1], [9, 6, 1]]));
   expect([events.dueFrom(3, 7, 0), events.dueFrom(3, 7, 1), events.dueFrom(2, 7, 1)]).toEqual([3, 1, 0]);
+  expect([0, 1, 2, 3, 4, 5].map((k) => events.gun(k))).toEqual([0, 0, 0, 0, 1, 1]);
   expect(events.waiting).toBe(6);
   // One too old to be played is no kick either.
   expect(events.dueFrom(12, 7, 0)).toBe(1);

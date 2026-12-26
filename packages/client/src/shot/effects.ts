@@ -67,8 +67,9 @@ export class ShotEffects {
   count = 0;
   /** The drawn camera's turn, in radians (the picture's `cameraYaw`): a hit cross lies across its view, whichever way the shot ran. */
   yaw = 0;
-  /** The shots the last `start` began, and how many of them were the page's own soldier's. */
+  /** The shots the last `start` began, how many of them left a second gun, and how many were the page's own soldier's. */
   started = 0;
+  startedSecond = 0;
   ownStarted = 0;
 
   readonly #speed: number;
@@ -131,16 +132,18 @@ export class ShotEffects {
    * `timeMs`, the frame's time, and lets those shots go from the pool. `own` is the page's own soldier's id
    * (`NO_SOLDIER` for none: a replayed recording's soldier is no one's), and `tip` where his gun tip is drawn this
    * frame (`drawnTip`), or `null` when it is drawn nowhere: his shots then leave from where the server started them.
-   * Sets `started` and `ownStarted`.
+   * Sets `started`, `startedSecond` and `ownStarted`.
    */
   start(events: ShotEvents, tick: number, timeMs: number, own: number, tip: Float32Array | null): void {
     const due = events.due(tick);
     const shot = this.#shot;
     this.ownStarted = 0;
+    this.startedSecond = 0;
     for (let k = 0; k < due; k += 1) {
       events.points(k, shot);
       const his = own !== NO_SOLDIER && events.shooter(k) === own;
       if (his) this.ownStarted += 1;
+      if (events.gun(k) === 1) this.startedSecond += 1;
       if (this.#alive === EFFECTS_MOST) this.#drop();
       const at = this.#alive;
       const from = his && tip !== null ? tip : shot;

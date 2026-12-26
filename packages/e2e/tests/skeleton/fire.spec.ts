@@ -129,6 +129,34 @@ test("one click: a block brings his shot within a window of ticks, its tracer an
   console.log(`the shot: taken at tick ${took?.tick} (the report before the click read tick ${before.tick}); segments frame by frame ${frames.map((seen) => seen.segments).join(" ")}; heard ${after.shots.heard}, unheard ${after.shots.unheard}; click to flash ${after.shots.clickToFlash.toFixed(1)} ms`);
 });
 
+test("each gun has its own burst: one click of the SMG starts a sound of 0.09 s, one of the rifle one of 0.3 s", async ({ page }) => {
+  // Every sound the page starts from here on, by its buffer's length in seconds; the page's own call goes on unchanged.
+  type Heard = { __sounds: number[] };
+  await page.addInitScript(() => {
+    const kept = window as unknown as Heard;
+    kept.__sounds = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...given: Parameters<typeof start>): void {
+      kept.__sounds.push(Math.round((this.buffer?.duration ?? 0) * 1000) / 1000);
+      start.apply(this, given);
+    };
+  });
+  const { at } = await open(page);
+  const sounds = (): Promise<number[]> => page.evaluate(() => (window as unknown as Heard).__sounds.splice(0));
+  const shoot = async (nth: number): Promise<number[]> => {
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(async () => (await report(page)).shots.drawn, { message: `shot ${nth} is drawn`, timeout: 20_000, intervals: [50] }).toBe(nth);
+    return sounds();
+  };
+  expect(await shoot(1)).toEqual([0.09]);
+  await page.keyboard.press("KeyQ");
+  await expect(page.locator("#overlay pre")).toContainText("gun: rifle ready");
+  // The rifle is empty after its shot and loads by itself: that is the click beside its burst (0.03 s).
+  expect((await shoot(2)).sort()).toEqual([0.03, 0.3]);
+  const { shots, errors } = await report(page);
+  expect([shots.heard, shots.unheard, errors]).toEqual([2, 0, 0]);
+});
+
 test("fire held ends a sprint on the tick and keeps it off; a short click breaks it for the wait; the aim and fire share a hand", async ({ page }) => {
   const { at, rest, walk, sprint, wait } = await open(page);
   const before = await report(page);

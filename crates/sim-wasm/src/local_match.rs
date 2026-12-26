@@ -98,10 +98,10 @@ impl<P: TransportPair> LocalMatch<P> {
         &self.room
     }
 
-    /// Gives the local server another first gun from the next step on (`Room::set_gun`). The endpoint holds none: nothing of
-    /// the gun is predicted yet.
-    pub const fn set_gun(&mut self, gun: Gun) {
-        self.room.set_gun(gun);
+    /// Gives the local server another gun of this rank from the next step on (`Room::set_gun`). The endpoint holds none:
+    /// nothing of the gun is predicted yet.
+    pub const fn set_gun(&mut self, rank: u8, gun: Gun) {
+        self.room.set_gun(rank, gun);
     }
 
     #[must_use]

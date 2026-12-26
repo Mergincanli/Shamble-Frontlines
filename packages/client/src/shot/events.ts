@@ -137,13 +137,18 @@ export class ShotEvents {
   dueFrom(tick: number, shooter: number, gun: number): number {
     const due = this.due(tick);
     let his = 0;
-    for (let k = 0; k < due; k += 1) if (this.shooter(k) === shooter && this.#gun[(this.#first + k) % EVENTS_MOST] === gun) his += 1;
+    for (let k = 0; k < due; k += 1) if (this.shooter(k) === shooter && this.gun(k) === gun) his += 1;
     return his;
   }
 
   /** The shooter of the `k`th oldest shot, as a soldiers' row's `id`. */
   shooter(k: number): number {
     return this.#shooter[(this.#first + k) % EVENTS_MOST] ?? 0;
+  }
+
+  /** The rank of the gun the `k`th oldest shot left: 0 for its shooter's first, 1 for his second. */
+  gun(k: number): number {
+    return this.#gun[(this.#first + k) % EVENTS_MOST] ?? 0;
   }
 
   /** Whether the `k`th oldest shot hit a soldier: a body stopped it (`STOP_SOLDIER`). */

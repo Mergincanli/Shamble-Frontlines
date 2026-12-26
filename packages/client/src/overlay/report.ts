@@ -164,8 +164,8 @@ export interface ReportData {
   readonly gun: GunRows;
   /** The gun in his hand, by its id in the content. */
   readonly gunName: string;
-  /** Whether the match plays other gun numbers than its content's, by the live gun panel: a reading then says so. */
-  readonly gunTuned: boolean;
+  /** The ids of the guns the match plays other numbers for than their content's, by the live gun panel, or "": a reading then says so. */
+  readonly gunTuned: string;
   readonly reload: ReloadRows;
   readonly shots: ShotRows;
   readonly dummies: DummyRows;
@@ -292,7 +292,7 @@ export function readoutLines(data: ReportData): string[] {
     `soldier: ${soldierWords(data.soldier)}`,
     `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}${dummyWords(data.dummies)}`,
     // His rounds and reloads on the gun's own line: a line more would lay the readout over more of the picture.
-    `gun: ${gunWords(data.gun, data.gunName)} · ${reloadWords(data.reload)}${data.gunTuned ? " · tuned live" : ""}`,
+    `gun: ${gunWords(data.gun, data.gunName)} · ${reloadWords(data.reload)}${data.gunTuned === "" ? "" : ` · tuned live: ${data.gunTuned}`}`,
     `shots: ${shotWords(data.shots)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
@@ -384,7 +384,7 @@ export function formatReport(data: ReportData): string {
     ["gun.state", data.gun.state],
     ["gun.waits", data.gun.waits],
     ["gun.lastWaitTicks", data.gun.waits === 0 ? "(none)" : data.gun.lastWaitTicks],
-    ["gun.tunedLive", data.gunTuned],
+    ["gun.tunedLive", data.gunTuned === "" ? "(none)" : data.gunTuned],
     ...Object.entries(data.reload).map(([name, value]): [string, number] => [`reload.${name}`, value]),
     ["shots.taken", data.shots.taken],
     ["shots.drawn", data.shots.drawn],
