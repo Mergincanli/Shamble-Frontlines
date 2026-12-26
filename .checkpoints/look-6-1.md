@@ -18,5 +18,8 @@
   it is also the dot mend's first candidate, N8 the second. Single-sampled scene pass; overlay as the pass's default
   mark; the look inside buildSoldiers; tones keep their order; widths scale from 1080p; R1 and R2 reworded.
   V11's branch: `origin/claude/body-parts-179827483311` (1410b0ef), nothing in render/.
-- **Next:** the graphics-engineer's read of the two-step pass and the advisor agent's re-look (both running); then 6.1.
+- **Re-look:** the advisor agent APPROVE with conditions A to G, written into plan.md §7; it takes effect when the
+  graphics-engineer's read raises no Critical or High and his Advisor has §8's line (riding the V11 hand-over, with R3).
+- **Next:** the graphics-engineer's read (running); post the hand-over message; then A.1 (the two-step rule on the
+  replica), A.2 (the pipeline skeleton and lane 1's allocation spec at 1280 x 720; over 115 ms added: stop), A.3.
 - **Open questions for Mustafa:** none.
