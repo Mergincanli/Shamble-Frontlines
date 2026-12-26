@@ -1,6 +1,7 @@
 # Foundation step 2.2 (ADR 0002 part 2, migration plan 2.2): the pinned Rust toolchain from rust-toolchain.toml, then
-# the Rust and npm workspaces' builds and tests with the network cut off. One job, `toolchain`; the gate and smoke jobs
-# stay in gate.yml. Step 2.3 replaces this file with the gate v2's workflow.
+# the Rust and npm workspaces' builds and tests with the network cut off. Since ci-split (his CI-SPLIT go, 2026-12-26)
+# the job `parts` runs on four machines side by side, and the job `toolchain`, the one required check, is green only
+# when all four were; the gate and smoke jobs stay in gate.yml. Step 2.3 replaces this file with the gate v2's workflow.
 # The cut: the step "Build and test with the network cut off" runs in its own network namespace (sudo unshare --net),
 # with loopback up, back as the runner's user with no docker group and no_new_privs; a TCP probe to an address
 # resolved before the cut must connect outside and fail inside (only curl exit 7 or 28 counts as cut).
@@ -34,12 +35,29 @@ defaults:
     shell: bash
 
 jobs:
-  toolchain:
+  # Each machine does the whole setup and its own cut. `units` runs the Rust and npm tests. `chromium_1` to `chromium_3`
+  # each build both pages in their cut and run one share of the Chromium specs, one browser at a time, under the same
+  # 20-minute stop: chromium_1 packages/e2e/shards/1.txt (and the boundary tests and type checks), chromium_2
+  # shards/2.txt, chromium_3 every other spec (and Firefox's). Each browser machine proves the three shares add up to
+  # every Chromium test and that it ran its own share whole. The 45 minutes hold for each machine.
+  parts:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     # No cache in this job, restored or saved: code planted for a later step cannot reach another run through it.
     cache-mode: none
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [units, chromium_1, chromium_2, chromium_3]
+    # One name per machine: the matrix's outputs are merged, and a name two machines set would keep only the last.
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+      units: ${{ steps.done.outputs.units }}
+      chromium_1: ${{ steps.done.outputs.chromium_1 }}
+      chromium_2: ${{ steps.done.outputs.chromium_2 }}
+      chromium_3: ${{ steps.done.outputs.chromium_3 }}
     env:
+      PART: ${{ matrix.part }}
       # The one wasm-bindgen tool the build may run: Mustafa's values of 2026-11-18 (TOOL-SOURCE (a)); any other file,
       # version or checksum comes back to him. The first tool step compares them line for line with
       # packages/client/scripts/wasm-bindgen-tool.mjs, the copy build.mjs checks the program against before each run.
@@ -200,7 +218,7 @@ jobs:
             env -i HOME="$HOME" PATH="$PATH" USER="$USER" CI=true LANG=C.UTF-8 PROBE_IP="$probe_ip" \
               CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" \
               RUSTUP_AUTO_INSTALL=0 npm_config_update_notifier=false \
-              SHAMBLE_WASM_BINDGEN="$WB_TOOL" \
+              SHAMBLE_WASM_BINDGEN="$WB_TOOL" PART="$PART" \
             bash --norc --noprofile -euo pipefail -c '
               id; ip -o link; rustc --version
               getent hosts github.com || echo "getent: no answer (printed, not judged)"
@@ -210,6 +228,9 @@ jobs:
                 7|28) echo "the network is cut: no TCP connection to $PROBE_IP:443 (curl exit $rc)" ;;
                 *) echo "probe inconclusive: curl exit $rc"; exit 1 ;;
               esac
+              case "$PART" in units|chromium_1|chromium_2|chromium_3) echo "== this machine: $PART" ;; *) echo "unknown part: $PART"; exit 1 ;; esac
+              strict="--noEmit --strict --noUncheckedIndexedAccess --exactOptionalPropertyTypes --noImplicitOverride --noFallthroughCasesInSwitch --noImplicitReturns --isolatedModules --verbatimModuleSyntax --erasableSyntaxOnly --allowImportingTsExtensions --module preserve --target es2023 --lib es2023"
+              if [ "$PART" = units ]; then
               cargo test --workspace --locked
               writers=$( (grep -rl --include="*.rs" SHAMBLE_WRITE_TYPES crates || true) | cut -d/ -f2 | LC_ALL=C sort -u | tr "\n" " ")
               [ "$writers" = "client-endpoint content protocol " ] || { echo "the crates that write the generated types are now: $writers(name them on the next line)"; exit 1; }
@@ -227,19 +248,21 @@ jobs:
               npm ci --offline --ignore-scripts --no-audit --no-fund
               npm test --workspaces
               npx --no -- tsc --version
-              strict="--noEmit --strict --noUncheckedIndexedAccess --exactOptionalPropertyTypes --noImplicitOverride --noFallthroughCasesInSwitch --noImplicitReturns --isolatedModules --verbatimModuleSyntax --erasableSyntaxOnly --allowImportingTsExtensions --module preserve --target es2023 --lib es2023"
               shipped=$(find packages/types/src -name "*.ts" ! -name "*.test.ts" | LC_ALL=C sort)
               tests=$(find packages/types/src -name "*.test.ts" | LC_ALL=C sort)
               [ -n "$shipped" ]
               [ -n "$tests" ]
               npx --no -- tsc --ignoreConfig $strict $shipped
               npx --no -- tsc --ignoreConfig $strict --skipLibCheck $shipped $tests
+              exit 0
+              fi
               echo "== the page as players get it, then the development page the browser tests need"
               node packages/client/scripts/build.mjs --production --out-dir "$PWD/.gate/dist-production"
               node packages/client/scripts/build.mjs --out-dir "$PWD/.gate/dist-development"
               echo "== the Wasm built here, and the builder paths it carries (RR-F5: printed, not judged)"
               sha256sum packages/sim-worker/pkg/sim_wasm_bg.wasm
               grep -ao "/[A-Za-z0-9._/+-]*/\.cargo/registry/src/[A-Za-z0-9._/+-]*\.rs" packages/sim-worker/pkg/sim_wasm_bg.wasm || echo "no registry path in the Wasm"
+              if [ "$PART" = chromium_1 ]; then
               echo "== the boundary tests, on the built Wasm"
               npx --no -- vitest run --root packages/sim-worker --dir packages/sim-worker/boundary
               echo "== the type checks: the shipped files of the Worker and the page with the lib check, then with their tests; then the browser specs"
@@ -255,11 +278,29 @@ jobs:
               npx --no -- tsc --ignoreConfig $common --lib es2023,dom,dom.iterable,esnext.disposable --types vite/client $page
               npx --no -- tsc --ignoreConfig $common --lib es2023,dom,dom.iterable,esnext.disposable --types vite/client --skipLibCheck $page $page_tests
               npx --no -- tsc --ignoreConfig $common --lib es2023,dom,dom.iterable --skipLibCheck packages/e2e/node-names.d.ts packages/e2e/playwright.config.ts $specs
-              echo "== the browser tests, one at a time, never retried, stopped by Playwright after 20 minutes (so before the job)"
+              fi
+              echo "== the three shares of the Chromium specs, counted by Playwright itself: each above zero, together every test"
+              cat packages/e2e/shards/1.txt packages/e2e/shards/2.txt > .gate/shards-1-2.txt
+              count() { npx --no -- playwright test -c packages/e2e/playwright.config.ts --project=chromium --list "$@" | sed -n "s/^Total: \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p"; }
+              all=$(count); one=$(count --test-list packages/e2e/shards/1.txt); two=$(count --test-list packages/e2e/shards/2.txt)
+              rest=$(count --test-list-invert .gate/shards-1-2.txt)
+              echo "Chromium: $all tests in all = $one (shards/1.txt) + $two (shards/2.txt) + $rest (every other spec)"
+              for n in "$all" "$one" "$two" "$rest"; do case "$n" in [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9]) ;; *) echo "a share is empty or not a count: \"$n\""; exit 1 ;; esac; done
+              [ "$((one + two + rest))" -eq "$all" ] || { echo "the three shares do not add up to every Chromium test"; exit 1; }
+              case "$PART" in
+                chromium_1) share="--test-list packages/e2e/shards/1.txt"; mine=$one ;;
+                chromium_2) share="--test-list packages/e2e/shards/2.txt"; mine=$two ;;
+                *) share="--test-list-invert .gate/shards-1-2.txt"; mine=$rest ;;
+              esac
+              echo "== the $mine browser tests of this machine, one at a time, never retried, stopped by Playwright after 20 minutes (so before the job)"
               /opt/google/chrome/chrome --version
-              SHAMBLE_DIST="$PWD/.gate/dist-development" SHAMBLE_CHROMIUM=/opt/google/chrome/chrome \
+              SHAMBLE_DIST="$PWD/.gate/dist-development" SHAMBLE_CHROMIUM=/opt/google/chrome/chrome PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/.gate/chromium-report.json" \
                 npx --no -- playwright test -c packages/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 \
-                  --reporter=list --global-timeout=1200000
+                  $share --reporter=list,json --global-timeout=1200000
+              ran=$(node -e "const s = JSON.parse(require(\"fs\").readFileSync(process.argv[1], \"utf8\")).stats; console.log(s.expected + s.skipped, s.unexpected + s.flaky)" .gate/chromium-report.json)
+              [ "$ran" = "$mine 0" ] || { echo "this machine ran \"$ran\" (run or skipped, then failed or flaky), not its share of $mine with none failed"; exit 1; }
+              echo "this machine ran its whole share: $mine Chromium tests"
+              [ "$PART" = chromium_3 ] || exit 0
               echo "== the tests the firefox project names, in the runner image Mozilla Firefox, one worker, no retry, stopped after 5 minutes (never the allocation spec)"
               if ! cache=$(/usr/sbin/ldconfig -p); then echo "libEGL.so.1: not checked, ldconfig -p failed (printed, not judged)"; elif printf "%s\n" "$cache" | grep -F "libEGL.so.1 "; then :; else echo "libEGL.so.1: not in the loader cache of this runner (printed, not judged)"; fi
               [ -f /usr/lib/firefox/firefox ] && [ ! -L /usr/lib/firefox/firefox ] || { echo "/usr/lib/firefox/firefox is not a plain file"; exit 1; }
@@ -269,6 +310,66 @@ jobs:
                   --reporter=list --global-timeout=300000
             '
 
+      # chromium_1's production build goes to the job `toolchain`, which hands it on. The upload follows links and
+      # drops dot names, so the plain-file check runs here before it leaves, and again in `toolchain` after it came.
+      - name: Check that the production build holds only plain files and folders before it leaves (chromium_1, pull requests from this repository only)
+        if: matrix.part == 'chromium_1' && steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: /usr/bin/bash --noprofile --norc -euo pipefail {0}
+        run: |
+          d="$GITHUB_WORKSPACE/.gate/dist-production"
+          for p in "$GITHUB_WORKSPACE/.gate" "$d"; do [ -d "$p" ] && [ ! -L "$p" ] || { echo "$p is not a plain folder"; exit 1; }; done
+          bad=$(/usr/bin/find "$d" -mindepth 1 \( ! -type f ! -type d -o -name '.*' \) -print)
+          [ -z "$bad" ] || { echo "not a plain file or folder, or a name that begins with a dot:"; echo "$bad"; exit 1; }
+          n=$(/usr/bin/find "$d" -type f -printf '.' | /usr/bin/wc -c)
+          [ "$n" -gt 0 ] || { echo "the build is empty"; exit 1; }
+          echo "$n files, $(/usr/bin/du -sb "$d" | /usr/bin/cut -f1) bytes"
+
+      - name: Pass the production build to the job toolchain (chromium_1, pull requests from this repository only)
+        if: matrix.part == 'chromium_1' && steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-production
+          path: .gate/dist-production
+          if-no-files-found: error
+          retention-days: 1
+
+      # Last, and only when every step before it passed: this machine's own output, which `toolchain` requires.
+      - name: Mark this part done
+        id: done
+        shell: /usr/bin/bash --noprofile --norc -euo pipefail {0}
+        run: echo "$PART=yes" >> "$GITHUB_OUTPUT"
+
+  # The one required check, under the name main's rules require. always(): it runs and judges even when a part failed
+  # or the run was cancelled (a skipped job would count as green). Green only when the matrix `parts` ended success and
+  # each of its four machines marked itself done; any other result, an empty one included, makes it red. It runs no
+  # code of the repository: no checkout, the parts' values only through env.
+  toolchain:
+    needs: parts
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    cache-mode: none
+    steps:
+      - name: Every part green and done
+        env:
+          RESULT: ${{ needs.parts.result }}
+          UNITS: ${{ needs.parts.outputs.units }}
+          CHROMIUM_1: ${{ needs.parts.outputs.chromium_1 }}
+          CHROMIUM_2: ${{ needs.parts.outputs.chromium_2 }}
+          CHROMIUM_3: ${{ needs.parts.outputs.chromium_3 }}
+        run: |
+          echo "parts: $RESULT; done: units $UNITS, chromium_1 $CHROMIUM_1, chromium_2 $CHROMIUM_2, chromium_3 $CHROMIUM_3"
+          [ "$RESULT" = success ] || { echo "the parts did not all end green: \"$RESULT\""; exit 1; }
+          for v in "$UNITS" "$CHROMIUM_1" "$CHROMIUM_2" "$CHROMIUM_3"; do [ "$v" = yes ] || { echo "a part did not mark itself done"; exit 1; }; done
+          echo "all four parts green and done"
+
+      - name: Fetch the production build that chromium_1 built and checked (pull requests from this repository only)
+        if: needs.parts.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tested-production
+          path: .gate/dist-production
+
       # After the cut, for pull requests from this repository only: hand the tested player build to lane 2's preview
       # workflow (.github/workflows/preview.yml, which starts on `workflow_run` of this workflow's name `toolchain` and
       # treats these files as data). The cut's code wrote the build, so first a check that it holds only plain files
@@ -277,7 +378,7 @@ jobs:
       # prints the count; it is no boundary: code that ran inside the cut is the runner's user and can still change
       # later steps (CUT-ESCAPE).
       - name: Check that the tested build holds only plain files and folders (pull requests from this repository only)
-        if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: needs.parts.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         shell: /usr/bin/bash --noprofile --norc -euo pipefail {0}
         run: |
           d="$GITHUB_WORKSPACE/.gate/dist-production"
@@ -291,7 +392,7 @@ jobs:
       # An empty upload fails; nothing whose own name begins with a dot leaves, file or folder (the check above refuses
       # such names, so its count equals the upload's).
       - name: Hand the tested build to the preview workflow (pull requests from this repository only)
-        if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: needs.parts.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-site
