@@ -138,8 +138,8 @@ export function scenePass(scene: THREE.Scene, camera: THREE.PerspectiveCamera, w
 /**
  * The line pass over one half's scene pass, three kinds of line:
  * - the outline, always drawn, where a unit meets what is behind it (the unit mark changes);
- * - inner contours, at the outline's width, where a unit's surface steps off the centre pixel's surface plane by more
- *   than `planeStepM` (a part in front of another, a frame wall), whatever the depth;
+ * - inner contours, at the outline's width, where one point stands in front of the other's surface by more than
+ *   `planeStepM` (a part in front of another, a frame wall), asked from both points; it trusts outward normals;
  * - creases, at the inside width, where a unit's normal turns by more than `creaseCos` allows, but not on a face seen
  *   nearly edge-on (`edgeOnCos`), whose pixels are slivers.
  * Contours and creases are the engine's inside lines: one switch turns both, so "off" leaves the outline alone (High B).
@@ -179,10 +179,12 @@ export function lineOutput(
       const there = normals.sample(at);
       const bothUnit = centreUnit.mul(there.a).greaterThan(0.5);
       outline = min(outline, select(abs(there.a.sub(centreUnit)).greaterThan(0.5), float(reach), none));
-      // Off either surface's plane, the centre's or the tap's, so a curved part seen nearly edge-on inks its own side too.
+      // One point in front of the other's surface, asked from both: a curved part seen nearly edge-on still inks its own
+      // side, and a convex edge, where each point lies behind the other's surface, stays a crease at the inside width;
+      // where one of its faces is seen edge-on, that face's sliver gets neither, so a dashed core shows (picture.md).
       const thereNormal = unpackRGBToNormal(there.rgb);
       const apart = placeAt(at).sub(centrePlace);
-      const offPlane = max(abs(dot(apart, centreNormal)), abs(dot(apart, thereNormal))).greaterThan(edges.planeStepM);
+      const offPlane = max(dot(apart, centreNormal), dot(apart.negate(), thereNormal)).greaterThan(edges.planeStepM);
       contour = min(contour, select(bothUnit.and(offPlane), float(reach), none));
       if (reach <= 2) {
         const turns = bothUnit.and(creasesHere).and(dot(thereNormal, centreNormal).lessThan(edges.creaseCos));
